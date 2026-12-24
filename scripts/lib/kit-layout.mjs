@@ -1510,6 +1510,8 @@ export const LAYOUT = Object.freeze({
         'the driver seam scanner: raw results, error codes and session state read only in driver-agnostic ways; the `driver-results` kit check reads it',
       'checks/unscoped.ts':
         'the unscoped-query scanner and the kit’s allow-list: no tenant-table query in a function that never names a tenant; the `unscoped-allowlist` kit check reads it',
+      'checks/staff-queries.ts':
+        'the member-query scanner: the app’s functions that read `tenant_users` and never say whether outside people count; the `staff-queries` kit check reads it',
       'checks/shared-imports.ts':
         'the contracts-imports scanner: what `packages/shared` and the kit’s contracts package import and reach, one factory over a checkout; the `shared-imports` kit check and the kit-only rules test read it',
       'checks/instance-checks.ts':

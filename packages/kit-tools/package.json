@@ -10,6 +10,7 @@
     "./checks/instance-checks": "./src/checks/instance-checks.ts",
     "./checks/node-apis": "./src/checks/node-apis.ts",
     "./checks/shared-imports": "./src/checks/shared-imports.ts",
+    "./checks/staff-queries": "./src/checks/staff-queries.ts",
     "./checks/unscoped": "./src/checks/unscoped.ts",
     "./database/db-roles": "./src/database/db-roles.ts",
     "./database/internal/sql": "./src/database/internal/sql.ts",

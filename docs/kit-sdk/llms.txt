@@ -107,8 +107,9 @@ PublicCaller auth:137-149 interface — What a public function's first argument 
 requireFeature auth:150-157 function
 requireUnitOn auth:158-167 function — Refuse unless `unitId` is on for the caller's organisation.
 seesAllRows auth:168-177 function — Row visibility does not narrow this person (in `unit`, else the tenant).
-Subjects auth:178-187 type — The app's subjects; the core subjects and `Feature:*` only when nothing is registered.
-User auth:188-194 type
+staffOnly auth:178-187 function — The same question as a predicate over `tenant_users`, for a query that lists the organisation's own people.
+Subjects auth:188-197 type — The app's subjects; the core subjects and `Feature:*` only when nothing is registered.
+User auth:198-204 type
 ChatClient chat:15-27 interface
 ChatDelta chat:28-37 type — What `stream()` yields.
 ChatParams chat:38-58 interface

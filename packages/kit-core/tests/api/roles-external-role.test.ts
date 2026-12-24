@@ -41,7 +41,7 @@ import type { SessionResponse } from '@rocketflare/kit-contracts/identity/auth'
 import type { Member } from '@rocketflare/kit-contracts/org/tenants'
 import { buildRoleContracts } from '@rocketflare/kit-contracts/registry/roles'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
-import { isExternalRole } from '@rocketflare/kit-sdk/auth'
+import { isExternalRole, staffOnly } from '@rocketflare/kit-sdk/auth'
 import { identityFor, provisionFor } from '@rocketflare/kit-sdk/identity'
 import {
   bearerHeader,
@@ -65,6 +65,7 @@ import {
   validAuthorize,
 } from '@rocketflare/kit-testkit/internal/oauth'
 import { and, eq } from 'drizzle-orm'
+import { alias } from 'drizzle-orm/pg-core'
 import { describe, expect, it } from 'vitest'
 import { createRouter } from '../../src/http/router'
 import { applyIdentityEvent, reconcileIdpClaims } from '../../src/identity/idp/internal/idp-tenancy'
@@ -527,6 +528,28 @@ describe.each([
       expect(isExternalRole(ctx, RETIRED)).toBe(true)
       for (const staff of ['owner', 'member', null]) {
         expect(isExternalRole(ctx, staff), String(staff)).toBe(false)
+      }
+    })
+
+    it('leaves them out of an app’s own query, by staffOnly', async () => {
+      const o = await org()
+      const retired = await person(o.tenant.id, RETIRED)
+      const ctx = { units: UNITS }
+      const inOrg = eq(tenantUsers.tenantId, o.tenant.id)
+      const plain = await db
+        .select()
+        .from(tenantUsers)
+        .where(and(inOrg, staffOnly(ctx)))
+      const m = alias(tenantUsers, 'm')
+      const aliased = await db
+        .select()
+        .from(m)
+        .where(and(eq(m.tenantId, o.tenant.id), staffOnly(ctx, m.role)))
+      for (const rows of [plain, aliased]) {
+        const ids = rows.map(r => r.userId)
+        expect(ids).toContain(o.member.id)
+        expect(ids).not.toContain(o.partner.id)
+        expect(ids).not.toContain(retired.id)
       }
     })
   })

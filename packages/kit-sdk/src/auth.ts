@@ -25,8 +25,9 @@ import {
 } from '@rocketflare/kit-core/http/middleware/internal/permissions'
 import { roleMatrixIfAny } from '@rocketflare/kit-core/permissions/internal/abilities'
 import { staffRoles } from '@rocketflare/kit-core/permissions/roles'
-import type { User } from '@rocketflare/kit-core/schema'
+import { tenantUsers, type User } from '@rocketflare/kit-core/schema'
 import type { CoreUnit } from '@rocketflare/kit-core/units/units'
+import { type AnyColumn, inArray, type SQL, sql } from 'drizzle-orm'
 
 export type { MembershipRole } from '@rocketflare/kit-contracts/org/tenants'
 export type { Actions, Subjects } from '@rocketflare/kit-contracts/registry/permissions'
@@ -68,6 +69,26 @@ export function isExternalRole(
 ): boolean {
   const matrix = roleMatrixIfAny(ctx.units)
   return Boolean(role && matrix && !staffRoles(matrix).includes(role))
+}
+
+/**
+ * The same question as a predicate over `tenant_users`, for a query that lists the organisation's
+ * own people: a picker, an assignee, a mention, a count.
+ *
+ *     .from(tenantUsers)
+ *     .innerJoin(users, eq(users.id, tenantUsers.userId))
+ *     .where(and(eq(tenantUsers.tenantId, ctx.tenantId), staffOnly(ctx)))
+ *
+ * It says nothing about the organisation, so the tenant predicate stays. `role` is the column to
+ * read when the query names the table by an alias. In an app with no external role it leaves out
+ * only a role the app no longer declares.
+ */
+export function staffOnly(
+  ctx: { readonly units: readonly CoreUnit[] },
+  role: AnyColumn = tenantUsers.role
+): SQL {
+  const matrix = roleMatrixIfAny(ctx.units)
+  return matrix ? inArray(role, staffRoles(matrix)) : sql`true`
 }
 /**
  * The gate a plugin puts on its MOUNT, never on each route.

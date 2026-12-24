@@ -42,7 +42,8 @@ database, the driver seam, the RLS helpers and a kit table's checklist:
   unit's `unscopedAllowlist`
 - A null tenant means a platform row every organisation reads: `documents` and `chunks` only, written
   only by kit-ai's `platform-documents.ts`. Never make another table's tenant nullable
-- `users` is global; a person is visible through `tenant_users`
+- `users` is global; a person is visible through `tenant_users`, which holds outside people too: a query that
+  means colleagues adds `staffOnly(ctx)` (`@rocketflare/kit-sdk/auth`)
 
 ## Where a table goes
 

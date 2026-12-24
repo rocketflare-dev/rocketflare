@@ -4,7 +4,7 @@
 
 Who is asking, and what they may do.
 
-**Functions:** [`definePublic`](#definepublic) · [`definePublicSql`](#definepublicsql) · [`hasFeature`](#hasfeature) · [`isExternalRole`](#isexternalrole) · [`isGlobalAdmin`](#isglobaladmin) · [`isOwnerLevel`](#isownerlevel) · [`requireFeature`](#requirefeature) · [`requireUnitOn`](#requireuniton) · [`seesAllRows`](#seesallrows)
+**Functions:** [`definePublic`](#definepublic) · [`definePublicSql`](#definepublicsql) · [`hasFeature`](#hasfeature) · [`isExternalRole`](#isexternalrole) · [`isGlobalAdmin`](#isglobaladmin) · [`isOwnerLevel`](#isownerlevel) · [`requireFeature`](#requirefeature) · [`requireUnitOn`](#requireuniton) · [`seesAllRows`](#seesallrows) · [`staffOnly`](#staffonly)
 
 **Classes:** [`DomainUnavailableError`](#domainunavailableerror)
 
@@ -173,6 +173,16 @@ Row visibility does not narrow this person (in `unit`, else the tenant).
 
 ```ts
 function seesAllRows(session: RoleView, unit?: string): boolean
+```
+
+## staffOnly
+
+function.
+
+The same question as a predicate over `tenant_users`, for a query that lists the organisation's own people.
+
+```ts
+function staffOnly( ctx: { readonly units: readonly CoreUnit[] }, role: AnyColumn = tenantUsers.role ): SQL
 ```
 
 ## Subjects

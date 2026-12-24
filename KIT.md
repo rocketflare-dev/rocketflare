@@ -50,7 +50,7 @@ The names units import and the guides name, by package and subpath (generated). 
 |agent-runs:{eventBinding,eventTrigger,settleAgentRun}
 |ai:{AgentContext,agentCtx,AgentCtx,AgentToolContext,ChatMessage,defineTool,PluginAgent,Tool,toolCtx,ToolCtx}
 |assembly:{withPages,withRoutes}
-|auth:{AbilityCheck,definePublic,definePublicSql,DomainUnavailableError,hasFeature,isExternalRole,isOwnerLevel,requireFeature,seesAllRows,User}
+|auth:{AbilityCheck,definePublic,definePublicSql,DomainUnavailableError,hasFeature,isExternalRole,isOwnerLevel,requireFeature,seesAllRows,staffOnly,User}
 |chat:{streamChat}
 |db:{affected,allTables,asDatabaseOwner,containsPattern,escapeLike,forgetForRequest,HookCtx,isUniqueViolation,pgErrorCode,prefixPattern,rememberForRequest,rows,SeedCtx,Tenant,tenantDatabase}
 |domain:{defineDomain,defineDomainUi}

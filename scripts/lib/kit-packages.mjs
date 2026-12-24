@@ -1402,6 +1402,7 @@ const TOOLS_ENTRIES = Object.freeze([
   'checks/instance-checks',
   'checks/node-apis',
   'checks/shared-imports',
+  'checks/staff-queries',
   'checks/unscoped',
   'database/db-roles',
   'database/migrate',

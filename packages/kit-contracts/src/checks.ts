@@ -30,6 +30,11 @@ export const KIT_CHECK_KEYS = [
   /** `wrangler-parity`: a key that may differ between the two tomls. */
   'wranglerParity',
   /**
+   * `staff-queries`: a source file (relative to `apps/web`) that reads the organisation's members
+   * and means everybody, outside people included. Read only in an app with an external role.
+   */
+  'everyMemberQueries',
+  /**
    * `wrangler-parity`: an environment (`production`, `staging`) the app never provisions: its toml
    * may keep `<PLACEHOLDER>` ids under `REQUIRE_PROVISIONED=1`. Held to the same shape; the entry
    * fails once its toml holds no placeholder.
