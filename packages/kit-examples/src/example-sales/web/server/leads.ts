@@ -13,6 +13,8 @@ import {
   PIPELINE_STAGES,
   type UpdateLead,
 } from '@rocketflare/kit-examples/example-sales/shared'
+import { isExternalRole } from '@rocketflare/kit-sdk/auth'
+import type { RequestCtx } from '@rocketflare/kit-sdk/http'
 import { activityEvents, tenantUsers, users } from '@rocketflare/kit-sdk/schema-symbols'
 import type { Database } from '@rocketflare/kit-sdk/types'
 import { and, count, desc, eq, ne } from 'drizzle-orm'
@@ -148,14 +150,18 @@ export async function setLeadOwner(
   return row
 }
 
-/** Whether `userId` is a member of this organisation: a lead is only ever given to one. */
-export async function isMember(db: Database, tenantId: string, userId: string): Promise<boolean> {
+/**
+ * Whether `userId` is one of this organisation's own people: a lead is only ever given to one, never
+ * to an outside person holding an `external` role.
+ */
+export async function isMember(ctx: RequestCtx, userId: string): Promise<boolean> {
+  const { db, tenantId } = ctx
   const [row] = await db
-    .select({ userId: tenantUsers.userId })
+    .select({ role: tenantUsers.role })
     .from(tenantUsers)
     .where(and(eq(tenantUsers.tenantId, tenantId), eq(tenantUsers.userId, userId)))
     .limit(1)
-  return row !== undefined
+  return row !== undefined && !isExternalRole(ctx, row.role)
 }
 
 export async function scoreLead(

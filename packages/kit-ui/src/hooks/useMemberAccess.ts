@@ -3,6 +3,7 @@
  * People, Invite and General may offer. One place decides; a screen asks.
  */
 import type { Member, TenantRole } from '@rocketflare/kit-contracts/org/tenants'
+import { isExternalRoleIn } from '@rocketflare/kit-contracts/registry/roles'
 import { useMemo } from 'react'
 import {
   assignableRolesFor,
@@ -34,6 +35,8 @@ export interface MemberAccess {
   offeredRoles: TenantRole[]
   roleLocked: (m: Row) => boolean
   canRemove: (m: Row) => boolean
+  /** An outside person (an `external` role): never in a group, never given a staff role from a list. */
+  isExternal: (m: Pick<Row, 'role'>) => boolean
   /** The organisation's slug is editable. */
   canEditSlug: boolean
   /** The organisation may be deleted from here. */
@@ -62,6 +65,7 @@ export function useMemberAccess(): MemberAccess {
       offeredRoles: offeredRoles(roles),
       roleLocked: m => memberRoleLocked(actor, m, roles),
       canRemove: m => canRemoveMember(actor, m, roles),
+      isExternal: m => isExternalRoleIn(roles, m.role),
       canEditSlug: canEditTenantSlug(actor, tenancyMode),
       canDeleteTenant: canDeleteTenant(actor, tenancyMode),
     }

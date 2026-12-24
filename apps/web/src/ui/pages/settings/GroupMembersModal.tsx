@@ -33,7 +33,7 @@ export function GroupMembersModal({
   onClose: () => void
 }) {
   const detail = useGroup(group?.id ?? null)
-  const people = useMembers({ page: 1, pageSize: PEOPLE_PAGE_SIZE })
+  const people = useMembers({ page: 1, pageSize: PEOPLE_PAGE_SIZE, kind: 'staff' })
   const add = useAddGroupMembers()
   const remove = useRemoveGroupMember()
   const [query, setQuery] = useState('')

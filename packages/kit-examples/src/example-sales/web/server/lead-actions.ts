@@ -140,7 +140,7 @@ export async function assignLead(ctx: RequestCtx, { ownerUserId }: AssignLead): 
   const id = ctx.uuid('id')
   if (!(await getLead(ctx.db, ctx.tenantId, id))) ctx.notFound('Lead not found')
   if (ownerUserId !== null) {
-    if (!(await isMember(ctx.db, ctx.tenantId, ownerUserId))) {
+    if (!(await isMember(ctx, ownerUserId))) {
       ctx.badRequest('That person is not a member here', 'example_sales_not_a_member')
     }
     const away = await whoIsOnLeave(ctx, [ownerUserId])

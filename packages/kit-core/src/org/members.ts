@@ -10,10 +10,14 @@
  * `read TenantMember` (every member) for the list, `manage TenantMember` (admin+) for a role change
  * or removal — then the raw target id's shape (`requireUuid`), so the 403 comes before the 404 and
  * a rewritten `routes/members.ts` cannot drop the check.
+ *
+ * External users (people holding an `external` role) are memberships too: a caller without
+ * `read ExternalMember` neither lists nor finds one (`./external-members.ts`), and no role
+ * change makes one. Changing an external user TO a staff role is allowed: an admin's own decision.
  */
 import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
-import type { Member, TenantRole } from '@rocketflare/kit-contracts/org/tenants'
-import type { PaginationQuery } from '@rocketflare/kit-contracts/pagination'
+import type { Member, MemberListQuery, TenantRole } from '@rocketflare/kit-contracts/org/tenants'
+import { isExternalRoleIn } from '@rocketflare/kit-contracts/registry/roles'
 import { and, asc, eq, inArray, sql } from 'drizzle-orm'
 import { recordActivityAs } from '../activity/activity'
 import { asDatabaseOwner, type KitDatabase } from '../db/client'
@@ -26,7 +30,7 @@ import { users } from '../identity/tables/users'
 import { type Actor, actorOfAuth } from '../permissions/internal/actor'
 import { assertCan, requireUuid } from '../permissions/internal/assert-can'
 import { rosterFieldsOf } from '../permissions/internal/subjects'
-import { roleProperties } from '../permissions/roles'
+import { roleContractsOf, roleProperties } from '../permissions/roles'
 import {
   closeUserSockets,
   nudge,
@@ -40,6 +44,7 @@ import {
 } from '../units/unit-hooks'
 import type { AfterCommitContext, CoreUnit, MembershipEnded } from '../units/units'
 import { recordDeparture } from './departures'
+import { staffMembers, visibleMembers } from './external-members'
 import { groupsForMembers } from './internal/groups'
 import { tenantUsers } from './internal/tables/tenant-users'
 import { assertMayOwnAnother } from './internal/tenant-creation'
@@ -56,17 +61,23 @@ export interface MemberListScope {
 
 /**
  * One page of the tenant's members, oldest first, `support` rows included (`GET /api/members`).
+ * External users are among them, and in the total, only for a reader holding `read ExternalMember`
+ * who did not ask for `kind: 'staff'`.
  * Each row carries only the fields the reader's role reads (`rosterFieldsOf`: the matrix's field
  * rule on `TenantMember`; every field by default) — a withheld field is absent, and the groups are
  * not even queried when they are withheld.
  */
 export async function listMembers(
   scope: MemberListScope,
-  query: PaginationQuery
+  query: MemberListQuery
 ): Promise<{ items: Member[]; total: number }> {
   const { db, tenantId, auth } = scope
   assertCan(auth.ability, 'read', 'TenantMember')
   const { limit, offset } = pageWindow(query)
+  const where = and(
+    eq(tenantUsers.tenantId, tenantId),
+    query.kind === 'staff' ? staffMembers(rolesOf(auth)) : visibleMembers(auth)
+  )
   const [rows, [count]] = await Promise.all([
     db
       .select({
@@ -82,11 +93,11 @@ export async function listMembers(
       })
       .from(tenantUsers)
       .innerJoin(users, eq(users.id, tenantUsers.userId))
-      .where(eq(tenantUsers.tenantId, tenantId))
+      .where(where)
       .orderBy(asc(tenantUsers.joinedAt))
       .limit(limit)
       .offset(offset),
-    db.select({ count: sql`count(*)` }).from(tenantUsers).where(eq(tenantUsers.tenantId, tenantId)),
+    db.select({ count: sql`count(*)` }).from(tenantUsers).where(where),
   ])
   const readable = rosterFieldsOf(auth.ability)
   // Group badges for the WHOLE page in one query — never the member list once per group, which
@@ -113,9 +124,19 @@ export async function countOwners(db: KitDatabase, tenantId: string): Promise<nu
   return asCount(row?.count)
 }
 
-async function getMembership(db: KitDatabase, tenantId: string, userId: string) {
+/** The membership `actor` acts on: 404 for nobody's, and for an external user they may not know of. */
+async function getMembership(
+  db: KitDatabase,
+  tenantId: string,
+  userId: string,
+  actor: Pick<AuthContext, 'ability'>
+) {
   const row = await db.query.tenantUsers.findFirst({
-    where: and(eq(tenantUsers.tenantId, tenantId), eq(tenantUsers.userId, userId)),
+    where: and(
+      eq(tenantUsers.tenantId, tenantId),
+      eq(tenantUsers.userId, userId),
+      visibleMembers(actor)
+    ),
   })
   if (!row) throw new NotFoundError('Member not found')
   return row
@@ -157,7 +178,11 @@ export async function changeMemberRole(
 ) {
   assertCan(input.actor.ability, 'manage', 'TenantMember')
   const targetUserId = requireUuid(input.targetUserId, 'userId')
-  const target = await getMembership(db, input.tenantId, targetUserId)
+  // The route's schema refuses it too (`invite: false`); only registration makes an external user.
+  if (isExternalRoleIn(roleContractsOf(rolesOf(input.actor)), input.role)) {
+    throw new ForbiddenError('Nobody can be given this role here', 'external_role_locked')
+  }
+  const target = await getMembership(db, input.tenantId, targetUserId, input.actor)
   if (roleProperties(rolesOf(input.actor), target.role).platform) {
     throw new ForbiddenError(
       'Support access is managed from the admin console',
@@ -342,7 +367,7 @@ export async function removeMember(
 ) {
   assertCan(input.actor.ability, 'manage', 'TenantMember')
   const targetUserId = requireUuid(input.targetUserId, 'userId')
-  const target = await getMembership(db, input.tenantId, targetUserId)
+  const target = await getMembership(db, input.tenantId, targetUserId, input.actor)
   if (roleProperties(rolesOf(input.actor), target.role).platform) {
     throw new ForbiddenError(
       'Support access is managed from the admin console',

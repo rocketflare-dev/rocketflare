@@ -20,7 +20,7 @@ import type { AgentHitl } from '@rocketflare/kit-contracts/registry/agents'
 import type { KitDatabase } from '@rocketflare/kit-core/db/client'
 import { notifyMany } from '@rocketflare/kit-core/notifications/notifications'
 import type { MembershipRole } from '@rocketflare/kit-core/org/internal/tables/tenant-users'
-import type { RoleMatrix } from '@rocketflare/kit-core/permissions/roles'
+import { externalRoles, type RoleMatrix } from '@rocketflare/kit-core/permissions/roles'
 import type { Realtime } from '@rocketflare/kit-core/realtime/internal/realtime'
 import { domainGrants, groupMembers, tenantUsers } from '@rocketflare/kit-core/schema'
 import { and, eq, inArray, type SQL, sql } from 'drizzle-orm'
@@ -56,8 +56,16 @@ function hasAssignees(ask: Pick<AgentRunInterruptRow, 'assigneeUserIds' | 'assig
   return ask.assigneeUserIds.length > 0 || ask.assigneeGroupIds.length > 0
 }
 
-/** The members of the ask's groups who belong to the tenant, plus its named users who do. */
-async function assigneeIds(db: KitDatabase, ask: AgentRunInterruptRow): Promise<string[]> {
+/**
+ * The members of the ask's groups who belong to the tenant, plus its named users who do. Never an
+ * external user: they reach no run, so they could not answer it.
+ */
+async function assigneeIds(
+  db: KitDatabase,
+  ask: AgentRunInterruptRow,
+  /** Absent where the person asking is at hand: an external user never gets that far. */
+  matrix?: RoleMatrix<string>
+): Promise<string[]> {
   const fromGroups = ask.assigneeGroupIds.length
     ? await db
         .select({ userId: groupMembers.userId })
@@ -73,10 +81,11 @@ async function assigneeIds(db: KitDatabase, ask: AgentRunInterruptRow): Promise<
   if (candidates.length === 0) return []
   // A named user who is not (or no longer) a member of the tenant is told nothing about it.
   const members = await db
-    .select({ userId: tenantUsers.userId })
+    .select({ userId: tenantUsers.userId, role: tenantUsers.role })
     .from(tenantUsers)
     .where(and(eq(tenantUsers.tenantId, ask.tenantId), inArray(tenantUsers.userId, candidates)))
-  return members.map(m => m.userId)
+  const external = matrix ? externalRoles(matrix) : []
+  return members.filter(m => !external.includes(m.role)).map(m => m.userId)
 }
 
 export async function tenantAdmins(
@@ -109,7 +118,7 @@ export async function runAdmins(
   const admins = await tenantAdmins(db, run.tenantId, roles)
   if (!run.domain || run.domain === CORE_UNIT_ID || !roles.includes('admin')) return admins
   const granted = await db
-    .selectDistinct({ userId: groupMembers.userId })
+    .selectDistinct({ userId: groupMembers.userId, role: tenantUsers.role })
     .from(domainGrants)
     .innerJoin(
       groupMembers,
@@ -129,7 +138,9 @@ export async function runAdmins(
         eq(domainGrants.role, 'admin')
       )
     )
-  return [...new Set([...admins, ...granted.map(g => g.userId)])]
+  const external = externalRoles(matrix)
+  const staff = granted.filter(g => !external.includes(g.role))
+  return [...new Set([...admins, ...staff.map(g => g.userId)])]
 }
 
 /**
@@ -147,7 +158,7 @@ export async function recipientsFor(
   matrix: RoleMatrix<string>
 ): Promise<string[]> {
   if (hasAssignees(ask)) {
-    const assigned = await assigneeIds(db, ask)
+    const assigned = await assigneeIds(db, ask, matrix)
     return assigned.length > 0 ? assigned : runAdmins(db, run, matrix)
   }
   if (approvers === 'requester' && run.requestedByUserId) return [run.requestedByUserId]

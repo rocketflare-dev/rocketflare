@@ -95,7 +95,7 @@ import { isUnitOff, requireUnitOn } from '@rocketflare/kit-core/org/internal/dom
 import { getSingleTenant } from '@rocketflare/kit-core/org/internal/tenant-creation'
 import { roleMatrixIfAny } from '@rocketflare/kit-core/permissions/internal/abilities'
 import { PUBLIC_ACTOR } from '@rocketflare/kit-core/permissions/internal/actor'
-import { roleContractsOf } from '@rocketflare/kit-core/permissions/roles'
+import { externalRoles, roleContractsOf } from '@rocketflare/kit-core/permissions/roles'
 import { collectingRealtime } from '@rocketflare/kit-core/realtime/internal/realtime'
 import {
   oauthProviders,
@@ -104,7 +104,7 @@ import {
   type User,
   users,
 } from '@rocketflare/kit-core/schema'
-import { and, eq, sql } from 'drizzle-orm'
+import { and, eq, notInArray, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import type { MembershipRole } from './auth'
 import type { PluginContext } from './types'
@@ -246,7 +246,10 @@ export interface PluginProvision {
    * never a global or `BOOTSTRAP_ADMIN_EMAILS` admin (logged). `setMembership` reactivates them.
    */
   deprovision(input: { tenantId: string; userId: string }): Promise<PluginDeprovisionResult>
-  /** Every member of the tenant, oldest first, with `source` — what a SCIM `GET /Users` lists. */
+  /**
+   * Every member of the tenant, oldest first, with `source` — what a SCIM `GET /Users` lists.
+   * External users (people holding an `external` role) are left out: no directory manages them.
+   */
   listMembers(input: { tenantId: string }): Promise<PluginMember[]>
 }
 
@@ -537,6 +540,9 @@ export function provisionFor(ctx: PluginContext, pluginId: string): PluginProvis
 
     async listMembers({ tenantId }) {
       await requireTenant(ctx, tenantId, pluginId)
+      const matrix = roleMatrixIfAny(units)
+      const external = (matrix ? externalRoles(matrix) : []) as MembershipRole[]
+      const staffOnly = external.length > 0 ? notInArray(tenantUsers.role, external) : undefined
       const rows = await db
         .select({
           userId: tenantUsers.userId,
@@ -549,7 +555,7 @@ export function provisionFor(ctx: PluginContext, pluginId: string): PluginProvis
         })
         .from(tenantUsers)
         .innerJoin(users, eq(users.id, tenantUsers.userId))
-        .where(eq(tenantUsers.tenantId, tenantId))
+        .where(and(eq(tenantUsers.tenantId, tenantId), staffOnly))
         .orderBy(tenantUsers.joinedAt)
       return rows.map(r => ({ ...r, blocked: Boolean(r.blocked) }))
     },

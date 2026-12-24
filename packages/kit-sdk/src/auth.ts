@@ -17,13 +17,17 @@
 
 import type { MembershipRole } from '@rocketflare/kit-contracts/org/tenants'
 import type { Actions, Subjects } from '@rocketflare/kit-contracts/registry/permissions'
+import { isExternalRoleIn } from '@rocketflare/kit-contracts/registry/roles'
 import { requireFeature } from '@rocketflare/kit-core/http/middleware/feature'
 import {
   isGlobalAdmin,
   isOwnerLevel,
   seesAllRows,
 } from '@rocketflare/kit-core/http/middleware/internal/permissions'
+import { roleMatrixIfAny } from '@rocketflare/kit-core/permissions/internal/abilities'
+import { roleContractsOf } from '@rocketflare/kit-core/permissions/roles'
 import type { User } from '@rocketflare/kit-core/schema'
+import type { CoreUnit } from '@rocketflare/kit-core/units/units'
 
 export type { MembershipRole } from '@rocketflare/kit-contracts/org/tenants'
 export type { Actions, Subjects } from '@rocketflare/kit-contracts/registry/permissions'
@@ -51,6 +55,19 @@ export {
   requireUnitOn,
 } from '@rocketflare/kit-core/org/internal/domain-switch'
 export type { User } from '@rocketflare/kit-core/schema'
+
+/**
+ * Whether `role` (a membership's, as stored) is an outside person's (`external: true` in the app's
+ * `APP_ROLES`) rather than staff's. Ask it before giving a member work, telling them something or
+ * listing them: an external user holds a row in `tenant_users` like everybody else, and
+ * `GET /api/members?kind=staff` is the list without them. `ctx` is any plugin or request context.
+ */
+export function isExternalRole(
+  ctx: { readonly units: readonly CoreUnit[] },
+  role: string | null | undefined
+): boolean {
+  return isExternalRoleIn(roleContractsOf(roleMatrixIfAny(ctx.units)), role)
+}
 /**
  * The gate a plugin puts on its MOUNT, never on each route.
  *

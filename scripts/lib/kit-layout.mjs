@@ -468,6 +468,8 @@ export const LAYOUT = Object.freeze({
         "facts remembered for one request on its own database client (#462), kit-internal: the database middleware begins it, the kill switch reads through it, and kit-sdk's `db` publishes remember and forget",
       'db/internal/in-order.ts':
         "reads started together and judged in their gates' order, kit-internal: the chat turn, the agent step, MCP and `ctx.ai.structured` start their independent reads with it",
+      'org/external-members.ts':
+        "the organisation's external users as a predicate over `tenant_users`, private: the roster and the groups leave them out with it",
       'org/internal/tenant-status.ts':
         "an organisation's status and name read once per invocation through the invocation memo, kit-internal: the job consumer, the agent runs and the member grant read it",
       'http/middleware/response-headers.ts':

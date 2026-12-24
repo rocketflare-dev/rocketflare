@@ -30,6 +30,7 @@ import type {
 import { recordActivityAs } from '../activity/activity'
 import type { KitDatabase } from '../db/client'
 import { ConflictError } from '../http/errors'
+import { rolesOf } from '../http/middleware/internal/permissions'
 import type { Defer } from '../http/route-helpers'
 import type { AuthContext } from '../http/types'
 import {
@@ -357,7 +358,7 @@ export async function deleteGroupAs(
 
 /**
  * `POST /:id/members`: 404 for an absent or foreign group, 400 `not_a_member` unless every id is
- * already a member of THIS tenant; answers the group with its members. The added people get
+ * already a member of THIS tenant (an external user is not one); answers the group with its members. The added people get
  * `access.changed`.
  */
 export async function addGroupMembersAs(
@@ -369,7 +370,7 @@ export async function addGroupMembersAs(
   assertCan(auth.ability, 'manage', 'Group')
   const id = requireUuid(groupId, 'id')
   await getGroup(db, tenantId, id)
-  const userIds = await assertTenantMembers(db, tenantId, requested)
+  const userIds = await assertTenantMembers(db, tenantId, requested, rolesOf(auth))
   await addGroupMembers(db, tenantId, id, userIds)
   defer(() =>
     recordActivityAs(
@@ -435,7 +436,7 @@ export async function setMemberGroupsAs(
   const { db, tenantId, auth, defer, realtime } = deps
   assertCan(auth.ability, 'manage', 'Group')
   const targetUserId = requireUuid(memberUserId, 'userId')
-  await assertTenantMembers(db, tenantId, [targetUserId])
+  await assertTenantMembers(db, tenantId, [targetUserId], rolesOf(auth))
   const groupIds = await assertGroupsInTenant(db, tenantId, requested)
   await setMemberGroups(db, tenantId, targetUserId, groupIds)
   defer(() =>

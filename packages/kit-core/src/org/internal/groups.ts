@@ -17,7 +17,9 @@ import type {
 import { and, asc, count, eq, inArray, sql } from 'drizzle-orm'
 import type { KitDatabase } from '../../db/client'
 import { BadRequestError, ConflictError, isUniqueViolation, NotFoundError } from '../../http/errors'
+import type { RoleMatrix } from '../../permissions/roles'
 import { groupMembers, groups, groupTypes, tenantUsers, users } from '../../schema'
+import { staffMembers } from '../external-members'
 
 // ---- Group types -----------------------------------------------------------------------------
 
@@ -287,18 +289,28 @@ export async function assertGroupsInTenant(
   return rows.map(r => r.id)
 }
 
-/** Every user id must be a member of THIS tenant; otherwise 400. */
+/**
+ * Every user id must be one of THIS tenant's own people; otherwise 400. An external user (`matrix`'s
+ * external roles) is not: a group shares the organisation's rows and units with its members.
+ */
 export async function assertTenantMembers(
   db: KitDatabase,
   tenantId: string,
-  userIds: readonly string[]
+  userIds: readonly string[],
+  matrix: RoleMatrix<string>
 ): Promise<string[]> {
   const unique = [...new Set(userIds)]
   if (unique.length === 0) return []
   const rows = await db
     .select({ userId: tenantUsers.userId })
     .from(tenantUsers)
-    .where(and(eq(tenantUsers.tenantId, tenantId), inArray(tenantUsers.userId, unique)))
+    .where(
+      and(
+        eq(tenantUsers.tenantId, tenantId),
+        inArray(tenantUsers.userId, unique),
+        staffMembers(matrix)
+      )
+    )
   if (rows.length !== unique.length) {
     const found = new Set(rows.map(r => r.userId))
     throw new BadRequestError(

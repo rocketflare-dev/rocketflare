@@ -10,6 +10,8 @@
  * - Nobody changes or removes their own row; a platform role (`support`) is not assignable, so its
  *   rows are read-only; an owner is never removed from here; an IdP-managed row (`source: 'idp'`)
  *   belongs to the identity provider.
+ * - An external user's role (`external: true`) is a badge, not a select: making an outside person
+ *   staff is not one mis-click away. They are in no group; Remove ends their membership.
  * - The roles are the app's (`useContracts().roles`): an added role is offered like the kit's, and
  *   a row holding a role the app no longer declares stays editable, so an owner can repair it.
  * - The slug and deleting the organisation are owner-only and exist only under multi-tenancy (a
@@ -21,7 +23,11 @@ import {
   type TenantRole,
   tenantRoleSchema,
 } from '@rocketflare/kit-contracts/org/tenants'
-import { type RoleContracts, roleIn } from '@rocketflare/kit-contracts/registry/roles'
+import {
+  isExternalRoleIn,
+  type RoleContracts,
+  roleIn,
+} from '@rocketflare/kit-contracts/registry/roles'
 
 /** The app's roles, as its contracts carry them (`useContracts().roles`). */
 export type MemberRoles = Pick<RoleContracts, 'keys' | 'definitions'>
@@ -74,6 +80,7 @@ export function memberRoleLocked(
     m.userId === actor.userId ||
     (m.role === 'owner' && !canManageOwners(actor)) ||
     m.source === 'idp' ||
+    isExternalRoleIn(roles, m.role) ||
     // A platform role is read-only; one the app no longer declares is not, so it can be repaired.
     !!roleIn(roles, m.role)?.platform
   )

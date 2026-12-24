@@ -128,6 +128,22 @@ describe('an app that adds a role, in the UI', () => {
     ])
   })
 
+  it('an external role’s holder keeps their role: a badge, in no group, removable', async () => {
+    const contracts = buildKitContracts([], {
+      fixtureReviewer: { label: 'Partner', rank: 50, like: 'member', external: true },
+    })
+    people('owner', testKitUi({ contracts: contracts as never }))
+    const { tr, select } = await rowControl('Rita')
+    expect(select).toBeNull()
+    expect(within(tr).getByText('Partner')).toBeInTheDocument()
+    expect(within(tr).queryByRole('button', { name: 'Edit groups' })).toBeNull()
+    expect(within(tr).getByRole('button', { name: 'Remove' })).toBeInTheDocument()
+    // Beside a member of staff, whose groups are edited and who is never offered the role.
+    const staff = await rowControl('Gus')
+    expect(within(staff.tr).getByRole('button', { name: 'Edit groups' })).toBeInTheDocument()
+    expect(optionsOf(staff.select as HTMLElement)).not.toContain('fixtureReviewer')
+  })
+
   it('the invite modal offers it', async () => {
     stubFetch({ '/api/groups': paged([]) })
     renderWithProviders(<InviteModal open onClose={() => {}} />, {

@@ -2,8 +2,12 @@
  * `/api/members` — the people of the caller's organisation (`route:members`).
  */
 import { myGroupsSchema, setMemberGroupsRequestSchema } from '../org/groups'
-import { memberSchema, updateMemberRoleRequestSchemaFor } from '../org/tenants'
-import { paginatedResponse, paginationQuerySchema } from '../pagination'
+import {
+  memberListQuerySchema,
+  memberSchema,
+  updateMemberRoleRequestSchemaFor,
+} from '../org/tenants'
+import { paginatedResponse } from '../pagination'
 import type { KitContractsSlice } from '../registry/contracts'
 import { defineRoute } from './contract'
 
@@ -21,12 +25,16 @@ const NO_SUCH_MEMBER = {
   when: 'the organisation has no member with the id',
 }
 
-/** `GET /api/members?page&pageSize`: a page of members, newest first. Any member may list. */
+/**
+ * `GET /api/members?page&pageSize&kind`: a page of members, newest first. Any member may list.
+ * External users are left out for a caller without `read ExternalMember`, and for anyone with
+ * `kind=staff` (what a picker asks for).
+ */
 export const listMembersRoute = defineRoute({
   id: 'members.list',
   method: 'GET',
   path: '/api/members',
-  query: paginationQuerySchema,
+  query: memberListQuerySchema,
   response: paginatedResponse(memberSchema),
 })
 
