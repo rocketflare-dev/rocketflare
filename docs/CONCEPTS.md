@@ -95,7 +95,7 @@ decision is in kit-core's `identity/`, so an app may rewrite a login route and k
 One Hono app (`apps/web/src/api/index.ts`) in one Worker (`src/worker.ts`). Auth is per mount; an unanswered path
 under an API prefix is a JSON 404, never `index.html`. The content security policy is strict, with no inline script; the
 SPA shell, answered before the Worker, carries the same headers from `apps/web/src/ui/public/_headers`. A body is
-capped at 1 MB.
+capped at 1 MB. An answer under an API prefix is `Cache-Control: no-store` unless its handler sets one.
 
 **Read**
 - Mounts, routes, streaming, services: `.claude/rules/kit/api.md`; the middleware order,

@@ -81,7 +81,7 @@ export function assertNoReservedPluginPaths(plugins: readonly PluginPaths[]): vo
 }
 
 /** The kit's prefixes, then every unit's `apiPrefixes`, in list order. */
-export function apiPrefixes(units: readonly CoreUnit[]): readonly string[] {
+export function apiPrefixes(units: readonly Pick<CoreUnit, 'apiPrefixes'>[]): readonly string[] {
   return [...CORE_API_PREFIXES, ...units.flatMap(p => p.apiPrefixes ?? [])]
 }
 

@@ -17,6 +17,7 @@ import { describe, expect, it } from 'vitest'
 import type { CoreConfig } from '../../src/config'
 import {
   CONTENT_SECURITY_POLICY,
+  createSecurityHeaders,
   DEVELOPMENT_HTML_CONTENT_SECURITY_POLICY,
   EMBEDDABLE_CONTENT_SECURITY_POLICY,
   securityHeaders,
@@ -87,6 +88,38 @@ describe('the development HTML policy', () => {
     expect(await policyFor('development', 'text/html', c => c.set('publicSiteCsp', site))).toBe(
       site
     )
+  })
+})
+
+describe('Cache-Control: no-store on an API answer', () => {
+  /** What `path` is answered with by a handler that sets no `Cache-Control`. */
+  async function cacheControl(path: string, publicSiteCsp?: string) {
+    const app = new Hono<AppEnv>()
+    app.use(async (c, next) => {
+      if (publicSiteCsp) c.set('publicSiteCsp', publicSiteCsp)
+      await next()
+    })
+    app.use(createSecurityHeaders([{ id: 'vendor', apiPrefixes: ['/vendor-api'] }]))
+    app.get('*', c => c.text('ok'))
+    return (await app.request(`http://localhost:3000${path}`)).headers.get('Cache-Control')
+  }
+
+  it('is by prefix, a unit’s own included, and not by a path that only starts alike', async () => {
+    for (const path of ['/api', '/api/x', '/auth/session', '/oauth/token', '/vendor-api/x']) {
+      expect(await cacheControl(path), path).toBe('no-store')
+    }
+    for (const path of [
+      '/',
+      '/apiary',
+      '/assets/index-abc.js',
+      '/.well-known/openid-configuration',
+    ]) {
+      expect(await cacheControl(path), path).toBeNull()
+    }
+  })
+
+  it('is never added on a public site’s host, whose router owns every path', async () => {
+    expect(await cacheControl('/api/page', "default-src 'none'")).toBeNull()
   })
 })
 

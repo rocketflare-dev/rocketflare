@@ -111,6 +111,8 @@ Everything that can fail happens before the first frame. Inside the stream, writ
   membership, a role, a session, a budget or a cancel request**
 - Start independent reads together, and judge them in their gates' order (`inOrder`). No query per row
   in a loop
+- An API answer is `no-store` unless its handler sets `Cache-Control`. A route that answers 304 to an `ETag`
+  sets its own (`private, …`), or the browser keeps nothing to compare
 
 ## Services and config
 

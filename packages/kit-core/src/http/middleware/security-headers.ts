@@ -21,11 +21,16 @@
  * In development the app's HTML allows inline script (`DEVELOPMENT_HTML_CONTENT_SECURITY_POLICY`:
  * Vite's dev preamble); nothing else changes, and no other environment sends it.
  *
+ * An API answer (`/api`, `/auth`, a unit's own prefix) goes out `Cache-Control: no-store` unless its
+ * handler set a `Cache-Control`: without one a browser may keep it on disk, where signing out does
+ * not reach. Here because this wraps every answer, an error's included.
+ *
  * A second kind of response has its own policy: one from a public site host, where
  * `middleware/public-sites.ts` has set `publicSiteCsp`. Its bytes may come from the cache, which
  * holds no security headers, so this is the one place both hits and misses get theirs.
  */
 import { createMiddleware } from 'hono/factory'
+import { apiPrefixes, isApiPath } from '../api-prefixes'
 import type { AppEnv } from '../types'
 import type { PublicSiteCsp } from './internal/public-types'
 
@@ -137,10 +142,11 @@ export type CspSources = {
   readonly [K in keyof typeof CSP_SOURCE_DIRECTIVES]?: readonly string[]
 }
 
-/** What `createSecurityHeaders` reads of a unit: its id and its `cspSources`. */
+/** What `createSecurityHeaders` reads of a unit: its id, its `cspSources` and its `apiPrefixes`. */
 export interface CspSourcesUnit {
   readonly id: string
   readonly cspSources?: CspSources
+  readonly apiPrefixes?: readonly string[]
 }
 
 /**
@@ -246,6 +252,9 @@ export function contentSecurityPolicies(
 const isHtml = (res: Response) =>
   res.headers.get('content-type')?.toLowerCase().startsWith('text/html') === true
 
+/** The OAuth discovery documents: public, the same for everyone, and a client may keep them. */
+const DISCOVERY_PREFIX = '/.well-known/'
+
 /** What `NO_INDEX = "true"` sends on every app response the Worker answers. */
 export const NO_INDEX_ROBOTS = 'noindex, nofollow'
 
@@ -257,6 +266,7 @@ export const NO_INDEX_ROBOTS = 'noindex, nofollow'
  */
 export function createSecurityHeaders(units: readonly CspSourcesUnit[] = [], app: CspSources = {}) {
   const policies = contentSecurityPolicies(units, app)
+  const prefixes = apiPrefixes(units).filter(prefix => !prefix.startsWith(DISCOVERY_PREFIX))
   return createMiddleware<AppEnv>(async (c, next) => {
     await next()
     if (c.res.status === 101) return
@@ -271,6 +281,14 @@ export function createSecurityHeaders(units: readonly CspSourcesUnit[] = [], app
       )
     }
     c.header('X-Content-Type-Options', 'nosniff')
+    // Never on a public site's host, whose router owns every path and its caching.
+    if (
+      !c.res.headers.has('Cache-Control') &&
+      !c.get('publicSiteCsp') &&
+      isApiPath(prefixes, new URL(c.req.url).pathname)
+    ) {
+      c.header('Cache-Control', 'no-store')
+    }
     const embeddable = c.get('embeddable') === true
     c.header('X-Frame-Options', embeddable ? 'SAMEORIGIN' : 'DENY')
     c.header(
