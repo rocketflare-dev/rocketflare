@@ -169,11 +169,12 @@ under `multi`, a host bound by id; without them the site stays anonymous.
 | `POST /__auth/logout` | `redirectTo` |
 
 - `verify({ form, ip }, site)` is your human check (Turnstile), run before anything else: anything but `true` refuses.
-  `mail(content, site)` answers `{ subject, html, text, fromName? }`. **Escape everything you put in the HTML**: the
-  organisation's and the inviter's names are typed by people.
+  `mail(content, site)` answers `{ subject, html, text, fromName? }`. Call the site `content.siteName`: an outside person
+  may not know the organisation's name. **Escape everything you put in the HTML**: names are typed by people.
 - `page({ kind, org }, { host, siteKey, config, tenantId, db })` answers how the `/__auth/` pages look: `{ siteName, logo,
-  colors: { light, dark }, layout, align, corners, font }`, each optional. They are values, never markup: the words, the
-  warnings and the form are the kit's. A throw, text too pale to read or a logo that is not a `data:` image shows the
+  colors: { light, dark }, layout, align, corners, font, fontFiles }`, each optional. They are values, never markup: the
+  words, the warnings and the form are the kit's. The kit's mail takes its name for the site from `siteName` too. `fontFiles`
+  are `.woff2` files under `/site-assets/`, which the app keeps in `apps/web/public/site-assets/`. A throw, text too pale to read or a logo that is not a `data:` image shows the
   kit's own page and logs why.
 - `publicCtx(c).visitor` is `{ userId, tenantId, email, name, role, attrs }` or null, and `c.get('db')` is then limited to
   the organisation. Filter by it as well: RLS may be off.
@@ -264,6 +265,7 @@ mints the session and answers the redirect, refusals included. Namespace `subjec
 - `description` says what an invitation is for ("Acme Ltd, as an administrator"): one line of at most 160 characters. The
   mail and the link's page quote it. A `mail` of the plugin's own must quote it too, and escape it: a visitor may
   have chosen the name in it.
+- `redirectTo` is the page of the site an accepted invitation or registration opens; without it, `/`.
 - `signOutEverywhere` ends the visitor's sessions on every site of the organisation, this one too, and none on the app's
   own host. 401 when nobody is signed in.
 - A person who left or was removed cannot register again. An invitation sent afterwards brings them back.

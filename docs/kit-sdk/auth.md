@@ -10,7 +10,7 @@ Who is asking, and what they may do.
 
 **Interfaces:** [`PluginAuth`](#pluginauth) · [`PublicCaller`](#publiccaller)
 
-**Types:** [`AbilityCheck`](#abilitycheck) · [`Actions`](#actions) · [`MembershipRole`](#membershiprole) · [`Subjects`](#subjects) · [`User`](#user)
+**Types:** [`AbilityCheck`](#abilitycheck) · [`Actions`](#actions) · [`MembershipRole`](#membershiprole) · [`RoleSource`](#rolesource) · [`Subjects`](#subjects) · [`User`](#user)
 
 ## AbilityCheck
 
@@ -79,7 +79,7 @@ function.
 Whether `role` (a membership's, as stored) is an outside person's (`external: true` in the app's `APP_ROLES`) rather than staff's.
 
 ```ts
-function isExternalRole( ctx: { readonly units: readonly CoreUnit[] }, role: string | null | undefined ): boolean
+function isExternalRole(from: RoleSource, role: string | null | undefined): boolean
 ```
 
 ## isGlobalAdmin
@@ -165,6 +165,16 @@ Refuse unless `unitId` is on for the caller's organisation.
 async function requireUnitOn( caller: { db: KitDatabase; tenantId: string }, unitId: string ): Promise<void>
 ```
 
+## RoleSource
+
+type.
+
+Where the app's roles are read from.
+
+```ts
+type RoleSource = | { readonly units: readonly CoreUnit[] } | { readonly roles: Pick<RoleContracts, 'keys' | 'definitions'> }
+```
+
 ## seesAllRows
 
 function. Declared in `packages/kit-core/src/http/middleware/internal/permissions.ts`.
@@ -182,7 +192,7 @@ function.
 The same question as a predicate over `tenant_users`, for a query that lists the organisation's own people.
 
 ```ts
-function staffOnly( ctx: { readonly units: readonly CoreUnit[] }, role: AnyColumn = tenantUsers.role ): SQL
+function staffOnly(from: RoleSource, role: AnyColumn = tenantUsers.role): SQL
 ```
 
 ## Subjects

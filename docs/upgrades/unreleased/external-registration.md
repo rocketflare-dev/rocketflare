@@ -60,7 +60,8 @@ A plugin can register outside people on its public site, or invite them, under a
 - The activity log and the home page tell a reader without `read ExternalMember` neither whose a row about an external
   person is nor their role. In an app with external roles that covers people who have left, too
 - Accepting an invitation twice at once no longer answers a 500
-- Optional vars: `PUBLIC_SITE_ANY_EMAIL_HOSTS` (site hosts where `ALLOWED_EMAIL_DOMAINS` does not apply),
+- Optional vars: `PUBLIC_SITE_ANY_EMAIL_HOSTS` (site hosts where `ALLOWED_EMAIL_DOMAINS` does not apply;
+  the refusal staff see and `pnpm preflight` name the value to set),
   `REGISTRATION_EMAILS_PER_TENANT_PER_DAY` (200), `EXTERNAL_INVITATION_EMAILS_PER_USER_PER_DAY` (20) and
   `EXTERNAL_INVITATION_EMAILS_PER_TENANT_PER_DAY` (200)
 - An app that offers no external role signs in, invites and removes people as before
@@ -70,6 +71,9 @@ A plugin can register outside people on its public site, or invite them, under a
 - Run `pnpm db:generate` then `pnpm db:migrate`: two new tables, and nullable or defaulted columns on `users`,
   `user_sessions`, `magic_link_tokens` and `email_outbox`. Migrate before deploying; the Worker version still running
   ignores them. <!-- applies: always -->
+- With `ALLOWED_EMAIL_DOMAINS` set, list each public site host that outside people sign in on in
+  `PUBLIC_SITE_ANY_EMAIL_HOSTS`, in both tomls and `.dev.vars`: without it they are refused there.
+  <!-- applies: grep apps/web/wrangler*.toml ^ALLOWED_EMAIL_DOMAINS\s*=\s*"[^"] -->
 
 ## Conflicts to expect
 

@@ -75,8 +75,10 @@ export interface VisitorMailContent {
    * as a quotation, never as the organisation's own words, and escape it in `html`.
    */
   description?: string
-  /** The organisation whose site it is. */
+  /** The organisation whose site it is. An outside person may not know its name: see `siteName`. */
   org: string
+  /** What the site calls itself (`VisitorPage.siteName`), else the organisation's name. */
+  siteName: string
 }
 
 /** One rendered mail. The kit addresses and sends it. */
@@ -85,7 +87,7 @@ export interface VisitorMail {
   subject: string
   html: string
   text: string
-  /** The sender's display name; default the organisation's. The address stays `EMAIL_FROM`'s. */
+  /** The sender's display name; default the site's (`VisitorMailContent.siteName`). The address stays `EMAIL_FROM`'s. */
   fromName?: string
 }
 
@@ -118,12 +120,23 @@ export interface VisitorPageColors {
   accent: string
 }
 
+/** One font file of a site's typeface. */
+export interface VisitorPageFont {
+  /** `/site-assets/fonts/brand.woff2`. */
+  src: string
+  /** A weight, or a variable font's range (`[100, 900]`); default 400. The kit's pages use 400 and 600. */
+  weight?: number | readonly [number, number]
+}
+
 /**
  * How a site's sign-in pages look: values, never markup. The kit writes the page, its words, its
  * warnings and its form. One value it cannot use (logged) and the page is the kit's own.
  */
 export interface VisitorPage {
-  /** What the site calls itself, at most 80 characters; default the organisation's name. */
+  /**
+   * What the site calls itself, at most 80 characters; default the organisation's name. The mail that
+   * carries a link says it too, so it is the site's own setting, never something a visitor wrote.
+   */
   siteName?: string
   /** A `data:image/…;base64,` URL (PNG, JPEG, WebP, GIF or SVG), at most 64 KiB; shown 40px high. */
   logo?: string
@@ -134,6 +147,12 @@ export interface VisitorPage {
   align?: 'start' | 'center'
   corners?: 'square' | 'soft' | 'round'
   font?: 'sans' | 'serif' | 'mono'
+  /**
+   * The site's own typeface, at most four files, shown in place of `font` once loaded. Each is a
+   * `.woff2` the app's build serves on every host: a path under `/site-assets/` or `/assets/`, never
+   * another host.
+   */
+  fontFiles?: readonly VisitorPageFont[]
 }
 
 /** Where a page's look is asked for: with the organisation, and its rows to read a theme from. */
@@ -166,8 +185,8 @@ export interface PublicSiteVisitors {
   /**
    * The look of the kit's pages under `/__auth/`: a name, a logo, colours and layout. The words, the
    * warnings, the form and the headers stay the kit's. Without it, or when it throws or answers
-   * something the page may not hold (logged), the page is the kit's own. Asked for on each page view, so
-   * keep it to one indexed query; not asked for a request refused before the organisation is read.
+   * something the page may not hold (logged), the page is the kit's own. Asked for on each page view
+   * and each mail, so keep it to one indexed query; not asked for a request refused before the organisation is read.
    */
   page?: (
     content: VisitorPageContent,

@@ -72,7 +72,7 @@ import { parseInvitationDescription } from '../invitation-description'
 import { MAGIC_LINK_TTL_MS } from '../magic-link'
 import { recipientMailAllowed } from '../magic-link-sign-in'
 import { ENDED, issueSiteLink, type SiteLinkIntent, siteLinkUrl } from '../site-links'
-import { siteLinkEmail } from '../site-mail'
+import { siteLinkEmail, visitorSiteName } from '../site-mail'
 import { type SsoCheck, ssoAllows } from '../sso-policy'
 import { safeRedirectPath } from './login-redirects'
 
@@ -213,6 +213,15 @@ export async function siteAddressRefusal(
   return ssoAllows(await deps.sso([email]), 'core') ? null : 'sso_required'
 }
 
+/** For staff, who can have it changed: what refused the address, and the setting that would not. */
+function closedToDomain(config: CoreConfig, host: string): string {
+  const hosts = [...config.PUBLIC_SITE_ANY_EMAIL_HOSTS, host].join(',')
+  return (
+    `ALLOWED_EMAIL_DOMAINS keeps this address out of ${host}. To let any address sign in there, ` +
+    `set PUBLIC_SITE_ANY_EMAIL_HOSTS=${hosts} in the app's configuration`
+  )
+}
+
 /** The organisation of the host the request arrived on, or 403: none is proved, or it is not active. */
 async function requireSiteTenant(
   db: KitDatabase,
@@ -271,12 +280,15 @@ async function sendSiteLink(
   tenant: Tenant,
   intent: SiteLinkIntent
 ): Promise<void> {
+  const kind = intent.kind === 'invite' ? 'invite' : 'sign_in'
+  const siteName = await visitorSiteName({ ...deps, db }, intent.host, tenant, kind)
   const { token } = await issueSiteLink(db, intent)
   const mail = await siteLinkEmail(deps, intent.host, intent.email, {
     kind: intent.kind,
     url: siteLinkUrl(deps.config, intent.host, token),
     expiresIn: '15 minutes',
     org: tenant.name,
+    siteName,
   })
   await sendEmail(deps.config, deps.logger, mail, deps.platform.mailer)
 }
@@ -460,7 +472,11 @@ export async function inviteToSite(
   const refused = await siteAddressRefusal(deps, host, email)
   // The deployment's own rules are nobody's secret; who runs single sign-on is, except to staff.
   if (refused && (staff || refused !== 'sso_required')) {
-    throw new ForbiddenError('This address cannot sign in on this site', refused)
+    const domains = staff && refused === 'email_domain_not_allowed'
+    throw new ForbiddenError(
+      domains ? closedToDomain(deps.config, host) : 'This address cannot sign in on this site',
+      refused
+    )
   }
   if (staff) await assertInvitableAccount(deps, db, tenantId, email)
 
@@ -472,6 +488,7 @@ export async function inviteToSite(
   )
   requireJobsQueue(jobs)
   const redirectTo = safeRedirectPath(input.redirectTo)
+  const siteName = await visitorSiteName({ ...deps, db }, host, tenant, 'invite')
   const { issued, queued } = await db.transaction(async tx => {
     const by = { tenantId, userId: caller.user.id }
     // First: it locks the caller's counter, so their own double click waits here.
@@ -507,6 +524,7 @@ export async function inviteToSite(
       url: siteLinkUrl(deps.config, host, issued.token),
       expiresIn: '7 days',
       org: tenant.name,
+      siteName,
       inviter: caller.user.name,
       ...(description && { description }),
     })

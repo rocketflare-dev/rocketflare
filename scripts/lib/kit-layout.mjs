@@ -472,6 +472,8 @@ export const LAYOUT = Object.freeze({
         "an external person's session on one public site host, kit-internal: the sign-in there mints it and kit-testkit's `visitorAs` does",
       'org/internal/public-site-tenant.ts':
         'the organisation a public host is bound to, kit-internal: kit-sdk re-exports it for plugins',
+      'http/middleware/public-site-look.ts':
+        'what a site says of itself, asked by its sign-in pages and by the mail that leads to them',
       'http/middleware/public-site-claims.ts':
         'which unit serves which public host, private: the public-sites middleware and an invitation read the same answer',
       'identity/sign-in/site-links.ts':
@@ -1581,6 +1583,9 @@ export const LAYOUT = Object.freeze({
       'plugins/package/plugin-package.mjs':
         '`plugin add|upgrade|remove|export|check` for a plugin that is a package: the release fetched and checked against its own release.json, every write planned before the first, the scaffold by the kit’s rule',
       'plugins/package/plugin-package.d.mts': 'with its module',
+      'setup/outside-email.mjs':
+        'what preflight says when `ALLOWED_EMAIL_DOMAINS` keeps outside people off a public site’s host',
+      'setup/outside-email.d.mts': 'with its module',
       'setup/dev-worker.mjs':
         'the `@cloudflare/vite-plugin` options `apps/web/vite.config.ts` runs the Worker in, in dev and in the build, and the dev middleware serving a plugin’s own build; public: the app’s vite config imports it',
       'setup/dev-worker.d.mts': 'with its module',

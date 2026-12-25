@@ -12,6 +12,8 @@ const ALLOWED: Readonly<Record<string, string>> = {
   'kit-core/src/activity/internal/activity-writer.ts':
     'the name and email of a platform admin who acted here without being a member',
   'kit-core/src/http/middleware/auth.ts': 'a credential is read before any organisation is known',
+  'kit-core/src/http/middleware/public-site-look.ts':
+    "limits the site's own renderer to the host's organisation, whoever's handle asks",
   'kit-core/src/http/middleware/public-site-auth.ts':
     'signing in on a public site: the emailed link and the session belong to no organisation',
   'kit-core/src/http/middleware/public-site-visits.ts':

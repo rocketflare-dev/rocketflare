@@ -291,7 +291,7 @@ interface VisitorMail
 - `subject: string` — One line; a line break becomes a space.
 - `html: string`
 - `text: string`
-- `fromName?: string` — The sender's display name; default the organisation's.
+- `fromName?: string` — The sender's display name; default the site's (`VisitorMailContent.siteName`).
 
 ## VisitorMailContent
 
@@ -309,6 +309,7 @@ interface VisitorMailContent
 - `inviter?: string` — Who sent an invitation.
 - `description?: string` — What an invitation says it is for, when the plugin that sent it said.
 - `org: string` — The organisation whose site it is.
+- `siteName: string` — What the site calls itself (`VisitorPage.siteName`), else the organisation's name.
 
 ## VisitorPage
 
@@ -327,6 +328,7 @@ interface VisitorPage
 - `align?: 'start' | 'center'`
 - `corners?: 'square' | 'soft' | 'round'`
 - `font?: 'sans' | 'serif' | 'mono'`
+- `fontFiles?: readonly VisitorPageFont[]` — The site's own typeface, at most four files, shown in place of `font` once loaded.
 
 ## VisitorPageColors
 
@@ -370,6 +372,19 @@ interface VisitorPageContext extends VisitorSiteContext
 - `db: Database` — Limited to the organisation where row-level security is on; name the tenant anyway.
 
 Inherited from [`VisitorSiteContext`](#visitorsitecontext).
+
+## VisitorPageFont
+
+interface. Declared in `packages/kit-core/src/http/middleware/internal/public-types.ts`.
+
+One font file of a site's typeface.
+
+```ts
+interface VisitorPageFont
+```
+
+- `src: string` — `/site-assets/fonts/brand.woff2`.
+- `weight?: number | readonly [number, number]` — A weight, or a variable font's range (`[100, 900]`); default 400.
 
 ## VisitorSiteContext
 

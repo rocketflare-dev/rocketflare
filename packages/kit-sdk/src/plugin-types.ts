@@ -99,6 +99,7 @@ export type {
   VisitorPageColors,
   VisitorPageContent,
   VisitorPageContext,
+  VisitorPageFont,
   VisitorSiteContext,
 } from '@rocketflare/kit-core/http/middleware/internal/public-types'
 // An outside mount (`ServerPlugin.outsideMounts`) is kit-core's too: the host splits it into its

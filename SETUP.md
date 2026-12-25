@@ -376,7 +376,7 @@ Verify: `/admin` opens.
   it; to sign them out now, block them in `/admin`
 
 - It covers people who register or are invited on a public site too. `PUBLIC_SITE_ANY_EMAIL_HOSTS=portal.acme.com`
-  lets any address in on the hosts it lists, and there alone
+  lets any address in on the hosts it lists, and there alone. `pnpm preflight` names the hosts that lack it
 
 Absent: every domain. Verify: a magic link asked for at another domain never arrives, and inviting one is refused.
 

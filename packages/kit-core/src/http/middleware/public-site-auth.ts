@@ -22,7 +22,7 @@
 import { bodyLimit } from 'hono/body-limit'
 import { asAppConfig } from '../../config/registry'
 import { randomToken } from '../../crypto/internal/ids'
-import { asAppDatabase, ownerDatabase, pgErrorCode, tenantDatabase } from '../../db/client'
+import { ownerDatabase, pgErrorCode } from '../../db/client'
 import { escapeHtml } from '../../email/internal/layout'
 import {
   clearFlowCookie,
@@ -65,7 +65,8 @@ import type { AppContext } from '../types'
 import { SITE_AUTH_PATHS } from './internal/public-site-paths'
 import type { PublicSitesDeclaration, VisitorPageContent } from './internal/public-types'
 import { platformOf } from './platform'
-import { checkedLook, KIT_LOOK, type Look, sitePage, VisitorPageError } from './public-site-page'
+import { siteLook } from './public-site-look'
+import { KIT_LOOK, sitePage } from './public-site-page'
 import { clientIp, enforceRateLimit } from './rate-limit'
 import { unitsOf } from './units'
 
@@ -76,50 +77,23 @@ const RATE_LIMIT = { max: 30, windowSeconds: 60 }
 
 type PageKind = VisitorPageContent['kind']
 
-/** The site's own look for this page, or the kit's: with no organisation to ask for, or none that works. */
-async function lookFor(c: AppContext, site: AuthSite, kind: PageKind): Promise<Look> {
-  const { visitors } = site.declaration
-  const { tenant } = site
-  if (!tenant || typeof visitors !== 'object' || !visitors.page) return KIT_LOOK
-  const { host, siteKey } = site.binding
-  const config = asAppConfig(c.get('config'))
-  try {
-    return checkedLook(
-      await visitors.page(
-        { kind, org: tenant.name },
-        {
-          host,
-          ...(siteKey === undefined ? {} : { siteKey }),
-          config,
-          tenantId: tenant.id,
-          db: asAppDatabase(tenantDatabase(ownerDatabase(c.get('db')), tenant.id)),
-        }
-      )
-    )
-  } catch (err) {
-    // A thrown error may quote rows. The kit's own names the value it refused, and no more.
-    const error = err instanceof VisitorPageError ? err.message : (err as Error)?.name
-    const what = { plugin: site.id, host, error, pg: pgErrorCode(err) }
-    c.get('logger').error(what, "visitor page: the kit's own shown")
-    return KIT_LOOK
-  }
-}
-
 interface Page {
   kind: PageKind
   /** Told what the site calls itself; null when no organisation is behind the page. */
   title: (siteName: string | null) => string
-  body: string
+  /** Told the same, for a sentence that names the site. */
+  body: string | ((siteName: string | null) => string)
   status?: 200 | 400 | 403 | 413 | 429 | 500
 }
 
 async function page(c: AppContext, site: AuthSite, given: Page): Promise<Response> {
   const { kind, title, body, status = 200 } = given
-  const look = await lookFor(c, site, kind)
+  const deps = { db: c.get('db'), config: c.get('config'), logger: c.get('logger') }
+  const look = site.tenant ? await siteLook(deps, site, site.tenant, kind) : KIT_LOOK
   const siteName = look.siteName ?? site.tenant?.name ?? null
   const { html, csp } = await sitePage(
     new URL(c.req.url).origin,
-    { title: title(siteName), body, siteName },
+    { title: title(siteName), body: typeof body === 'string' ? body : body(siteName), siteName },
     look
   )
   c.set('publicSiteCsp', csp)
@@ -308,11 +282,10 @@ async function callback(c: AppContext, site: AuthSite): Promise<Response> {
   const held = readFlowCookie(jar, VISITOR_FLOW_COOKIE_NAME)
   const flow = held && FLOW.test(held) ? held : randomToken(32)
   setFlowCookie(jar, VISITOR_FLOW_COOKIE_NAME, flow)
-  const org = site.tenant?.name ?? ''
   return page(c, site, {
     kind: invitation ? 'invite' : 'sign_in',
     title: name => (invitation ? `You're invited to ${name}` : `Sign in to ${name}`),
-    body: `${invitation ? invitationLines(invitation, org) : '<p>Continue only if you asked for this link.</p>'}
+    body: name => `${invitation ? invitationLines(invitation, name ?? '') : '<p>Continue only if you asked for this link.</p>'}
 ${signedIn ? `<p>You are signed in as ${escapeHtml(signedIn)}. Continuing replaces that.</p>` : ''}
 <form method="post" action="${SITE_AUTH_PATHS.confirm}">
 <input type="hidden" name="token" value="${escapeHtml(token)}">
@@ -322,11 +295,11 @@ ${signedIn ? `<p>You are signed in as ${escapeHtml(signedIn)}. Continuing replac
   })
 }
 
-/** Who invited them, to which organisation, what for, and what to do about one they did not expect. */
-function invitationLines({ inviter, description }: SiteInvitation, org: string): string {
+/** Who invited them, to which site, what for, and what to do about one they did not expect. */
+function invitationLines({ inviter, description }: SiteInvitation, siteName: string): string {
   return [
     // A name may be written right to left: it must not turn the sentence round.
-    `<p><bdi>${escapeHtml(inviter ?? 'Someone')}</bdi> has invited you to join <bdi>${escapeHtml(org)}</bdi>.</p>`,
+    `<p><bdi>${escapeHtml(inviter ?? 'Someone')}</bdi> has invited you to join <bdi>${escapeHtml(siteName)}</bdi>.</p>`,
     ...(description ? [`<p>${escapeHtml(describedAs(description))}</p>`] : []),
     "<p>If you weren't expecting this, close this page.</p>",
   ].join('\n')

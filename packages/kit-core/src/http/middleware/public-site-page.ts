@@ -8,7 +8,7 @@
  * text too close to its background is a warning nobody reads.
  */
 import { escapeHtml } from '../../email/internal/layout'
-import type { VisitorPage, VisitorPageColors } from './internal/public-types'
+import type { VisitorPage, VisitorPageColors, VisitorPageFont } from './internal/public-types'
 
 /** As sent to a browser: inline, so it is small. */
 const LOGO_MAX = 64 * 1024
@@ -23,6 +23,9 @@ const FONTS = {
   serif: 'ui-serif,Georgia,serif',
   mono: 'ui-monospace,Menlo,monospace',
 }
+const FONT_FILES_MAX = 4
+/** Built files, which every host of the app serves: never another host, an upload or a route. */
+const FONT_FILE = /^\/(?:site-assets|assets)\/(?:[\w-][\w.-]*\/)*[\w-][\w.-]*\.woff2$/
 const CORNERS = { square: '0', soft: '.75rem', round: '1.5rem' }
 const LAYOUTS = { card: true, plain: true }
 const ALIGNS = { start: true, center: true }
@@ -44,6 +47,7 @@ export interface Look {
   align: keyof typeof ALIGNS
   corners: keyof typeof CORNERS
   font: keyof typeof FONTS
+  fontFiles: readonly { src: string; weight: string }[]
 }
 
 export const KIT_LOOK: Look = {
@@ -52,6 +56,7 @@ export const KIT_LOOK: Look = {
   align: 'start',
   corners: 'soft',
   font: 'sans',
+  fontFiles: [],
 }
 
 const channel = (hex: string, at: number) => {
@@ -89,10 +94,25 @@ function oneOf<T extends object>(set: T, value: unknown, fallback: keyof T, name
   return value as keyof T
 }
 
+const isWeight = (n: unknown) => Number.isInteger(n) && Number(n) >= 1 && Number(n) <= 1000
+
+function checkedFonts(given: VisitorPage['fontFiles']): Look['fontFiles'] {
+  if (given === undefined) return []
+  if (!Array.isArray(given) || given.length > FONT_FILES_MAX) throw refuse('fontFiles')
+  return given.map(({ src, weight = 400 }: VisitorPageFont) => {
+    if (typeof src !== 'string' || !FONT_FILE.test(src)) throw refuse('fontFiles.src')
+    const range = Array.isArray(weight) ? weight : [weight]
+    if (range.length < 1 || range.length > 2 || !range.every(isWeight)) {
+      throw refuse('fontFiles.weight')
+    }
+    return { src, weight: range.join(' ') }
+  })
+}
+
 /** What a site's `page` answered, checked. Throws at the first value the page may not hold. */
 export function checkedLook(given: VisitorPage): Look {
   if (typeof given !== 'object' || given === null) throw refuse('no answer')
-  const { siteName, logo, colors, layout, align, corners, font } = given
+  const { siteName, logo, colors, layout, align, corners, font, fontFiles } = given
   if (siteName !== undefined) {
     const said = typeof siteName === 'string' ? siteName.trim() : ''
     if (!said || said.length > SITE_NAME_MAX) throw refuse('siteName')
@@ -114,6 +134,7 @@ export function checkedLook(given: VisitorPage): Look {
     align: oneOf(ALIGNS, align, KIT_LOOK.align, 'align'),
     corners: oneOf(CORNERS, corners, KIT_LOOK.corners, 'corners'),
     font: oneOf(FONTS, font, KIT_LOOK.font, 'font'),
+    fontFiles: checkedFonts(fontFiles),
   }
 }
 
@@ -124,13 +145,19 @@ const vars = ({ background, surface, text, accent }: Colors) => {
   return `--bg:${background};--surface:${surface};--text:${text};--accent:${accent};--label:${label};--edge:${edge}`
 }
 
-function styleOf({ light, dark, layout, align, corners, font }: Look): string {
+function styleOf({ light, dark, layout, align, corners, font, fontFiles }: Look): string {
+  const family = `${fontFiles.length > 0 ? 'site,' : ''}${FONTS[font]}`
   const radius = CORNERS[corners]
   return [
+    // `swap`: the words are there in the fallback before the file is, and without it.
+    ...fontFiles.map(
+      f =>
+        `@font-face{font-family:site;src:url(${f.src}) format("woff2");font-weight:${f.weight};font-display:swap}`
+    ),
     `:root{color-scheme:${dark ? 'light dark' : 'light'};${vars(light)}}`,
     dark ? `@media(prefers-color-scheme:dark){:root{${vars(dark)}}}` : '',
     '*{box-sizing:border-box}',
-    `body{margin:0;min-height:100vh;min-height:100svh;display:grid;align-content:center;justify-items:center;padding:1rem;font:16px/1.5 ${FONTS[font]};color:var(--text);background:var(--bg)}`,
+    `body{margin:0;min-height:100vh;min-height:100svh;display:grid;align-content:center;justify-items:center;padding:1rem;font:16px/1.5 ${family};color:var(--text);background:var(--bg)}`,
     `main{width:100%;max-width:27rem;overflow-wrap:anywhere;text-align:${align}`,
     layout === 'card'
       ? `;padding:clamp(1.25rem,6vw,2rem);background:var(--surface);border:1px solid color-mix(in srgb,var(--text) 14%,transparent);border-radius:${radius}}`
@@ -155,7 +182,7 @@ export interface SitePage {
   siteName?: string | null
 }
 
-/** The document and the policy that goes with it: its one style, its logo, a form to this host. */
+/** The document and the policy that goes with it: its one style, its logo, its own fonts, a form to this host. */
 export async function sitePage(
   origin: string,
   { title, body, siteName }: SitePage,
@@ -168,6 +195,7 @@ export async function sitePage(
     "default-src 'none'",
     `style-src 'sha256-${hash}'`,
     ...(look.logo ? ['img-src data:'] : []),
+    ...(look.fontFiles.length > 0 ? [`font-src ${origin}`] : []),
     `form-action ${origin}`,
     "base-uri 'none'",
     "frame-ancestors 'none'",

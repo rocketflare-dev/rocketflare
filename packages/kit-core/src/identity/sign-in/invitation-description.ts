@@ -74,5 +74,4 @@ export function parseInvitationDescription(raw: unknown): string | null {
 }
 
 /** The one sentence it is ever printed in by the kit. The caller escapes it. */
-export const describedAs = (description: string) =>
-  `The invitation is described as: “${description}”`
+export const describedAs = (description: string) => `The invitation is for “${description}”.`

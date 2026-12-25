@@ -117,10 +117,11 @@ PluginAuth auth:115-136 interface — Who is asking, flattened — the half of t
 PublicCaller auth:137-149 interface — What a public function's first argument must carry.
 requireFeature auth:150-157 function
 requireUnitOn auth:158-167 function — Refuse unless `unitId` is on for the caller's organisation.
-seesAllRows auth:168-177 function — Row visibility does not narrow this person (in `unit`, else the tenant).
-staffOnly auth:178-187 function — The same question as a predicate over `tenant_users`, for a query that lists the organisation's own people.
-Subjects auth:188-197 type — The app's subjects; the core subjects and `Feature:*` only when nothing is registered.
-User auth:198-204 type
+RoleSource auth:168-177 type — Where the app's roles are read from.
+seesAllRows auth:178-187 function — Row visibility does not narrow this person (in `unit`, else the tenant).
+staffOnly auth:188-197 function — The same question as a predicate over `tenant_users`, for a query that lists the organisation's own people.
+Subjects auth:198-207 type — The app's subjects; the core subjects and `Feature:*` only when nothing is registered.
+User auth:208-214 type
 ChatClient chat:15-27 interface
 ChatDelta chat:28-37 type — What `stream()` yields.
 ChatParams chat:38-58 interface
@@ -414,12 +415,13 @@ UnitSection plugin-types-2:235-250 interface — A section one unit puts on anot
 UnitSectionProps plugin-types-2:251-264 interface — What a host page hands a section it renders in one of its slots (`UnitSections`).
 UserMenuLink plugin-types-2:265-280 interface — A link in the header's account menu (`UiPlugin.userMenu`, `createKitUi({ userMenu })`).
 VisitorMail plugin-types-2:281-295 interface — One rendered mail.
-VisitorMailContent plugin-types-2:296-312 interface — What a public site's mail to an external person says, for the site to lay out and word.
-VisitorPage plugin-types-2:313-330 interface — How a site's sign-in pages look.
-VisitorPageColors plugin-types-2:331-345 interface — Each `#rrggbb`.
-VisitorPageContent plugin-types-2:346-358 interface — Which of the kit's pages under `/__auth/` a site is asked to give its look to.
-VisitorPageContext plugin-types-2:359-373 interface — Where a page's look is asked for.
-VisitorSiteContext plugin-types-2:374-386 interface — Where a mail renderer or a check is running.
+VisitorMailContent plugin-types-2:296-313 interface — What a public site's mail to an external person says, for the site to lay out and word.
+VisitorPage plugin-types-2:314-332 interface — How a site's sign-in pages look.
+VisitorPageColors plugin-types-2:333-347 interface — Each `#rrggbb`.
+VisitorPageContent plugin-types-2:348-360 interface — Which of the kit's pages under `/__auth/` a site is asked to give its look to.
+VisitorPageContext plugin-types-2:361-375 interface — Where a page's look is asked for.
+VisitorPageFont plugin-types-2:376-388 interface — One font file of a site's typeface.
+VisitorSiteContext plugin-types-2:389-401 interface — Where a mail renderer or a check is running.
 memberCan public:15-24 function — Does this person hold this grant in this tenant RIGHT NOW? For a public callback completing something a signed state started — an OAuth connection, a consent — where the state only proves who minted it, and when.
 PUBLIC_MOUNT_ROOT public:25-34 const — The prefix every public mount lives under; the plugin's id is the next segment.
 PUBLIC_SITE_BY_VISITOR_HEADER public:35-44 const — Set by a router (to `1`) on an answer that would differ for a signed-in visitor.

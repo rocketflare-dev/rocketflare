@@ -73,6 +73,7 @@ import {
 } from '../src/setup/bootstrap-lib.mjs'
 import { DEV_WORKERS_AI, devWorkersAiMode } from '../src/setup/dev-ai.mjs'
 import { devPort } from '../src/setup/dev-ports.mjs'
+import { checkoutEmailWarnings } from '../src/setup/outside-email.mjs'
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..')
 const WEB_DIR = path.join(REPO_ROOT, 'apps/web')
@@ -915,6 +916,9 @@ async function check() {
   })
   for (const warning of brandWarnings) {
     say(`${yellow('!')} ${'brand'.padEnd(15)} warning: ${warning}`)
+  }
+  for (const warning of checkoutEmailWarnings(REPO_ROOT)) {
+    say(`${yellow('!')} ${'outside people'.padEnd(15)} warning: ${warning}`)
   }
   const status = await run('node', [
     path.join(REPO_ROOT, 'packages/kit-tools/bin/dev-server.mjs'),

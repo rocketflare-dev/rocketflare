@@ -119,6 +119,31 @@ describe.each(MODES)('$TENANCY_MODE, row-level security $TENANT_SCOPE_MODE', mod
   }
 
   describe('inviting', () => {
+    it('tells staff the setting that would let an address in, and an outside person only no', async () => {
+      const { caller } = await partner()
+      const fence = {
+        ALLOWED_EMAIL_DOMAINS: ['corp.test'],
+        PUBLIC_SITE_ANY_EMAIL_HOSTS: ['docs.x.test'],
+      }
+      // The world binds its hosts to this very object.
+      Object.assign(w.deps.config, fence)
+      const code = 'email_domain_not_allowed'
+      const ask = (who: Parameters<typeof invite>[1]) => invite(w, who, newEmail())
+      await expect(ask(admin.caller)).rejects.toMatchObject({
+        statusCode: 403,
+        code,
+        message: expect.stringContaining(
+          `set PUBLIC_SITE_ANY_EMAIL_HOSTS=docs.x.test,${w.binding.host} `
+        ),
+      })
+      await expect(ask(caller)).rejects.toMatchObject({
+        code,
+        message: 'This address cannot sign in on this site',
+      })
+      w.deps.config.PUBLIC_SITE_ANY_EMAIL_HOSTS.push(w.binding.host)
+      expect(await ask(admin.caller)).toMatchObject({ queued: 1 })
+    })
+
     it('mails a seven-day link to the site, which joins them and names the invitation', async () => {
       const email = newEmail()
       const sent = await invite(w, admin.caller, email.toUpperCase(), { redirectTo: '/team' })

@@ -319,8 +319,8 @@ site.post('/invite', async c => {
     tenantId: 'y',
     tenantUser: { role: 'owner' },
   } as never)
-  const { email, host, description } = await c.req.json()
-  await identityFor(c, ID).invite({ email, role: ROLE, host, description })
+  const { email, host, description, redirectTo } = await c.req.json()
+  await identityFor(c, ID).invite({ email, role: ROLE, host, description, redirectTo })
   return c.text('invited')
 })
 site.post('/leave', async c => {
@@ -789,7 +789,8 @@ describe.each(MODES)('signing in on a site host: %s', (_name, inMode) => {
         const headers = Object.fromEntries(styled.link.headers)
         const text = await textsOf(styled)
         expect(asked).toEqual(
-          ['sent', 'sign_in', 'refused', 'sent', 'refused'].map(kind => [
+          // The second is the mail's, which says the site's name too.
+          ['sent', 'sign_in', 'sign_in', 'refused', 'sent', 'refused'].map(kind => [
             { kind, org: d.tenantName },
             d.host,
             d.tenantId,
@@ -865,6 +866,19 @@ describe.each(MODES)('signing in on a site host: %s', (_name, inMode) => {
           ['align', () => ({ align: 'constructor' })],
           ['corners', () => ({ corners: 1 })],
           ['font', () => ({ font: 'toString' })],
+          ...[
+            'https://quoted-secret.test/f.woff2',
+            '//quoted-secret.test/f.woff2',
+            '/site-assets/../media/f.woff2',
+            '/site-assets/f.woff2)}form{display:none}',
+            '/media/f.woff2',
+            '/site-assets/f.svg',
+            7,
+          ].map(
+            src => ['fontFiles.src', () => ({ fontFiles: [{ src }] })] as [string, () => object]
+          ),
+          ['fontFiles.weight', () => ({ fontFiles: [{ src: '/assets/f.woff2', weight: '1;}' }] })],
+          ['fontFiles', () => ({ fontFiles: Array(5).fill({ src: '/assets/f.woff2' }) })],
         ]
         const open = async () => (await get(d, '/__auth/callback?token=x')).text()
         const strip = (html: string) => html.replace(/value="[^"]*"/g, '')
@@ -878,6 +892,19 @@ describe.each(MODES)('signing in on a site host: %s', (_name, inMode) => {
           expect(logged[0]).toContain(why)
           expect(state.logs.join(), why).not.toContain('quoted-secret')
         }
+      }))
+
+    it('may use the site’s own font files, from this host alone', () =>
+      inMode(async d => {
+        const src = '/site-assets/fonts/brand-var.woff2'
+        state.page = () => ({ font: 'serif', fontFiles: [{ src, weight: [100, 900] }] })
+        const res = await get(d, '/__auth/callback?token=x')
+        expect(res.headers.get('content-security-policy')).toContain(`font-src https://${d.host};`)
+        const html = await res.text()
+        expect(html).toContain(
+          `@font-face{font-family:site;src:url(${src}) format("woff2");font-weight:100 900;`
+        )
+        expect(html).toContain('site,ui-serif')
       }))
 
     it('writes a site’s name as text', () =>
@@ -1736,6 +1763,7 @@ describe('the mail', () => {
           url: linkIn(d, user.email).toString(),
           expiresIn: '15 minutes',
           org: d.tenantName,
+          siteName: d.tenantName,
         },
       ])
       expect(d.mail.sent[0]).toMatchObject({
@@ -1770,12 +1798,66 @@ describe.each(MODES)('what an invitation is for: %s', (_name, inMode) => {
   it('is said in the mail and on the page, escaped, as somebody else’s words', () =>
     inMode(async d => {
       const { mail, page } = await invited(d, 'Acme <b>&</b> Sons, as an administrator')
-      expect(mail?.text).toContain('described as: “Acme b & /b Sons, as an administrator”')
+      expect(mail?.text).toContain('is for “Acme b & /b Sons, as an administrator”.')
       for (const html of [mail?.html ?? '', page]) {
         expect(html).toContain('“Acme b &amp; /b Sons, as an administrator”')
         expect(html).not.toContain('<b>')
       }
       expect(page.indexOf('Acme')).toBeLessThan(page.indexOf('Accept the invitation</button>'))
+    }))
+
+  it('calls the site what the site calls itself, in every mail and on the page, never the app or its organisation', () =>
+    inMode(async d => {
+      state.page = () => ({ siteName: 'Partners & Co' })
+      const { mail, page } = await invited(d, 'Acme Ltd')
+      expect(mail?.subject).toBe("You've been invited to Partners & Co")
+      expect(mail?.fromName).toBe('Partners & Co')
+      expect(mail?.text).toContain(
+        'has invited you to join Partners & Co.\n\nThe invitation is for “'
+      )
+      expect(page).toContain('has invited you to join <bdi>Partners &amp; Co</bdi>.')
+      const { user } = await partner(d)
+      await formPost(d, '/__auth/request', { email: user.email })
+      await jsonPost(d, '/join', { email: newEmail(), company: 'x' })
+      expect(d.mail.sent.map(sent => sent.subject)).toEqual([
+        'Sign in to Partners & Co',
+        'Confirm your email address for Partners & Co',
+      ])
+      for (const sent of d.mail.sent) {
+        expect(sent.from).toEqual({ name: 'Partners & Co', email: 'post@mail.x.test' })
+      }
+      for (const text of [mail?.text, mail?.html, page, JSON.stringify(d.mail.sent)]) {
+        expect(text).not.toContain(d.tenantName)
+        expect(text).not.toContain('Backoffice9000')
+      }
+      const seen: unknown[] = []
+      state.mail = content => {
+        seen.push([content.kind, content.siteName, content.org])
+        return { subject: 'Ours', html: '', text: `${content.url}` }
+      }
+      await invited(d)
+      expect(seen).toEqual([['invite', 'Partners & Co', d.tenantName]])
+    }))
+
+  it('takes the site’s name from the site alone, whatever the invitation says', () =>
+    inMode(async d => {
+      const { mail, page } = await invited(d, 'Your Bank')
+      expect(mail?.subject).toBe(`You've been invited to ${d.tenantName}`)
+      expect(mail?.fromName).toBe(d.tenantName)
+      expect(page).toContain(
+        `<bdi>${d.tenantName}</bdi>.</p>\n<p>The invitation is for “Your Bank”.`
+      )
+    }))
+
+  it('opens the page the plugin that sent it named, once accepted', () =>
+    inMode(async d => {
+      const { headers } = await partner(d)
+      const email = newEmail()
+      const invite = { email, host: d.host, redirectTo: '/welcome?x=1' }
+      expect((await jsonPost(d, '/invite', invite, headers)).status).toBe(200)
+      const [mail] = await d.db.select().from(emailOutbox).where(eq(emailOutbox.recipient, email))
+      const used = await openLink(d, new URL(mail?.link ?? ''))
+      expect(used.res.headers.get('location')).toBe('/welcome?x=1')
     }))
 
   it('is handed to the site’s own mail, already cleaned', () =>
@@ -1880,13 +1962,13 @@ describe.each(MODES)('what an invitation is for: %s', (_name, inMode) => {
   it('is left out when there is none, or nothing is left of it', () =>
     inMode(async d => {
       const without = await invited(d)
-      expect(without.mail?.text).not.toContain('described as')
-      expect(without.page).not.toContain('described as')
+      expect(without.mail?.text).not.toContain('invitation is for')
+      expect(without.page).not.toContain('invitation is for')
       const empty = await invited(d, ' \u200b\n ')
       // Each has an inviter of its own.
       const unnamed = (html: string) => alike(html).replace(/<bdi>[^<]*<\/bdi> has/, 'X has')
       expect(unnamed(empty.page)).toBe(unnamed(without.page))
-      expect(empty.mail?.text).not.toContain('described as')
+      expect(empty.mail?.text).not.toContain('invitation is for')
     }))
 
   it('is text of a bounded length, or nothing is sent', () =>
