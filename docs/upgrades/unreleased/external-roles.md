@@ -39,8 +39,8 @@ offer roles to register. A role the app no longer declares now reaches nothing.
   the session routes, never invited, mapped from an IdP or counted. `.claude/skills/rf-how-do-i/roles.md` §5
 - New subject `ExternalMember`: owners and admins hold `read`, and see external users on the People page. A role you
   added `like: 'admin'` gets it too
-- `GET /api/members?kind=staff` lists staff only, for pickers. For the app's own queries, `staffOnly(ctx)` and
-  `isExternalRole(ctx, role)` in `@rocketflare/kit-sdk/auth`
+- `GET /api/members?kind=staff` lists staff only, for pickers. For the app's own queries, `staffOnly` and
+  `isExternalRole` in `@rocketflare/kit-sdk/auth` take the context, or `contracts` in a service that has none
 - A plugin offers roles in its shared entry and in `"roles"` of `plugin.json`; `pnpm plugin add` prints the line that
   registers them and `pnpm plugin check` warns while it is missing. The `shared-imports` check accepts that import, of the
   plugin's `/contracts` entry in `packages/shared/src/units.ts` and nothing else of a plugin's there
@@ -49,8 +49,8 @@ offer roles to register. A role the app no longer declares now reaches nothing.
   Owners and admins see them on the People page and give them a role; other roles, pickers and
   groups leave them out, and an identity provider moves them only if it wrote the membership
 - **An unknown field in `APP_ROLES` is refused at start**, so a misspelt one no longer passes unnoticed
-- In an app with an external role, the gate warns (`[kit-check] staff-queries`) of a function that reads `tenant_users` and
-  uses neither. `everyMemberQueries` in `apps/web/src/kit-checks.ts` lists the files that mean everybody
+- In an app with an external role, `pnpm gate` fails (`staff-queries`) on a function that reads `tenant_users`, or a page
+  that lists members, and leaves nobody out. `everyMemberQueries` in `apps/web/src/kit-checks.ts` lists the files that mean everybody
 - A unit's grant that gives an external role one of the kit's subjects stops the app on its first request
 - In a test, `roleThatCan`, `roleThatCannot`, `roleWhere` and `tenantRoleKeys` of `@testkit/integration` never answer an
   external role: "someone who may not" is one of the organisation's own people. Name an external role yourself to test it
@@ -68,8 +68,8 @@ offer roles to register. A role the app no longer declares now reaches nothing.
   <!-- applies: grep apps/web/src/** useMembers\(|/api/members -->
 - Before declaring an external role, find the app's own queries that mean colleagues, such as a member list, mentions or
   task owners: `grep -rnE "tenantUsers|tenant_users" apps/web/src`. Add `staffOnly(ctx)` from
-  `@rocketflare/kit-sdk/auth` to the `where` of each, beside its organisation, and check a person given by id with
-  `isExternalRole`. A picker that reads `users` alone goes through `tenant_users` first.
+  `@rocketflare/kit-sdk/auth` to the `where` of each, beside its organisation, or `staffOnly(contracts)` with `contracts`
+  from `@rocketflare/shared/contracts` where there is no context. Check a person given by id with `isExternalRole`. A picker that reads `users` alone goes through `tenant_users` first.
   <!-- applies: grep apps/web/src/** tenantUsers|tenant_users -->
 
 ## Conflicts to expect

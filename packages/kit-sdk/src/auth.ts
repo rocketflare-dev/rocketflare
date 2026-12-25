@@ -17,6 +17,7 @@
 
 import type { MembershipRole } from '@rocketflare/kit-contracts/org/tenants'
 import type { Actions, Subjects } from '@rocketflare/kit-contracts/registry/permissions'
+import { isExternalRoleIn, type RoleContracts } from '@rocketflare/kit-contracts/registry/roles'
 import { requireFeature } from '@rocketflare/kit-core/http/middleware/feature'
 import {
   isGlobalAdmin,
@@ -57,18 +58,33 @@ export {
 export type { User } from '@rocketflare/kit-core/schema'
 
 /**
+ * Where the app's roles are read from: any plugin or request context (its `units`), or the app's
+ * contracts (`contracts` of `@rocketflare/shared/contracts`), which a domain's service that is handed
+ * only `(db, actor)` imports.
+ */
+export type RoleSource =
+  | { readonly units: readonly CoreUnit[] }
+  | { readonly roles: Pick<RoleContracts, 'keys' | 'definitions'> }
+
+/** The roles whose holders are the organisation's own people, or null when no unit declares any. */
+function staffRolesOf(from: RoleSource): readonly string[] | null {
+  if ('units' in from) {
+    const matrix = roleMatrixIfAny(from.units)
+    return matrix ? staffRoles(matrix) : null
+  }
+  return from.roles.keys.filter(role => !isExternalRoleIn(from.roles, role))
+}
+
+/**
  * Whether `role` (a membership's, as stored) is an outside person's (`external: true` in the app's
  * `APP_ROLES`) rather than staff's. Ask it before giving a member work, telling them something or
  * listing them: an external user holds a row in `tenant_users` like everybody else, and
  * `GET /api/members?kind=staff` is the list without them. True as well for a role the app no longer
- * declares, whose holder may have been one. `ctx` is any plugin or request context.
+ * declares, whose holder may have been one. `from` is a {@link RoleSource}.
  */
-export function isExternalRole(
-  ctx: { readonly units: readonly CoreUnit[] },
-  role: string | null | undefined
-): boolean {
-  const matrix = roleMatrixIfAny(ctx.units)
-  return Boolean(role && matrix && !staffRoles(matrix).includes(role))
+export function isExternalRole(from: RoleSource, role: string | null | undefined): boolean {
+  const staff = staffRolesOf(from)
+  return Boolean(role && staff && !staff.includes(role))
 }
 
 /**
@@ -79,16 +95,16 @@ export function isExternalRole(
  *     .innerJoin(users, eq(users.id, tenantUsers.userId))
  *     .where(and(eq(tenantUsers.tenantId, ctx.tenantId), staffOnly(ctx)))
  *
+ * A service with no context at hand passes the app's contracts instead: `staffOnly(contracts)`, with
+ * `import { contracts } from '@rocketflare/shared/contracts'`.
+ *
  * It says nothing about the organisation, so the tenant predicate stays. `role` is the column to
  * read when the query names the table by an alias. In an app with no external role it leaves out
  * only a role the app no longer declares.
  */
-export function staffOnly(
-  ctx: { readonly units: readonly CoreUnit[] },
-  role: AnyColumn = tenantUsers.role
-): SQL {
-  const matrix = roleMatrixIfAny(ctx.units)
-  return matrix ? inArray(role, staffRoles(matrix)) : sql`true`
+export function staffOnly(from: RoleSource, role: AnyColumn = tenantUsers.role): SQL {
+  const staff = staffRolesOf(from)
+  return staff ? inArray(role, [...staff]) : sql`true`
 }
 /**
  * The gate a plugin puts on its MOUNT, never on each route.

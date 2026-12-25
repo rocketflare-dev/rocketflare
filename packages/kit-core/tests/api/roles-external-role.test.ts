@@ -532,10 +532,19 @@ describe.each([
       }
     })
 
-    it('leaves them out of an app’s own query, by staffOnly', async () => {
+    // A context, or the app's contracts where a service has no context to pass.
+    it.each([
+      ['a context', { units: UNITS }],
+      ['the app’s contracts', { roles: APP_ROLES }],
+    ])('leaves them out of an app’s own query, by staffOnly over %s', async (_, ctx) => {
       const o = await org()
       const retired = await person(o.tenant.id, RETIRED)
-      const ctx = { units: UNITS }
+      expect([PARTNER, RETIRED, 'member', null].map(role => isExternalRole(ctx, role))).toEqual([
+        true,
+        true,
+        false,
+        false,
+      ])
       const inOrg = eq(tenantUsers.tenantId, o.tenant.id)
       const plain = await db
         .select()

@@ -6,9 +6,10 @@
  */
 
 import { EXAMPLE_SALES_FLAG, type LeadStage } from '@rocketflare/kit-examples/example-sales/shared'
+import { staffOnly } from '@rocketflare/kit-sdk/auth'
 import type { SeedCtx } from '@rocketflare/kit-sdk/db'
 import { tenantUsers } from '@rocketflare/kit-sdk/schema-symbols'
-import { asc, eq } from 'drizzle-orm'
+import { and, asc, eq } from 'drizzle-orm'
 import { exampleLeads } from '../db/schema'
 
 const DAY = 86_400_000
@@ -145,11 +146,11 @@ export async function seed(ctx: SeedCtx): Promise<void> {
 }
 
 export async function seedDemo(ctx: SeedCtx): Promise<void> {
-  // The organisation's members, the seeded owner first, so a demo spreads its leads over people.
+  // The organisation's own people, the seeded owner first, so a demo spreads its leads over them.
   const others = await ctx.db
     .select({ userId: tenantUsers.userId })
     .from(tenantUsers)
-    .where(eq(tenantUsers.tenantId, ctx.tenantId))
+    .where(and(eq(tenantUsers.tenantId, ctx.tenantId), staffOnly({ units: ctx.units ?? [] })))
     .orderBy(asc(tenantUsers.joinedAt), asc(tenantUsers.userId))
   const members = [ctx.ownerId, ...others.map(m => m.userId).filter(id => id !== ctx.ownerId)]
   const now = Date.now()

@@ -193,7 +193,10 @@ partner: { label: 'Partner', rank: 50, like: 'member', external: true },
 - **`read ExternalMember`** decides who sees these people in `GET /api/members`: owners and admins, unless you change
   the cell. `?kind=staff` leaves them out for everybody: ask for it wherever a person picks a colleague. Your own
   queries on `tenant_users` say it with `staffOnly(ctx)` in the `where` (`@rocketflare/kit-sdk/auth`), and
-  `isExternalRole(ctx, row.role)` tells one person apart; the gate warns of a function that does neither. Without the cell, a group
+  `isExternalRole(ctx, row.role)` tells one person apart. A service handed no context passes the app's contracts:
+  `staffOnly(contracts)`, from `@rocketflare/shared/contracts`. **In an app with an external role the gate fails**
+  on a function or a page's list that does neither; one that means everybody goes in `everyMemberQueries`
+  (`apps/web/src/kit-checks.ts`), with why. Without the cell, a group
   leaves them out and the activity log does not name them, nor anyone who has left. Inviting an address that is
   already a member still answers 409 `already_member`, whoever asks
 - **An identity provider never makes staff of one**: a sign-in, SCIM or an issuer's event leaves the membership as it

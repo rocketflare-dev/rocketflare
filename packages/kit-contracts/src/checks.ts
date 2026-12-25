@@ -30,8 +30,9 @@ export const KIT_CHECK_KEYS = [
   /** `wrangler-parity`: a key that may differ between the two tomls. */
   'wranglerParity',
   /**
-   * `staff-queries`: a source file (relative to `apps/web`) that reads the organisation's members
-   * and means everybody, outside people included. Read only in an app with an external role.
+   * `staff-queries`: a source file (relative to `apps/web`) that reads or lists the organisation's
+   * members and means everybody, outside people included, or names their roles itself. Read only in
+   * an app with an external role.
    */
   'everyMemberQueries',
   /**
