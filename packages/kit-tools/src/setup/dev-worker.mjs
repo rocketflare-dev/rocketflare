@@ -138,12 +138,23 @@ const TYPES = {
 const contentType = file => TYPES[path.extname(file).toLowerCase()] ?? 'application/octet-stream'
 
 /**
+ * The directory every host serves without asking the Worker, so a plugin's build and the app's own
+ * public folder both write to it (a public site's bundle beside its fonts). A build merges them.
+ */
+const SHARED_BUILD_DIR = 'site-assets'
+
+/**
  * The directories of `dist/ui` that a plugin's own build wrote (a `dev.processes` watcher, say
  * `sites`' `dist/ui/site-assets`): every directory there but Vite's own output (`assets`) and a
- * copy of a public folder's (Vite's, or the host's that `serveHostPublic` emits). Pure over the two listings.
+ * copy of a public folder's (Vite's, or the host's that `serveHostPublic` emits), the shared
+ * `site-assets` excepted. Pure over the two listings.
  */
 export function pluginBuildDirs(distEntries, publicEntries = []) {
-  return distEntries.filter(name => name !== 'assets' && !publicEntries.includes(name)).sort()
+  return distEntries
+    .filter(
+      name => name !== 'assets' && (name === SHARED_BUILD_DIR || !publicEntries.includes(name))
+    )
+    .sort()
 }
 
 const dirsIn = dir =>
@@ -177,7 +188,8 @@ export function pluginBuildFile(distDir, dirs, urlPath) {
  * production those files are assets like any other; in dev the client is Vite's, not `dist/ui`, so
  * a separately built directory (outside Vite's module graph) would 404 without it. The directories
  * are read per request, so a watcher that starts writing after Vite is up is served too. A copy of
- * a public folder's directory is never served from `dist/ui`: its source answers, or nothing.
+ * a public folder's directory is never served from `dist/ui`: its source answers, or nothing. In the
+ * shared `site-assets` that holds file by file.
  */
 export function servePluginBuilds({ webDir, root = 'src/ui' }) {
   const distDir = path.resolve(webDir, CLIENT_OUT_DIR)
@@ -193,6 +205,8 @@ export function servePluginBuilds({ webDir, root = 'src/ui' }) {
         if (dirs.length === 0) return next()
         const file = pluginBuildFile(distDir, dirs, req.url ?? '/')
         if (!file || !existsSync(file) || !statSync(file).isFile()) return next()
+        // The host's folder has answered already (`serveHostPublic`); Vite's own answers after this.
+        if (existsSync(path.join(publicDir, path.relative(distDir, file)))) return next()
         res.setHeader('Content-Type', contentType(file))
         res.setHeader('Cache-Control', 'no-cache')
         res.end(req.method === 'HEAD' ? undefined : readFileSync(file))
