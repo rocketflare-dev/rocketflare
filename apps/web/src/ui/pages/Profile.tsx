@@ -146,7 +146,7 @@ function ProfileForm() {
         </div>
         <AvatarUpload hasAvatar={Boolean(user.avatarUrl)} />
         <div>
-          <label htmlFor="profile-name" className="label text-sm">
+          <label htmlFor="profile-name" className="label flex text-sm">
             Name
           </label>
           <input
@@ -158,7 +158,7 @@ function ProfileForm() {
           <FieldError message={fieldErrorFor(issues, 'name')} />
         </div>
         <div>
-          <label htmlFor="profile-avatar" className="label text-sm">
+          <label htmlFor="profile-avatar" className="label flex text-sm">
             Avatar URL <span className="text-muted">(optional)</span>
           </label>
           <input

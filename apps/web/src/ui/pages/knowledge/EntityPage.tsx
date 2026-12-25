@@ -260,7 +260,7 @@ function PromotePanel({
       description="If this is one you already keep, pick it: the facts move onto that record. Nothing in the record itself is changed."
     >
       <div className="mb-3">
-        <label htmlFor="promote-search" className="label text-sm font-medium">
+        <label htmlFor="promote-search" className="label flex text-sm font-medium">
           Find a {typeLabel.toLowerCase()}
         </label>
         {/* ui-allow hand-built-search: a labelled field in a form, not a list filter */}
