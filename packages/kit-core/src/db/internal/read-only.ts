@@ -30,32 +30,52 @@ type Session = PgSession<PgQueryResultHKT, Record<string, unknown>, never>
 type PrepareArgs = Parameters<Session['prepareQuery']>
 type Begin = AnyDatabase['transaction']
 
-const sources = new WeakMap<object, object>()
+/** Every read-only handle → the one it wraps, and when its time to read ends. */
+const sources = new WeakMap<object, { source: object; until?: number | undefined }>()
 const wrapped = new WeakMap<object, object>()
 
-const statements = new WeakMap<object, () => object>()
+const statements = new WeakMap<object, (settings: () => string) => object>()
+
+/** `query_canceled`: what Postgres answers a statement it ended for its time with. */
+export const QUERY_CANCELED = '57014'
+
+/** The select list a read-only transaction opens with; throws once `until` has passed. */
+function settingsUntil(until: number | undefined): string {
+  if (until === undefined) return READ_ONLY_SETTING
+  const left = Math.ceil(until - Date.now())
+  if (left <= 0) {
+    const err = new Error('readOnlyDatabase: the time to read ran out')
+    throw Object.assign(err, { code: QUERY_CANCELED })
+  }
+  return `${READ_ONLY_SETTING}, set_config('statement_timeout', '${left}', true)`
+}
 
 /**
  * How `db` runs ONE statement read only without a transaction of its own (`neon`: over HTTP, with
  * the setting sent before it). The opener says so; a handle with none begins a transaction.
  */
-export function readOnlyStatements(db: object, make: () => object): void {
-  let made: object | undefined
-  statements.set(db, () => {
-    made ??= make()
-    return made
-  })
+export function readOnlyStatements(db: object, make: (settings: () => string) => object): void {
+  statements.set(db, make)
 }
 
 /** The handle a read-only one wraps; undefined for any other. */
 export function readOnlySource<D extends object>(db: D): D | undefined {
-  return sources.get(db) as D | undefined
+  return sources.get(db)?.source as D | undefined
 }
 
-/** `db`, reading only. The same one for the same handle; itself when it already is. */
-export function readOnlyDatabase<D extends object>(db: D): D {
+/** `db` reading only, for as long as `readOnly` may: a handle derived from what that one wraps. */
+export function readOnlyAs<D extends object>(readOnly: object, db: D): D {
+  return readOnlyDatabase(db, sources.get(readOnly)?.until)
+}
+
+/**
+ * `db`, reading only. The same one for the same handle; itself when it already is. With `until` (a
+ * time in milliseconds) Postgres ends a statement still running then, and a later one is refused:
+ * nobody waiting for the answer does not stop a query, which holds the only connection of its pool.
+ */
+export function readOnlyDatabase<D extends object>(db: D, until?: number): D {
   if (sources.has(db)) return db
-  const known = wrapped.get(db)
+  const known = until === undefined && wrapped.get(db)
   if (known) return known as D
   if (!is(db, PgDatabase)) throw new Error('readOnlyDatabase: not a database handle')
   const source = db as unknown as AnyDatabase
@@ -64,10 +84,12 @@ export function readOnlyDatabase<D extends object>(db: D): D {
     source.transaction(async tx => {
       // A query, not `SET TRANSACTION`: it takes the snapshot, after which Postgres lets nothing in
       // the transaction turn writing back on.
-      await tx.execute(sql.raw(`select ${READ_ONLY_SETTING}`))
+      await tx.execute(sql.raw(`select ${settingsUntil(until)}`))
       return fn(tx)
     }, config)
-  const single = statements.get(db)?.() as { session: Session } | undefined
+  const single = statements.get(db)?.(() => settingsUntil(until)) as
+    | { session: Session }
+    | undefined
   const session = single?.session ?? (new ReadOnlySession(dialect, begin) as unknown as Session)
   const { schema, fullSchema, tableNamesMap } = source._
   const readOnly = new PgDatabase(
@@ -76,8 +98,8 @@ export function readOnlyDatabase<D extends object>(db: D): D {
     schema && ({ schema, fullSchema, tableNamesMap } as never)
   )
   readOnly.transaction = begin as typeof readOnly.transaction
-  sources.set(readOnly, db)
-  wrapped.set(db, readOnly)
+  sources.set(readOnly, { source: db, until })
+  if (until === undefined) wrapped.set(db, readOnly)
   return readOnly as unknown as D
 }
 

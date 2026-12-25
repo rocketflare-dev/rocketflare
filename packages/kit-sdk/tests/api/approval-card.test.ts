@@ -14,6 +14,7 @@ import {
 } from '@kit-app/db/schema'
 import { kit } from '@kit-app/kit'
 import { chatApprovalSchema, conversationSchema } from '@rocketflare/kit-contracts/ai/chat'
+import { rows } from '@rocketflare/kit-core/db/client'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { FakeChatClient, scriptChatClient } from '@rocketflare/kit-testkit/fixtures/ai'
 import {
@@ -25,7 +26,7 @@ import {
 } from '@rocketflare/kit-testkit/fixtures/auth'
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
-import { and, eq } from 'drizzle-orm'
+import { and, eq, sql } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import {
@@ -167,18 +168,22 @@ async function turn(
   const env = createTestEnv({ TENANT_SCOPE_MODE: mode })
   const at = { env, app }
   const post = { method: 'POST', headers }
-  const client = new FakeChatClient(
-    [
-      // Each entry is one step of the reply: a call, or several made together.
-      ...calls.map((names, i) => ({
-        toolUses: [names]
-          .flat()
-          .map((name, n) => ({ id: `call_${i}_${n}`, name, input: { id, name: tool, ...extra } })),
-      })),
-      { text: 'Done.' },
-    ] as never,
-    'anthropic_compatible'
-  )
+  const again = () =>
+    new FakeChatClient(
+      [
+        // Each entry is one step of the reply: a call, or several made together.
+        ...calls.map((names, i) => ({
+          toolUses: [names].flat().map((name, n) => ({
+            id: `call_${i}_${n}`,
+            name,
+            input: { id, name: tool, ...extra },
+          })),
+        })),
+        { text: 'Done.' },
+      ] as never,
+      'anthropic_compatible'
+    )
+  const client = again()
   state.client = client
   const made = await request('/api/chat/conversations', post, at)
   const conversation = conversationSchema.parse(await json(made)).id
@@ -194,6 +199,7 @@ async function turn(
     `/api/chat/conversations/${conversation}/approvals/${(await asks())[0]?.id}`
   return {
     client,
+    again,
     id,
     userId: user.id,
     tenantId: tenant.id,
@@ -400,6 +406,16 @@ describe('approving a card', () => {
     expect(state.ran).toEqual([])
   })
 
+  it('runs nothing when only a character nobody sees has changed', async () => {
+    let hidden = '\u200b'
+    state.card = async () => ({ title: `Pay a${hidden}b?`, undo: false })
+    const t = await turn()
+    await t.start()
+    hidden = '\u200c'
+    expect((await t.answer()).body).toMatchObject({ details: { reason: 'card_changed' } })
+    expect(state.ran).toEqual([])
+  })
+
   it('runs nothing when the card can no longer be made, and passes the reason on', async () => {
     const t = await turn()
     await t.start()
@@ -528,6 +544,53 @@ describe('making a card', () => {
     const result = await t.result()
     expect(result).toMatchObject({ isError: true })
     expect(result?.result).toContain('10 calls')
+  })
+
+  it('has Postgres end a query of the card’s with the card’s own time', async () => {
+    const limits: number[] = []
+    state.card = async ctx => {
+      for (const on of [ctx.db, ctx.asPerson().db]) {
+        const limit = sql<{
+          ms: number
+        }>`select setting::int as ms from pg_settings where name = 'statement_timeout'`
+        limits.push(Number(rows<{ ms: number }>(await on.execute(limit))[0]?.ms))
+      }
+      return { title: 'T', undo: false }
+    }
+    const t = await turn()
+    await t.start()
+    expect(limits).toHaveLength(2)
+    for (const ms of limits) expect(ms > 5_000 && ms <= 10_000, `${ms}`).toBe(true)
+  })
+
+  it('makes no more cards in a reply once one took too long', async () => {
+    let made = 0
+    state.card = async ctx => {
+      made++
+      await ctx.asPerson().db.transaction(async tx => {
+        await tx.execute(sql`set local statement_timeout = 20`)
+        await tx.execute(sql`select pg_sleep(5)`)
+      })
+      return { title: 'T', undo: false }
+    }
+    const t = await turn('enforce', [Array(3).fill('card_rename')])
+    await t.start()
+    expect(made).toBe(1)
+    expect(await t.asks()).toEqual([])
+    expect((await t.result())?.result).toContain('an earlier call would do took too long')
+  })
+
+  it('asks again where a provider uses a call’s id twice', async () => {
+    const t = await turn()
+    await t.start()
+    expect((await t.answer()).status).toBe(200)
+    // The same script, so the same id, for the person's next message.
+    state.client = t.again()
+    await t.start()
+    const asks = await t.asks()
+    expect(asks.map(a => a.status).sort()).toEqual(['pending', 'resolved'])
+    expect(new Set(asks.map(a => a.toolCallId)).size).toBe(2)
+    expect(state.ran).toHaveLength(1)
   })
 
   it('is for the person as they are at that call', async () => {

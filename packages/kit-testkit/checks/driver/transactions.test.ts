@@ -139,6 +139,31 @@ describe.each(['off', 'enforce'] as const)('row-level security %s', mode => {
       expect(await names()).toEqual(['Team'])
     })
 
+    it('has its queries ended when its time to read is up', async () => {
+      const slow = sql`select pg_sleep(5)`
+      const until = (ms: number) => readOnlyDatabase(source, Date.now() + ms)
+      const same = tenantDatabase(until(150), own.tenant.id)
+      const runs = [
+        () => until(150).execute(slow),
+        () => until(150).transaction(tx => tx.execute(slow)),
+        () => same.execute(slow),
+      ]
+      const ended = async (work: Promise<unknown>) =>
+        expect(await work.then(() => 'ran', pgErrorCode)).toBe('57014')
+      for (const run of runs) {
+        const began = Date.now()
+        await ended(run())
+        expect(Date.now() - began).toBeLessThan(3_000)
+      }
+      // The time is the handle's, not each statement's.
+      const twice = until(400)
+      await twice.execute(sql`select pg_sleep(0.3)`)
+      await ended(twice.execute(sql`select pg_sleep(0.3)`))
+      await ended(twice.execute(sql`select 1`))
+      // The connection is free, and the limit stayed with the handle that had it.
+      expect(rows(await db.execute(sql`select 1 as one from pg_sleep(0.3)`))).toEqual([{ one: 1 }])
+    })
+
     it('keeps the scope of the handle it wraps', async () => {
       expect(scopedTenantOf(db)).toBe(mode === 'enforce' ? own.tenant.id : undefined)
       const reads = [

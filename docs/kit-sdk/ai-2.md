@@ -6,6 +6,16 @@ Agent tools and agents, as a plugin writes them.
 
 The contents are in [`@rocketflare/kit-sdk/ai`](ai.md).
 
+## listBindableAgents
+
+function.
+
+The agents that opt in (`bindable`) to being started by `event` — what an editor's agent picker lists — read from the context's units.
+
+```ts
+async function listBindableAgents( ctx: Pick<PluginContext, 'units'>, event: EventName | string ): Promise<BindableAgent[]>
+```
+
 ## MapOptions
 
 interface. Declared in `packages/kit-agents/src/runtime/fanout.ts`.

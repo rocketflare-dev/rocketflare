@@ -13,12 +13,13 @@ import {
 import { aguiReasonFor } from '@rocketflare/kit-contracts/ai/interrupts'
 import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
 import { ConflictError, NotFoundError } from '@rocketflare/kit-core/http/errors'
-import { and, eq, inArray, isNull } from 'drizzle-orm'
+import { and, eq, gt, inArray, isNull } from 'drizzle-orm'
 import type { AiDatabase } from '../../internal/database'
 import { redactForReader } from '../../models/internal/errors'
 import type { Tool } from '../../tool-loop/agent-loop'
+import { messages } from '../tables/messages'
 import { type ChatToolApprovalRow, chatToolApprovals } from '../tables/tool-approvals'
-import { asStoredJson, jsonDigest, type MadeCard } from './approval-card'
+import { asStoredJson, jsonDigest, type MadeCard, plainText } from './approval-card'
 
 /** The digest an ask keeps of the call's input. */
 export const approvalInputDigest = jsonDigest
@@ -45,7 +46,8 @@ export function approvalCard(unit: string, approvalId: string): UnitChatCard {
 
 /**
  * Store a gated call as a pending ask, in the person's own conversation, for `ttlSeconds`. The
- * model's call id makes it idempotent: the same call asked twice is one row. `input` is the call's
+ * model's call id makes it idempotent: the same call asked twice is one row while it waits. A
+ * provider that uses an id again, for another call or after the answer, gets a new ask. `input` is the call's
  * input as the tool's schema parsed it (`ChatApprovalAsk`): the row stores, digests and shows that
  * value, and the answer runs it.
  */
@@ -93,7 +95,38 @@ export async function askChatApproval(
       )
     )
   if (!existing) throw new Error('chat_tool_approvals: insert returned no row')
-  return existing
+  const same =
+    existing.status === 'pending' &&
+    existing.expiresAt.getTime() > Date.now() &&
+    existing.toolName === values.toolName &&
+    existing.inputDigest === values.inputDigest &&
+    existing.cardState === values.cardState &&
+    !(await wroteSince(db, existing))
+  if (same) return existing
+  const toolCallId = `${ask.toolCallId}:${crypto.randomUUID()}`
+  const [again] = await db
+    .insert(chatToolApprovals)
+    .values({ ...values, toolCallId })
+    .returning()
+  if (!again) throw new Error('chat_tool_approvals: insert returned no row')
+  return again
+}
+
+/** Did the person write in the conversation after the ask? Then it is over. */
+async function wroteSince(db: AiDatabase, ask: ChatToolApprovalRow): Promise<boolean> {
+  const [later] = await db
+    .select({ id: messages.id })
+    .from(messages)
+    .where(
+      and(
+        eq(messages.tenantId, ask.tenantId),
+        eq(messages.conversationId, ask.conversationId),
+        eq(messages.role, 'user'),
+        gt(messages.createdAt, ask.createdAt)
+      )
+    )
+    .limit(1)
+  return later !== undefined
 }
 
 /** The characters of one value a card shows. */
@@ -114,7 +147,7 @@ export function approvalFields(input: unknown): Pick<ChatApproval, 'fields' | 'm
       ? Object.entries(input as Record<string, unknown>)
       : [['input', input] as const]
   const fields = entries.map(([label, value]) => ({
-    label: String(label),
+    label: plainText(String(label)).text,
     value: SECRET_KEY.test(String(label)) ? '(hidden)' : readable(value),
   }))
   return { fields, moreFields: 0 }
@@ -123,7 +156,7 @@ export function approvalFields(input: unknown): Pick<ChatApproval, 'fields' | 'm
 function readable(value: unknown): string {
   const text =
     typeof value === 'string' ? value : value === undefined ? '' : (JSON.stringify(value) ?? '')
-  const safe = redactForReader(text)
+  const safe = plainText(redactForReader(text)).text
   return safe.length > APPROVAL_MAX_VALUE_CHARS
     ? `${safe.slice(0, APPROVAL_MAX_VALUE_CHARS)}…`
     : safe

@@ -56,12 +56,7 @@ import { PgDatabase, type PgQueryResultHKT, type PgTransactionConfig } from 'dri
 import { drizzle as drizzlePostgres } from 'drizzle-orm/postgres-js'
 import postgres from 'postgres'
 import { fenceTransactions } from './internal/ended-transactions'
-import {
-  READ_ONLY_SETTING,
-  readOnlyDatabase,
-  readOnlySource,
-  readOnlyStatements,
-} from './internal/read-only'
+import { readOnlyAs, readOnlySource, readOnlyStatements } from './internal/read-only'
 import { shareRequestMemo } from './internal/request-memo'
 import { APP_ROLE } from './internal/rls'
 
@@ -420,17 +415,19 @@ export function createNeonDatabase<S extends DatabaseSchema>(
   // neon-http's own `transaction` throws; the pool's is a real interactive transaction.
   db.transaction = ((...args: Parameters<Db['transaction']>) =>
     transactional().transaction(...args)) as Db['transaction']
-  const preluded = (prelude: string, params: string[]) => {
+  const preluded = (prelude: () => string, params: string[]) => {
     const query = preludedNeonHttp(raw, prelude, params)
     options.instrument?.neonHttp?.(query, url)
     return drizzleNeonHttp(query, { schema })
   }
   // A read-only handle's single statements stay on HTTP, so they never wait for the pool's one
   // connection while a transaction holds it.
-  readOnlyStatements(db, () => preluded(`select ${READ_ONLY_SETTING}`, []))
+  readOnlyStatements(db, settings => preluded(() => `select ${settings()}`, []))
   registerOwner(db, options.tenantScope, tenantId => {
-    const scoped = preluded(SCOPE_PRELUDE, [tenantId])
-    readOnlyStatements(scoped, () => preluded(`${SCOPE_PRELUDE}, ${READ_ONLY_SETTING}`, [tenantId]))
+    const scoped = preluded(() => SCOPE_PRELUDE, [tenantId])
+    readOnlyStatements(scoped, settings =>
+      preluded(() => `${SCOPE_PRELUDE}, ${settings()}`, [tenantId])
+    )
     scoped.transaction = db.transaction as unknown as typeof scoped.transaction
     return scoped
   })
@@ -539,7 +536,7 @@ export function tenantDatabase<D extends object>(
   mode?: TenantScopeMode
 ): D {
   const source = readOnlySource(db)
-  if (source) return readOnlyDatabase(tenantDatabase(source, tenantId, mode))
+  if (source) return readOnlyAs(db, tenantDatabase(source, tenantId, mode))
   const outer = scopes.get(db)
   if (outer) {
     if (outer.tenantId !== tenantId) throw new TenantScopeConflictError(outer.tenantId, tenantId)
@@ -603,7 +600,7 @@ function markScoped(tx: AnyDatabase, tenantId: string): void {
  */
 export function ownerDatabase<D extends object>(db: D): D {
   const source = readOnlySource(db)
-  if (source) return readOnlyDatabase(ownerDatabase(source))
+  if (source) return readOnlyAs(db, ownerDatabase(source))
   const scope = scopes.get(db)
   if (!scope) return db
   if (!scope.owner) throw new Error('ownerDatabase: inside a transaction, use asDatabaseOwner')
@@ -624,7 +621,7 @@ export async function asDatabaseOwner<D extends object, T>(
   fn: (db: D) => Promise<T>
 ): Promise<T> {
   const source = readOnlySource(db)
-  if (source) return asDatabaseOwner(source, owner => fn(readOnlyDatabase(owner)))
+  if (source) return asDatabaseOwner(source, owner => fn(readOnlyAs(db, owner)))
   const tx = db as unknown as AnyDatabase
   const already = stepped.get(db)
   const scope = scopes.get(db)
@@ -816,12 +813,13 @@ function scopedPostgres(
 /** neon-http: the prelude and the statement in one non-interactive transaction, one HTTP request. */
 function preludedNeonHttp(
   http: Pick<NeonQueryFunction<false, false>, 'query' | 'transaction'>,
-  prelude: string,
+  /** Asked for each statement: a read-only handle's names the time it has left. */
+  prelude: () => string,
   preludeParams: string[]
 ): NeonQueryFunction<false, false> {
   const query = async (text: string, params?: unknown[], options?: object) => {
     const results = await http.transaction(
-      [http.query(prelude, preludeParams), http.query(text, params)],
+      [http.query(prelude(), preludeParams), http.query(text, params)],
       options
     )
     return results[1]

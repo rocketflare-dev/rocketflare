@@ -52,6 +52,10 @@ A tool that asks before it runs can write the card the person approves in chat, 
 - An app with its own `ApproveToolCallCard`, or its own client of
   `POST /api/chat/conversations/:id/approvals/:approvalId`: draw `card` where there is one, and send
   `{ status: 'resolved', cardDigest }`. Never send the digest without drawing the card
+- An app whose approve route passes `chatToolsFor` a person it resolved itself (the fifth argument) skips the kit's
+  second look at them, after the card is made. Leave the argument out, as the kit's route does
+- A card that names something people typed puts the name through `isolateName` (`@rocketflare/kit-sdk/ai`) in its
+  title, labels, warnings and `undo`, and its amounts in `before` and `after`
 - Give a tool its `approvalCard` in a deploy after this one. While both versions of the Worker answer during a rolling
   deploy, the old one approves such a call without the card, as it does today
 

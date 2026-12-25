@@ -87,6 +87,7 @@
     "kit-sdk/./ai#describeAiError": { "kind": "function", "tier": "public", "hash": "3def4b4c1306", "refs": ["AiError"] },
     "kit-sdk/./ai#fuseByRank": { "kind": "function", "tier": "public", "hash": "aaec61c18b76", "refs": ["FusedItem"] },
     "kit-sdk/./ai#isRetryableAiError": { "kind": "function", "tier": "public", "hash": "eb90a88246d3", "refs": [] },
+    "kit-sdk/./ai#isolateName": { "kind": "function", "tier": "public", "hash": "88e09c945565", "refs": [] },
     "kit-sdk/./ai#jobAi": { "kind": "function", "tier": "public", "hash": "1294b721e4c4", "refs": ["JobAi","UnitAiDeps"] },
     "kit-sdk/./ai#listAgents": { "kind": "function", "tier": "public", "hash": "ba647ba60839", "refs": ["AgentSummary","PluginContext"] },
     "kit-sdk/./ai#listBindableAgents": { "kind": "function", "tier": "public", "hash": "f52bdfea8ebd", "refs": ["BindableAgent","EventName","PluginContext"] },

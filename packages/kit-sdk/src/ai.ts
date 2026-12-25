@@ -176,7 +176,7 @@ export type { EgressGuard } from '@rocketflare/kit-ai/tool-loop/internal/egress-
  * builds one with `makeAgentToolContext` (`@testkit/unit`).
  */
 export type AgentToolContext = CoreAgentToolContext
-export { sameApprovalState } from '@rocketflare/kit-ai/chat/internal/approval-card'
+export { isolateName, sameApprovalState } from '@rocketflare/kit-ai/chat/internal/approval-card'
 /** The card a gated tool writes for the person (`Tool.approvalCard`), its rows and its limits. */
 export {
   APPROVAL_CARD_LIMITS,

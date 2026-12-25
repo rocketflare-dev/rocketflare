@@ -7,6 +7,7 @@ import { BadRequestError } from '@rocketflare/kit-core/http/errors'
 import { describe, expect, it } from 'vitest'
 import {
   cardRefusal,
+  isolateName,
   makeApprovalCard,
   plainText,
   sameApprovalState,
@@ -99,6 +100,25 @@ describe('makeApprovalCard', () => {
     expect(card?.state).toEqual({ version: 1, held: [{ id: 'a' }] })
   })
 
+  it('tells two cards apart that look the same once drawn', async () => {
+    const seen = await Promise.all(['a\u200bb', 'a\u200cb', 'a\ufffdb'].map(v => made(row(v))))
+    const drawn = (one: (typeof seen)[number]) => JSON.stringify(one?.card.rows)
+    expect(new Set(seen.map(drawn)).size).toBe(1)
+    expect(new Set(seen.map(one => one?.stateDigest)).size).toBe(3)
+    expect(seen.map(one => one?.state)).toEqual([undefined, undefined, undefined])
+    const stated = await Promise.all(
+      ['a\u200bb', 'a\u200cb'].map(v => made({ ...row(v), state: 1 }))
+    )
+    expect(stated[0]?.stateDigest).not.toBe(stated[1]?.stateDigest)
+  })
+
+  it('says which line is too long, not to do less', async () => {
+    await expect(made({ title: 'x'.repeat(201) })).rejects.toThrow('a title that is too long')
+    const label = 'x'.repeat(81)
+    await expect(made({ rows: [{ label, value: '' }] })).rejects.toThrow('a label that is too long')
+    await expect(made(row('x'.repeat(2_001)))).rejects.toThrow('smaller steps')
+  })
+
   it('gives up on a card that never comes, and on a chat that was stopped', async () => {
     const never = tool(() => new Promise(() => {}))
     await expect(makeApprovalCard(never, {}, { ms: 5 })).rejects.toThrow('too long')
@@ -139,6 +159,18 @@ describe('sameApprovalState', () => {
     expect(sameApprovalState(undefined, undefined as never)).toBe(false)
     expect(sameApprovalState({}, new Set([1]) as never)).toBe(false)
     expect(sameApprovalState([null], [undefined] as never)).toBe(false)
+  })
+})
+
+describe('isolateName', () => {
+  it('sets a name apart so that it cannot break out, and stays as it is on a card', async () => {
+    const title = (name: string) => `Change the price of “${isolateName(name)}” 10 → 90?`
+    for (const name of ['שלום', 'plain', 'a\u2069\u202eb', '\u2068a', 'two\nlines']) {
+      const text = title(name)
+      expect((text.match(/[\u2066-\u2069\u202a-\u202e]/g) ?? []).join('')).toBe('\u2068\u2069')
+      expect((await made({ title: text }))?.card).toEqual({ title: text, undo: false })
+    }
+    expect(isolateName('')).toBe('')
   })
 })
 
@@ -194,6 +226,28 @@ describe('plainText', () => {
     expect(drawn(`e${'\u0301'.repeat(40)}`)).toBe(
       `e${'\u0301'.repeat(4)}\ufffd[36 hidden characters]`
     )
+  })
+
+  it('keeps an isolate closed around something on its line, and marks every other', () => {
+    const FSI = '\u2068'
+    const PDI = '\u2069'
+    const kept = [`Move ${FSI}שלום${PDI} 10 → 90?`, `${FSI}a ${FSI}ב${PDI}${PDI}`]
+    for (const text of kept) expect(plainText(text)).toEqual({ text, altered: false })
+    const marked: [string, string][] = [
+      [`a${FSI}b`, 'a\ufffdb'],
+      [`a${PDI}b`, 'a\ufffdb'],
+      [`${FSI}a${PDI}${PDI}`, `${FSI}a${PDI}\ufffd`],
+      [`${FSI}a\nb${PDI}`, '\ufffda\nb\ufffd'],
+      [`a${FSI}${PDI}b`, 'a\ufffd\ufffdb'],
+      [`a${FSI} ${PDI}b`, 'a\ufffd \ufffdb'],
+      // The ones that force a direction, and what hides inside a kept one.
+      ['\u206710 → 90\u2069', '\ufffd10 → 90\ufffd'],
+      ['\u202e10 → 90\u202c', '\ufffd10 → 90\ufffd'],
+      [`${FSI}a\u202eb\u200b${PDI}`, `${FSI}a\ufffdb\ufffd${PDI}`],
+    ]
+    for (const [text, shown] of marked) {
+      expect(plainText(text)).toEqual({ text: shown, altered: true })
+    }
   })
 
   it('marks what would push the rest out of sight', () => {

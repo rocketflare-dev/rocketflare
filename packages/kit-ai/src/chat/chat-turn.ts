@@ -98,7 +98,13 @@ import {
   kitCustom,
   unitChatCardsOf,
 } from './internal/agui'
-import { cardRefusal, type MadeCard, makeApprovalCard } from './internal/approval-card'
+import {
+  APPROVAL_CARD_MS,
+  cardRefusal,
+  cardTookTooLong,
+  type MadeCard,
+  makeApprovalCard,
+} from './internal/approval-card'
 import {
   approvalCard,
   askChatApproval,
@@ -146,6 +152,8 @@ interface ChatTurnParams {
 /** Gated calls one reply may make, those refused included: past a handful nobody reads the cards. */
 const MAX_ASKS_PER_REPLY = 10
 const TOO_MANY_ASKS = `This did not run, and the person was not asked: one reply may make ${MAX_ASKS_PER_REPLY} calls that need their approval. Tell them what is left, and go on with it once they have answered.`
+const CARDS_TOO_SLOW =
+  'This did not run, and the person was not asked: working out what an earlier call would do took too long. Make no more of these calls in this reply. Tell the person to ask again later.'
 
 export function streamChatTurn(c: AppContext, params: ChatTurnParams): Response {
   const { tenantId, user, tracer, logger, cfg } = withAuthAndDb(c)
@@ -188,6 +196,8 @@ export function streamChatTurn(c: AppContext, params: ChatTurnParams): Response 
     // A gated call the person was asked about: its approval card, in place of the tool's own.
     const asked = new Map<string, UnitChatCard>()
     let asks = 0
+    // One card that never came: the next ones would each be waited for as long.
+    let noMoreCards = false
     const toolEvents = aguiToolEvents(emit, text, call => {
       const ask = asked.get(call.toolUseId)
       if (ask) {
@@ -279,11 +289,13 @@ export function streamChatTurn(c: AppContext, params: ChatTurnParams): Response 
             // (`answerChatApproval`), as them, after the tool is checked again.
             askApproval: async ({ tool, toolUseId, input }) => {
               if (++asks > MAX_ASKS_PER_REPLY) return { text: TOO_MANY_ASKS, isError: true }
+              if (noMoreCards && tool.approvalCard) return { text: CARDS_TOO_SLOW, isError: true }
               const unit = unitOfTool(tool)
               let card: MadeCard | null
               try {
                 card = await makeApprovalCard(tool, input, { signal: abort.signal })
               } catch (err) {
+                noMoreCards ||= cardTookTooLong(err)
                 logger.warn({ err, tool: tool.name }, 'chat: no approval card, so nobody was asked')
                 return { text: cardRefusal(tool, err), isError: true }
               }
@@ -459,7 +471,7 @@ export async function chatToolsFor(
       withToolPerson(
         {
           ...ctx,
-          db: readOnlyDatabase(db),
+          db: readOnlyDatabase(db, Date.now() + APPROVAL_CARD_MS),
           platform: readOnlyPlatform(platform),
           env: readOnlyBindings(c.env),
         },

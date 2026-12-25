@@ -72,7 +72,7 @@ export const chatToolApprovals = pgTable(
     inputDigest: text('input_digest').notNull(),
     /** The card the tool wrote (`Tool.approvalCard`), as the person was shown it; null for none. */
     card: jsonb('card').$type<ShownApprovalCard>(),
-    /** The digest of the state that card was made from. Approving compares both with today's. */
+    /** The digest of its state and of the card before its text was made plain. Approving compares both. */
     cardState: text('card_state'),
     /** `pending` → `resolved` | `cancelled` | `expired`. Only `pending` is writable. */
     status: text('status', { enum: CHAT_APPROVAL_STATUSES }).notNull().default('pending'),

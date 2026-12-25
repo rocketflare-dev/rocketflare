@@ -4,7 +4,7 @@
 
 Agent tools and agents, as a plugin writes them.
 
-**Functions:** [`agentCtx`](#agentctx) · [`anyTermTsquery`](#anytermtsquery) · [`candidatePoolSize`](#candidatepoolsize) · [`chatModelAvailable`](#chatmodelavailable) · [`defineTool`](#definetool) · [`describeAiError`](#describeaierror) · [`fuseByRank`](#fusebyrank) · [`isRetryableAiError`](#isretryableaierror) · [`jobAi`](#jobai) · [`listAgents`](#listagents) · [`listBindableAgents`](#listbindableagents) · [`recordUsage`](ai-2.md#recordusage) · [`sameApprovalState`](ai-2.md#sameapprovalstate) · [`toolCtx`](ai-2.md#toolctx) · [`toolInputSchema`](ai-3.md#toolinputschema) · [`unitAi`](ai-3.md#unitai)
+**Functions:** [`agentCtx`](#agentctx) · [`anyTermTsquery`](#anytermtsquery) · [`candidatePoolSize`](#candidatepoolsize) · [`chatModelAvailable`](#chatmodelavailable) · [`defineTool`](#definetool) · [`describeAiError`](#describeaierror) · [`fuseByRank`](#fusebyrank) · [`isolateName`](#isolatename) · [`isRetryableAiError`](#isretryableaierror) · [`jobAi`](#jobai) · [`listAgents`](#listagents) · [`listBindableAgents`](ai-2.md#listbindableagents) · [`recordUsage`](ai-2.md#recordusage) · [`sameApprovalState`](ai-2.md#sameapprovalstate) · [`toolCtx`](ai-2.md#toolctx) · [`toolInputSchema`](ai-3.md#toolinputschema) · [`unitAi`](ai-3.md#unitai)
 
 **Constants:** [`APPROVAL_CARD_LIMITS`](#approval_card_limits)
 
@@ -465,6 +465,16 @@ interface InterruptRequest
 - `spec: AgentInterruptSpec`
 - `toolCallId?: string` — The model's id for the call this ask gates, when it gates one.
 
+## isolateName
+
+function. Declared in `packages/kit-ai/src/chat/internal/approval-card.ts`.
+
+`name` for the middle of a sentence on a card (its title, a label, a warning, how to undo it).
+
+```ts
+function isolateName(name: string): string
+```
+
 ## isRetryableAiError
 
 function. Declared in `packages/kit-ai/src/models/internal/errors.ts`.
@@ -505,14 +515,4 @@ Every agent of the app — the kit's and every installed unit's — as `{ key, t
 
 ```ts
 async function listAgents( ctx: Pick<PluginContext, 'units'> ): Promise<readonly AgentSummary[]>
-```
-
-## listBindableAgents
-
-function.
-
-The agents that opt in (`bindable`) to being started by `event` — what an editor's agent picker lists — read from the context's units.
-
-```ts
-async function listBindableAgents( ctx: Pick<PluginContext, 'units'>, event: EventName | string ): Promise<BindableAgent[]>
 ```

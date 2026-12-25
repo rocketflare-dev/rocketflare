@@ -55,6 +55,9 @@ editing `buildAgentTools`. MCP's known gaps: `docs/CONCEPTS.md` §19; trying it 
   not print (a version, the ids), as plain JSON or dates. It runs again on Approve and must answer the
   same, so no clock, random value or model in it. Refuse with an `ApiError` (`me.badRequest('…')`): the
   model reads no other error's words
+- **On that card, amounts and what changes go in `before` and `after`**, never in a sentence (`10 → 90`):
+  a name written right to left turns round what follows it. A name inside a title, a label, a warning or
+  `undo` goes through `isolateName(name)`
 - **That handler compares again, under its own lock**: something can change between the kit's check and
   the write. `call.approvedState` is the state the person approved, from the kit, never from the model;
   absent on a call no such card was approved for, which `sameApprovalState` answers `false`:
