@@ -157,6 +157,7 @@ export type {
   StreamingToolCall,
   Tool,
   ToolApproval,
+  ToolApprovalCard,
   ToolAuthorization,
   ToolCallInfo,
   ToolCallToAuthorize,
@@ -174,6 +175,12 @@ export type { EgressGuard } from '@rocketflare/kit-ai/tool-loop/internal/egress-
  * builds one with `makeAgentToolContext` (`@testkit/unit`).
  */
 export type AgentToolContext = CoreAgentToolContext
+/** The card a gated tool writes for the person (`Tool.approvalCard`), its rows and its limits. */
+export {
+  APPROVAL_CARD_LIMITS,
+  type ApprovalCard,
+  type ApprovalCardRow,
+} from '@rocketflare/kit-contracts/ai/internal/approval-card'
 export type { ToolRequester } from '@rocketflare/kit-core/permissions/internal/member-ability'
 export type { PersonCtx } from './person'
 /** One agent an event can start, as an agent picker lists it (`listBindableAgents`). */

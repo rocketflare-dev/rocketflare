@@ -8,6 +8,7 @@ import { z } from 'zod'
 import { rowVisibilitySchema } from '../org/domain-grants'
 import { paginationQuerySchema } from '../pagination'
 import { aiProviderSchema } from './config'
+import { approvalCardSchema } from './internal/approval-card'
 
 const chatRoleSchema = z.enum(['user', 'assistant', 'system', 'tool'])
 export type ChatRole = z.infer<typeof chatRoleSchema>
@@ -317,6 +318,11 @@ export const chatApprovalSchema = z.object({
   fields: z.array(chatApprovalFieldSchema),
   /** Fields left out of `fields`: always 0, since every field is listed. Kept so a reader still parses. */
   moreFields: z.number().int().nonnegative(),
+  /**
+   * The card the tool wrote (`Tool.approvalCard`): shown instead of `message` and `fields`. Null when
+   * it writes none.
+   */
+  card: approvalCardSchema.nullish(),
   /** `expired` once `expiresAt` passed or the person wrote again, though the row still says `pending`. */
   status: chatApprovalStatusSchema,
   /** Set once approved: did the call it ran answer an error. */

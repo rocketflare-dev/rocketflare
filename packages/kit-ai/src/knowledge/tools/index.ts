@@ -32,7 +32,7 @@ import {
   limitSurfaceTools,
   unitAutonomyLimits,
 } from '../../tool-loop/internal/surface-limits'
-import { offeredOn } from '../../tool-loop/internal/surfaces'
+import { hasApprovalGate, offeredOn } from '../../tool-loop/internal/surfaces'
 import { getDocumentTool } from './get-document'
 import { listDocumentsTool } from './list-documents'
 import { lookupFactsTool } from './lookup-facts'
@@ -268,6 +268,12 @@ export function admittedPluginTools(
           pluginId,
           tool.name,
           `the name is already ${owner === 'core' ? "a core tool's" : `'${owner}'s`}`
+        )
+      } else if (tool.approvalCard && !hasApprovalGate(tool)) {
+        onDrop(
+          pluginId,
+          tool.name,
+          'it has an approvalCard and no approval gate, so it would never ask'
         )
       } else {
         taken.set(tool.name, pluginId)

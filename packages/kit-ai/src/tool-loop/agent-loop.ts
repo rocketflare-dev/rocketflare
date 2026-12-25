@@ -13,6 +13,7 @@ import {
   type UnitChatCard,
 } from '@rocketflare/kit-contracts/ai/chat'
 import { aiProviderSchema } from '@rocketflare/kit-contracts/ai/config'
+import type { ApprovalCard } from '@rocketflare/kit-contracts/ai/internal/approval-card'
 import type { AgentInterruptSpec, JsonSchema } from '@rocketflare/kit-contracts/ai/interrupts'
 import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
 import type { AgentPolicy } from '@rocketflare/kit-contracts/registry/agents'
@@ -109,6 +110,15 @@ export function withRollingCacheBreakpoints(
 
 /** JSON as the database stores it, with keys in a fixed order: what makes two inputs comparable. */
 const canonicalJson = (value: unknown) => stableStringify(JSON.parse(JSON.stringify(value ?? null)))
+
+/** What {@link Tool.approvalCard} returns: the card, and what it was made from. */
+export type ToolApprovalCard = ApprovalCard & {
+  /**
+   * What the card does not print and the approval depends on: a version, the ids affected. Any JSON.
+   * Only its digest is kept, to be compared on Approve; nobody is shown it.
+   */
+  state?: unknown
+}
 
 /** A tool the model may call. `handler` runs it; a tool WITHOUT a handler is terminal (its input is the answer). */
 export interface Tool<Input = unknown> {
@@ -218,6 +228,24 @@ export interface Tool<Input = unknown> {
    * repeat the arguments, because the ask carries them (`spec.tool.input`) and the panel shows them.
    */
   approvalMessage?: string
+  /**
+   * **What the person reads before they approve this call in chat**, worked out here from the parsed
+   * input: the names behind its ids, what is there now and what will be, who is affected, how to undo
+   * it. Data the kit renders as plain text (`ApprovalCard`), in place of `approvalMessage` and the
+   * raw input. Needs {@link Tool.requiresApproval} or {@link Tool.requiresApprovalWhen}: a tool with
+   * a card and no gate is left out.
+   *
+   * - Called when the model makes the call. If it throws, nobody is asked and the model reads why.
+   * - Called again on Approve, for the person as they are then. Any difference, in a word of the card
+   *   or in `state`, is 409 `approval_unavailable` (`card_changed`) and nothing runs. So it depends on
+   *   the input and what it reads, never on the clock, a random value or a model.
+   * - It may only read: `ctx.db`, `ctx.storage()` and `ctx.asPerson()` refuse a change in it. A
+   *   binding in `ctx.env` and a `fetch` are the tool's own to leave alone.
+   * - Nothing in it is redacted: never put a credential in it. The model never sees it.
+   *
+   * Chat only: an agent run's ask shows `approvalMessage` and the input.
+   */
+  approvalCard?(input: Input): Promise<ToolApprovalCard> | ToolApprovalCard
   /** May the approver change the arguments before approving? The route re-validates the edit. */
   allowEdits?: boolean
   /** What a rejection does. Defaults to `INTERRUPT_REJECTION.approval` (`cancel_run`). */
@@ -1888,6 +1916,9 @@ export interface StreamingToolCall {
   isError?: boolean
 }
 
+const askedResult = (asked: string | { text: string; isError: boolean }) =>
+  typeof asked === 'string' ? { text: asked, isError: false } : asked
+
 /** A gated call chat stops at, for {@link RunStreamingChatOptions.askApproval}. */
 export interface ChatApprovalAsk {
   tool: Tool
@@ -1907,11 +1938,11 @@ export interface RunStreamingChatOptions extends ModelCallOptions {
   tools?: Tool[]
   /**
    * Ask the person about a gated call instead of running it: store it, show them a card, and
-   * return what the model reads (that it is waiting). With it, a tool with an approval gate is
+   * return what the model reads (that it is waiting, or as an error why nobody was asked). With it, a tool with an approval gate is
    * offered and its handler never runs here; the person's answer runs it later. Without it (a
    * plugin's `streamChat`), a gated tool is withheld: not offered, and refused if named.
    */
-  askApproval?: (ask: ChatApprovalAsk) => Promise<string>
+  askApproval?: (ask: ChatApprovalAsk) => Promise<string | { text: string; isError: boolean }>
   maxTurns?: number
   maxTokens?: number
   signal?: AbortSignal
@@ -2045,10 +2076,7 @@ export async function runStreamingChat(
         tool && verdict && !verdict.ok
           ? { text: egressRefusalResult(tool, verdict), isError: false }
           : tool && askApproval && gated?.success
-            ? {
-                text: await askApproval({ tool, toolUseId: block.id, input: gated.data }),
-                isError: false,
-              }
+            ? askedResult(await askApproval({ tool, toolUseId: block.id, input: gated.data }))
             : await runHandler(tool, block.name, block.input, block.id)
       toolCalls.push({ id: block.id, name: block.name, input: block.input, result: text, isError })
       results.push({ type: 'tool_result', toolUseId: block.id, content: text, isError })

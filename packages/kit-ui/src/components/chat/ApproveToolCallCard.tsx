@@ -1,7 +1,8 @@
 /**
  * The card a gated tool call shows in chat (`<unit id>.approve-tool-call`): what the assistant
  * wants to do, what it will send (every field the call runs with, each value capped, a secret never
- * shown), and Approve / Cancel.
+ * shown), and Approve / Cancel. A tool that writes its own card (`Tool.approvalCard`) has that shown
+ * instead: its question, its rows and its word for Approve.
  * Everything it shows is the server's (`useChatApproval`), never the card's value, which only
  * names the ask. Once answered, expired, or once the person has written again (`current: false`),
  * it is read-only and says the outcome in plain words, with the result's own short summary when the
@@ -23,6 +24,7 @@ import { useIntegrationMcpServers } from '../../hooks/useMcpServers'
 import { useFeature } from '../../hooks/usePermissions'
 import { IntegrationMark } from '../integrations/IntegrationCards'
 import type { ChatCardProps } from '../plugins/plugin-slots'
+import { ToolApprovalCard } from './ToolApprovalCard'
 
 /** The words for an answered (or lapsed) ask. Pure. */
 export function approvalOutcome(
@@ -97,6 +99,8 @@ function ApprovalCard({
     ) : null
   }
   const outcome = approvalOutcome(data, current)
+  const card = data.card ?? null
+  const title = card?.title ?? data.message
   // Approved (and run) or declined: the assistant goes on from it by itself.
   const reply = (status: 'resolved' | 'cancelled') =>
     answer.mutate({ status }, { onSuccess: () => onAnswered?.(approvalId) })
@@ -108,18 +112,23 @@ function ApprovalCard({
     <div
       className="surface-panel space-y-2 p-3"
       role="group"
-      aria-label={data.message}
+      aria-label={title}
       data-testid="approve-tool-call-card"
     >
       {service ? (
         <div className="flex items-center gap-2">
           <IntegrationMark title={service.title} iconUrl={service.logo} small />
-          <p className="min-w-0 text-sm font-semibold">{data.message}</p>
+          <p dir="auto" className="min-w-0 text-sm font-semibold [overflow-wrap:anywhere]">
+            {title}
+          </p>
         </div>
       ) : (
-        <p className="text-sm font-semibold">{data.message}</p>
+        <p dir="auto" className="text-sm font-semibold [overflow-wrap:anywhere]">
+          {title}
+        </p>
       )}
-      {data.fields.length > 0 && (
+      {card && <ToolApprovalCard card={card} />}
+      {!card && data.fields.length > 0 && (
         <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm">
           {data.fields.map(field => (
             <div key={field.label} className="contents">
@@ -143,11 +152,11 @@ function ApprovalCard({
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
-              className="btn btn-sm btn-primary pointer-coarse:min-h-11"
+              className={`btn btn-sm pointer-coarse:min-h-11 ${card?.undo === false ? 'btn-error' : 'btn-primary'}`}
               disabled={answer.isPending}
               onClick={() => reply('resolved')}
             >
-              Approve
+              {card?.confirmLabel ?? 'Approve'}
             </button>
             <button
               type="button"

@@ -162,6 +162,8 @@ export const LAYOUT = Object.freeze({
     },
     single: {},
     added: {
+      'ai/internal/approval-card.ts':
+        'the card a gated tool writes for the person, and its bounds, kit-internal: kit-ai makes it, kit-sdk/ai publishes its types',
       'app-build.ts':
         "the build a deployment runs on the wire (`X-App-Build`, the dev id), public: kit-core's header middleware and kit-ui's version check read it",
       'checks.ts':
@@ -720,6 +722,11 @@ export const LAYOUT = Object.freeze({
       'models/relations.ts': "the AI base unit's relation part",
       'models/internal/images.ts':
         'image content blocks: the checks every chat client makes before a call that carries one, and what a trace keeps of one',
+      'chat/internal/approval-card.ts':
+        "the card a gated tool writes, made, bounded and compared, kit-internal: the chat turn and kit-agents' answer",
+      'chat/internal/stored-json.ts': 'a value as jsonb holds it and its digest, private',
+      'tool-loop/internal/read-only-platform.ts':
+        "a platform that only reads, kit-internal: kit-sdk's read-only person and an approval card",
       'tool-loop/internal/chat-person.ts':
         "a chat turn's person, resolved again before a call that acts, and its deferred work, kit-internal: the kit's chat and kit-sdk's `streamChat`",
       'tool-loop/internal/tool-person.ts':
@@ -1166,6 +1173,8 @@ export const LAYOUT = Object.freeze({
     added: {
       'hooks/useChatApproval.ts':
         'a chat approval card’s read and answer: a new route, so no 0.x path places it',
+      'components/chat/ToolApprovalCard.tsx':
+        'the card a gated tool writes for its own approval, private: drawn by the approval card',
       'components/chat/ApproveToolCallCard.tsx':
         'the card a gated tool call shows in chat: what it will send, Approve and Cancel, then the outcome',
       'hooks/useIntegrations.ts':

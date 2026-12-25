@@ -6,11 +6,13 @@ Agent tools and agents, as a plugin writes them.
 
 **Functions:** [`agentCtx`](#agentctx) · [`anyTermTsquery`](#anytermtsquery) · [`candidatePoolSize`](#candidatepoolsize) · [`chatModelAvailable`](#chatmodelavailable) · [`defineTool`](#definetool) · [`describeAiError`](#describeaierror) · [`fuseByRank`](#fusebyrank) · [`isRetryableAiError`](#isretryableaierror) · [`jobAi`](#jobai) · [`listAgents`](#listagents) · [`listBindableAgents`](#listbindableagents) · [`recordUsage`](ai-2.md#recordusage) · [`toolCtx`](ai-2.md#toolctx) · [`toolInputSchema`](ai-2.md#toolinputschema) · [`unitAi`](ai-3.md#unitai)
 
+**Constants:** [`APPROVAL_CARD_LIMITS`](#approval_card_limits)
+
 **Classes:** [`AiError`](#aierror) · [`AiNotConfiguredError`](#ainotconfigurederror) · [`StructuredOutputError`](ai-2.md#structuredoutputerror)
 
-**Interfaces:** [`AgentContext`](#agentcontext) · [`AgentCtx`](#agentctx-1) · [`AgentDecide`](#agentdecide) · [`AgentEvent`](#agentevent) · [`AgentInterruptAnswer`](#agentinterruptanswer) · [`AgentInterruptAsk`](#agentinterruptask) · [`AgentSummary`](#agentsummary) · [`ChatMessage`](#chatmessage) · [`Decision`](#decision) · [`EgressGuard`](#egressguard) · [`FusedItem`](#fuseditem) · [`InterruptRequest`](#interruptrequest) · [`JobAi`](#jobai-1) · [`MapOptions`](#mapoptions) · [`McpToolAnnotations`](#mcptoolannotations) · [`ModelCallOptions`](#modelcalloptions) · [`OnceOptions`](ai-2.md#onceoptions) · [`PersonCtx`](ai-2.md#personctx) · [`PickOptions`](ai-2.md#pickoptions) · [`PickResult`](ai-2.md#pickresult) · [`SiftOptions`](ai-2.md#siftoptions) · [`SiftResult`](ai-2.md#siftresult) · [`StreamingToolCall`](ai-2.md#streamingtoolcall) · [`StructuredCallOptions`](ai-2.md#structuredcalloptions) · [`Tool`](ai-2.md#tool) · [`ToolApproval`](ai-2.md#toolapproval) · [`ToolCallInfo`](ai-2.md#toolcallinfo) · [`ToolCallToAuthorize`](ai-2.md#toolcalltoauthorize) · [`ToolCtx`](ai-2.md#toolctx-1) · [`ToolLoopCheckpoint`](ai-2.md#toolloopcheckpoint) · [`ToolLoopResult`](ai-2.md#toolloopresult) · [`ToolLoopStep`](ai-2.md#toolloopstep) · [`ToolMcpOptions`](ai-3.md#toolmcpoptions) · [`ToolRequester`](ai-3.md#toolrequester) · [`UnitAi`](ai-3.md#unitai-1) · [`UnitAiDeps`](ai-3.md#unitaideps) · [`UsageInput`](ai-3.md#usageinput)
+**Interfaces:** [`AgentContext`](#agentcontext) · [`AgentCtx`](#agentctx-1) · [`AgentDecide`](#agentdecide) · [`AgentEvent`](#agentevent) · [`AgentInterruptAnswer`](#agentinterruptanswer) · [`AgentInterruptAsk`](#agentinterruptask) · [`AgentSummary`](#agentsummary) · [`ChatMessage`](#chatmessage) · [`Decision`](#decision) · [`EgressGuard`](#egressguard) · [`FusedItem`](#fuseditem) · [`InterruptRequest`](#interruptrequest) · [`JobAi`](#jobai-1) · [`MapOptions`](#mapoptions) · [`McpToolAnnotations`](ai-2.md#mcptoolannotations) · [`ModelCallOptions`](ai-2.md#modelcalloptions) · [`OnceOptions`](ai-2.md#onceoptions) · [`PersonCtx`](ai-2.md#personctx) · [`PickOptions`](ai-2.md#pickoptions) · [`PickResult`](ai-2.md#pickresult) · [`SiftOptions`](ai-2.md#siftoptions) · [`SiftResult`](ai-2.md#siftresult) · [`StreamingToolCall`](ai-2.md#streamingtoolcall) · [`StructuredCallOptions`](ai-2.md#structuredcalloptions) · [`Tool`](ai-2.md#tool) · [`ToolApproval`](ai-2.md#toolapproval) · [`ToolCallInfo`](ai-2.md#toolcallinfo) · [`ToolCallToAuthorize`](ai-2.md#toolcalltoauthorize) · [`ToolCtx`](ai-2.md#toolctx-1) · [`ToolLoopCheckpoint`](ai-2.md#toolloopcheckpoint) · [`ToolLoopResult`](ai-3.md#toolloopresult) · [`ToolLoopStep`](ai-3.md#toolloopstep) · [`ToolMcpOptions`](ai-3.md#toolmcpoptions) · [`ToolRequester`](ai-3.md#toolrequester) · [`UnitAi`](ai-3.md#unitai-1) · [`UnitAiDeps`](ai-3.md#unitaideps) · [`UsageInput`](ai-3.md#usageinput)
 
-**Types:** [`AgentToolContext`](#agenttoolcontext) · [`AiErrorCode`](#aierrorcode) · [`BindableAgent`](#bindableagent) · [`ChatModelContext`](#chatmodelcontext) · [`DefinedTool`](#definedtool) · [`ImageBlock`](#imageblock) · [`ImageMediaType`](#imagemediatype) · [`McpToolScope`](#mcptoolscope) · [`ModelPrivacy`](ai-2.md#modelprivacy) · [`PluginAgent`](ai-2.md#pluginagent) · [`PluginStructuredOptions`](ai-2.md#pluginstructuredoptions) · [`PluginToolLoopOptions`](ai-2.md#plugintoolloopoptions) · [`StopReason`](ai-2.md#stopreason) · [`ToolAuthorization`](ai-2.md#toolauthorization) · [`ToolLoopExhaustion`](ai-2.md#toolloopexhaustion) · [`ToolSurface`](ai-3.md#toolsurface)
+**Types:** [`AgentToolContext`](#agenttoolcontext) · [`AiErrorCode`](#aierrorcode) · [`ApprovalCard`](#approvalcard) · [`ApprovalCardRow`](#approvalcardrow) · [`BindableAgent`](#bindableagent) · [`ChatModelContext`](#chatmodelcontext) · [`DefinedTool`](#definedtool) · [`ImageBlock`](#imageblock) · [`ImageMediaType`](#imagemediatype) · [`McpToolScope`](ai-2.md#mcptoolscope) · [`ModelPrivacy`](ai-2.md#modelprivacy) · [`PluginAgent`](ai-2.md#pluginagent) · [`PluginStructuredOptions`](ai-2.md#pluginstructuredoptions) · [`PluginToolLoopOptions`](ai-2.md#plugintoolloopoptions) · [`StopReason`](ai-2.md#stopreason) · [`ToolApprovalCard`](ai-2.md#toolapprovalcard) · [`ToolAuthorization`](ai-2.md#toolauthorization) · [`ToolLoopExhaustion`](ai-3.md#toolloopexhaustion) · [`ToolSurface`](ai-3.md#toolsurface)
 
 ## AgentContext
 
@@ -252,6 +254,32 @@ The lexical half's query.
 function anyTermTsquery(query: string): string | null
 ```
 
+## APPROVAL_CARD_LIMITS
+
+const. Declared in `packages/kit-contracts/src/ai/internal/approval-card.ts`.
+
+What one card may hold, in characters unless it says otherwise.
+
+```ts
+const APPROVAL_CARD_LIMITS = Object.freeze(…)
+```
+
+## ApprovalCard
+
+type. Declared in `packages/kit-contracts/src/ai/internal/approval-card.ts`.
+
+```ts
+type ApprovalCard = z.infer<typeof approvalCardSchema>
+```
+
+## ApprovalCardRow
+
+type. Declared in `packages/kit-contracts/src/ai/internal/approval-card.ts`.
+
+```ts
+type ApprovalCardRow = z.infer<typeof approvalCardRowSchema>
+```
+
 ## BindableAgent
 
 type. Declared in `packages/kit-contracts/src/registry/agents.ts`.
@@ -489,43 +517,3 @@ interface MapOptions<T>
 
 - `concurrency?: number` — Items in flight at once; clamped to 1…AGENT_MAP_MAX_CONCURRENCY.
 - `keyOf?: (item: T, index: number) => string` — The item's key inside the map — default its index.
-
-## McpToolAnnotations
-
-interface. Declared in `packages/kit-ai/src/tool-loop/agent-loop.ts`.
-
-MCP's tool annotations — hints a client shows its person; never a security boundary.
-
-```ts
-interface McpToolAnnotations
-```
-
-- `readOnlyHint?: boolean`
-- `destructiveHint?: boolean`
-- `idempotentHint?: boolean`
-- `openWorldHint?: boolean`
-
-## McpToolScope
-
-type. Declared in `packages/kit-ai/src/tool-loop/agent-loop.ts`.
-
-The OAuth scope an MCP call needs.
-
-```ts
-type McpToolScope = 'mcp:read' | 'mcp:write'
-```
-
-## ModelCallOptions
-
-interface. Declared in `packages/kit-contracts/src/ai/config.ts`.
-
-Per-call model options, accepted by the tool loop, a structured call, `ctx.decide`, an agent's `meta.modelCall` and a unit's `ctx.ai.structured`.
-
-```ts
-interface ModelCallOptions
-```
-
-- `privacy?: ModelPrivacy`
-- `requireConfigured?: boolean`
-- `temperature?: number`
-- `reasoning?: 'off' | ReasoningLevel`

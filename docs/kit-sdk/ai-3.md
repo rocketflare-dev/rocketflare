@@ -6,6 +6,46 @@ Agent tools and agents, as a plugin writes them.
 
 The contents are in [`@rocketflare/kit-sdk/ai`](ai.md).
 
+## ToolLoopExhaustion
+
+type. Declared in `packages/kit-ai/src/tool-loop/agent-loop.ts`.
+
+Why a loop under a AgentPolicy ran out of road.
+
+```ts
+type ToolLoopExhaustion = | 'max_turns' | 'no_tool_call' | 'max_tool_calls' | 'max_duration' | 'repeated_failures'
+```
+
+## ToolLoopResult
+
+interface. Declared in `packages/kit-ai/src/tool-loop/agent-loop.ts`.
+
+```ts
+interface ToolLoopResult
+```
+
+- `terminalInput: unknown | null` — The terminal tool's validated input, or null if the loop ended without one.
+- `terminalTool: string | null`
+- `turns: number`
+- `stopReason: StopReason | ToolLoopExhaustion | 'interrupt'`
+- `usage: TokenUsage`
+- `messages: ChatMessage[]` — The full transcript (seed + assistant/tool turns); also what `onCheckpoint` persists.
+- `interrupts?: InterruptRequest[]` — Set only with `stopReason: 'interrupt'` and `onInterrupt` answering `'return'`.
+- `salvaged?: boolean` — The loop ran out (`stopReason` says how) and `terminalInput` came from the policy's ONE forced call to the terminal tool, not from a turn of the loop.
+
+## ToolLoopStep
+
+interface. Declared in `packages/kit-ai/src/tool-loop/agent-loop.ts`.
+
+```ts
+interface ToolLoopStep
+```
+
+- `turn: number`
+- `toolNames: string[]`
+- `terminal: boolean`
+- `served?: boolean` — The turn came from the journal — an earlier attempt paid for it; nothing was billed now.
+
 ## ToolMcpOptions
 
 interface. Declared in `packages/kit-ai/src/tool-loop/agent-loop.ts`.

@@ -71,6 +71,56 @@ describe('the chat approval card', () => {
     expect(within(card).getByRole('button', { name: 'Cancel' })).toBeEnabled()
   })
 
+  it('shows the card the tool wrote in place of the input, as plain text', async () => {
+    const card = {
+      title: 'Remove “Prices” for good?',
+      rows: [
+        { label: 'Address', value: '<b>/prices</b> https://example.test' },
+        { label: 'Pages that link here', value: ['Home', ''] },
+        { label: 'Seen by', before: 'Everyone', after: null },
+      ],
+      warnings: ['Two forms stop working.'],
+      undo: false,
+      confirmLabel: 'Remove',
+    }
+    const answered = approval({
+      card,
+      status: 'resolved',
+      failed: false,
+      outcome: 'Removed Prices',
+    })
+    stubFetch({
+      [`GET ${PATH}`]: () => jsonResponse(approval({ card })),
+      [`POST ${PATH}`]: () => jsonResponse(answered),
+    })
+    render()
+    const group = await screen.findByRole('group', { name: 'Remove “Prices” for good?' })
+    const view = within(group)
+    expect(view.getByText('<b>/prices</b> https://example.test')).toBeInTheDocument()
+    expect(view.queryByRole('link')).toBeNull()
+    expect(view.getAllByRole('listitem').map(li => li.textContent)).toEqual(['Home', '(empty)'])
+    expect(view.getByText('Everyone').closest('dd')).toHaveTextContent('Now: Everyone')
+    expect(view.getByText('(none)').closest('dd')).toHaveTextContent('After: (none)')
+    expect(view.getByText('Two forms stop working.')).toHaveTextContent('Warning:')
+    expect(view.getByText('This cannot be undone.')).toBeInTheDocument()
+    expect(view.queryByText('ann@example.com')).toBeNull()
+    expect(view.queryByRole('button', { name: 'Approve' })).toBeNull()
+
+    fireEvent.click(view.getByRole('button', { name: 'Remove' }))
+    await screen.findByText('Approved: Removed Prices')
+    expect(screen.getByText('<b>/prices</b> https://example.test')).toBeInTheDocument()
+    expect(screen.queryByRole('button')).toBeNull()
+  })
+
+  it('says how to undo it, where the tool’s card says so', async () => {
+    const card = { title: 'Publish?', undo: 'Publish version 3 again.' }
+    stubFetch({ [`GET ${PATH}`]: () => jsonResponse(approval({ card })) })
+    render()
+    const how = await screen.findByText('Publish version 3 again.')
+    expect(how).toHaveTextContent('To undo it: Publish version 3 again.')
+    expect(screen.getByRole('button', { name: 'Approve' })).toBeEnabled()
+  })
+
   it('Approve posts `resolved` and then reads Approved: done, with no buttons', async () => {
     const fetchMock = stubFetch({
       [`GET ${PATH}`]: () => jsonResponse(approval()),

@@ -35,7 +35,8 @@ async function personNow(
  * `tools` for one turn, built by `build` for `auth`. Before each call of one that acts (writes, or
  * may send data out) the person is resolved again and the list built again for them, and the call
  * runs that list's tool: gone from it, or now asking for approval, it does not run. Reading tools
- * run as the turn began.
+ * run as the turn began. So is a card for one (`Tool.approvalCard`): the person it is shown to is
+ * who they are when it is made.
  */
 export async function toolsForTurn(
   c: AppContext,
@@ -44,8 +45,9 @@ export async function toolsForTurn(
   build: (auth: AuthContext) => Promise<Tool[]>
 ): Promise<{ tool: Tool; built: Tool }[]> {
   return (await build(auth)).map(built => {
-    if (!built.handler || !acts(built)) return { tool: built, built }
-    const handler: NonNullable<Tool['handler']> = async (input, call) => {
+    const guarded = built.handler && acts(built)
+    if (!guarded && !built.approvalCard) return { tool: built, built }
+    const current = async (): Promise<Tool> => {
       const person = await personNow(c, db, auth)
       const now = person && (await build(person)).find(t => t.name === built.name)
       if (!now?.handler || (approvedAlways(now) && !approvedAlways(built))) {
@@ -53,10 +55,46 @@ export async function toolsForTurn(
           `You may no longer use ${built.name} here: your access, or the organisation you are in, changed since you asked, so it did not run.`
         )
       }
-      return now.handler(input, call)
+      return now
     }
-    return { tool: { ...built, handler }, built }
+    const tool: Tool = { ...built }
+    if (guarded) {
+      tool.handler = async (input, call) => {
+        const { handler } = await current()
+        return (handler as NonNullable<Tool['handler']>)(input, call)
+      }
+    }
+    if (built.approvalCard) tool.approvalCard = async input => cardOf(await current(), input)
+    return { tool, built }
   })
+}
+
+/**
+ * `tools`, each card worked out by the same tool of `reading()`: the list built again on a context
+ * that may only read. That is what lets a card and a handler share one function of the tool's.
+ */
+export function withReadOnlyCards(tools: Tool[], reading: () => Promise<Tool[]>): Tool[] {
+  return tools.map(tool =>
+    tool.approvalCard
+      ? {
+          ...tool,
+          approvalCard: async input =>
+            cardOf(
+              (await reading()).find(t => t.name === tool.name),
+              input
+            ),
+        }
+      : tool
+  )
+}
+
+function cardOf(tool: Tool | undefined, input: unknown) {
+  if (!tool?.approvalCard) {
+    throw new ForbiddenError(
+      'What this would do can no longer be worked out here, so it did not run.'
+    )
+  }
+  return tool.approvalCard(input)
 }
 
 /** The longest a turn's database waits for deferred work: a Worker's own limit after a response is 30 s. */

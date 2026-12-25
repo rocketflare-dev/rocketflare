@@ -12,25 +12,17 @@ import {
 } from '@rocketflare/kit-contracts/ai/chat'
 import { aguiReasonFor } from '@rocketflare/kit-contracts/ai/interrupts'
 import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
-import { hashToken } from '@rocketflare/kit-core/crypto/internal/hash'
-import { stableStringify } from '@rocketflare/kit-core/crypto/internal/stable-stringify'
 import { ConflictError, NotFoundError } from '@rocketflare/kit-core/http/errors'
 import { and, eq, inArray, isNull } from 'drizzle-orm'
 import type { AiDatabase } from '../../internal/database'
-import { redactSecrets } from '../../models/internal/errors'
+import { redactForReader } from '../../models/internal/errors'
 import type { Tool } from '../../tool-loop/agent-loop'
 import { type ChatToolApprovalRow, chatToolApprovals } from '../tables/tool-approvals'
+import type { MadeCard } from './approval-card'
+import { asStoredJson, jsonDigest } from './stored-json'
 
-/** `sha256:<hex>` over the canonical JSON of a call's input: equal inputs, equal digests. */
-export async function approvalInputDigest(input: unknown): Promise<string> {
-  const canonical = stableStringify(asStoredJson(input))
-  return `sha256:${await hashToken(canonical)}`
-}
-
-/** The input as `jsonb` holds it: what is stored, digested, shown and run are one value. */
-function asStoredJson(input: unknown): unknown {
-  return JSON.parse(JSON.stringify(input ?? null)) ?? null
-}
+/** The digest an ask keeps of the call's input. */
+export const approvalInputDigest = jsonDigest
 
 /** What the person is asked: the tool's own question, else its words for the call, else its name. */
 export function approvalMessageOf(tool: Pick<Tool, 'name' | 'approvalMessage' | 'label'>): string {
@@ -68,6 +60,8 @@ export async function askChatApproval(
     unit: string
     toolCallId: string
     input: unknown
+    /** What `makeApprovalCard` answered for this input: a tool with a card asked without it never runs. */
+    card?: MadeCard | null
     ttlSeconds: number
   }
 ): Promise<ChatToolApprovalRow> {
@@ -83,6 +77,8 @@ export async function askChatApproval(
     message: approvalMessageOf(ask.tool),
     input,
     inputDigest: await approvalInputDigest(input),
+    card: ask.card?.card ?? null,
+    cardState: ask.card?.stateDigest ?? null,
     expiresAt: new Date(Date.now() + ask.ttlSeconds * 1000),
   }
   const [row] = await db.insert(chatToolApprovals).values(values).onConflictDoNothing().returning()
@@ -128,7 +124,7 @@ export function approvalFields(input: unknown): Pick<ChatApproval, 'fields' | 'm
 function readable(value: unknown): string {
   const text =
     typeof value === 'string' ? value : value === undefined ? '' : (JSON.stringify(value) ?? '')
-  const safe = redactSecrets(text)
+  const safe = redactForReader(text)
   return safe.length > APPROVAL_MAX_VALUE_CHARS
     ? `${safe.slice(0, APPROVAL_MAX_VALUE_CHARS)}…`
     : safe
@@ -163,7 +159,7 @@ export function approvalOutcomeSummary(result: string, isError: boolean): string
     .map(l => l.trim())
     .find(Boolean)
   if (!first) return null
-  const safe = redactSecrets(first)
+  const safe = redactForReader(first)
   return safe.length > APPROVAL_OUTCOME_MAX_CHARS
     ? `${safe.slice(0, APPROVAL_OUTCOME_MAX_CHARS - 1)}…`
     : safe

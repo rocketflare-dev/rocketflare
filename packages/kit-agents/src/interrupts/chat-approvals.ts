@@ -19,7 +19,8 @@
  *     organisation's policy, a remote server's trust and exposure, autonomy limits, the trifecta)
  *     and must still be there and still ask; the stored input, parsed by the tool's schema, is
  *     still the value the card shows (the turn stored the schema's output); a guarded URL is judged again (a credential in it, or
- *     none at all, is refused; the person approved the URL itself). Any of them → 409
+ *     none at all, is refused; the person approved the URL itself); a card the tool wrote
+ *     (`Tool.approvalCard`) is worked out again and must be the one shown, over the same state. Any of them → 409
  *     `approval_unavailable` with `details.reason`, nothing run, the ask left pending
  *  7. ONE compare-and-set `pending → resolved`: a second Approve is 409 `approval_not_pending`, so
  *     the call runs at most once
@@ -32,6 +33,12 @@
  *     over the thread as it now stands that reads this row and runs nothing again
  */
 
+import {
+  cardRefusal,
+  type MadeCard,
+  makeApprovalCard,
+  sameCard,
+} from '@rocketflare/kit-ai/chat/internal/approval-card'
 import {
   approvalFields,
   approvalInputDigest,
@@ -154,6 +161,26 @@ export async function answerChatApproval(
     }
   }
 
+  // The card is worked out again, as late as it can be: what they approved is what it says now.
+  if (row.card || tool.approvalCard) {
+    let now: MadeCard | null
+    try {
+      now = await makeApprovalCard(tool, reparsed.data)
+    } catch (err) {
+      deps.logger.warn(
+        { err, tool: row.toolName },
+        'chat: the approved card could not be made again'
+      )
+      throw unavailable('card_refused', `This did not run. ${cardRefusal(tool, err)}`)
+    }
+    if (!sameCard(row, now)) {
+      throw unavailable(
+        'card_changed',
+        'What this would do has changed since you were asked, so it did not run. Ask again to see what it would do now.'
+      )
+    }
+  }
+
   const settled = await settle(deps, row, 'resolved', auth.user.id)
   const outcome = await withAgentTrace(
     'chat',
@@ -219,7 +246,10 @@ export async function answerChatApproval(
   return toChatApproval(done ?? settled, 'resolved')
 }
 
-function unavailable(reason: 'input_changed' | 'not_offered' | 'egress_refused', message: string) {
+function unavailable(
+  reason: 'input_changed' | 'not_offered' | 'egress_refused' | 'card_changed' | 'card_refused',
+  message: string
+) {
   return new ConflictError(message, ERROR_CODES.approvalUnavailable, { reason })
 }
 
@@ -343,6 +373,7 @@ function toChatApproval(row: ChatToolApprovalRow, status: ChatApprovalStatus): C
     reason: row.reason,
     message: row.message,
     ...approvalFields(row.input),
+    card: row.card,
     status,
     failed: row.failed,
     outcome: row.outcome,

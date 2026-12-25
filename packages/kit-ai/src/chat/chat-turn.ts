@@ -45,6 +45,7 @@ import {
 } from '@rocketflare/kit-contracts/ai/chat'
 import type { Database } from '@rocketflare/kit-core/db/client'
 import { inOrder, started } from '@rocketflare/kit-core/db/internal/in-order'
+import { readOnlyDatabase } from '@rocketflare/kit-core/db/internal/read-only'
 import { ConflictError, isUniqueViolation } from '@rocketflare/kit-core/http/errors'
 import { hostOf } from '@rocketflare/kit-core/http/middleware/host'
 import { platformOf } from '@rocketflare/kit-core/http/middleware/platform'
@@ -72,9 +73,10 @@ import { conversations, messages } from '../schema'
 import { assertChatBudget } from '../spend/internal/budgets'
 import { recordUsage } from '../spend/usage'
 import { runStreamingChat, type Tool } from '../tool-loop/agent-loop'
-import { toolsForTurn, turnEffects } from '../tool-loop/internal/chat-person'
+import { toolsForTurn, turnEffects, withReadOnlyCards } from '../tool-loop/internal/chat-person'
 import type { AgentToolContext } from '../tool-loop/internal/context'
 import type { EgressProvenance } from '../tool-loop/internal/egress-guard'
+import { readOnlyPlatform } from '../tool-loop/internal/read-only-platform'
 import { requesterUrlsFromTexts } from '../tool-loop/internal/requester-urls'
 import { withToolPerson } from '../tool-loop/internal/tool-person'
 import {
@@ -91,6 +93,7 @@ import {
   kitCustom,
   unitChatCardsOf,
 } from './internal/agui'
+import { cardRefusal, type MadeCard, makeApprovalCard } from './internal/approval-card'
 import {
   approvalCard,
   askChatApproval,
@@ -266,6 +269,13 @@ export function streamChatTurn(c: AppContext, params: ChatTurnParams): Response 
             // (`answerChatApproval`), as them, after the tool is checked again.
             askApproval: async ({ tool, toolUseId, input }) => {
               const unit = unitOfTool(tool)
+              let card: MadeCard | null
+              try {
+                card = await makeApprovalCard(tool, input)
+              } catch (err) {
+                logger.warn({ err, tool: tool.name }, 'chat: no approval card, so nobody was asked')
+                return { text: cardRefusal(tool, err), isError: true }
+              }
               const row = await askChatApproval(sdb, {
                 tenantId,
                 conversationId: conversation.id,
@@ -274,6 +284,7 @@ export function streamChatTurn(c: AppContext, params: ChatTurnParams): Response 
                 unit,
                 toolCallId: toolUseId,
                 input,
+                card,
                 ttlSeconds: cfg.CHAT_APPROVAL_TTL_SECONDS,
               })
               asked.set(toolUseId, approvalCard(unit, row.id))
@@ -372,12 +383,16 @@ export function streamChatTurn(c: AppContext, params: ChatTurnParams): Response 
   })
 }
 
+/** A tool made from another still belongs to the unit that contributed it. */
+const keptOwner = (tool: Tool, from: Tool | undefined): Tool =>
+  !from || tool === from ? tool : ownTool(tool, unitOfTool(from))
+
 /**
  * The tools chat offers the person this request is from, built on `db`: what a turn offers, and
  * what a chat approval's answer rebuilds to check the call again (`toolsFor('chat', …)`, with the
  * person's own scope, rights, flags and units). None when `CHAT_KNOWLEDGE_TOOLS` is off.
  */
-export function chatToolsFor(
+export async function chatToolsFor(
   c: AppContext,
   db: Database,
   requesterUrls: ReadonlySet<string> = new Set(),
@@ -388,7 +403,7 @@ export function chatToolsFor(
 ): Promise<Tool[]> {
   const route = withAuthAndDb(c)
   const { cfg } = route
-  if (!cfg.CHAT_KNOWLEDGE_TOOLS) return Promise.resolve([])
+  if (!cfg.CHAT_KNOWLEDGE_TOOLS) return []
   const { units, contracts } = hostOf(c)
   const platform = platformOf(c)
   const ctx: AgentToolContext = {
@@ -414,17 +429,24 @@ export function chatToolsFor(
     // the assistant's turns, a tool result or the summary of older turns.
     requesterUrls,
   }
-  return toolsFor(
-    'chat',
-    withToolPerson(ctx, {
-      auth,
-      platform,
-      logger: route.logger,
-      tracer: route.tracer,
-      defer: defer ?? route.defer,
-      readOnly: false,
-    })
-  )
+  const person = {
+    auth,
+    platform,
+    logger: route.logger,
+    tracer: route.tracer,
+    defer: defer ?? route.defer,
+  }
+  const tools = await toolsFor('chat', withToolPerson(ctx, { ...person, readOnly: false }))
+  // A card is worked out by the same tools on a context that may only read (`Tool.approvalCard`).
+  const reading = () =>
+    toolsFor(
+      'chat',
+      withToolPerson(
+        { ...ctx, db: readOnlyDatabase(db), platform: readOnlyPlatform(platform) },
+        { ...person, readOnly: true }
+      )
+    )
+  return withReadOnlyCards(tools, reading).map((tool, i) => keptOwner(tool, tools[i]))
 }
 
 /**
@@ -627,9 +649,7 @@ export async function prepareChatTurn(
       const tools = await toolsForTurn(c, sdb, auth, person =>
         chatToolsFor(c, sdb, requesterUrls, defer, person)
       )
-      return tools.map(({ tool, built }) =>
-        tool === built ? tool : ownTool(tool, unitOfTool(built))
-      )
+      return tools.map(({ tool, built }) => keptOwner(tool, built))
     },
     egress: { requesterUrls, earlierCalls },
     maxTurns: Math.min(cfg.AGENT_MAX_TURNS, CHAT_MAX_TOOL_TURNS),

@@ -8,6 +8,7 @@
  * It holds nothing of a request: no parameters, no cookies, no response. A service that needs those
  * asks for a `RequestCtx`, and a tool then cannot call it (it does not type-check).
  */
+import { readOnlyPlatform } from '@rocketflare/kit-ai/tool-loop/internal/read-only-platform'
 import { ReadOnlyConnectionError } from '@rocketflare/kit-ai/tool-loop/internal/tool-person'
 import type { AgentRunInterrupt } from '@rocketflare/kit-contracts/ai/interrupts'
 import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
@@ -46,7 +47,7 @@ import { accessScopeOf } from '@rocketflare/kit-core/permissions/internal/access
 import { actorOfAuth } from '@rocketflare/kit-core/permissions/internal/actor'
 import { assertCan, requireUuid } from '@rocketflare/kit-core/permissions/internal/assert-can'
 import { unitRoleOf } from '@rocketflare/kit-core/permissions/internal/domains'
-import { type Defer, EMPTY_PLATFORM, type Platform } from '@rocketflare/kit-core/platform/types'
+import type { Defer } from '@rocketflare/kit-core/platform/types'
 import type { Realtime } from '@rocketflare/kit-core/realtime/internal/realtime'
 import type { CoreUnit } from '@rocketflare/kit-core/units/units'
 import type { StartAgentRunInput, StartedAgentRun } from './agent-runs'
@@ -540,40 +541,6 @@ const refuse = (): never => {
   throw new ReadOnlyConnectionError()
 }
 const refuseAsync = async (): Promise<never> => refuse()
-
-/** A store that reads. */
-function readOnlyStorage(store: StorageService | null): StorageService | null {
-  return (
-    store && {
-      get: key => store.get(key),
-      head: key => store.head(key),
-      list: prefix => store.list(prefix),
-      listPage: (prefix, options) => store.listPage(prefix, options),
-      put: refuseAsync,
-      delete: refuseAsync,
-      deleteMany: refuseAsync,
-    }
-  )
-}
-
-/** What reading needs of a platform; the queue and the run engine refuse, the rest is absent. */
-function readOnlyPlatform(platform: Platform): Platform {
-  return {
-    ...EMPTY_PLATFORM,
-    ai: platform.ai,
-    converter: platform.converter,
-    rateLimiter: platform.rateLimiter,
-    versionId: platform.versionId,
-    storage: readOnlyStorage(platform.storage),
-    bucket: (binding, s3Name) => readOnlyStorage(platform.bucket(binding, s3Name)),
-    jobs: platform.jobs && {
-      contracts: platform.jobs.contracts,
-      send: refuseAsync,
-      sendBatch: refuseAsync,
-    },
-    runs: platform.runs && { create: refuseAsync, get: refuseAsync },
-  }
-}
 
 /** Reading any binding refuses: the kit cannot tell what one would be used for. */
 const noBindings = (): PluginContext['env'] =>

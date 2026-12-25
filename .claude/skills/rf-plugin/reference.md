@@ -52,6 +52,7 @@ The one name to import for each job. A dotted name is a member of a context type
 | Give every agent run a tool | `defineTool` | `@rocketflare/kit-sdk/ai` |
 | Read what the run’s requester may read | `ToolCtx` | `@rocketflare/kit-sdk/ai` |
 | Call a route's service from a tool, as the person asking | `ToolCtx.asPerson` | `@rocketflare/kit-sdk/ai` |
+| Say what a gated tool will do, on the card the person approves in chat | `Tool.approvalCard`, `ToolApprovalCard` | `@rocketflare/kit-sdk/ai` |
 | Write a service a route and a tool both call | `PersonCtx` | `@rocketflare/kit-sdk/http` |
 | Write an agent | `AgentCtx` | `@rocketflare/kit-sdk/ai` |
 | Make a side effect happen once per run | `AgentCtx.once` | `@rocketflare/kit-sdk/ai` |

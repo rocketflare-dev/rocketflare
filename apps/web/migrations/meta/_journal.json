@@ -519,6 +519,13 @@
       "when": 1798131444494,
       "tag": "0073_erased_departures",
       "breakpoints": true
+    },
+    {
+      "idx": 74,
+      "version": "7",
+      "when": 1798162113016,
+      "tag": "0074_approval_card",
+      "breakpoints": true
     }
   ]
 }

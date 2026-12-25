@@ -1651,6 +1651,7 @@ export const INTERNAL_ENTRIES = Object.freeze({
     // kit-agents, kit-cli). The linked sign-in providers' schema is private: only
     // `routes/auth` reads it.
     'ai/internal/decisions',
+    'ai/internal/approval-card',
     'ai/internal/models',
     'ai/internal/traces',
     // What the kit's own tests reach across packages, and the app's conformance and scaffold
@@ -1805,6 +1806,8 @@ export const INTERNAL_ENTRIES = Object.freeze({
     'tool-loop/internal/untrusted',
     'tool-loop/internal/tool-person',
     'tool-loop/internal/chat-person',
+    'tool-loop/internal/read-only-platform',
+    'chat/internal/approval-card',
     'knowledge/tools/internal/tool-units',
     // Knowledge for the SDK, the seed and the eval kit: retrieval, chunking, contextualising,
     // embeddings, extraction, the entity-type registry.

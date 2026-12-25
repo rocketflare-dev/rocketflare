@@ -6,6 +6,46 @@ Agent tools and agents, as a plugin writes them.
 
 The contents are in [`@rocketflare/kit-sdk/ai`](ai.md).
 
+## McpToolAnnotations
+
+interface. Declared in `packages/kit-ai/src/tool-loop/agent-loop.ts`.
+
+MCP's tool annotations — hints a client shows its person; never a security boundary.
+
+```ts
+interface McpToolAnnotations
+```
+
+- `readOnlyHint?: boolean`
+- `destructiveHint?: boolean`
+- `idempotentHint?: boolean`
+- `openWorldHint?: boolean`
+
+## McpToolScope
+
+type. Declared in `packages/kit-ai/src/tool-loop/agent-loop.ts`.
+
+The OAuth scope an MCP call needs.
+
+```ts
+type McpToolScope = 'mcp:read' | 'mcp:write'
+```
+
+## ModelCallOptions
+
+interface. Declared in `packages/kit-contracts/src/ai/config.ts`.
+
+Per-call model options, accepted by the tool loop, a structured call, `ctx.decide`, an agent's `meta.modelCall` and a unit's `ctx.ai.structured`.
+
+```ts
+interface ModelCallOptions
+```
+
+- `privacy?: ModelPrivacy`
+- `requireConfigured?: boolean`
+- `temperature?: number`
+- `reasoning?: 'off' | ReasoningLevel`
+
 ## ModelPrivacy
 
 type. Declared in `packages/kit-contracts/src/ai/config.ts`.
@@ -85,7 +125,7 @@ interface PickOptions<T> extends ModelCallOptions
 - `none?: string` — What `none` means, in your words.
 - `context?: unknown`
 
-Inherited from [`ModelCallOptions`](ai.md#modelcalloptions).
+Inherited from [`ModelCallOptions`](#modelcalloptions).
 
 ## PickResult
 
@@ -157,7 +197,7 @@ Members of `CallStructuredToolOptions` (`packages/kit-ai/src/tool-loop/agent-loo
 - `cache?: boolean` — Breakpoint on the system prefix — only worth it if this prompt re-runs (default off).
 - `onUsage?: (usage: TokenUsage) => void` — Usage tap (the sum of both attempts when a retry happens).
 
-Inherited from [`ModelCallOptions`](ai.md#modelcalloptions).
+Inherited from [`ModelCallOptions`](#modelcalloptions).
 
 Also:
 
@@ -191,7 +231,7 @@ Members of `RunToolLoopOptions` (`packages/kit-ai/src/tool-loop/agent-loop.ts`),
 - `authorizeTool?: (call: ToolCallToAuthorize) => ToolAuthorization | Promise<ToolAuthorization>` — Decide, before anything else happens to it, whether a tool call may run at all — a deny by POLICY, where `requiresApproval` asks a PERSON.
 - `key?: string` — This loop's name in the journal, stable across attempts.
 
-Inherited from [`ModelCallOptions`](ai.md#modelcalloptions).
+Inherited from [`ModelCallOptions`](#modelcalloptions).
 
 Also:
 
@@ -222,7 +262,7 @@ interface SiftOptions<T> extends ModelCallOptions
 - `context?: unknown` — Shared context every item is judged against (the question being researched, the customer…).
 - `threshold?: number` — Keep an item when P(yes) ≥ this.
 
-Inherited from [`ModelCallOptions`](ai.md#modelcalloptions).
+Inherited from [`ModelCallOptions`](#modelcalloptions).
 
 ## SiftResult
 
@@ -277,7 +317,7 @@ interface StructuredCallOptions<S extends ZodType> extends ModelCallOptions
 - `model?: string` — A model id of the resolved provider, in place of the one the chain picked.
 - `maxTokens?: number` — Output tokens for one call; default the resolved ceiling (`AGENT_MAX_OUTPUT_TOKENS`).
 
-Inherited from [`ModelCallOptions`](ai.md#modelcalloptions).
+Inherited from [`ModelCallOptions`](#modelcalloptions).
 
 ## StructuredOutputError
 
@@ -314,6 +354,7 @@ interface Tool<Input = unknown>
 - `requiresApproval?: boolean` — Gate this call on a person.
 - `requiresApprovalWhen?(input: Input): boolean` — Gate only the calls that matter (`input => input.recipients.length > 10`), overriding Tool.requiresApproval.
 - `approvalMessage?: string` — The question a person is asked.
+- `approvalCard?(input: Input): Promise<ToolApprovalCard> | ToolApprovalCard` — **What the person reads before they approve this call in chat**, worked out here from the parsed input.
 - `allowEdits?: boolean` — May the approver change the arguments before approving? The route re-validates the edit.
 - `onReject?: 'cancel_run' | 'tell_model'` — What a rejection does.
 - `surfaces?: readonly ToolSurface[]` — Where the tool is offered.
@@ -338,6 +379,22 @@ interface ToolApproval
 - `onReject: 'cancel_run' | 'tell_model'` — What this rejection means — `rejectionFor(spec)`, resolved once by the runtime.
 - `approvedCall: { name: string; input: unknown } | null` — The call the person was shown (`spec.tool`).
 - `approvedByUserId?: string | null` — Who answered — what the audit record names as the approver.
+
+## ToolApprovalCard
+
+type. Declared in `packages/kit-ai/src/tool-loop/agent-loop.ts`.
+
+What Tool.approvalCard returns.
+
+```ts
+type ToolApprovalCard = ApprovalCard & { /** * What the card does not print and the approval depends on: a version, the ids affected. Any JSON. * Only its digest is kept, to be compared on Approve; nobody is shown it. */ state?: unknown }
+```
+
+Members of [`ApprovalCard`](ai.md#approvalcard).
+
+Also:
+
+- `state?: unknown` — What the card does not print and the approval depends on.
 
 ## ToolAuthorization
 
@@ -440,43 +497,3 @@ interface ToolLoopCheckpoint
 - `turns: number` — Turns spent across ALL attempts, so `maxTurns` is a run budget rather than a per-attempt one.
 - `usage: TokenUsage` — Tokens billed across all attempts (see `runtime.ts` on why this cannot double-count).
 - `activeMs?: number` — Milliseconds of active loop time across all attempts — what `policy.maxDurationSeconds` counts.
-
-## ToolLoopExhaustion
-
-type. Declared in `packages/kit-ai/src/tool-loop/agent-loop.ts`.
-
-Why a loop under a AgentPolicy ran out of road.
-
-```ts
-type ToolLoopExhaustion = | 'max_turns' | 'no_tool_call' | 'max_tool_calls' | 'max_duration' | 'repeated_failures'
-```
-
-## ToolLoopResult
-
-interface. Declared in `packages/kit-ai/src/tool-loop/agent-loop.ts`.
-
-```ts
-interface ToolLoopResult
-```
-
-- `terminalInput: unknown | null` — The terminal tool's validated input, or null if the loop ended without one.
-- `terminalTool: string | null`
-- `turns: number`
-- `stopReason: StopReason | ToolLoopExhaustion | 'interrupt'`
-- `usage: TokenUsage`
-- `messages: ChatMessage[]` — The full transcript (seed + assistant/tool turns); also what `onCheckpoint` persists.
-- `interrupts?: InterruptRequest[]` — Set only with `stopReason: 'interrupt'` and `onInterrupt` answering `'return'`.
-- `salvaged?: boolean` — The loop ran out (`stopReason` says how) and `terminalInput` came from the policy's ONE forced call to the terminal tool, not from a turn of the loop.
-
-## ToolLoopStep
-
-interface. Declared in `packages/kit-ai/src/tool-loop/agent-loop.ts`.
-
-```ts
-interface ToolLoopStep
-```
-
-- `turn: number`
-- `toolNames: string[]`
-- `terminal: boolean`
-- `served?: boolean` — The turn came from the journal — an earlier attempt paid for it; nothing was billed now.

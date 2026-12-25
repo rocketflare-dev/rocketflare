@@ -49,6 +49,11 @@ editing `buildAgentTools`. MCP's known gaps: `docs/CONCEPTS.md` §19; trying it 
 - `surfaces` limits where it is offered (absent: all). Terminal and approval-gated tools never reach MCP.
   In chat a gated call never runs in the turn: the person gets a card with Approve and Cancel, and Approve
   rebuilds the tool for them and checks it again before the handler runs once. Never ask in the handler
+- **A gated tool that names records by id, or whose effect depends on what is there now, writes
+  `approvalCard(input)`**: otherwise the person approves raw field names and values cut at 280
+  characters. Work the card and the handler out with one function, and put in `state` what the card does
+  not print (a version, the ids). It runs again on Approve and must answer the same, so no clock, random
+  value or model in it. Check the version again inside the handler's own transaction
 - `mcp.annotations` are hints, never a security boundary; set `openWorldHint` on a tool that reaches
   the web
 

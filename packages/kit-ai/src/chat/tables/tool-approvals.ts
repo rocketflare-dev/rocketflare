@@ -18,10 +18,14 @@
  *   again (a later user message makes it `expired`).
  * - Approving never trusts what was offered then: the tool is rebuilt for the person and checked
  *   again as chat offers it now.
+ * - Where the tool writes its own card, approving works it out again, and one that would now read
+ *   differently (or was made from another `cardState`) runs nothing.
  * - Once answered, the assistant goes on from it once (`continuedAt`), reading the outcome the
  *   answer appended to the thread; it never runs the call again.
  */
+
 import { CHAT_APPROVAL_STATUSES } from '@rocketflare/kit-contracts/ai/chat'
+import type { ApprovalCard } from '@rocketflare/kit-contracts/ai/internal/approval-card'
 import { tenantRef, timestamps } from '@rocketflare/kit-core/db/internal/columns'
 import { tenantIsolation } from '@rocketflare/kit-core/db/internal/rls'
 import { users } from '@rocketflare/kit-core/identity/tables/users'
@@ -66,6 +70,10 @@ export const chatToolApprovals = pgTable(
     input: jsonb('input').notNull(),
     /** `sha256:<hex>` over `input`'s canonical JSON, checked before the call runs. */
     inputDigest: text('input_digest').notNull(),
+    /** The card the tool wrote (`Tool.approvalCard`), as the person was shown it; null for none. */
+    card: jsonb('card').$type<ApprovalCard>(),
+    /** The digest of the state that card was made from. Approving compares both with today's. */
+    cardState: text('card_state'),
     /** `pending` → `resolved` | `cancelled` | `expired`. Only `pending` is writable. */
     status: text('status', { enum: CHAT_APPROVAL_STATUSES }).notNull().default('pending'),
     expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
