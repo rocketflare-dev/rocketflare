@@ -30,6 +30,7 @@ interface ChatPanelAsk
 
 - `message: string` — The person's message, shown to them.
 - `send?: boolean` — Send it at once, as theirs.
+- `ref?: Ref` — The record it is about, as in the panel's `context.ref`.
 
 ## ChatPanelProps
 
@@ -46,8 +47,8 @@ interface ChatPanelProps
 - `empty?: ReactNode` — Shown before the first message; a sentence about what can be asked, by default.
 - `beforeSend?: () => void | Promise<void>` — Awaited before a message is sent and before an approval is (save what the page holds).
 - `onToolFinished?: (event: ChatToolFinished) => void` — After each tool call.
-- `onTurnFinished?: (event: ChatTurnFinished) => void` — Once a reply is over.
-- `onStateChange?: (state: ChatState) => void` — Hold the page's own editing while it is `running` or `stopping`.
+- `onTurnFinished?: (event: ChatTurnFinished) => void` — Once for each message and each answered approval, whatever became of it.
+- `onStateChange?: (state: ChatState) => void` — Where the chat stands.
 
 ## ChatState
 
@@ -80,13 +81,13 @@ interface ChatToolFinished
 
 interface. Declared in `packages/kit-ui/src/hooks/useChat.ts`.
 
-How a reply ended; no tool call of it runs after this is told, unless `settled` is false.
+How a message or a continuation ended, told once for each, one that never went out included.
 
 ```ts
 interface ChatTurnFinished
 ```
 
-- `outcome: 'finished' | 'limit' | 'waiting' | 'stopped' | 'failed'` — `finished`; `limit` (the most steps one reply may take: the person may continue); `waiting` (for their answer to an approval card); `stopped` (by them); `failed`.
+- `outcome: 'finished' | 'limit' | 'waiting' | 'stopped' | 'failed'` — `finished`; `limit` (the most steps one reply may take: the person may continue); `waiting` (for their answer to an approval card); `stopped` (by them, or because they left); `failed`.
 - `settled: boolean` — False when the connection was lost and the server could not say the reply is over.
 - `message?: string` — What went wrong, for `failed`.
 
@@ -94,8 +95,8 @@ interface ChatTurnFinished
 
 function. Declared in `packages/kit-ui/src/hooks/useChatPanel.ts`.
 
-The chat panel about `kind`, for a page's own button.
+The chat panel about `kind`, for the page it is on.
 
 ```ts
-function useChatPanel(kind: string): { available: boolean isOpen: boolean open: (ask?: ChatPanelAsk) => void close: () => void }
+function useChatPanel(kind: string): { available: boolean isOpen: boolean busy: boolean open: (ask?: ChatPanelAsk) => void close: () => void }
 ```

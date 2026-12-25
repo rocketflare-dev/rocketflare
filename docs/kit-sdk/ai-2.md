@@ -460,6 +460,7 @@ interface Tool<Input = unknown>
 - `durable?: boolean` — The handler is safe to run again with the same ToolCallInfo.idempotencyKey — the system it writes to deduplicates on it.
 - `requiresApproval?: boolean` — Gate this call on a person.
 - `requiresApprovalWhen?(input: Input): boolean` — Gate only the calls that matter (`input => input.recipients.length > 10`), overriding Tool.requiresApproval.
+- `ownContextCheck?: string` — In a chat on a page (`defineChatContext`), the kit refuses a call that acts and names another record than the open one in a field the context's ref has too (`leadId`).
 - `approvalMessage?: string` — The question a person is asked.
 - `approvalCard?( input: Input, call?: Pick<ToolCallInfo, 'context'> ): Promise<ToolApprovalCard> | ToolApprovalCard` — **What the person reads before they approve this call in chat**, worked out here from the parsed input.
 - `allowEdits?: boolean` — May the approver change the arguments before approving? The route re-validates the edit.
@@ -512,19 +513,3 @@ type. Declared in `packages/kit-ai/src/tool-loop/agent-loop.ts`.
 ```ts
 type ToolAuthorization = boolean | { allow: boolean; reason?: string }
 ```
-
-## ToolCallInfo
-
-interface. Declared in `packages/kit-ai/src/tool-loop/agent-loop.ts`.
-
-What a handler is told about the call it is answering.
-
-```ts
-interface ToolCallInfo
-```
-
-- `surface?: ToolSurface` — Where the call came from, always the kit's own word.
-- `toolCallId?: string` — The model's id for this call; absent only when a handler is run outside a loop.
-- `idempotencyKey?: string` — Stable across every attempt of the run — the same call re-run after a crash carries the same key.
-- `approvedState?: ApprovalCardState` — The `state` of the card the person approved this call by (Tool.approvalCard), as JSON (a date is its ISO string).
-- `context?: ChatContextRef` — What the chat this call was made in is about, for a chat on a page (`defineChatContext`).

@@ -15,9 +15,16 @@ import {
 import { CORE_TOOL_NAMES } from '@rocketflare/kit-ai/knowledge/tools'
 import { installedToolUnits } from '@rocketflare/kit-ai/knowledge/tools/internal/tool-units'
 import type { ToolSourceUnit } from '@rocketflare/kit-ai/tool-loop/internal/context'
-import { readToolEgress, stubToolContext } from '@rocketflare/kit-ai/tool-loop/internal/egress'
+import {
+  type BuiltUnitTools,
+  buildUnitTools,
+  egressReportOf,
+  stubToolContext,
+} from '@rocketflare/kit-ai/tool-loop/internal/egress'
+import { acts } from '@rocketflare/kit-ai/tool-loop/internal/governance'
 import type { KitContracts } from '@rocketflare/kit-contracts/registry/contracts'
 import type { ConfigLoader } from '@rocketflare/kit-core/platform/host'
+import type { ZodType } from 'zod'
 import {
   egressProblems,
   governanceProblems,
@@ -36,10 +43,11 @@ export interface ToolEgressApp {
 
 /** The one JSON document the script prints: the egress report and the governance findings. */
 export async function toolEgressReport(app: ToolEgressApp) {
-  const report = await readToolEgress(
+  const built = await buildUnitTools(
     installedToolUnits(app.units),
     stubToolContext(app, app.config)
   )
+  const report = egressReportOf(built)
   // The trifecta and each agent's `maxAutonomy`, over the same values (`inventory.ts`).
   const governance = governanceFindings(
     await buildInventory({
@@ -56,7 +64,55 @@ export async function toolEgressReport(app: ToolEgressApp) {
     app.units,
     new Set([...CORE_TOOL_NAMES, ...report.tools.map(t => t.tool)])
   )
-  return { ...report, governance: [...governance, ...contexts], jobPayloads }
+  const untied = untiedContextTools(app.units, built)
+  return { ...report, governance: [...governance, ...contexts, ...untied], jobPayloads }
+}
+
+const unitKindOf = (kind: ToolSourceUnit['kind']) => (kind === 'kit' ? ('core' as const) : kind)
+
+/** The field names an object schema has, or each side of a union together; null for any other. */
+function fieldNames(schema: ZodType): readonly string[] | null {
+  const { shape, options } = schema as { shape?: object; options?: readonly ZodType[] }
+  if (shape) return Object.keys(shape)
+  const sides = Array.isArray(options) ? options.map(fieldNames) : [null]
+  return sides.some(side => side === null) ? null : sides.flatMap(side => side ?? [])
+}
+
+/**
+ * The tools that act, in a chat context's own list (or its unit's own, where it has none), that nothing
+ * ties to the open record: their input has no field of the ref's name, so the kit cannot refuse a call
+ * about another, and they do not say that they check it themselves (`Tool.ownContextCheck`).
+ */
+export function untiedContextTools(
+  units: readonly Pick<ToolSourceUnit, 'id' | 'kind' | 'chatContexts'>[],
+  built: readonly Pick<BuiltUnitTools, 'unit' | 'tools'>[]
+) {
+  return units.flatMap(({ id: unit, kind: unitKind, chatContexts = [] }) =>
+    chatContexts
+      .filter(context => !context.readOnly)
+      .flatMap(({ kind, ref, tools: listed }) => {
+        const names = fieldNames(ref)
+        if (!names) return []
+        return built
+          .flatMap(({ unit: owner, tools }) =>
+            (tools ?? []).filter(tool =>
+              Array.isArray(listed) ? listed.includes(tool.name) : owner.id === unit
+            )
+          )
+          .filter(tool => {
+            const fields = fieldNames(tool.schema)
+            if (!acts(tool) || tool.ownContextCheck?.trim() || !fields) return false
+            return !names.some(name => fields.includes(name))
+          })
+          .map(tool => ({
+            kind: 'chat_context_tie' as const,
+            unit,
+            unitKind: unitKindOf(unitKind),
+            tool: tool.name,
+            message: `in a chat about '${kind}', '${tool.name}' may change something other than the open record: its input has none of ${names.map(name => `\`${name}\``).join(', ')}`,
+          }))
+      })
+  )
 }
 
 /**
@@ -72,7 +128,7 @@ export function chatContextFindings(
     const found = (tool: string, message: string) => ({
       kind: 'chat_context' as const,
       unit,
-      unitKind: unitKind === 'kit' ? ('core' as const) : unitKind,
+      unitKind: unitKindOf(unitKind),
       tool,
       message,
     })

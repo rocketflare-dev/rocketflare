@@ -6,6 +6,22 @@ Agent tools and agents, as a plugin writes them.
 
 The contents are in [`@rocketflare/kit-sdk/ai`](ai.md).
 
+## ToolCallInfo
+
+interface. Declared in `packages/kit-ai/src/tool-loop/agent-loop.ts`.
+
+What a handler is told about the call it is answering.
+
+```ts
+interface ToolCallInfo
+```
+
+- `surface?: ToolSurface` — Where the call came from, always the kit's own word.
+- `toolCallId?: string` — The model's id for this call; absent only when a handler is run outside a loop.
+- `idempotencyKey?: string` — Stable across every attempt of the run — the same call re-run after a crash carries the same key.
+- `approvedState?: ApprovalCardState` — The `state` of the card the person approved this call by (Tool.approvalCard), as JSON (a date is its ISO string).
+- `context?: ChatContextRef` — What the chat this call was made in is about, for a chat on a page (`defineChatContext`).
+
 ## ToolCallToAuthorize
 
 interface. Declared in `packages/kit-ai/src/tool-loop/agent-loop.ts`.

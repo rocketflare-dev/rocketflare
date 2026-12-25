@@ -47,8 +47,9 @@ A tool that asks for approval can now be offered over MCP, where the kit asks no
   agent runs ask as before. No tool the kit ships declares it. A plugin's later release might
 - Such a tool runs on the connected app's own question to its person, if that app asks one. It follows the ordinary MCP
   rules: MCP on, who may connect, the exposure, `mcp:write`, the person's own permissions. An organisation on "Enable
-  all" offers it without a new choice; under "Selected" an admin ticks it; "Read only" never offers it
-- It always lists as a write, destructive unless its annotations say otherwise. The gate and `pnpm plugin check` fail a
+  all" offers it without a new choice; under "Selected" an admin ticks it; "Read only" never offers it. A tick made before the tool asked for approval counts
+  again: it was given for a tool that ran over MCP with nobody asked, which is what this one does
+- It always lists as a write, and as destructive whatever its annotations say. The gate and `pnpm plugin check` fail a
   reason that is blank or that contradicts the tool. An organisation's autonomy limit on the unit, `approve` or
   `suggest`, refuses it on MCP
 - Settings → MCP server marks it and shows the author's reason. Each call writes a `tool.called` audit row before it

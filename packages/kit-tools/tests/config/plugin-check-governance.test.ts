@@ -5,7 +5,8 @@
  */
 
 import { describe, expect, it } from 'vitest'
-import { chatContextFindings } from '../../src/dev/tool-egress'
+import { z } from 'zod'
+import { chatContextFindings, untiedContextTools } from '../../src/dev/tool-egress'
 import {
   declaredToolEgress,
   governanceProblems,
@@ -52,6 +53,48 @@ describe('plugin check — governance', () => {
     expect(governanceProblems({ governance }, webDeclarations()).map(p => p.id)).not.toContain(
       'decks:chat-context:web_search'
     )
+  })
+
+  it('warns of a tool that acts in a chat context with nothing to tie it to the open record', () => {
+    const tool = (name: string, field: string, extra: object = {}) => ({
+      name,
+      egress: false,
+      sideEffects: true,
+      schema: z.object({ [field]: z.string() }),
+      ...extra,
+    })
+    const context = (name: string, extra: object = {}) => ({
+      kind: `decks.${name}`,
+      ref: z.object({ deckId: z.string() }),
+      ...extra,
+    })
+    const names = (chatContexts: object[]) =>
+      governanceProblems({
+        governance: untiedContextTools(
+          [{ id: 'decks', kind: 'plugin', chatContexts }] as never,
+          [
+            {
+              unit: { id: 'decks' },
+              tools: [
+                tool('deck_edit', 'deckId'),
+                tool('deck_drop', 'id'),
+                tool('deck_move', 'id', { ownContextCheck: 'compares id with the open deck' }),
+                tool('deck_read', 'id', { sideEffects: false }),
+                tool('deck_either', 'x', {
+                  schema: z.union([z.object({ a: z.string() }), z.object({ deckId: z.string() })]),
+                }),
+              ],
+            },
+            { unit: { id: 'mail' }, tools: [tool('mail_send', 'to')] },
+          ] as never
+        ),
+      }).map(p => [p.severity, p.id])
+    // Its unit's own, where it lists none; its list, whoever's; nothing that acts when it only reads.
+    expect(names([context('deck')])).toEqual([['warn', 'decks:chat-context-tie:deck_drop']])
+    expect(names([context('deck', { tools: ['deck_edit', 'mail_send'] })])).toEqual([
+      ['warn', 'decks:chat-context-tie:mail_send'],
+    ])
+    expect(names([context('deck', { readOnly: true })])).toEqual([])
   })
 
   // A builder that reads its settings row before it builds throws under the stub context (as a

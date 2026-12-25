@@ -8,6 +8,8 @@ manual: false
 exports:
   - row: kit-ai/./chat/chat-turn#prepareChatTurn
     change: compatible
+  - row: kit-ai/./chat/conversations#conversationForTurnAs
+    change: compatible
   - row: kit-ai/./chat/conversations#createConversationAs
     change: compatible
   - row: kit-ai/./chat/schema#conversations
@@ -36,15 +38,11 @@ exports:
     change: compatible
   - row: kit-contracts/./ai/chat#createConversationRequestSchema
     change: compatible
-  - row: kit-contracts/./ai/chat#sendMessageRequestSchema
-    change: compatible
   - row: kit-contracts/./routes/chat#createConversationRoute
     change: compatible
   - row: kit-contracts/./routes/chat#getConversationRoute
     change: compatible
   - row: kit-contracts/./routes/chat#listConversationsRoute
-    change: compatible
-  - row: kit-contracts/./routes/chat#sendMessageRoute
     change: compatible
   - row: kit-sdk/./plugin-types#ChatCardContext
     change: compatible
@@ -85,6 +83,15 @@ A page can carry a chat about what it shows, with the tools its author picked.
 - **Stop ends the reply on the server.** It used to close the connection. What the reply had written is now kept
 - A reply that used all its model turns says so and offers Continue
 - `ChatPage.tsx` is now thin: the thread and its box are kit-ui's `ChatThread`
+- In a chat on a page, a tool that acts is refused when its input names another record in a field the context's `ref`
+  has too. `Tool.ownContextCheck` is for one that answers for that itself; the gate warns of one that does neither
+- `useChatPanel(kind).busy` says when the assistant may be changing what the page shows, and is always let go
+- A chat on a page sends and continues on paths of its own (`/api/chat/contexts/conversations/:id/…`)
+- **A reply that was stopped, that failed half way or whose reader left counts against the chat budgets**, with its
+  output estimated. It was not counted before
+- An approval answered while its reply was still being written is no longer lost: the assistant goes on from it, in
+  Chat too. One whose result never came is told to the model as unknown, so it does not simply ask again
+- A long conversation's summary reaches the model between two marked lines, as data
 - A tool list that `pnpm plugin check` and the gate read now covers chat contexts: a name no installed unit has fails
 
 ## How to apply
@@ -92,16 +99,18 @@ A page can carry a chat about what it shows, with the tools its author picked.
 - An app that changed `apps/web/src/api/routes/chat.ts`: `answerChatApproval`'s `buildTools` is handed the conversation
   and must pass it to `chatToolsFor`, as the kit's route does. Without it, approving in a chat on a page checks the call
   against all of the person's tools <!-- applies: edited apps/web/src/api/routes/chat.ts -->
-- Register a first chat context in a deploy after this one. While both versions of the Worker answer during a rolling
-  deploy, the old one treats such a thread as ordinary chat, with ordinary chat's tools
+- Nothing waits for a second deploy. While both versions of the Worker answer, the old one answers a chat on a page with
+  404 and the person tries again. What remains: that person's own Chat page, in a tab opened before the deploy, lists
+  the thread, and a message written there and answered by the old Worker is an ordinary one, with all of their own
+  tools; and an approval answered by the old Worker runs the call they were shown without `call.context`
 
 ## Conflicts to expect
 
 - `apps/web/src/ui/pages/chat/ChatPage.tsx` → the messages, the box and the approval cards moved to kit-ui's
   `components/chat/ChatThread.tsx` → take the kit's; re-make an edit to the list or the page here, and one to a message or
   the box in the package file.
-- `apps/web/src/api/routes/chat.ts` → two routes added (`/contexts/open`, `/conversations/:id/stop`), `hint` and
-  `buildTools(conversation)` → take the kit's and re-make the app's edit.
+- `apps/web/src/api/routes/chat.ts` → four routes added (`/contexts/open`, `/contexts/conversations/:id/messages`, its
+  approvals' `/continue`, `/conversations/:id/stop`) and `buildTools(conversation)` → take the kit's and re-make the app's edit.
 
 ## Verify
 

@@ -670,8 +670,8 @@ export function egressProblems(
 ): EgressProblem[]
 /** One finding of the value check's `governance` list (`inventory.ts`, `governanceFindings`). */
 export interface GovernanceFinding {
-  kind: 'trifecta' | 'autonomy' | 'mcp_approval' | 'chat_context'
-  /** The tool, for an `mcp_approval` or `chat_context` finding. */
+  kind: 'trifecta' | 'autonomy' | 'mcp_approval' | 'chat_context' | 'chat_context_tie'
+  /** The tool, for an `mcp_approval`, `chat_context` or `chat_context_tie` finding. */
   tool?: string
   unit: string
   unitKind?: 'core' | 'plugin' | 'domain'
@@ -679,9 +679,12 @@ export interface GovernanceFinding {
   message: string
 }
 export interface GovernanceProblem {
-  /** `fail` for the trifecta, `warn` for an agent's ceiling. */
+  /** `fail` for the trifecta, `warn` for an agent's ceiling and an untied tool. */
   severity: 'warn' | 'fail'
-  /** `<unit>:trifecta`, `<unit>:autonomy:<agent>` or `<unit>:chat-context:<tool or kind>`. */
+  /**
+   * `<unit>:trifecta`, `<unit>:autonomy:<agent>`, `<unit>:chat-context:<tool or kind>` or
+   * `<unit>:chat-context-tie:<tool>`.
+   */
   id: string
   file: string
   problem: string

@@ -3106,6 +3106,17 @@ export function governanceProblems(report, declarations = []) {
         problem: f.message,
         fix: "correct the name in the chat context's `tools`, or its `kind` (.claude/rules/kit/tools.md)",
       })
+    } else if (f.kind === 'chat_context_tie') {
+      out.push({
+        severity: 'warn',
+        id: `${f.unit}:chat-context-tie:${f.tool}`,
+        file: fileOf(f),
+        problem: f.message,
+        fix:
+          "name the id in the tool's input as the context's `ref` does (the kit then refuses any " +
+          'other), or compare the two in the tool (`call.context`) and say so in its ' +
+          '`ownContextCheck` (.claude/rules/kit/tools.md)',
+      })
     } else if (f.kind === 'autonomy') {
       out.push({
         severity: 'warn',

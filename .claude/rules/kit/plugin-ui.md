@@ -42,7 +42,7 @@ A domain's entry is `apps/web/src/<id>/ui/index.ts`; its slots, data and loading
   while `current` is `true`
 - **A chat about what a page shows** is not a slot: the page renders `<ChatPanel>`
   (`@rocketflare/kit-sdk/ui-chat`) with a context its server half registers (`.claude/rules/kit/tools.md`,
-  "A chat on a page"). An inline one in a tab stays mounted and is hidden: unmounting it ends the reply
+  "A chat on a page"). An inline one in a tab stays mounted and is hidden: unmounting it stops the reply
 - `notificationLinks`: where a click on your own notification goes, for your own `<id>.…` types only
 - `userMenu`: links after Profile and Notifications, the app's first
 - A unit that draws its own shell mounts `UpdateBanner` itself

@@ -208,10 +208,15 @@ the model's text or another tool. A finding if:
 that acts, on Approve and on the continuation. It narrows ordinary chat's tools and adds none. A finding if:
 
 - a message, a hint, a model or a tool input changes which record a thread is about, or reaches the prompt as an
-  instruction
+  instruction; what the unit wrote of the record appears outside the random-coded lines around it, or in the system
+  prompt
+- a tool that acts runs on another record than the open one, where its input names it as the ref does and it declares
+  no `ownContextCheck`
 - a tool outside the context's set is described to the model, or runs, on any of those paths
 - a refusal, an unknown kind or a closed unit falls back to ordinary chat
 - an approval given in one record's chat runs for another
+
+Not a finding: a person reading their own past thread after they lost access to its record (`docs/CONCEPTS.md`, §9).
 
 **The audit record** (`audit_events`, kept 190 days by default) holds run settles, decisions, tool calls,
 approvals, and admin changes to grants, access, the kill switch, budgets and autonomy limits. A tool call is

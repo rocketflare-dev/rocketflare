@@ -139,18 +139,22 @@ field is documented on `ChatContextInput` and `ChatPanelProps`.
 - `tools` is a list of names, `'all'`, or absent: the unit's own tools and knowledge search. A chat that
   only answers questions says `readOnly: true`. A list only narrows, and a tool outside it can be neither
   seen nor called. The gate fails on a name no installed unit has
-- **A list picks tools; "only the open record" is the tool's rule.** The kit tells the handler and
-  `approvalCard` which record the chat is about, in `call.context`. It is absent in ordinary chat, on MCP
-  and in an agent run:
+- **A list picks tools; keep each one that acts to the open record.** Name the id in its input as the
+  context's `ref` does (`leadId`): the kit then refuses a call about another. The gate warns of a tool that
+  shares no name with the ref. One that takes the id under another name compares the two itself, refuses
+  every other kind of chat too, and says so in `ownContextCheck: '<how>'`. `call.context` is absent in
+  ordinary chat, on MCP and in an agent run:
 
   ```ts
   handler: async ({ id, stage }, call) => {
-    if (call?.context?.kind === LEAD_CHAT && call.context.ref.leadId !== id) {
-      return me.badRequest('This chat is about another lead. Ask the person to open that one.')
+    if (call?.context && (call.context.kind !== LEAD_CHAT || call.context.ref.leadId !== id)) {
+      return me.badRequest('This chat is about something else. Ask the person to open that lead.')
     }
     // …
   }
   ```
+- Hold the page's own editing while `useChatPanel(kind).busy`: the kit lets go of it in every case. Do not
+  build a lock from `onStateChange` or `onToolFinished`
 - A tool that starts an agent run hands over to that agent, which has its own tools, not the chat's
 - External people have no chat, on a page or elsewhere
 
