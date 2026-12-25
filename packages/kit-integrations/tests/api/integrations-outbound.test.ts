@@ -26,8 +26,10 @@ import { enqueueJob } from '@rocketflare/kit-core/jobs/internal/producer'
 import { roleMatrixOf } from '@rocketflare/kit-core/permissions/internal'
 import { systemActor } from '@rocketflare/kit-core/permissions/internal/system-actor'
 import {
+  createExecutionContext,
   createTestEnv,
   stubs,
+  waitOnExecutionContext,
 } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import {
   createTestSession,
@@ -37,10 +39,12 @@ import {
   sessionCookieHeader,
 } from '@rocketflare/kit-testkit/fixtures/auth'
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { runCron } from '@rocketflare/kit-testkit/fixtures/entry-points'
 import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 import { request } from '@rocketflare/kit-testkit/fixtures/request'
 import { deliverEvents, runQueuedJobs } from '@rocketflare/kit-testkit/integration'
 import { fakeVendor } from '@rocketflare/kit-testkit/integrations'
+import { announcedTo } from '@rocketflare/kit-testkit/internal/notification-listener'
 import { and, eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { OUTBOUND_MAX_TRIES, processOutbound } from '../../src/outbound-job'
@@ -441,6 +445,18 @@ describe('failures: retry, give up, switch off', () => {
     expect(told[0]?.body).toBe(
       `Outfix stopped accepting updates from ${cfg.APP_NAME}: When a thing happens is turned off. Turn it on again once it's fixed.`
     )
+    // Each is announced to the units that hear of notifications, before the job ends.
+    const announced = await announcedTo(db, a.tenantId)
+    expect(new Set(announced.map(e => e.payload))).toEqual(
+      new Set(
+        told.map(n => ({
+          notificationId: n.id,
+          userId: n.userId,
+          type: 'integration_outbound_off',
+        }))
+      )
+    )
+    await deliverEvents(env, db)
     // Off: the next event sends nothing, and tells nobody again.
     const calls = vendorCalls('/hooks').length
     await emit(a, { text: 'after' })
@@ -790,5 +806,28 @@ describe('the thread: who it ran as, and which event', () => {
     expect(
       JSON.stringify(await page(await call(a.admin.cookie, 'GET', '/outbound/deliveries')))
     ).toContain(emitted.eventId)
+  })
+})
+
+describe('the hourly health task', () => {
+  it('announces what it tells the managers: a credential about to expire', async () => {
+    const a = await organisation()
+    await db
+      .update(integrationConnections)
+      .set({ credentialExpiresAt: new Date(Date.now() + 2 * 24 * 60 * 60 * 1000) })
+      .where(eq(integrationConnections.id, a.connections[OUTFIX_ID] ?? ''))
+    const ctx = createExecutionContext()
+    const reports = await runCron('16 * * * *', env, ctx, {
+      tasks: ['integrationsHealth'],
+      tenants: [a.tenantId],
+    })
+    await waitOnExecutionContext(ctx)
+    expect(reports).toMatchObject([{ task: 'integrationsHealth', status: 'ok' }])
+    const told = await db.select().from(notifications).where(eq(notifications.tenantId, a.tenantId))
+    expect(new Set(told.map(n => n.userId))).toEqual(new Set([a.owner.user.id, a.admin.user.id]))
+    const announced = await announcedTo(db, a.tenantId)
+    expect(new Set(announced.map(e => e.payload))).toEqual(
+      new Set(told.map(n => ({ notificationId: n.id, userId: n.userId, type: n.type })))
+    )
   })
 })

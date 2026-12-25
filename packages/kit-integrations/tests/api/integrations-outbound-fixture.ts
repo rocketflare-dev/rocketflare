@@ -122,6 +122,7 @@ export const outfixShared: SharedPlugin = {
 export const outfixServer = {
   shared: outfixShared,
   integrations: [outfix, outhook, outperson],
+  eventHandlers: [{ event: 'kit.notification.created', name: 'notified', handle: async () => {} }],
 }
 
 interface SharedBarrelLike {

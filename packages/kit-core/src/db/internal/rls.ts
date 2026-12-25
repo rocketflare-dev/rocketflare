@@ -121,6 +121,7 @@ export function formerMemberReadable() {
 export const RLS_REVOKED_TABLES = [
   'user_sessions',
   'magic_link_tokens',
+  'native_sign_in_codes',
   'oauth_providers',
   'access_requests',
   // The authorization server's client cache and pending requests / codes

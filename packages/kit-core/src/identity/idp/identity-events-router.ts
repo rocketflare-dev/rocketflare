@@ -23,7 +23,7 @@ import { isIdpManaged } from '../../config'
 import { NotFoundError, UnauthorizedError, ValidationError } from '../../http/errors'
 import { platformOf } from '../../http/middleware/platform'
 import { unitsOf } from '../../http/middleware/units'
-import { makeDefer } from '../../http/route-helpers'
+import { requestRealtime } from '../../http/route-helpers'
 import { createRouter } from '../../http/router'
 import { applyIdentityEvent } from './internal/idp-tenancy'
 import { verifyStandardWebhook, webhookHeaders } from './internal/standard-webhooks'
@@ -64,10 +64,7 @@ identityEventsRouter.post('/events', async c => {
   }
 
   const host = { units: unitsOf(c), after: { platform: platformOf(c), config: cfg, logger } }
-  const outcome = await applyIdentityEvent(c.get('db'), cfg, host, parsed.data, {
-    defer: makeDefer(c),
-    hub: platformOf(c).realtime,
-  })
+  const outcome = await applyIdentityEvent(c.get('db'), cfg, host, parsed.data, requestRealtime(c))
   logger.info({ eventId: parsed.data.id, type: parsed.data.type, outcome }, 'identity event')
   return c.body(null, 204)
 })

@@ -134,6 +134,8 @@ export async function decideAccessRequest(
     /** Every unit (`kit.units`): a new organisation's `onTenantCreated` hooks. */
     units: readonly CoreUnit[]
     contracts: KitContracts
+    /** Where the requester's notification goes, beyond its row; omitted, nowhere. */
+    realtime?: Realtime
   }
 ): Promise<AccessRequest> {
   const request = await db.query.accessRequests.findFirst({
@@ -228,14 +230,18 @@ export async function decideAccessRequest(
       },
       input.actor
     )
-    await notify(db, {
-      tenantId,
-      userId,
-      type: 'access_request_decided',
-      title: 'Your access request was approved',
-      body: `You now have access to ${tenantName}.`,
-      data: { accessRequestId: request.id },
-    })
+    await notify(
+      db,
+      {
+        tenantId,
+        userId,
+        type: 'access_request_decided',
+        title: 'Your access request was approved',
+        body: `You now have access to ${tenantName}.`,
+        data: { accessRequestId: request.id },
+      },
+      input.realtime
+    )
   }
   // The decision email is queued through the outbox: the row is already decided, delivery can lag
   // and retry. A rejection names no organisation, so its row has none.

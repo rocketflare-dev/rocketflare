@@ -18,6 +18,11 @@
  *   provider the deployment has not configured is its declared 404.
  * - U11 PROMISED: `listLinkedProvidersRoute` parses; `unlinkProviderRoute` on a provider not linked
  *   is its declared 404.
+ * - U13 PROMISED: `nativeSignInRoute`, `nativeSignInDetailsRoute`, `confirmNativeSignInRoute` and
+ *   `redeemNativeSignInRoute` refuse a redirect URI or a code nobody declared or minted, each with a
+ *   status and code it declares (404 where no unit declares a native app).
+ * - U14 PROMISED: `logoutEverywhereRoute` answers a status it lists and clears the session cookie, and
+ *   the session has ended.
  * - U12 PROMISED: every `session` route refuses a request with no credentials, and an API key.
  *
  * In a `TENANCY_MODE=single` app, `selectTenantRoute` answers its declared 404
@@ -26,13 +31,19 @@
 import {
   cliSignInRoute,
   confirmCliSignInRoute,
+  confirmNativeSignInRoute,
   listLinkedProvidersRoute,
+  nativeSignInDetailsRoute,
+  nativeSignInRoute,
+  redeemNativeSignInRoute,
   unlinkProviderRoute,
 } from '@rocketflare/kit-contracts/routes/auth'
+import type { AnyRouteContract } from '@rocketflare/kit-contracts/routes/contract'
 import {
   devLoginRoute,
   getAuthMethodsRoute,
   getSessionRoute,
+  logoutEverywhereRoute,
   logoutRoute,
   requestMagicLinkRoute,
   selectTenantRoute,
@@ -121,6 +132,14 @@ export const describeAuthRoutes = conformance(
       await expectRefusal(after, { status: 401, when: 'the session has ended' })
     })
 
+    it('U14 auth.logout-everywhere: the session ends and its cookie is cleared', async () => {
+      const own = required((await host.organisation()).sessions, 'organisation sessions')
+      const res = await callAs(host, logoutEverywhereRoute, own.member)
+      await expectAnswer(host, logoutEverywhereRoute, res)
+      const after = await callAs(host, getSessionRoute, own.member)
+      await expectRefusal(after, { status: 401, when: 'the session has ended' })
+    })
+
     it('U6 auth.methods: public, and the answer parses', async () => {
       expect(getAuthMethodsRoute.auth).toBe('public')
       await expectAnswer(
@@ -194,6 +213,42 @@ export const describeAuthRoutes = conformance(
           params: { provider: required(host.oauthProvider, 'oauthProvider') },
         }),
         declared(unlinkProviderRoute, 404)
+      )
+    })
+
+    it('U13 auth.native*: what nobody declared or minted is refused as the contract says', async () => {
+      const { owner } = await sessions()
+      const redirectUri = 'conformance-undeclared://auth'
+      const challenge = 'c'.repeat(43)
+      const state = 's'.repeat(32)
+      const ids = { userId: NO_SUCH_ID, tenantId: NO_SUCH_ID }
+      const refused = async (route: AnyRouteContract, status: number, res: Response) =>
+        expectRefusal(res, declared(route, res.status === 404 ? 404 : status))
+      const query = { redirect_uri: redirectUri, challenge, state }
+      await refused(
+        nativeSignInRoute,
+        400,
+        await callAs(host, nativeSignInRoute, undefined, { query })
+      )
+      await refused(
+        nativeSignInDetailsRoute,
+        400,
+        await callAs(host, nativeSignInDetailsRoute, owner, {
+          query: { redirect_uri: redirectUri },
+        })
+      )
+      await refused(
+        confirmNativeSignInRoute,
+        400,
+        await callAs(host, confirmNativeSignInRoute, owner, {
+          body: { redirectUri, challenge, state, ...ids },
+        })
+      )
+      const body = { code: 'n'.repeat(43), verifier: 'v'.repeat(64) }
+      await refused(
+        redeemNativeSignInRoute,
+        400,
+        await callAs(host, redeemNativeSignInRoute, undefined, { body })
       )
     })
 

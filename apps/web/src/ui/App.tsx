@@ -82,6 +82,7 @@ const MagicLinkSent = lazyPage(() => import('@/ui/pages/MagicLinkSent'))
 const MagicLinkConfirm = lazyPage(() => import('@/ui/pages/MagicLinkConfirm'))
 const CliConfirm = lazyPage(() => import('@/ui/pages/CliConfirm'))
 const OAuthConsent = lazyPage(() => import('@/ui/pages/OAuthConsent'))
+const NativeConfirm = lazyPage(() => import('@/ui/pages/NativeConfirm'))
 const InviteAccept = lazyPage(() => import('@/ui/pages/InviteAccept'))
 const SelectTenant = lazyPage(() => import('@/ui/pages/SelectTenant'))
 const Pending = lazyPage(() => import('@/ui/pages/Pending'))
@@ -231,6 +232,11 @@ function IntegrationPageLanding() {
   const params = new URLSearchParams(search)
   params.set('tab', integrationTabId(id))
   return <Navigate to={`/settings?${params.toString()}`} replace />
+}
+
+/** `/auth/native?…`, reached without a page load (the sign-in page, already signed in). */
+function NativeSignInLanding() {
+  return <Navigate to={`/native/confirm${useLocation().search}`} replace />
 }
 
 /** Signed in, tenant optional — the holding pages. */
@@ -444,6 +450,18 @@ const APP_ROUTES = (
         <ProtectedRoute>
           <Suspense fallback={<LoadingIndicator size="lg" centered />}>
             <CliConfirm />
+          </Suspense>
+        </ProtectedRoute>
+      }
+    />
+    {/* The server answers this path; a return to it from inside the app lands on its page. */}
+    <Route path="/auth/native" element={<NativeSignInLanding />} />
+    <Route
+      path="/native/confirm"
+      element={
+        <ProtectedRoute>
+          <Suspense fallback={<LoadingIndicator size="lg" centered />}>
+            <NativeConfirm />
           </Suspense>
         </ProtectedRoute>
       }

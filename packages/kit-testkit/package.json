@@ -84,6 +84,7 @@
     "./internal/db-safety": "./src/internal/db-safety.ts",
     "./internal/events": "./src/internal/events.ts",
     "./internal/fixture-events": "./src/internal/fixture-events.ts",
+    "./internal/notification-listener": "./src/internal/notification-listener.ts",
     "./internal/oauth": "./src/internal/oauth.ts",
     "./internal/pins": "./src/internal/pins.ts",
     "./internal/sweeps": "./src/internal/sweeps.ts",

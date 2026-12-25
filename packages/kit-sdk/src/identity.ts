@@ -77,7 +77,7 @@ import {
 } from '@rocketflare/kit-core/http/middleware/internal/public-site-visitor'
 import { platformOf } from '@rocketflare/kit-core/http/middleware/platform'
 import { clientIp } from '@rocketflare/kit-core/http/middleware/rate-limit'
-import { makeDefer } from '@rocketflare/kit-core/http/route-helpers'
+import { makeDefer, requestRealtime } from '@rocketflare/kit-core/http/route-helpers'
 import type { AppContext } from '@rocketflare/kit-core/http/types'
 import {
   admitUser,
@@ -830,7 +830,7 @@ export function identityFor(c: AppContext, pluginId: string, sso?: SsoCheck): Pl
       revokeSiteInvitation(site, { invitationId, pluginId, caller: siteCallerOf(c) }),
     endMembership: async ({ userId }) =>
       endSiteMembership(
-        { ...site, realtime: { defer: makeDefer(c), hub: platformOf(c).realtime } },
+        { ...site, realtime: requestRealtime(c) },
         { userId, pluginId, caller: siteCallerOf(c) }
       ),
     async signOutEverywhere() {
@@ -945,7 +945,8 @@ export function identityFor(c: AppContext, pluginId: string, sso?: SsoCheck): Pl
         cookieJar(c),
         loginRequestMeta(c.req.raw.headers),
         user,
-        selected
+        selected,
+        { sso: { pluginId, connectionId: input.connectionId } }
       )
       return c.redirect(safeRedirectPath(input.redirectTo), 302)
     },

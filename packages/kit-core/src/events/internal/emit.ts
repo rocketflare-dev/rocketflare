@@ -22,7 +22,7 @@
  */
 import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
 import type { JobInput } from '@rocketflare/kit-contracts/registry/jobs'
-import { and, eq } from 'drizzle-orm'
+import { and, eq, inArray } from 'drizzle-orm'
 import type { KitDatabase } from '../../db/client'
 import { BadRequestError, ValidationError } from '../../http/errors'
 import { enqueueJobs, requireJobsQueue, type ValidatedJobs } from '../../jobs/internal/producer'
@@ -75,6 +75,59 @@ export async function emitKitEvent(
   return record(db, jobs, units, hearers, input, logger)
 }
 
+/**
+ * {@link emitKitEvent} for many payloads of one event at once, in the same order: one insert, one
+ * enqueue of every delivery and one update, however many there are. With nobody to hear them it
+ * asks the database nothing.
+ */
+export async function emitKitEvents(
+  db: KitDatabase,
+  jobs: ValidatedJobs | null | undefined,
+  units: readonly CoreUnit[],
+  input: { name: string; tenantId: string; payloads: readonly unknown[] },
+  accepts: (subscriber: EventSubscriber) => boolean
+): Promise<void> {
+  const { name, tenantId, payloads } = input
+  if (!isKitEventName(name)) throw new Error(`emitKitEvents: ${name} is not a kit event`)
+  const hearers = subscribersFor(units, name).filter(accepts)
+  const definition = eventDefinition(units, name)
+  if (hearers.length === 0 || payloads.length === 0) return
+  if (!definition) throw new Error(`emitKitEvents: ${name} is not declared`)
+  const queue = requireJobsQueue(jobs)
+  const recorded = await db
+    .insert(pluginEvents)
+    .values(
+      payloads.map(payload => ({
+        tenantId,
+        name,
+        source: definition.source,
+        payload: definition.schema.parse(payload),
+      }))
+    )
+    .returning({ id: pluginEvents.id })
+  await enqueueJobs(
+    queue,
+    recorded.flatMap(({ id }) => deliveriesOf(tenantId, id, hearers))
+  )
+  const ids = recorded.map(row => row.id)
+  await db
+    .update(pluginEvents)
+    .set({ dispatchedAt: new Date() })
+    .where(and(eq(pluginEvents.tenantId, tenantId), inArray(pluginEvents.id, ids)))
+}
+
+/** One `event.deliver` per subscriber: ids only, the payload stays in Postgres. */
+function deliveriesOf(
+  tenantId: string,
+  eventId: string,
+  subscribers: readonly EventSubscriber[]
+): JobInput[] {
+  return subscribers.map(s => ({
+    type: 'event.deliver',
+    payload: { tenantId, eventId, subscriber: s.id },
+  }))
+}
+
 async function record(
   db: KitDatabase,
   jobs: ValidatedJobs | null | undefined,
@@ -120,10 +173,7 @@ async function record(
   if (!row) throw new Error('plugin_events: insert returned no row')
   if (deduplicated && row.dispatchedAt) return { eventId: row.id, deduplicated, deliveries: 0 }
 
-  const deliveries: JobInput[] = subscribers.map(s => ({
-    type: 'event.deliver',
-    payload: { tenantId: input.tenantId, eventId: row.id, subscriber: s.id },
-  }))
+  const deliveries = deliveriesOf(input.tenantId, row.id, subscribers)
   if (deliveries.length > 0) await enqueueJobs(queue, deliveries)
   await db
     .update(pluginEvents)

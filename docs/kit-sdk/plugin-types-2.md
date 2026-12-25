@@ -6,6 +6,25 @@ The Worker half of a plugin.
 
 The contents are in [`@rocketflare/kit-sdk/plugin-types`](plugin-types.md).
 
+## PublicSitesDeclaration
+
+interface. Declared in `packages/kit-core/src/http/middleware/internal/public-types.ts`.
+
+A public website answered from the Worker on its own hostnames (`http/middleware/public-sites.ts`).
+
+```ts
+interface PublicSitesDeclaration
+```
+
+- `hostsVar?: string` — The config key that lists the hosts and binds each to a tenant (`SITES_HOSTS`), read by the kit itself (`publicSiteHosts`, `@rocketflare/kit-sdk/public`, documents the entries).
+- `hosts: (config: AppConfig) => readonly string[] | null` — Hosts this plugin answers (lowercase, no port).
+- `router: MountedRouter` — Answers everything on a matching host, so `/api/*`, `/auth/*` and `/ws` never reach core there.
+- `csp?: (host: string, config: AppConfig, pathname: string) => PublicSiteCsp` — CSP additions for a host.
+- `forms?: readonly PublicSiteFormPath[]`
+- `visitors?: true | PublicSiteVisitors` — Let external people (a role the app registered with `external: true`) sign in on these hosts.
+- `previews?: (pathname: string) => boolean` — Which paths show the site to its own staff and to nobody else, such as an unpublished page.
+- `` cache?: { generation: (env: RegisteredBindings, config: AppConfig) => Promise<string | null> /** A function receives the request's pathname, for a path that may live longer than a page. */ ttlSeconds: number | ((pathname: string) => number) /** * Stored separately for each value: a format negotiated from `Accept`, for example. Return * `null` for no variant. Keep the set of values small and fixed, … `` — Omitted = no caching.
+
 ## PublicSiteVisitors
 
 interface. Declared in `packages/kit-core/src/http/middleware/internal/public-types.ts`.
@@ -68,6 +87,7 @@ interface ServerPlugin<S extends SharedPlugin = SharedPlugin>
 - `publicSites?: PublicSitesDeclaration` — Whole websites on hostnames of their own.
 - `personAttributes?: Readonly<Record<string, PersonAttributes>>` — What this plugin knows of an external person that pages and queries scope by (the outside organisation they belong to, say), by external role.
 - `loginMethods?: (cfg: AppConfig) => readonly PluginLoginMethodDeclaration[]` — Sign-in methods for the login page, read per request by `GET /auth/methods` (so `cfg` may decide: a dev-only method, one per configured connection).
+- `nativeSignIn?: readonly NativeSignInApp[]` — Phone or desktop apps that sign a person in through the system browser and get an ordinary session (`/auth/native`).
 - `ssoPolicy?: SsoPolicy` — "SSO required" for the emails one of this plugin's connections claims (a DNS-verified domain).
 - `apiPrefixes?: readonly string[]` — Extra path prefixes the Worker owns, unioned into `API_PREFIXES` — so an unmatched path under one is a JSON 404 rather than `index.html`.
 - `jobHandlers?: { [T in JobTypeOf<S> & string]: JobHandler<Extract<T, JobType>> }` — `type` → handler, covering EXACTLY the job variants `shared.jobs` declares.

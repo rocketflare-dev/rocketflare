@@ -27,6 +27,18 @@ export interface CreateSessionInput {
   userAgent?: string | null
   /** How long after sign-in the session ends however active it is (stored as `max_expires_at`). */
   maxAgeMs?: number
+  /** A time it may not outlive either: the bound of the session it was handed on from. */
+  endsBy?: Date | null
+  /** When the person signed in, for a session handed on from another (`created_at`); else now. */
+  signedInAt?: Date
+  /** The plugin sign-in it came from (`user_sessions.sso_plugin_id`). */
+  sso?: SessionSso | null
+}
+
+/** The plugin, and its connection when it named one, whose single sign-on made a session. */
+export interface SessionSso {
+  pluginId: string
+  connectionId?: string
 }
 
 export interface CreatedSession {
@@ -42,7 +54,11 @@ export async function createSession(
 ): Promise<CreatedSession> {
   const token = randomToken(32)
   const now = Date.now()
-  const maxExpiresAt = input.maxAgeMs === undefined ? null : new Date(now + input.maxAgeMs)
+  const bounds = [
+    ...(input.maxAgeMs === undefined ? [] : [now + input.maxAgeMs]),
+    ...(input.endsBy ? [input.endsBy.getTime()] : []),
+  ]
+  const maxExpiresAt = bounds.length > 0 ? new Date(Math.min(...bounds)) : null
   const expiresAt = new Date(Math.min(now + SESSION_TTL_MS, maxExpiresAt?.getTime() ?? Infinity))
   const [row] = await db
     .insert(userSessions)
@@ -52,6 +68,9 @@ export async function createSession(
       selectedTenantId: input.selectedTenantId ?? null,
       expiresAt,
       maxExpiresAt,
+      createdAt: input.signedInAt,
+      ssoPluginId: input.sso?.pluginId ?? null,
+      ssoConnectionId: input.sso?.connectionId ?? null,
       ip: input.ip ?? null,
       userAgent: input.userAgent?.slice(0, 512) ?? null,
     })
@@ -378,7 +397,7 @@ export async function deleteSessionByToken(
   return row ?? null
 }
 
-/** Logout everywhere / block: every session of one user. */
+/** Signing out everywhere, or a block: every session of one user. */
 export async function deleteUserSessions(db: KitDatabase, userId: string): Promise<number> {
   const rows = await db
     .delete(userSessions)

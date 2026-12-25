@@ -154,12 +154,14 @@ export function workflowCtxOn(step: Step, invocation: WorkflowInvocation): Workf
     const body = async () => {
       // One database client for one step, closed whatever happens.
       const handle = invocation.openDatabase()
-      const realtime = stepRealtime(platform.realtime)
+      const db = tenantId ? tenantDatabase(handle.db, tenantId) : handle.db
+      const stepLogger = logger.child({ step: name })
+      const realtime = stepRealtime(platform.realtime, { db, platform, units, logger: stepLogger })
       try {
         return await fn({
-          db: tenantId ? tenantDatabase(handle.db, tenantId) : handle.db,
+          db,
           config,
-          logger: logger.child({ step: name }),
+          logger: stepLogger,
           env,
           platform,
           units,

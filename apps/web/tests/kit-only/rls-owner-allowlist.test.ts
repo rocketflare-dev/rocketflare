@@ -11,6 +11,8 @@ import { expect, it } from 'vitest'
 const ALLOWED: Readonly<Record<string, string>> = {
   'kit-core/src/activity/internal/activity-writer.ts':
     'the name and email of a platform admin who acted here without being a member',
+  'kit-core/src/events/internal/notification-events.ts':
+    "re-scopes at once to the notification's organisation, which an admin console's decision may not share",
   'kit-core/src/http/middleware/auth.ts': 'a credential is read before any organisation is known',
   'kit-core/src/http/middleware/public-site-look.ts':
     "limits the site's own renderer to the host's organisation, whoever's handle asks",

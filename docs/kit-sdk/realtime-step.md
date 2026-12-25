@@ -15,7 +15,7 @@ function.
 A collecting `Realtime` over a hub (`null`: every nudge a no-op).
 
 ```ts
-function stepRealtime(hub: RealtimeHub | null): StepRealtime
+function stepRealtime( hub: RealtimeHub | null, ctx?: Pick<PluginContext, 'db' | 'platform' | 'units' | 'logger'> ): StepRealtime
 ```
 
 ## StepRealtime

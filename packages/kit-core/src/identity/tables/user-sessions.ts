@@ -37,12 +37,24 @@ export const userSessions = pgTable(
      * nothing changes. Its `tokenHash` is `site:<hash>`, so the app's own lookup never finds it.
      */
     siteHost: text('site_host'),
+    /**
+     * The plugin whose single sign-on made the session, and its connection. A session handed to a
+     * native app must satisfy an organisation's SSO rule as the sign-in did
+     * (`../sign-in/native-sign-in.ts`). Null for the kit's own methods.
+     */
+    ssoPluginId: text('sso_plugin_id'),
+    ssoConnectionId: text('sso_connection_id'),
     ip: text('ip'),
     userAgent: text('user_agent'),
+    /**
+     * When the person signed in. A session handed to a native app keeps that of the browser session
+     * it came from, so a suspension by the issuer, which ends the sessions older than itself, ends
+     * it too.
+     */
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   table => [
-    // "All sessions for this user" (logout everywhere) and expiry sweeps.
+    // "All sessions for this user" (signing out everywhere, a block, a suspension) and expiry sweeps.
     index('user_sessions_user_idx').on(table.userId, table.expiresAt),
     index('user_sessions_expires_idx').on(table.expiresAt),
   ]

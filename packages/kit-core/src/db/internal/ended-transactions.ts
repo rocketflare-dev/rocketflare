@@ -6,8 +6,12 @@
  * a callback gets is fenced here, by the openers of `../client.ts`: from the moment the callback
  * settles, any statement on it, or on a savepoint opened in it, rejects with
  * {@link EndedTransactionError}, whenever it was built. One started before that still belongs to it.
+ *
+ * The same place knows when a transaction has committed, so {@link afterCommit} is here too: work
+ * that must never happen for a row that rolled back.
  */
-import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core'
+import { is } from 'drizzle-orm'
+import { type PgDatabase, type PgQueryResultHKT, PgTransaction } from 'drizzle-orm/pg-core'
 
 type AnyDatabase = PgDatabase<PgQueryResultHKT, Record<string, unknown>>
 type AnyTransaction = Parameters<Parameters<AnyDatabase['transaction']>[0]>[0]
@@ -40,23 +44,57 @@ export class EndedTransactionError extends Error {
 /** The ways a prepared query is run. */
 const RUNS = ['execute', 'all', 'values'] as const
 
+/** Every running transaction's handle, savepoints included → what waits for its commit. */
+const waiting = new WeakMap<object, (() => void)[]>()
+
+/**
+ * Run `work` once what `db` has written is committed: now for a plain handle, and for a
+ * transaction's when the OUTERMOST one has committed. A rollback, a savepoint's included, drops it,
+ * so a transaction run again leaves only what its last run asked for. `work` hands itself to a
+ * `defer` and returns: the commit stands whatever it throws, so a throw is dropped.
+ */
+export function afterCommit(db: object, work: () => void): void {
+  const queue = waiting.get(db)
+  if (queue) queue.push(work)
+  else if (is(db, PgTransaction)) {
+    // Nothing here will see it commit, and running now is what this exists to prevent.
+    throw new Error('afterCommit: a transaction that no opener of `db/client.ts` began')
+  } else work()
+}
+
 /** Every transaction begun on `db`, savepoints included, refuses once its callback has settled. */
 export function fenceTransactions<D extends object>(db: D, outerEnded = () => false): D {
   const target = db as unknown as AnyDatabase
   const begin = target.transaction.bind(target)
   target.transaction = (async (fn, config) => {
     if (outerEnded()) throw new EndedTransactionError()
-    return begin(async tx => {
+    const queue: (() => void)[] = []
+    const result = await begin(async tx => {
       let ended = false
       const isEnded = () => ended || outerEnded()
+      const handle = fenceTransactions(fenced(tx, isEnded), isEnded)
+      waiting.set(handle, queue)
       try {
-        return await fn(fenceTransactions(fenced(tx, isEnded), isEnded))
+        return await fn(handle)
       } finally {
         ended = true
       }
     }, config)
+    // Committed. A savepoint's work waits on for the transaction around it.
+    const outer = waiting.get(target)
+    if (outer) outer.push(...queue)
+    else for (const work of queue) runQuietly(work)
+    return result
   }) as AnyDatabase['transaction']
   return db
+}
+
+function runQuietly(work: () => void): void {
+  try {
+    work()
+  } catch {
+    // The transaction has committed: its caller must not be told that it failed.
+  }
 }
 
 /**

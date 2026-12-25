@@ -76,6 +76,18 @@ export class ConfigError extends Error {
   }
 }
 
+/** Of each loaded config, the keys its env gave a value. */
+const givenKeys = new WeakMap<object, ReadonlySet<string>>()
+
+/**
+ * Whether the env gave `key` a value, rather than its default filling it: for a permission that a
+ * forgotten var must not grant (`APP_ENV` reads `development` when missing). False for a config that
+ * `loadConfig` did not return, a copy of one included.
+ */
+export function isGiven(cfg: object, key: string): boolean {
+  return givenKeys.get(cfg)?.has(key) ?? false
+}
+
 /** Two slices declaring one key: a kit or app mistake, refused when the config is built. */
 export class ConfigSliceCollisionError extends Error {
   constructor(public readonly key: string) {
@@ -134,6 +146,8 @@ export function buildConfig<const L extends readonly ConfigSlice[]>(
       }
       const result = schema.safeParse(env ?? {})
       if (!result.success) throw new ConfigError(result.error.issues)
+      const given = Object.entries(env ?? {}).filter(([, value]) => value !== undefined)
+      givenKeys.set(result.data as object, new Set(given.map(([name]) => name)))
       if (key) cache.set(key, result.data)
       return result.data
     },

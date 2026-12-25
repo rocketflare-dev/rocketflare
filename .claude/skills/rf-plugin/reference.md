@@ -121,7 +121,7 @@ example is `packages/plugin-example-feature/plugin.json`. Namespacing by id:
 | `kit` | a semver range of kit releases (`">=1.0.0 <2"`), written by hand. Outside it warns, never refuses. `export` converts an old `minKit` |
 | `uses` | derived by `pnpm plugin export`. A name this kit lacks fails `check` |
 | `repo`, `subdir` | `repo` is required: without it nothing can be upgraded |
-| `scaffold` | `files` and `tests` laid into the app; `assembly { server, ui, cli }`, the files the barrels import |
+| `scaffold` | `files` and `tests` laid into the app; `assembly { server, ui, cli }`, the files the barrels import. An app of the plugin's own (a phone or desktop app) goes at `scaffold/apps/<id>/`, with its own `package.json` |
 | `dependencies` | the libraries the scaffold imports, installed into the app's packages. The package's own are in its `package.json` |
 | `requires` | `surfaces` and `plugins` (with `minVersion`) |
 | `bindings[]` | `{ type, binding, name?, consumer?, className?, storage? }`; `type` is `kv`, `queue`, `r2`, `workflow`, `durable_object` or `images` |
@@ -306,6 +306,25 @@ an address whose domain the connection proved, else `null`.
 - It runs on every sign-in attempt: one indexed lookup. **A throw fails closed for that address.**
   `BOOTSTRAP_ADMIN_EMAILS` are exempt.
 
+**`nativeSignIn: [{ name, redirectUri, developmentOnly? }]`** lets a phone or desktop app sign in through the system
+browser. `name` is what the kit's page calls the app; the allowed redirects are on `NativeSignInApp`.
+
+1. Keep a random `verifier` (43 to 128 url-safe characters) and `state` (32 or more) in the app. Open the system browser at
+   `/auth/native?redirect_uri=…&challenge=<base64url SHA-256 of verifier>&state=…`.
+2. The person signs in as usual and says yes on the kit's page. The browser goes to `<redirectUri>?code=…&state=…`.
+   Check `state`. A loopback redirect takes any port.
+3. Within 60 seconds, `POST /auth/native/redeem {"code","verifier"}` from the app, with no `Origin`: 204, and the session
+   is the `Set-Cookie`. A code is used up by its first attempt, right or wrong. Codes: `redeemNativeSignInRoute`.
+
+- `sso_required` and `sign_in_again` mean the browser must sign in again: start over from step 1.
+- The session ends when the browser's own bound does, and stays when the browser signs out.
+- Signing out in the app leaves the system browser signed in. The next person sees the page with the previous account
+  and must choose "Use a different account", so say so where the app signs out on a shared device.
+- **Only an https app link proves which app is asking.** Another app on the device can claim a custom scheme or a
+  loopback port. Prefer an app link on phones; declare loopback only for a real desktop app.
+- Nobody is handed on while visiting as support, under an external or confined role, or while your plugin is off for
+  the organisation.
+
 **A new sign-in path in the host** asks `ssoDecisionFor(db, cfg, emails, logger)` with every address
 involved (asserted and account), then `ssoAllows(decision, 'core' | { pluginId, connectionId? })`. A
 refusal redirects to `ssoRequiredLoginPath(decision, { returnUrl })`, or answers 403 `sso_required` with
@@ -325,6 +344,15 @@ from a key in a request.
 - **Subscribe**: `eventHandlers: [{ event, name, handle: (e, ctx) => mine(e, eventCtx(ctx)) }]`,
   idempotent on `e.id`. An agent subscribes itself:
   `triggers: [eventTrigger(event, { where?, input })]`.
+- **The kit's events**: `kit.agent-run.settled`, `kit.member.joined`, `kit.member.left` and
+  `kit.notification.created` (`KIT_EVENTS` in `packages/kit-contracts/src/registry/agents.ts` has the payloads).
+- **`kit.notification.created`** follows the commit of every in-app notification, once per person, best effort:
+  `{ notificationId, userId, type }`. Read the text by its id when you need it. It reaches `eventHandlers` only,
+  never an agent's `triggers` or an integration's webhook. A handler that itself notifies hears its own: filter on
+  `type`.
+- **Your own `notify`** sends it when it is given a realtime handle: `ctx.realtime` in a route or a tool,
+  `ctx.realtime.realtime` in a Workflow step, and in a job, cron task or event handler
+  `const step = stepRealtime(ctx.platform.realtime, ctx)`, then `step.realtime` and `await step.settle()`.
 - **A picker** ("on submit, start …"): the agent opts in with `bindable: [eventBinding(event, { input })]`;
   the editor lists `GET /api/agents/bindable?event=` (or `listBindableAgents(ctx, event)`); the plugin's
   own handler reads the STORED choice and calls `eventCtx(ctx).startBoundAgent(key)`, which answers 403

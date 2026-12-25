@@ -304,6 +304,71 @@ describe('POST /auth/logout', () => {
   })
 })
 
+describe('POST /auth/logout/everywhere', () => {
+  const everywhere = (token?: string) =>
+    request('/auth/logout/everywhere', {
+      method: 'POST',
+      headers: token ? sessionCookieHeader(token) : {},
+    })
+  const status = async (token: string) =>
+    (await request('/auth/session', { headers: sessionCookieHeader(token) })).status
+
+  it("ends every session of the caller, in every organisation, and nobody else's", async () => {
+    const { user, tenant } = await createTestTenantWithUser(db, 'member')
+    const other = await createTestTenant(db)
+    await linkUserToTenant(db, user.id, other.id, 'member')
+    const here = await createTestSession(db, user.id, tenant.id)
+    const phone = await createTestSession(db, user.id, other.id)
+    const colleague = await createTestUser(db)
+    await linkUserToTenant(db, colleague.id, tenant.id, 'member')
+    const theirs = await createTestSession(db, colleague.id, tenant.id)
+
+    const res = await everywhere(here)
+
+    expect(res.status).toBe(204)
+    expect(res.headers.get('set-cookie') ?? '').toMatch(/Max-Age=0|Expires=Thu, 01 Jan 1970/)
+    expect(await status(here)).toBe(401)
+    expect(await status(phone)).toBe(401)
+    expect(await status(theirs)).toBe(200)
+  })
+
+  it('works from a suspended organisation', async () => {
+    const { user, tenant } = await createTestTenantWithUser(
+      db,
+      'member',
+      {},
+      { status: 'suspended' }
+    )
+    const token = await createTestSession(db, user.id, tenant.id)
+    expect((await everywhere(token)).status).toBe(204)
+    expect(await status(token)).toBe(401)
+  })
+
+  it('401 without a session, and for an API key', async () => {
+    expect((await everywhere()).status).toBe(401)
+    const { user, tenant } = await createTestTenantWithUser(db, 'owner')
+    const session = await createTestSession(db, user.id, tenant.id)
+    const { key } = await createTestApiKey(db, tenant.id, user.id)
+    const res = await request('/auth/logout/everywhere', {
+      method: 'POST',
+      headers: bearerHeader(key),
+    })
+    expect(res.status).toBe(401)
+    expect(await status(session)).toBe(200)
+  })
+
+  it('refuses another site', async () => {
+    const user = await createTestUser(db)
+    const token = await createTestSession(db, user.id)
+    const res = await request('/auth/logout/everywhere', {
+      method: 'POST',
+      headers: { ...sessionCookieHeader(token), Origin: 'https://evil.test' },
+    })
+    expect(res.status).toBe(403)
+    expect(await status(token)).toBe(200)
+  })
+})
+
 describe('a suspended organisation in the session', () => {
   /** A person in `suspended` (the older membership) and `active` (the newer one). */
   async function memberOfBoth() {

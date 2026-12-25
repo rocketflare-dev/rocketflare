@@ -3,7 +3,8 @@
  * upload (the `avatars` target of `/api/uploads` — type/size checked client-side first) and the
  * sign-in methods linked to it. Connecting a provider is a full-page OAuth round trip in LINK
  * mode (`?link=1&returnUrl=/profile`, so the identity attaches to THIS user instead of signing
- * in as whoever it matches); disconnecting is refused when it would leave no way to sign in.
+ * in as whoever it matches); disconnecting is refused when it would leave no way to sign in. Then
+ * signing out everywhere, for a lost device.
  */
 
 import { LinkIcon } from '@heroicons/react/24/outline'
@@ -14,6 +15,7 @@ import {
 } from '@rocketflare/kit-ui/components/identity/ProviderIcons'
 import { McpConnectionsTable } from '@rocketflare/kit-ui/components/mcp/McpConnectionsTable'
 import {
+  ConfirmModal,
   FieldError,
   fieldErrorFor,
   PageHeader,
@@ -30,6 +32,7 @@ import {
   AVATAR_ACCEPT,
   useLinkedProviders,
   useMe,
+  useSignOutEverywhere,
   useUnlinkProvider,
   useUpdateProfile,
   useUploadAvatar,
@@ -50,6 +53,7 @@ export default function Profile() {
       <YourGroups />
       <SignInMethods />
       <ConnectedApps />
+      <SignOutEverywhere />
     </div>
   )
 }
@@ -367,6 +371,33 @@ function ConnectedApps() {
         show="organisation"
         revoking={revoke.isPending}
         onRevoke={(c, done) => revoke.mutate(c.id, { onSuccess: done })}
+      />
+    </SectionPanel>
+  )
+}
+
+/** Stays open, still signed in, when it fails (the request shows why): nothing has been ended. */
+function SignOutEverywhere() {
+  const signOut = useSignOutEverywhere()
+  const [asking, setAsking] = useState(false)
+
+  return (
+    <SectionPanel
+      title="Sign out everywhere"
+      description="Lost a device, or left yourself signed in on one? End every session you have."
+    >
+      <button type="button" className="btn btn-outline btn-sm" onClick={() => setAsking(true)}>
+        Sign out everywhere
+      </button>
+      <ConfirmModal
+        isOpen={asking}
+        title="Sign out everywhere?"
+        message="This signs you out of every browser and app, including this one. API keys and connected AI apps keep working until you revoke them."
+        confirmText="Sign out everywhere"
+        confirmButtonClass="btn-error"
+        isLoading={signOut.isPending}
+        onCancel={() => setAsking(false)}
+        onConfirm={() => signOut.mutate()}
       />
     </SectionPanel>
   )

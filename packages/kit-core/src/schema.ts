@@ -75,6 +75,7 @@ export {
   magicLinkTokens,
   type NewMagicLinkToken,
 } from './identity/tables/magic-link-tokens'
+export { nativeSignInCodes } from './identity/tables/native-sign-in-codes'
 export {
   type NewOauthProvider,
   type OauthProvider,

@@ -476,6 +476,12 @@ export const LAYOUT = Object.freeze({
         'what a site says of itself, asked by its sign-in pages and by the mail that leads to them',
       'http/middleware/public-site-claims.ts':
         'which unit serves which public host, private: the public-sites middleware and an invitation read the same answer',
+      'identity/sign-in/native-apps.ts':
+        'which native apps the units let sign in through the browser, public: the app checks the declarations when it is built',
+      'identity/sign-in/native-sign-in.ts':
+        "a native app's sign-in through the system browser, public: the app's `/auth/native` routes call it",
+      'identity/tables/native-sign-in-codes.ts':
+        "a native app's one-time sign-in codes, public through the schema slice",
       'identity/sign-in/site-links.ts':
         "an external person's emailed link, private: the token engine under site-access and site-redemption",
       'identity/sign-in/site-mail.ts':
@@ -498,6 +504,8 @@ export const LAYOUT = Object.freeze({
         "an invitation's lifetime, cooldown and daily counters, private: the organisation's invitations and an external person's share them",
       'events/member-events.ts':
         '`kit.member.joined` and `kit.member.left`, private: emitted after the commit that joined or ended',
+      'events/internal/notification-events.ts':
+        '`kit.notification.created`, kit-internal: what a `Realtime` announces a committed notification through, given by every package that builds one',
       'http/lazy-router.ts':
         'a mount whose router is a loader, loaded on its first request and dispatched in the same context, public: the app mounts with it (worker-startup plan §2.4)',
       'http/outside-mounts.ts':
@@ -1214,6 +1222,8 @@ export const LAYOUT = Object.freeze({
         'new in 1.x: Home’s outstanding accounts and the button that starts one',
       'components/integrations/OutstandingConnectionsBadge.tsx':
         'new in 1.x: the count beside My connections in the account menu',
+      'hooks/useNativeSignIn.ts':
+        'signing in to a native app from the browser: who, to what, the yes and the change of account, beside `useCliSignIn`',
       'hooks/useFollowLog.ts':
         'new in 1.x: keep a chat log at its end while it grows, a late card included',
       'hooks/useMcpServers.ts':
@@ -1770,6 +1780,8 @@ export const LAYOUT = Object.freeze({
     added: {
       'integrations.ts':
         'new in 1.x: `@testkit/integrations`: a fake vendor that asserts host pinning and records who each call ran as, `connectAs`, and the copyable tenant-isolation and over-MCP cases',
+      'internal/notification-listener.ts':
+        "a unit that subscribes to `kit.notification.created`, and the events recorded for one organisation, kit-internal: every producer's test reads it",
       'fixtures/outbound-vendor.ts':
         'a fixture integration with one outbound webhook to the admin-entered address, signed with Standard Webhooks, on the kit’s own run-settled event: what a test of outbound webhooks installs',
       'fixtures/per-app-vendor.ts':

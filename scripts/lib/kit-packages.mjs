@@ -816,6 +816,7 @@ export const KIT_UI_ENTRIES = Object.freeze([
   'hooks/useAuthMethods',
   'hooks/useSignIn',
   'hooks/useCliSignIn',
+  'hooks/useNativeSignIn',
   'hooks/useOAuthConsent',
 
   // admin: the platform console's tenants, users and access requests.
@@ -1132,6 +1133,8 @@ const CORE_ENTRIES = Object.freeze([
   'identity/sign-in/dev-login',
   'identity/sign-in/login',
   'identity/sign-in/magic-link-sign-in',
+  'identity/sign-in/native-apps',
+  'identity/sign-in/native-sign-in',
   'identity/providers/oauth-providers',
   'identity/sign-in/oauth-sign-in',
   'identity/providers',
@@ -1731,6 +1734,7 @@ export const INTERNAL_ENTRIES = Object.freeze({
     'email/internal/outbox',
     'jobs/internal/consumer',
     'jobs/internal/scheduled',
+    'events/internal/notification-events',
     'events/internal/emit',
     'events/internal/subscribers',
     'events/internal/types',
@@ -1945,6 +1949,7 @@ export const INTERNAL_ENTRIES = Object.freeze({
     'internal/fixture-events',
     'internal/oauth',
     'internal/pins',
+    'internal/notification-listener',
     'internal/sweeps',
     'internal/uploads',
     'internal/ws-pg-relay',

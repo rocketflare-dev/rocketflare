@@ -16,6 +16,7 @@ CLI commands and their tests) is copied here under `<id>/` and is the app's.
 
 - **The engine imports no scaffold file.** The scaffold's `server.ts` (`withRoutes`) and `ui.ts`
   (`withPages`) attach it to the engine
+- A phone or desktop app signs people in through `nativeSignIn`, never a WebView or a token route of the plugin's own
 - A route lives under `/api/<id>`, public ones under `/api/hooks/<id>`; a path another party fixes is an
   `outsideMounts` entry
 
@@ -60,7 +61,8 @@ name. Everything carries it:
 | subjects, prompts, agents, feature keys | prefixed with the id |
 | roles it offers | `<id>_<name>` |
 
-Never `kit.`, the core's namespace.
+Never `kit.`, the core's namespace. A plugin may subscribe to the kit's events, `kit.notification.created` among
+them: `.claude/skills/rf-plugin/reference.md`, "Events and agent triggers".
 
 ## What a plugin owns
 

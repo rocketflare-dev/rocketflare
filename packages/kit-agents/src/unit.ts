@@ -11,8 +11,10 @@
  * app's agents back with `agentDirectoryOf(units)` instead of importing the app's registry.
  */
 import type { PromptDefinition } from '@rocketflare/kit-contracts/ai/prompts'
+import { notificationAnnouncer } from '@rocketflare/kit-core/events/internal/notification-events'
 import { KIT_HOURLY_CRON, type ScheduledTask } from '@rocketflare/kit-core/jobs/internal/scheduled'
 import { roleMatrixOf } from '@rocketflare/kit-core/permissions/internal'
+import { collectingRealtime } from '@rocketflare/kit-core/realtime/internal/realtime'
 import { type CoreUnit, KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
 import type { AgentDirectory, AnyAgentDefinition } from './definition'
 import { runPruneAuditEvents } from './governance/audit-retention'
@@ -59,9 +61,18 @@ function sendRemindersTask(agents: AgentDirectory): ScheduledTask {
   return {
     name: 'sendReminders',
     allTenants: true,
-    async run({ db, logger, units }) {
-      const result = await runSendReminders(db, agents, roleMatrixOf(units), logger)
-      if (result.due > 0) logger.info(result, 'sendReminders: reminded pending asks')
+    async run({ db, platform, logger, units }) {
+      const realtime = collectingRealtime(
+        platform.realtime,
+        notificationAnnouncer(() => ({ db, platform, units, logger }))
+      )
+      const matrix = roleMatrixOf(units)
+      try {
+        const result = await runSendReminders(db, agents, matrix, logger, new Date(), realtime)
+        if (result.due > 0) logger.info(result, 'sendReminders: reminded pending asks')
+      } finally {
+        await realtime.flush()
+      }
     },
   }
 }

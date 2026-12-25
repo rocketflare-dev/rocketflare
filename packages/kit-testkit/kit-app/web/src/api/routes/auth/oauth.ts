@@ -10,7 +10,7 @@
 import { resolveCookieAuth } from '@rocketflare/kit-core/http/middleware/auth'
 import { hostOf } from '@rocketflare/kit-core/http/middleware/host'
 import { platformOf } from '@rocketflare/kit-core/http/middleware/platform'
-import { makeDefer } from '@rocketflare/kit-core/http/route-helpers'
+import { requestRealtime } from '@rocketflare/kit-core/http/route-helpers'
 import { createRouter } from '@rocketflare/kit-core/http/router'
 import { cookieJar } from '@rocketflare/kit-core/identity/sessions/cookies'
 import {
@@ -46,7 +46,7 @@ oauthRouter.get('/:provider/callback', async c => {
       config,
       logger,
       sso: emails => ssoDecisionFor(db, config, emails, logger),
-      realtime: { defer: makeDefer(c), hub: platformOf(c).realtime },
+      realtime: requestRealtime(c),
       platform: platformOf(c),
       ...hostOf(c),
     },

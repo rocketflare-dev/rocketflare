@@ -7,6 +7,7 @@ import type { Surface } from '../../upgrade/internal/upgrade-lib.d.mts'
 
 export const PLUGIN_ID_RE: RegExp
 export const RESERVED_PLUGIN_IDS: readonly string[]
+export const KIT_APP_FOLDERS: readonly string[]
 export function pluginIdProblem(id: unknown): string | null
 export function camelId(id: string): string
 

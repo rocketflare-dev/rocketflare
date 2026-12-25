@@ -6,6 +6,16 @@
 
 The contents are in [`@rocketflare/kit-testkit/unit`](unit.md).
 
+## makeRequestCtx
+
+function.
+
+A `RequestCtx` with no request behind it.
+
+```ts
+function makeRequestCtx(options: RequestCtxOptions): FakeRequestCtx
+```
+
 ## makeToolCtx
 
 function.

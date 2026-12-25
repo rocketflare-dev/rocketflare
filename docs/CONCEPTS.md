@@ -59,7 +59,9 @@ surface. A suspended organisation is closed and runs nothing; a deleted one casc
 Sessions are rows in a `__Host-` cookie, 30 days sliding. Sign-in is by magic link (needs no credentials), Google,
 Microsoft, any one OIDC issuer (which may also manage organisations and roles), or a plugin's own method (SAML, a
 per-tenant connection); a plugin may require SSO per email domain. API keys are Bearer tokens that act as their
-creator in one organisation, scoped `read` or `write`. The CLI signs in through a loopback handoff. Every security
+creator in one organisation, scoped `read` or `write`. The CLI signs in through a loopback handoff. A
+phone or desktop app a unit declares (`nativeSignIn`) signs in through the system browser, `/auth/native`, and gets an
+ordinary session no better than the browser's. Every security
 decision is in kit-core's `identity/`, so an app may rewrite a login route and keep the checks.
 
 **Read**
@@ -70,10 +72,15 @@ decision is in kit-core's `identity/`, so an app may rewrite a login route and k
 - The flows themselves: kit-core's `identity/`, each in its file's header
 
 **Known gaps**
-- **Sessions and limits**: no session management beyond "log out everywhere". Past five sign-in mails to one mailbox
+- **Sessions and limits**: nobody can list a person's sessions or end one of them elsewhere: they sign out of this one, or
+  of all (Your account, "Sign out everywhere"). Past five sign-in mails to one mailbox
   in 15 minutes the route still answers 202 and sends nothing. The login rate limit and the operation locks sit on KV,
   so two simultaneous callers can both pass: a guard against a double click, not a mutex. A global admin who enters a
   suspended organisation is refused `/api/admin/*` until they switch
+- **Native apps**: an app's session ends from the app, at its bound, or with all the person's others; signing the
+  browser out leaves the app signed in; somebody under an SSO rule whose browser session is older than the upgrade signs
+  in once more; `AUTH_OIDC_ONLY` turned on later does not end a browser session from another method, nor stop it being
+  handed to an app, which gets no more than the browser had
 - **Providers**: no token refresh; a personal Microsoft account signs in only once linked from account settings; one
   OIDC issuer per deployment; the `groups` claim is read and not mapped; no back-channel logout; no `private_key_jwt`
 - **IdP-managed**: without `IDENTITY_WEBHOOK_SECRET` a removal waits for the next sign-in or the session's end; the
@@ -95,7 +102,7 @@ decision is in kit-core's `identity/`, so an app may rewrite a login route and k
 One Hono app (`apps/web/src/api/index.ts`) in one Worker (`src/worker.ts`). Auth is per mount; an unanswered path
 under an API prefix is a JSON 404, never `index.html`. The content security policy is strict, with no inline script; the
 SPA shell, answered before the Worker, carries the same headers from `apps/web/src/ui/public/_headers`. A body is
-capped at 1 MB.
+capped at 1 MB. An answer under an API prefix is `Cache-Control: no-store` unless its handler sets one.
 
 **Read**
 - Mounts, routes, streaming, services: `.claude/rules/kit/api.md`; the middleware order,
@@ -139,18 +146,22 @@ many organisations. Each checkout has its own development and test database.
 A route never runs long work: under 30 seconds is a job on the one queue, several steps an agent run on the Workflow,
 and cron only dispatches, hourly at most by default. Every job runs as an actor: the person who enqueued it, checked
 again when it runs, or a unit's system actor. Realtime is one `NotificationsHub` Durable Object per tenant: the
-database is the truth and the WebSocket a nudge. Kit code reaches the runtime through `Platform`, never a binding.
+database is the truth and the WebSocket a nudge. An in-app notification is a row, a nudge and, for the units that
+subscribe, the event `kit.notification.created`. Kit code reaches the runtime through `Platform`, never a binding.
 
 **Read**
 - Choosing job, run or cron, enqueueing, the actor: `.claude/rules/kit/api.md`, "Background work"
 - A unit's jobs, events, cron tasks and the handler contract: `.claude/rules/kit/plugin-server.md`, "Agents, events
   and jobs"
+- The kit's own events, and notifying from a unit: `.claude/skills/rf-plugin/reference.md`, "Events and agent
+  triggers"
 - The consumer, the actor stamp, the dead-letter queue: `packages/kit-core/src/jobs/README.md`
 - Queues, Workflows, the relay, and what each `Platform` member does without its binding:
   `.claude/rules/kit/cloudflare.md`
 - Nudges in the UI: `.claude/rules/kit/ui.md`, "Realtime and streams"
 
-**Known gaps:** nothing reads, replays or alerts on the dead-letter queue; an `/api/admin` change nudges nobody, but
+**Known gaps:** nothing reads, replays or alerts on the dead-letter queue; `kit.notification.created` is best effort,
+so one lost to a failed queue is logged and not sent again; an `/api/admin` change nudges nobody, but
 for a flag override and a withdrawn invitation; a job refused for lost access is only logged when it names no tenant;
 an inbound email runs where Cloudflare starts it, and a relayed cron tick has a request's CPU limit; residency pins
 storage, never processing, and a plugin's own Durable Object is not placed by it; an inbound email handler is typed

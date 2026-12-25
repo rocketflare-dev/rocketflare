@@ -233,6 +233,8 @@ describe('a hostile release: where its scaffold may land', () => {
     'apps/web/src/plugins/billing/evil.ts',
     'apps/web/src/plugins/orders-x/evil.ts',
     'apps/web/src/worker-evil.ts',
+    'apps/orders-x/evil.ts',
+    'apps/evals/evil.ts',
   ]) {
     it(`refuses a scaffold file outside the plugin's own folders: ${at}`, () => {
       const repo = forgeRepo()

@@ -28,14 +28,22 @@ export function pluginTrees(id) {
 }
 
 /**
+ * An app of its own that a plugin package may bring (a phone or a desktop app), named for the
+ * plugin. The kit's app folders are no plugin's: `pluginIdProblem` refuses their names as ids.
+ */
+export const pluginAppFolder = id => `apps/${id}/`
+
+/**
  * The app folders a plugin package's scaffold may lay a file under, each ending in `/`, in the
- * order a surface lists them: the server and UI half, its tests, the CLI commands.
+ * order a surface lists them: the server and UI half, its tests, the CLI commands, an app of its
+ * own.
  */
 export function packageScaffoldRoots(id) {
   return [
     `apps/web/src/plugins/${id}/`,
     `apps/web/tests/plugins/${id}/`,
     `apps/cli/src/plugins/${id}/`,
+    pluginAppFolder(id),
   ]
 }
 

@@ -1,9 +1,11 @@
 /**
  * In-app notifications: `notify()` inserts the row that IS the truth; when the caller passes
  * its `Realtime`, a `notification.created` nudge goes to that user's sockets through `waitUntil`
- * and the bell re-queries. Producers: invitation accepted, member joined, access request decided,
- * an agent run waiting on a decision (marked read again by `markNotificationsReadByData` once the
- * ask is over).
+ * and the bell re-queries, and `kit.notification.created` goes to the units that subscribe to it
+ * (`events/internal/notification-events.ts`). Both wait for the commit when `db` is a transaction, and a
+ * rollback drops them (`afterCommit`). Producers: invitation accepted, member joined, access request
+ * decided, an agent run waiting on a decision (marked read again by `markNotificationsReadByData`
+ * once the ask is over), a connection that needs attention.
  *
  * The inbox (`routes/notifications.ts`) is `listMyNotifications`, `countMyUnread` and
  * `markMyNotificationsRead`: each asserts its `Notification` action from the `auth.ability` it is
@@ -17,10 +19,17 @@ import type {
 } from '@rocketflare/kit-contracts/notifications'
 import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import type { KitDatabase } from '../db/client'
+import { afterCommit } from '../db/internal/ended-transactions'
 import { asCount, pageWindow } from '../http/pagination'
 import type { AuthContext } from '../http/types'
 import { assertCan } from '../permissions/internal/assert-can'
-import { nudgeUser, nudgeUsers, type Realtime, realtimeEvent } from '../realtime/internal/realtime'
+import {
+  type CreatedNotification,
+  nudgeUser,
+  nudgeUsers,
+  type Realtime,
+  realtimeEvent,
+} from '../realtime/internal/realtime'
 import { type Notification, notifications } from './tables/notifications'
 
 export interface NotifyInput {
@@ -48,15 +57,35 @@ export async function notify(
       data: input.data ?? {},
     })
     .returning({ id: notifications.id })
-  nudgeUser(
-    realtime,
-    input.userId,
-    realtimeEvent('notification.created', input.tenantId, {
-      id: row?.id,
-      type: input.type,
-      title: input.title,
-    })
-  )
+  if (!realtime) return
+  afterCommit(db, () => {
+    nudgeUser(
+      realtime,
+      input.userId,
+      realtimeEvent('notification.created', input.tenantId, {
+        id: row?.id,
+        type: input.type,
+        title: input.title,
+      })
+    )
+    announce(realtime, input, row ? [{ id: row.id, userId: input.userId }] : [])
+  })
+}
+
+/** Hand the committed rows to the handle's announcer: all of them in one deferred piece of work. */
+function announce(
+  realtime: Realtime,
+  input: Pick<NotifyInput, 'tenantId' | 'type'>,
+  rows: readonly { id: string; userId: string }[]
+): void {
+  const tell = realtime.announceNotifications
+  if (!tell || rows.length === 0) return
+  const created: CreatedNotification[] = rows.map(row => ({
+    notificationId: row.id,
+    userId: row.userId,
+    type: input.type,
+  }))
+  realtime.defer(() => tell(input.tenantId, created))
 }
 
 /** Same notification to several users (e.g. every owner/admin of a tenant). */
@@ -68,21 +97,31 @@ export async function notifyMany(
 ) {
   const unique = [...new Set(userIds)]
   if (unique.length === 0) return
-  await db.insert(notifications).values(
-    unique.map(userId => ({
-      tenantId: input.tenantId,
-      userId,
-      type: input.type,
-      title: input.title,
-      body: input.body ?? null,
-      data: input.data ?? {},
-    }))
-  )
-  nudgeUsers(
-    realtime,
-    unique,
-    realtimeEvent('notification.created', input.tenantId, { type: input.type, title: input.title })
-  )
+  const rows = await db
+    .insert(notifications)
+    .values(
+      unique.map(userId => ({
+        tenantId: input.tenantId,
+        userId,
+        type: input.type,
+        title: input.title,
+        body: input.body ?? null,
+        data: input.data ?? {},
+      }))
+    )
+    .returning({ id: notifications.id, userId: notifications.userId })
+  if (!realtime) return
+  afterCommit(db, () => {
+    nudgeUsers(
+      realtime,
+      unique,
+      realtimeEvent('notification.created', input.tenantId, {
+        type: input.type,
+        title: input.title,
+      })
+    )
+    announce(realtime, input, rows)
+  })
 }
 
 /**

@@ -1,7 +1,7 @@
 /**
  * What the session routes do beyond reading the session: the sign-in methods the login page may
  * offer (`GET /auth/methods`), switching the session's organisation (`POST /auth/select-tenant`)
- * and signing out (`POST /auth/logout`).
+ * and signing out, of this session (`POST /auth/logout`) or of all (`POST /auth/logout/everywhere`).
  */
 
 import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
@@ -17,7 +17,11 @@ import { unitsOff } from '../../org/internal/domain-switch'
 import { tenantUsers } from '../../org/internal/tables/tenant-users'
 import { getSingleTenant } from '../../org/internal/tenant-creation'
 import { tenants } from '../../org/tables/tenants'
-import { closeSessionSockets, type Realtime } from '../../realtime/internal/realtime'
+import {
+  closeSessionSockets,
+  closeUserSockets,
+  type Realtime,
+} from '../../realtime/internal/realtime'
 import { configuredProviders } from '../providers'
 import { oidcEndSessionUrl } from '../providers/oidc'
 import {
@@ -25,7 +29,12 @@ import {
   pluginLoginMethods,
 } from '../sign-in/internal/plugin-login-methods'
 import { type CookieJar, clearSessionCookie, readSessionToken } from './cookies'
-import { deleteSessionByToken, updateSelectedTenant, userTenantIds } from './internal/sessions'
+import {
+  deleteSessionByToken,
+  deleteUserSessions,
+  updateSelectedTenant,
+  userTenantIds,
+} from './internal/sessions'
 
 /**
  * A plugin's methods, less those of a plugin turned off for THE tenant under `TENANCY_MODE=single`
@@ -95,6 +104,13 @@ export async function selectSessionTenant(
   await updateSelectedTenant(db, auth.session.id, tenantId)
 }
 
+interface SignOutDeps {
+  db: KitDatabase
+  config: CoreConfig
+  logger: Pick<Logger, 'warn'>
+  realtime: Realtime
+}
+
 /**
  * `POST /auth/logout`: end the session the cookie names (and close its sockets in every tenant),
  * clear the cookie whether or not there was one, and answer the issuer's `end_session_endpoint`
@@ -107,23 +123,43 @@ export async function selectSessionTenant(
  * or unblocking the person before it expires would revive a token they had signed out.
  */
 export async function signOut(
-  deps: {
-    db: KitDatabase
-    config: CoreConfig
-    logger: Pick<Logger, 'warn'>
-    realtime: Realtime
-  },
+  deps: SignOutDeps,
   jar: CookieJar
 ): Promise<{ endSessionUrl: string | null }> {
-  const { db, config: cfg } = deps
+  const { db } = deps
   const token = readSessionToken(jar)
   const ended = token ? await deleteSessionByToken(db, token) : null
   if (ended) closeSessionSockets(deps.realtime, await userTenantIds(db, ended.userId), ended.id)
   clearSessionCookie(jar)
-  if (!hasOidc(cfg)) return { endSessionUrl: null }
-  const endSessionUrl = await oidcEndSessionUrl(cfg).catch(err => {
-    deps.logger.warn({ err }, 'OIDC discovery failed during logout; local logout only')
+  return { endSessionUrl: await issuerSignOutUrl(deps) }
+}
+
+/**
+ * `POST /auth/logout/everywhere`: end every session of the signed-in person, this one, their native
+ * apps' and those on public site hosts included, for somebody who lost a device. Only ever the
+ * caller's own. What is not a session stays: an API key, a connected AI client.
+ */
+export async function signOutOfEverySession(
+  deps: SignOutDeps,
+  jar: CookieJar,
+  auth: Pick<AuthContext, 'actor'> & { user: { id: string } }
+): Promise<{ endSessionUrl: string | null }> {
+  const { db } = deps
+  const userId = auth.user.id
+  await deleteUserSessions(db, userId)
+  closeUserSockets(deps.realtime, await userTenantIds(db, userId), userId)
+  clearSessionCookie(jar)
+  return { endSessionUrl: await issuerSignOutUrl(deps) }
+}
+
+/** Where the browser ends the OIDC issuer's own session; null without one, or when it cannot say. */
+async function issuerSignOutUrl({
+  config,
+  logger,
+}: Pick<SignOutDeps, 'config' | 'logger'>): Promise<string | null> {
+  if (!hasOidc(config)) return null
+  return oidcEndSessionUrl(config).catch(err => {
+    logger.warn({ err }, 'OIDC discovery failed during logout; local logout only')
     return null
   })
-  return { endSessionUrl }
 }

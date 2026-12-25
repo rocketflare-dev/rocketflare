@@ -25,7 +25,7 @@ import {
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { queryKeys } from '../api/query-keys'
 import { callRoute } from '../api/route-call'
-import { navigateTo } from '../navigation/navigation'
+import { hardNavigate, navigateTo } from '../navigation/navigation'
 import { useAuth } from './useAuth'
 
 export function tenantQueryOptions() {
@@ -71,8 +71,11 @@ export function useUpdateTenantSettings() {
   })
 }
 
-/** Multi mode only: creates an org owned by the caller and switches into it. */
-export function useCreateTenant() {
+/**
+ * Multi mode only: creates an org owned by the caller, switches into it and goes to `returnUrl` (a
+ * path already made safe, which the server may answer) or Home.
+ */
+export function useCreateTenant({ returnUrl = '/' }: { returnUrl?: string } = {}) {
   const { selectTenant } = useAuth()
   return useMutation({
     mutationFn: (body: CreateTenantRequest): Promise<unknown> =>
@@ -80,7 +83,8 @@ export function useCreateTenant() {
     // The contract's answer, parsed: typed `unknown` only to keep the hook's published signature.
     onSuccess: async tenant => {
       await selectTenant((tenant as Tenant).id)
-      navigateTo('/', { replace: true })
+      if (returnUrl === '/') navigateTo('/', { replace: true })
+      else hardNavigate(returnUrl)
     },
   })
 }

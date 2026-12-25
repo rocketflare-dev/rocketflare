@@ -78,6 +78,13 @@ describe('route pins: /auth', () => {
     expect(await sentPins(sent)).toEqual(['POST /auth/logout'])
   })
 
+  it('logout everywhere: POST /auth/logout/everywhere with no body', async () => {
+    const sent = recordRequests(() => new Response(null, { status: 204 }))
+    const { result } = pinHook(() => useAuth())
+    await act(() => result.current.logoutEverywhere())
+    expect(await sentPins(sent)).toEqual(['POST /auth/logout/everywhere'])
+  })
+
   it('methods: GET /auth/methods', async () => {
     const sent = recordRequests(() =>
       jsonResponse({ magicLink: true, providers: [], devLogin: true })

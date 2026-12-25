@@ -74,6 +74,9 @@ export const RESERVED_PLUGIN_IDS = Object.freeze([
   'worker-exports',
 ])
 
+/** The folders the kit has under `apps/`. */
+export const KIT_APP_FOLDERS = Object.freeze(['web', 'cli', 'evals'])
+
 /** `null` when `id` is a legal plugin id, else the sentence saying why it is not. */
 export function pluginIdProblem(id) {
   if (typeof id !== 'string' || id === '') return 'a plugin id is required'
@@ -85,6 +88,8 @@ export function pluginIdProblem(id) {
   // `plugins/api/**` is the host's plugin API (surface.mjs reserves it too): a plugin there would
   // install into the directory every plugin imports its context from.
   if (id === 'api') return `'api' is the host's plugin API directory (apps/web/src/plugins/api)`
+  // A plugin may bring an app of its own at `apps/<id>/` (`pluginAppFolder`), so these names are taken.
+  if (KIT_APP_FOLDERS.includes(id)) return `'${id}' is one of the kit's app folders (apps/${id})`
   // Every unit's reserved ids (`RESERVED_UNIT_IDS` in `@rocketflare/shared/plugins`): the kit, its
   // event namespace, and the app's own lists of its domains.
   if (['core', 'kit', 'app'].includes(id)) return `'${id}' is a reserved unit id (core, kit, app)`

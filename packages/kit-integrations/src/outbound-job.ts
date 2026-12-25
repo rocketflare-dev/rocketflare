@@ -43,6 +43,7 @@ import type {
   IntegrationsOutboundPayload,
   JobInput,
 } from '@rocketflare/kit-contracts/registry/jobs'
+import { notificationAnnouncer } from '@rocketflare/kit-core/events/internal/notification-events'
 import { eventDefinition } from '@rocketflare/kit-core/events/internal/registry'
 import type { EventSubscriber } from '@rocketflare/kit-core/events/internal/subscribers'
 import { pluginEvents } from '@rocketflare/kit-core/events/internal/tables/plugin-events'
@@ -69,6 +70,7 @@ import { isUnitOff } from '@rocketflare/kit-core/org/internal/domain-switch'
 import { type RoleMatrix, roleMatrixOf } from '@rocketflare/kit-core/permissions/internal'
 import type { Actor } from '@rocketflare/kit-core/permissions/internal/actor'
 import type { ValidatedJobs } from '@rocketflare/kit-core/platform/types'
+import { collectingRealtime, type Realtime } from '@rocketflare/kit-core/realtime/internal/realtime'
 import type { CoreUnit } from '@rocketflare/kit-core/units/units'
 import { and, eq, gte, ne, sql } from 'drizzle-orm'
 import { resolveConnection } from './client/acting'
@@ -131,6 +133,8 @@ export interface OutboundEnv {
    * envelope carries that admin: who asked. The client still says `system:<unit>` is who acts.)
    */
   readonly actor: Actor
+  /** Where a notice to a person goes beyond its row; the job awaits what it collected. */
+  readonly realtime?: Realtime
   readonly tracer?: Tracer
   readonly logger: Pick<Logger, 'info' | 'warn'>
   /** The client's seams (`fetch`, `now`, `sleep`, `limits`). */
@@ -396,6 +400,7 @@ async function send(
     units: env.units,
     roles: env.roles,
     jobs: env.jobs,
+    realtime: env.realtime,
     logger,
   }
 
@@ -602,6 +607,7 @@ async function countFailure(
       units: env.units,
       roles: env.roles,
       jobs: env.jobs,
+      realtime: env.realtime,
       logger: env.logger,
       actor: env.actor,
     },
@@ -648,6 +654,15 @@ class OutboundRetry extends Error {
 }
 
 export const handleIntegrationsOutbound: JobHandler<'integrations.outbound'> = async (job, ctx) => {
-  const outcome = await processOutbound(envOf(ctx), job.payload)
+  const realtime = collectingRealtime(
+    ctx.platform.realtime,
+    notificationAnnouncer(() => ctx)
+  )
+  let outcome: OutboundOutcome
+  try {
+    outcome = await processOutbound({ ...envOf(ctx), realtime }, job.payload)
+  } finally {
+    await realtime.flush()
+  }
   if (outcome.status === 'retry') throw new OutboundRetry()
 }

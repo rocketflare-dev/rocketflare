@@ -1,6 +1,6 @@
 /**
  * Session establishment, the last step of every sign-in (magic link, OAuth/OIDC, dev login, a
- * plugin's `identityFor().signIn`): mint the session for the chosen tenant (else the person's
+ * plugin's `identityFor().signIn`, a native app's redeemed code): mint the session for the chosen tenant (else the person's
  * oldest membership, else none) and set the `__Host-session` cookie through the jar.
  *
  * Under IdP-managed tenancy every session, however it signed in, ends `OIDC_SESSION_MAX_AGE_DAYS`
@@ -14,7 +14,7 @@ import type { KitDatabase } from '../../db/client'
 import type { AuthContext } from '../../http/types'
 import { defaultTenantFor } from '../admission'
 import { type CookieJar, setSessionCookie } from '../sessions/cookies'
-import { createSession } from '../sessions/internal/sessions'
+import { createSession, deleteSession, type SessionSso } from '../sessions/internal/sessions'
 import type { User } from '../tables/users'
 
 /**
@@ -50,13 +50,23 @@ export interface EstablishedSession {
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
+/** What a session carries of the sign-in, or of the session, it came from. */
+export interface SessionOrigin {
+  sso?: SessionSso | null
+  endsBy?: Date | null
+  signedInAt?: Date
+  /** Asked once the session is written. If it throws, the session is deleted and no cookie is set. */
+  stillStands?: (sessionId: string) => Promise<void>
+}
+
 /** Session for `selectedTenantId` (else the user's oldest membership, or none), cookie set. */
 export async function establishSession(
   deps: { db: KitDatabase; config: CoreConfig },
   jar: CookieJar,
   meta: LoginRequestMeta,
   user: User,
-  selectedTenantId?: string | null
+  selectedTenantId?: string | null,
+  from: SessionOrigin = {}
 ): Promise<EstablishedSession> {
   const { db, config } = deps
   const tenantId = selectedTenantId ?? (await defaultTenantFor(db, user.id))
@@ -66,7 +76,16 @@ export async function establishSession(
     ip: meta.ip,
     userAgent: meta.userAgent,
     maxAgeMs: isIdpManaged(config) ? config.OIDC_SESSION_MAX_AGE_DAYS * DAY_MS : undefined,
+    endsBy: from.endsBy,
+    signedInAt: from.signedInAt,
+    sso: from.sso,
   })
+  try {
+    await from.stillStands?.(session.id)
+  } catch (err) {
+    await deleteSession(db, session.id)
+    throw err
+  }
   setSessionCookie(jar, session.token, session.expiresAt)
   return { sessionId: session.id, tenantId, token: session.token }
 }

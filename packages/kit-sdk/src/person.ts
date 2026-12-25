@@ -25,6 +25,7 @@ import type { JobEnvelope, JobInput } from '@rocketflare/kit-contracts/registry/
 import type { Actions, Subjects } from '@rocketflare/kit-contracts/registry/permissions'
 import type { Database } from '@rocketflare/kit-core/db/client'
 import { readOnlyDatabase } from '@rocketflare/kit-core/db/internal/read-only'
+import { notificationAnnouncer } from '@rocketflare/kit-core/events/internal/notification-events'
 import type { TenantEmit } from '@rocketflare/kit-core/events/internal/types'
 import type { StorageService } from '@rocketflare/kit-core/files/internal/storage'
 import {
@@ -305,7 +306,11 @@ export function personCtx(deps: PersonCtxDeps): PersonCtx {
   const { auth, platform, units, contracts, unitId } = deps
   let scope: AccessScope | undefined
   const role = auth.tenantUser?.role ?? null
-  const realtime: Realtime = { defer: deps.defer, hub: platform.realtime }
+  const realtime: Realtime = {
+    defer: deps.defer,
+    hub: platform.realtime,
+    announceNotifications: notificationAnnouncer(() => deps),
+  }
   // Stamped by every kit build site of the auth context; `actorOfAuth` covers a hand-built one.
   const actor = actorOfAuth(auth)
 

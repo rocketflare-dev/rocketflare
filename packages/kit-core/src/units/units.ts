@@ -24,6 +24,7 @@ import type { EventHandler } from '../events/internal/types'
 import type { UploadTarget } from '../files/upload-targets'
 import type { HomeSections } from '../home/home'
 import type { PublicSitesDeclaration } from '../http/middleware/internal/public-types'
+import type { NativeSignInApp } from '../identity/sign-in/native-apps'
 import type { JobContext } from '../jobs/internal/consumer'
 import type { ScheduledTask } from '../jobs/internal/scheduled'
 import type { Logger } from '../observability/logger'
@@ -339,6 +340,8 @@ export interface CoreUnit {
   readonly apiPrefixes?: readonly string[]
   /** Public sites the unit serves on hosts it claims (`middleware/public-sites.ts`). */
   readonly publicSites?: PublicSitesDeclaration
+  /** Native apps that may sign in through the browser (`identity/sign-in/native-apps.ts`). */
+  readonly nativeSignIn?: readonly NativeSignInApp[]
   /** By external role the unit offers: what a public site's visitor carries (`visitor.attrs`). */
   readonly personAttributes?: Readonly<Record<string, PersonAttributes>>
 }
