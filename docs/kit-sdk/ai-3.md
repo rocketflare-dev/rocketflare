@@ -6,6 +6,21 @@ Agent tools and agents, as a plugin writes them.
 
 The contents are in [`@rocketflare/kit-sdk/ai`](ai.md).
 
+## ToolLoopCheckpoint
+
+interface. Declared in `packages/kit-ai/src/tool-loop/agent-loop.ts`.
+
+Everything a later attempt needs to carry on where this one stopped.
+
+```ts
+interface ToolLoopCheckpoint
+```
+
+- `messages: ChatMessage[]` — The transcript as of the end of a turn — the seed plus every assistant/tool turn since.
+- `turns: number` — Turns spent across ALL attempts, so `maxTurns` is a run budget rather than a per-attempt one.
+- `usage: TokenUsage` — Tokens billed across all attempts (see `runtime.ts` on why this cannot double-count).
+- `activeMs?: number` — Milliseconds of active loop time across all attempts — what `policy.maxDurationSeconds` counts.
+
 ## ToolLoopExhaustion
 
 type. Declared in `packages/kit-ai/src/tool-loop/agent-loop.ts`.

@@ -51,9 +51,7 @@ export async function toolsForTurn(
       const person = await personNow(c, db, auth)
       const now = person && (await build(person)).find(t => t.name === built.name)
       if (!now?.handler || (approvedAlways(now) && !approvedAlways(built))) {
-        throw new ForbiddenError(
-          `You may no longer use ${built.name} here: your access, or the organisation you are in, changed since you asked, so it did not run.`
-        )
+        throw noLongerYours(built.name)
       }
       return now
     }
@@ -87,6 +85,41 @@ export function withReadOnlyCards(tools: Tool[], reading: () => Promise<Tool[]>)
       : tool
   )
 }
+
+/**
+ * `tools`, the person resolved again once a card is made: making one takes time, and what follows it
+ * runs the call. The handler is then the one of the list built for who they are now.
+ */
+export function recheckedAfterCards(
+  c: AppContext,
+  db: AiInferenceDatabase,
+  auth: AuthContext,
+  tools: Tool[],
+  build: (auth: AuthContext) => Promise<Tool[]>
+): Tool[] {
+  return tools.map(tool => {
+    const { approvalCard, handler } = tool
+    if (!approvalCard || !handler) return tool
+    let run = handler
+    return {
+      ...tool,
+      approvalCard: async input => {
+        const card = await approvalCard(input)
+        const person = await personNow(c, db, auth)
+        const now = person && (await build(person)).find(t => t.name === tool.name)
+        if (!now?.handler) throw noLongerYours(tool.name)
+        run = now.handler
+        return card
+      },
+      handler: (input, call) => run(input, call),
+    }
+  })
+}
+
+const noLongerYours = (tool: string) =>
+  new ForbiddenError(
+    `You may no longer use ${tool} here: your access, or the organisation you are in, changed since you asked, so it did not run.`
+  )
 
 function cardOf(tool: Tool | undefined, input: unknown) {
   if (!tool?.approvalCard) {

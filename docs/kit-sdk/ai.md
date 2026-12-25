@@ -10,9 +10,9 @@ Agent tools and agents, as a plugin writes them.
 
 **Classes:** [`AiError`](#aierror) · [`AiNotConfiguredError`](#ainotconfigurederror) · [`StructuredOutputError`](ai-2.md#structuredoutputerror)
 
-**Interfaces:** [`AgentContext`](#agentcontext) · [`AgentCtx`](#agentctx-1) · [`AgentDecide`](#agentdecide) · [`AgentEvent`](#agentevent) · [`AgentInterruptAnswer`](#agentinterruptanswer) · [`AgentInterruptAsk`](#agentinterruptask) · [`AgentSummary`](#agentsummary) · [`ChatMessage`](#chatmessage) · [`Decision`](#decision) · [`EgressGuard`](#egressguard) · [`FusedItem`](#fuseditem) · [`InterruptRequest`](#interruptrequest) · [`JobAi`](#jobai-1) · [`MapOptions`](#mapoptions) · [`McpToolAnnotations`](ai-2.md#mcptoolannotations) · [`ModelCallOptions`](ai-2.md#modelcalloptions) · [`OnceOptions`](ai-2.md#onceoptions) · [`PersonCtx`](ai-2.md#personctx) · [`PickOptions`](ai-2.md#pickoptions) · [`PickResult`](ai-2.md#pickresult) · [`SiftOptions`](ai-2.md#siftoptions) · [`SiftResult`](ai-2.md#siftresult) · [`StreamingToolCall`](ai-2.md#streamingtoolcall) · [`StructuredCallOptions`](ai-2.md#structuredcalloptions) · [`Tool`](ai-2.md#tool) · [`ToolApproval`](ai-2.md#toolapproval) · [`ToolCallInfo`](ai-2.md#toolcallinfo) · [`ToolCallToAuthorize`](ai-2.md#toolcalltoauthorize) · [`ToolCtx`](ai-2.md#toolctx-1) · [`ToolLoopCheckpoint`](ai-2.md#toolloopcheckpoint) · [`ToolLoopResult`](ai-3.md#toolloopresult) · [`ToolLoopStep`](ai-3.md#toolloopstep) · [`ToolMcpOptions`](ai-3.md#toolmcpoptions) · [`ToolRequester`](ai-3.md#toolrequester) · [`UnitAi`](ai-3.md#unitai-1) · [`UnitAiDeps`](ai-3.md#unitaideps) · [`UsageInput`](ai-3.md#usageinput)
+**Interfaces:** [`AgentContext`](#agentcontext) · [`AgentCtx`](#agentctx-1) · [`AgentDecide`](#agentdecide) · [`AgentEvent`](#agentevent) · [`AgentInterruptAnswer`](#agentinterruptanswer) · [`AgentInterruptAsk`](#agentinterruptask) · [`AgentSummary`](#agentsummary) · [`ChatMessage`](#chatmessage) · [`Decision`](#decision) · [`EgressGuard`](#egressguard) · [`FusedItem`](#fuseditem) · [`InterruptRequest`](#interruptrequest) · [`JobAi`](#jobai-1) · [`MapOptions`](ai-2.md#mapoptions) · [`McpToolAnnotations`](ai-2.md#mcptoolannotations) · [`ModelCallOptions`](ai-2.md#modelcalloptions) · [`OnceOptions`](ai-2.md#onceoptions) · [`PersonCtx`](ai-2.md#personctx) · [`PickOptions`](ai-2.md#pickoptions) · [`PickResult`](ai-2.md#pickresult) · [`SiftOptions`](ai-2.md#siftoptions) · [`SiftResult`](ai-2.md#siftresult) · [`StreamingToolCall`](ai-2.md#streamingtoolcall) · [`StructuredCallOptions`](ai-2.md#structuredcalloptions) · [`Tool`](ai-2.md#tool) · [`ToolApproval`](ai-2.md#toolapproval) · [`ToolCallInfo`](ai-2.md#toolcallinfo) · [`ToolCallToAuthorize`](ai-2.md#toolcalltoauthorize) · [`ToolCtx`](ai-2.md#toolctx-1) · [`ToolLoopCheckpoint`](ai-3.md#toolloopcheckpoint) · [`ToolLoopResult`](ai-3.md#toolloopresult) · [`ToolLoopStep`](ai-3.md#toolloopstep) · [`ToolMcpOptions`](ai-3.md#toolmcpoptions) · [`ToolRequester`](ai-3.md#toolrequester) · [`UnitAi`](ai-3.md#unitai-1) · [`UnitAiDeps`](ai-3.md#unitaideps) · [`UsageInput`](ai-3.md#usageinput)
 
-**Types:** [`AgentToolContext`](#agenttoolcontext) · [`AiErrorCode`](#aierrorcode) · [`ApprovalCard`](#approvalcard) · [`ApprovalCardRow`](#approvalcardrow) · [`BindableAgent`](#bindableagent) · [`ChatModelContext`](#chatmodelcontext) · [`DefinedTool`](#definedtool) · [`ImageBlock`](#imageblock) · [`ImageMediaType`](#imagemediatype) · [`McpToolScope`](ai-2.md#mcptoolscope) · [`ModelPrivacy`](ai-2.md#modelprivacy) · [`PluginAgent`](ai-2.md#pluginagent) · [`PluginStructuredOptions`](ai-2.md#pluginstructuredoptions) · [`PluginToolLoopOptions`](ai-2.md#plugintoolloopoptions) · [`StopReason`](ai-2.md#stopreason) · [`ToolApprovalCard`](ai-2.md#toolapprovalcard) · [`ToolAuthorization`](ai-2.md#toolauthorization) · [`ToolLoopExhaustion`](ai-3.md#toolloopexhaustion) · [`ToolSurface`](ai-3.md#toolsurface)
+**Types:** [`AgentToolContext`](#agenttoolcontext) · [`AiErrorCode`](#aierrorcode) · [`ApprovalCard`](#approvalcard) · [`ApprovalCardRow`](#approvalcardrow) · [`ApprovalCardState`](#approvalcardstate) · [`BindableAgent`](#bindableagent) · [`ChatModelContext`](#chatmodelcontext) · [`DefinedTool`](#definedtool) · [`ImageBlock`](#imageblock) · [`ImageMediaType`](#imagemediatype) · [`McpToolScope`](ai-2.md#mcptoolscope) · [`ModelPrivacy`](ai-2.md#modelprivacy) · [`PluginAgent`](ai-2.md#pluginagent) · [`PluginStructuredOptions`](ai-2.md#pluginstructuredoptions) · [`PluginToolLoopOptions`](ai-2.md#plugintoolloopoptions) · [`StopReason`](ai-2.md#stopreason) · [`ToolApprovalCard`](ai-2.md#toolapprovalcard) · [`ToolAuthorization`](ai-2.md#toolauthorization) · [`ToolLoopExhaustion`](ai-3.md#toolloopexhaustion) · [`ToolSurface`](ai-3.md#toolsurface)
 
 ## AgentContext
 
@@ -280,6 +280,16 @@ type. Declared in `packages/kit-contracts/src/ai/internal/approval-card.ts`.
 type ApprovalCardRow = z.infer<typeof approvalCardRowSchema>
 ```
 
+## ApprovalCardState
+
+type. Declared in `packages/kit-ai/src/tool-loop/agent-loop.ts`.
+
+Plain JSON, and dates.
+
+```ts
+type ApprovalCardState = | string | number | boolean | null | Date | readonly ApprovalCardState[] | { readonly [key: string]: ApprovalCardState | undefined }
+```
+
 ## BindableAgent
 
 type. Declared in `packages/kit-contracts/src/registry/agents.ts`.
@@ -506,14 +516,3 @@ The agents that opt in (`bindable`) to being started by `event` — what an edit
 ```ts
 async function listBindableAgents( ctx: Pick<PluginContext, 'units'>, event: EventName | string ): Promise<BindableAgent[]>
 ```
-
-## MapOptions
-
-interface. Declared in `packages/kit-agents/src/runtime/fanout.ts`.
-
-```ts
-interface MapOptions<T>
-```
-
-- `concurrency?: number` — Items in flight at once; clamped to 1…AGENT_MAP_MAX_CONCURRENCY.
-- `keyOf?: (item: T, index: number) => string` — The item's key inside the map — default its index.

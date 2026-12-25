@@ -35,6 +35,8 @@ type Input = { id: string; name: string }
 interface State {
   client: FakeChatClient | null
   ran: Input[]
+  /** The role it ran with. */
+  role: string | null
   /** Instead of the fixture's own card. `null`: the tool has none. */
   card: null | undefined | ((ctx: ToolCtx, input: Input) => Promise<ToolApprovalCard>)
   /** What the card does not print. */
@@ -48,7 +50,7 @@ scriptChatClient(() => state.client)
 const nameOf = async (ctx: ToolCtx, id: string) => {
   const mine = and(eq(groupTypes.id, id), eq(groupTypes.tenantId, ctx.tenantId))
   const [row] = await ctx.asPerson().db.select().from(groupTypes).where(mine)
-  if (!row) throw new Error('There is no such type. List them first.')
+  if (!row) return ctx.asPerson().notFound('There is no such type. List them first.')
   return row.name
 }
 
@@ -72,6 +74,7 @@ function tools(ctx: ToolCtx): Tool[] {
     approvalMessage: 'Rename a type?',
     handler: async (input: Input) => {
       state.ran.push(input)
+      state.role = ctx.asPerson().role
       await ctx
         .asPerson()
         .db.update(groupTypes)
@@ -114,12 +117,23 @@ const app = createApp([
 
 const db = setupTestDatabase()
 beforeEach(() => {
-  Object.assign(state, { client: null, ran: [], card: undefined, version: 1, before: null })
+  Object.assign(state, {
+    client: null,
+    ran: [],
+    role: null,
+    card: undefined,
+    version: 1,
+    before: null,
+  })
 })
 
 type Mode = 'enforce' | 'off'
 
-async function turn(mode: Mode = 'enforce', calls = ['card_rename'], tool = 'New name') {
+async function turn(
+  mode: Mode = 'enforce',
+  calls: (string | string[])[] = ['card_rename'],
+  tool = 'New name'
+) {
   const tenant = await createTestTenant(db)
   const user = await createTestUser(db)
   await linkUserToTenant(db, user.id, tenant.id, 'owner')
@@ -134,8 +148,11 @@ async function turn(mode: Mode = 'enforce', calls = ['card_rename'], tool = 'New
   const post = { method: 'POST', headers }
   const client = new FakeChatClient(
     [
-      ...calls.map((name, i) => ({
-        toolUses: [{ id: `call_${i}`, name, input: { id, name: tool } }],
+      // Each entry is one step of the reply: a call, or several made together.
+      ...calls.map((names, i) => ({
+        toolUses: [names]
+          .flat()
+          .map((name, n) => ({ id: `call_${i}_${n}`, name, input: { id, name: tool } })),
       })),
       { text: 'Done.' },
     ] as never,
@@ -163,8 +180,14 @@ async function turn(mode: Mode = 'enforce', calls = ['card_rename'], tool = 'New
     asks,
     shown: async () =>
       chatApprovalSchema.parse(await json(await request(await path(), { headers }, at))),
-    answer: async (status = 'resolved') => {
-      const res = await request(await path(), post, { ...at, json: { status } })
+    /** As the kit's card answers: with the digest it read, unless the test sends another body. */
+    answer: async (status = 'resolved', body?: object) => {
+      const read = await json<{ cardDigest: string | null }>(
+        await request(await path(), { headers }, at)
+      )
+      const { cardDigest } = read
+      const sent = body ?? { status, ...(cardDigest && { cardDigest }) }
+      const res = await request(await path(), post, { ...at, json: sent })
       return { status: res.status, body: (await res.json()) as Record<string, unknown> }
     },
     name: async () => (await db.select().from(groupTypes).where(eq(groupTypes.id, id)))[0]?.name,
@@ -216,20 +239,95 @@ describe.each(['enforce', 'off'] as const)('a card, row-level security %s', mode
       body: { code: 'approval_unavailable', details: { reason: 'card_changed' } },
     })
     expect(state.ran).toEqual([])
-    expect((await t.shown()).status).toBe('pending')
+    expect((await t.shown()).status).toBe('expired')
   })
 })
 
 describe('approving a card', () => {
+  it('runs as who they are once the card is made', async () => {
+    const t = await turn()
+    let approving = false
+    state.card = async () => {
+      if (approving) {
+        await db.update(tenantUsers).set({ role: 'admin' }).where(eq(tenantUsers.userId, t.userId))
+      }
+      return { title: 'T', undo: false }
+    }
+    await t.start()
+    approving = true
+    expect((await t.answer()).status).toBe(200)
+    expect(state.role).toBe('admin')
+  })
+
   it('runs nothing when only the state it does not print has changed', async () => {
     const t = await turn()
     await t.start()
     state.version = 2
     const refused = await t.answer()
     expect(refused.body).toMatchObject({ details: { reason: 'card_changed' } })
+    // That ask is over, even when things are as they were again.
     state.version = 1
-    expect((await t.answer()).status).toBe(200)
-    expect(state.ran).toHaveLength(1)
+    expect((await t.answer()).body).toMatchObject({ code: 'approval_not_pending' })
+    expect(state.ran).toEqual([])
+  })
+
+  it('runs nothing for an answer that does not name the card shown', async () => {
+    const t = await turn()
+    await t.start()
+    for (const cardDigest of [undefined, 'sha256:another']) {
+      const refused = await t.answer('resolved', { status: 'resolved', cardDigest })
+      expect(refused).toMatchObject({
+        status: 409,
+        body: { code: 'approval_unavailable', details: { reason: 'card_not_shown' } },
+      })
+    }
+    expect(state.ran).toEqual([])
+    // Still there to be read, and to be declined without it.
+    expect((await t.shown()).status).toBe('pending')
+    expect((await t.answer('cancelled', { status: 'cancelled' })).status).toBe(200)
+  })
+
+  type Turn = Awaited<ReturnType<typeof turn>>
+  const meanwhile: [string, (t: Turn) => Promise<unknown>, object][] = [
+    [
+      'its time ran out',
+      t =>
+        db
+          .update(chatToolApprovals)
+          .set({ expiresAt: new Date(Date.now() - 1) })
+          .where(eq(chatToolApprovals.tenantId, t.tenantId)),
+      { code: 'approval_expired' },
+    ],
+    [
+      'the person wrote again',
+      async t => {
+        const [ask] = await t.asks()
+        await db.insert(messages).values({
+          tenantId: t.tenantId,
+          conversationId: ask?.conversationId as string,
+          role: 'user',
+          content: 'No, stop',
+        })
+      },
+      { code: 'approval_expired' },
+    ],
+    [
+      'they left the organisation',
+      t => db.delete(tenantUsers).where(eq(tenantUsers.userId, t.userId)),
+      { code: 'approval_unavailable', details: { reason: 'card_refused' } },
+    ],
+  ]
+  it.each(meanwhile)('runs nothing when, while the card is made, %s', async (_, happen, body) => {
+    const t = await turn()
+    let approving = false
+    state.card = async () => {
+      if (approving) await happen(t)
+      return { title: 'T', undo: false }
+    }
+    await t.start()
+    approving = true
+    expect(await t.answer()).toMatchObject({ status: 409, body })
+    expect(state.ran).toEqual([])
   })
 
   it('runs nothing when the card can no longer be made, and passes the reason on', async () => {
@@ -277,11 +375,13 @@ describe('approving a card', () => {
   })
 })
 
+const FAILED = 'card_rename could not work out what it would do.'
+
 describe('making a card', () => {
   const refusals: [string, NonNullable<State['card']>, string][] = [
     [
       'the tool refuses',
-      async () => Promise.reject(new Error('Say which one first.')),
+      async ctx => ctx.asPerson().badRequest('Say which one first.'),
       'which one',
     ],
     [
@@ -289,11 +389,21 @@ describe('making a card', () => {
       async () => ({ title: 'T', undo: false, rows: [{ label: 'L', value: 'x'.repeat(2_001) }] }),
       'smaller steps',
     ],
-    ['it is not a card', async () => ({ title: '', undo: false }), 'is not one'],
+    [
+      'the tool breaks',
+      async () => Promise.reject(new Error('postgres://internal-host said no')),
+      FAILED,
+    ],
+    ['it is not a card', async () => ({ title: '', undo: false }), FAILED],
+    [
+      'its state would compare equal to another',
+      async () => ({ title: 'T', undo: false, state: new Set([1]) as never }),
+      FAILED,
+    ],
     [
       'it holds a part no card has',
       async () => ({ title: 'T', undo: false, html: '<b>' }) as ToolApprovalCard,
-      'is not one',
+      FAILED,
     ],
   ]
   it.each(refusals)('asks nobody when %s, and the model reads why', async (_, card, why) => {
@@ -303,7 +413,8 @@ describe('making a card', () => {
     expect(await t.asks()).toEqual([])
     const result = await t.result()
     expect(result).toMatchObject({ isError: true })
-    expect(result?.result).toContain(why)
+    if (why === FAILED) expect(result?.result).toBe(why)
+    else expect(result?.result).toContain(why)
     expect(result).not.toHaveProperty('cards')
   })
 
@@ -314,6 +425,7 @@ describe('making a card', () => {
     'the tool’s own store': ctx =>
       ctx.storage().put(`tenants/${ctx.tenantId}/x`, 'x', { contentType: 'text/plain' }),
     'an event': ctx => ctx.asPerson().emit('kit.member.left' as never, {} as never),
+    'a binding': ctx => (ctx.env as { FILES: R2Bucket }).FILES.put('x', 'x'),
     'a live refresh': ctx => ctx.asPerson().nudge('Group' as never),
   }
   it.each(Object.entries(writes))('changes nothing through %s', async (_, write) => {
@@ -336,7 +448,16 @@ describe('making a card', () => {
     }
     const t = await turn()
     await t.start()
-    expect((await t.result())?.result).toBe('card_rename could not work out what it would do.')
+    expect((await t.result())?.result).toBe(FAILED)
+  })
+
+  it('asks about ten calls in one reply, and tells the model of the rest', async () => {
+    const t = await turn('enforce', [Array(8).fill('card_rename'), Array(4).fill('card_rename')])
+    await t.start()
+    expect(await t.asks()).toHaveLength(10)
+    const result = await t.result()
+    expect(result).toMatchObject({ isError: true })
+    expect(result?.result).toContain('10 calls')
   })
 
   it('is for the person as they are at that call', async () => {
@@ -357,6 +478,7 @@ describe('making a card', () => {
     await t.start()
     const row = (await t.shown()).card?.rows?.[0]
     expect(row).toMatchObject({ after: `evil\ufffdgpj ${long}` })
+    expect((await t.shown()).card?.altered).toBe(true)
   })
 
   it('leaves out a tool that has a card and never asks', async () => {

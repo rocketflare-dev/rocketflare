@@ -8,7 +8,7 @@ import { z } from 'zod'
 import { rowVisibilitySchema } from '../org/domain-grants'
 import { paginationQuerySchema } from '../pagination'
 import { aiProviderSchema } from './config'
-import { approvalCardSchema } from './internal/approval-card'
+import { shownApprovalCardSchema } from './internal/approval-card'
 
 const chatRoleSchema = z.enum(['user', 'assistant', 'system', 'tool'])
 export type ChatRole = z.infer<typeof chatRoleSchema>
@@ -322,7 +322,12 @@ export const chatApprovalSchema = z.object({
    * The card the tool wrote (`Tool.approvalCard`): shown instead of `message` and `fields`. Null when
    * it writes none.
    */
-  card: approvalCardSchema.nullish(),
+  card: shownApprovalCardSchema.nullish(),
+  /**
+   * Names `card` as it stands here. Approving sends it back, as proof that the card was shown. Null
+   * when there is no card.
+   */
+  cardDigest: z.string().nullish(),
   /** `expired` once `expiresAt` passed or the person wrote again, though the row still says `pending`. */
   status: chatApprovalStatusSchema,
   /** Set once approved: did the call it ran answer an error. */
@@ -344,6 +349,13 @@ export type ChatApproval = z.infer<typeof chatApprovalSchema>
  * the input that runs is the one stored with the ask, never one sent here.
  */
 export const answerChatApprovalRequestSchema = z
-  .object({ status: z.enum(['resolved', 'cancelled']) })
+  .object({
+    status: z.enum(['resolved', 'cancelled']),
+    /**
+     * The `cardDigest` read with the card the person was shown. Approving an ask that has a card
+     * without it, or with another, is 409 `approval_unavailable` (`card_not_shown`).
+     */
+    cardDigest: z.string().max(200).optional(),
+  })
   .strict()
 export type AnswerChatApprovalRequest = z.infer<typeof answerChatApprovalRequestSchema>

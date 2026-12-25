@@ -19,11 +19,13 @@
  *     organisation's policy, a remote server's trust and exposure, autonomy limits, the trifecta)
  *     and must still be there and still ask; the stored input, parsed by the tool's schema, is
  *     still the value the card shows (the turn stored the schema's output); a guarded URL is judged again (a credential in it, or
- *     none at all, is refused; the person approved the URL itself); a card the tool wrote
- *     (`Tool.approvalCard`) is worked out again and must be the one shown, over the same state. Any of them → 409
- *     `approval_unavailable` with `details.reason`, nothing run, the ask left pending
- *  7. ONE compare-and-set `pending → resolved`: a second Approve is 409 `approval_not_pending`, so
- *     the call runs at most once
+ *     none at all, is refused; the person approved the URL itself); an ask with a card names it
+ *     by the digest it was read with (else it was never shown); that card (`Tool.approvalCard`) is
+ *     worked out again, the person resolved again after it (`chatToolsFor`), and it must be the one
+ *     shown, over the same state. Any of them → 409 `approval_unavailable` with `details.reason`,
+ *     nothing run, the ask left pending, except a changed card's: that ask is over
+ *  7. ONE compare-and-set `pending → resolved`, which holds 3 and 4 again, for a card takes time: a
+ *     second Approve is 409 `approval_not_pending`, so the call runs at most once
  *  8. the call runs as the person, under a trace naming who asked and who approved, with ONE
  *     `tool.called` row (`recordApprovedToolCall`) naming the approval; the tool's own result
  *     (a remote server's re-check of policy and trust included) is what the model reads
@@ -35,6 +37,7 @@
 
 import {
   cardRefusal,
+  jsonDigest,
   type MadeCard,
   makeApprovalCard,
   sameCard,
@@ -65,7 +68,7 @@ import type { Tracer } from '@rocketflare/kit-core/observability/internal/tracer
 import { withAgentTrace } from '@rocketflare/kit-core/observability/internal/tracing'
 import type { Logger } from '@rocketflare/kit-core/observability/logger'
 import { assertCan, requireUuid } from '@rocketflare/kit-core/permissions/internal/assert-can'
-import { and, eq, gt } from 'drizzle-orm'
+import { and, eq, gt, notExists } from 'drizzle-orm'
 import { recordApprovedToolCall, UNRECORDED_TOOL_CALL } from '../governance/audit'
 import type { AgentsDatabase } from '../internal/database'
 
@@ -114,13 +117,7 @@ export async function answerChatApproval(
   if (row.status !== 'pending') {
     throw new ConflictError('This was already answered', ERROR_CODES.approvalNotPending)
   }
-  if (status === 'expired') {
-    await settle(deps, row, 'expired', null)
-    throw new ConflictError(
-      'This approval has expired. Ask again to run it.',
-      ERROR_CODES.approvalExpired
-    )
-  }
+  if (status === 'expired') return expire(deps, row)
 
   if (answer.status === 'cancelled') {
     const settled = await settle(deps, row, 'cancelled', auth.user.id)
@@ -161,6 +158,12 @@ export async function answerChatApproval(
     }
   }
 
+  if (row.card && answer.cardDigest !== (await jsonDigest(row.card))) {
+    throw unavailable(
+      'card_not_shown',
+      'This did not run: what it would do was not shown here. Reload the page, read it, then approve.'
+    )
+  }
   // The card is worked out again, as late as it can be: what they approved is what it says now.
   if (row.card || tool.approvalCard) {
     let now: MadeCard | null
@@ -174,6 +177,7 @@ export async function answerChatApproval(
       throw unavailable('card_refused', `This did not run. ${cardRefusal(tool, err)}`)
     }
     if (!sameCard(row, now)) {
+      await settle(deps, row, 'expired', null)
       throw unavailable(
         'card_changed',
         'What this would do has changed since you were asked, so it did not run. Ask again to see what it would do now.'
@@ -181,7 +185,7 @@ export async function answerChatApproval(
     }
   }
 
-  const settled = await settle(deps, row, 'resolved', auth.user.id)
+  const settled = await claim(deps, row)
   const outcome = await withAgentTrace(
     'chat',
     {
@@ -247,7 +251,13 @@ export async function answerChatApproval(
 }
 
 function unavailable(
-  reason: 'input_changed' | 'not_offered' | 'egress_refused' | 'card_changed' | 'card_refused',
+  reason:
+    | 'input_changed'
+    | 'not_offered'
+    | 'egress_refused'
+    | 'card_not_shown'
+    | 'card_changed'
+    | 'card_refused',
   message: string
 ) {
   return new ConflictError(message, ERROR_CODES.approvalUnavailable, { reason })
@@ -295,7 +305,13 @@ async function effectiveStatus(
 ): Promise<ChatApprovalStatus> {
   if (row.status !== 'pending') return row.status
   if (row.expiresAt.getTime() <= Date.now()) return 'expired'
-  const [later] = await scope.db
+  const [later] = await writtenSince(scope, row)
+  return later ? 'expired' : 'pending'
+}
+
+/** What the person wrote in the conversation after the ask: any of it ends the ask. */
+const writtenSince = (scope: ChatApprovalScope, row: ChatToolApprovalRow) =>
+  scope.db
     .select({ id: messages.id })
     .from(messages)
     .where(
@@ -307,10 +323,42 @@ async function effectiveStatus(
       )
     )
     .limit(1)
-  return later ? 'expired' : 'pending'
+
+async function expire(scope: ChatApprovalScope, row: ChatToolApprovalRow): Promise<never> {
+  await settle(scope, row, 'expired', null)
+  throw new ConflictError(
+    'This approval has expired. Ask again to run it.',
+    ERROR_CODES.approvalExpired
+  )
 }
 
-/** ONE compare-and-set on `pending`: null means somebody answered first, which is a 409. */
+/**
+ * ONE compare-and-set `pending → resolved`, only while the ask still holds: in time, and nothing
+ * written since. What stopped it says which 409 it is.
+ */
+async function claim(
+  scope: ChatApprovalScope,
+  row: ChatToolApprovalRow
+): Promise<ChatToolApprovalRow> {
+  const now = new Date()
+  const [claimed] = await scope.db
+    .update(chatToolApprovals)
+    .set({ status: 'resolved', answeredByUserId: scope.auth.user.id, answeredAt: now })
+    .where(
+      and(
+        eq(chatToolApprovals.id, row.id),
+        eq(chatToolApprovals.tenantId, scope.tenantId),
+        eq(chatToolApprovals.status, 'pending'),
+        gt(chatToolApprovals.expiresAt, now),
+        notExists(writtenSince(scope, row))
+      )
+    )
+    .returning()
+  // Still pending, then: `expire` answers 409 `approval_not_pending` where somebody answered first.
+  return claimed ?? expire(scope, row)
+}
+
+/** ONE compare-and-set on `pending`: no row means somebody answered first, which is a 409. */
 async function settle(
   scope: ChatApprovalScope,
   row: ChatToolApprovalRow,
@@ -364,7 +412,10 @@ async function appendOutcome(
     )
 }
 
-function toChatApproval(row: ChatToolApprovalRow, status: ChatApprovalStatus): ChatApproval {
+async function toChatApproval(
+  row: ChatToolApprovalRow,
+  status: ChatApprovalStatus
+): Promise<ChatApproval> {
   return {
     id: row.id,
     conversationId: row.conversationId,
@@ -374,6 +425,7 @@ function toChatApproval(row: ChatToolApprovalRow, status: ChatApprovalStatus): C
     message: row.message,
     ...approvalFields(row.input),
     card: row.card,
+    cardDigest: row.card && (await jsonDigest(row.card)),
     status,
     failed: row.failed,
     outcome: row.outcome,

@@ -144,7 +144,7 @@ export const answerChatApprovalRoute = defineRoute({
     {
       status: 409,
       code: 'approval_unavailable',
-      when: 'the tool may no longer run as asked (policy, trust, exposure, limits or input changed)',
+      when: 'the tool may no longer run as asked (policy, trust, exposure, limits, input or its card changed), or `cardDigest` does not name the card',
     },
   ],
 })

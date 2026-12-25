@@ -31,6 +31,11 @@ export interface ToolPerson {
   unitId?: string
   /** The connection may only read: no write and no effect goes through the person's context. */
   readOnly: boolean
+  /**
+   * While a card is made (`Tool.approvalCard`): the live handle, for the kit's own bookkeeping alone
+   * (a vendor token it refreshes). No tool is ever handed it.
+   */
+  records?: unknown
 }
 
 /** 403 `read_only_connection`: a change asked for over a connection that may only read. */
@@ -48,6 +53,11 @@ const PERSON = Symbol('rocketflare.tool.person')
 /** `ctx` with the person its tools may act as. */
 export function withToolPerson(ctx: AgentToolContext, person: ToolPerson): AgentToolContext {
   return Object.assign(ctx, { [PERSON]: person })
+}
+
+/** The handle the kit keeps its own records with while a card is made; undefined at any other time. */
+export function cardRecordsOf(ctx: AgentToolContext): unknown {
+  return (ctx as { [PERSON]?: ToolPerson })[PERSON]?.records
 }
 
 /**

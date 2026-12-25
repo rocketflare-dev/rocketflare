@@ -1,18 +1,20 @@
 /**
  * The card a gated tool wrote for the person (`Tool.approvalCard`): its warnings, its rows, and how to
  * undo it. Every word is plain text, whole and wrapped, each value isolated so one in another writing
- * direction cannot reorder its neighbours. A long card scrolls in place, and says so, which keeps
- * Approve and Cancel under it in reach.
+ * direction cannot reorder its neighbours. Values sit in an inset box and every line break in one
+ * shows as a mark, so no text can draw a row, a second entry or a line of the kit's own. A long card
+ * scrolls in place, and says so, which keeps Approve and Cancel under it in reach.
  */
 
 import { ExclamationTriangleIcon } from '@heroicons/react/24/outline'
 import type { ChatApproval } from '@rocketflare/kit-contracts/ai/chat'
-import { useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 
 type Card = NonNullable<ChatApproval['card']>
 type Row = NonNullable<Card['rows']>[number]
 
-const TEXT = 'min-w-0 whitespace-pre-line [overflow-wrap:anywhere]'
+const TEXT = 'min-w-0 [overflow-wrap:anywhere]'
+const BOX = 'surface-inset min-w-0 px-2 py-1'
 
 export function ToolApprovalCard({ card }: { card: Card }) {
   const box = useRef<HTMLDivElement>(null)
@@ -37,14 +39,14 @@ export function ToolApprovalCard({ card }: { card: Card }) {
           >
             {warnings.map((warning, i) => (
               // biome-ignore lint/suspicious/noArrayIndexKey: fixed data, never reordered
-              <p key={i} className="flex gap-2">
+              <p key={i} className={`flex gap-2 ${BOX}`}>
                 <ExclamationTriangleIcon
                   className="mt-0.5 h-4 w-4 shrink-0 text-warning"
                   aria-hidden="true"
                 />
-                <span className={TEXT}>
+                <span className="min-w-0">
                   <span className="sr-only">Warning: </span>
-                  <bdi>{warning}</bdi>
+                  <Words text={warning} />
                 </span>
               </p>
             ))}
@@ -52,7 +54,7 @@ export function ToolApprovalCard({ card }: { card: Card }) {
               <dl className="space-y-2">
                 {rows.map((row, i) => (
                   // biome-ignore lint/suspicious/noArrayIndexKey: fixed data, never reordered
-                  <div key={i}>
+                  <div key={i} className="space-y-1">
                     <dt dir="auto" className={`text-xs text-muted ${TEXT}`}>
                       {row.label}
                     </dt>
@@ -62,13 +64,21 @@ export function ToolApprovalCard({ card }: { card: Card }) {
               </dl>
             )}
             {undo !== false && (
-              <p className={TEXT}>
-                <span className="text-muted">To undo it: </span>
-                <bdi>{undo}</bdi>
-              </p>
+              <div className="space-y-1">
+                <p className="text-xs text-muted">To undo it</p>
+                <p className={BOX}>
+                  <Words text={undo} />
+                </p>
+              </div>
             )}
           </section>
           {scrolls && <p className="pt-1 text-xs text-muted">Scroll to read it all.</p>}
+          {card.altered && (
+            <p className="pt-1 text-xs text-muted">
+              Some of this text held hidden characters or long gaps. They are marked where they
+              were.
+            </p>
+          )}
         </div>
       )}
       {undo === false && <p className="text-sm font-semibold">This cannot be undone.</p>}
@@ -80,19 +90,20 @@ function RowValue({ row }: { row: Row }) {
   if ('before' in row) {
     return (
       <>
-        <Value lead="Now: " text={row.before} />
-        <Value lead="After: " text={row.after} />
+        <Value lead="Now" text={row.before} />
+        <Value lead="After" text={row.after} />
       </>
     )
   }
   if (typeof row.value === 'string') return <Value text={row.value} />
+  if (row.value.length === 0) return <Value text={null} />
   return (
-    <dd>
-      <ul className="list-disc space-y-0.5 pl-4">
+    <dd className={BOX}>
+      <ul className="divide-y divide-base-300">
         {row.value.map((entry, i) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: fixed data, never reordered
-          <li key={i} dir="auto" className={TEXT}>
-            {entry || '(empty)'}
+          <li key={i} className="py-1 first:pt-0 last:pb-0">
+            <Words text={entry} />
           </li>
         ))}
       </ul>
@@ -102,9 +113,38 @@ function RowValue({ row }: { row: Row }) {
 
 function Value({ lead, text }: { lead?: string; text: string | null }) {
   return (
-    <dd className={TEXT}>
-      {lead && <span className="text-muted">{lead}</span>}
-      <bdi>{text === null ? '(none)' : text || '(empty)'}</bdi>
+    <dd className="flex items-baseline gap-2">
+      {lead && <span className="w-9 shrink-0 text-xs text-muted">{lead}</span>}
+      <span className={`flex-1 ${BOX}`}>
+        <Words text={text} />
+      </span>
     </dd>
+  )
+}
+
+/** One text as it was written, a mark where each of its lines ends. `null`: there is none. */
+function Words({ text }: { text: string | null }) {
+  if (!text?.trim()) {
+    const nothing = text === null ? '(none)' : text === '' ? '(empty)' : '(only spaces)'
+    return <span className="text-muted">{nothing}</span>
+  }
+  const lines = text.split('\n')
+  return (
+    <bdi className={`block whitespace-pre-wrap ${TEXT}`}>
+      {lines.map((line, i) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: fixed data, never reordered
+        <Fragment key={i}>
+          {line}
+          {i < lines.length - 1 && (
+            <>
+              <span className="select-none text-muted" aria-hidden="true">
+                {'\u00a0↵'}
+              </span>
+              {'\n'}
+            </>
+          )}
+        </Fragment>
+      ))}
+    </bdi>
   )
 }

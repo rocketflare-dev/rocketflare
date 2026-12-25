@@ -111,13 +111,25 @@ export function withRollingCacheBreakpoints(
 /** JSON as the database stores it, with keys in a fixed order: what makes two inputs comparable. */
 const canonicalJson = (value: unknown) => stableStringify(JSON.parse(JSON.stringify(value ?? null)))
 
+/** Plain JSON, and dates. */
+export type ApprovalCardState =
+  | string
+  | number
+  | boolean
+  | null
+  | Date
+  | readonly ApprovalCardState[]
+  | { readonly [key: string]: ApprovalCardState | undefined }
+
 /** What {@link Tool.approvalCard} returns: the card, and what it was made from. */
 export type ToolApprovalCard = ApprovalCard & {
   /**
-   * What the card does not print and the approval depends on: a version, the ids affected. Any JSON.
-   * Only its digest is kept, to be compared on Approve; nobody is shown it.
+   * What the card does not print and the approval depends on: a version, the ids affected. Plain
+   * JSON or dates: a `Set`, a `Map`, an instance, `NaN` or `undefined` in a list is refused, for
+   * two of those would compare equal. Only its digest is kept, to be compared on Approve; nobody
+   * is shown it.
    */
-  state?: unknown
+  state?: ApprovalCardState
 }
 
 /** A tool the model may call. `handler` runs it; a tool WITHOUT a handler is terminal (its input is the answer). */
@@ -235,12 +247,15 @@ export interface Tool<Input = unknown> {
    * raw input. Needs {@link Tool.requiresApproval} or {@link Tool.requiresApprovalWhen}: a tool with
    * a card and no gate is left out.
    *
-   * - Called when the model makes the call. If it throws, nobody is asked and the model reads why.
+   * - Called when the model makes the call. If it throws, nobody is asked. The model reads the
+   *   message of an `ApiError` (`me.badRequest('…')`); of any other error only that it failed.
+   * - It has 10 seconds, and one reply may ask about 10 calls.
    * - Called again on Approve, for the person as they are then. Any difference, in a word of the card
-   *   or in `state`, is 409 `approval_unavailable` (`card_changed`) and nothing runs. So it depends on
-   *   the input and what it reads, never on the clock, a random value or a model.
-   * - It may only read: `ctx.db`, `ctx.storage()` and `ctx.asPerson()` refuse a change in it. A
-   *   binding in `ctx.env` and a `fetch` are the tool's own to leave alone.
+   *   or in `state`, is 409 `approval_unavailable` (`card_changed`), nothing runs and the ask is over.
+   *   So it depends on the input and what it reads, never on the clock, a random value or a model.
+   * - It may only read: `ctx.db`, `ctx.storage()` and `ctx.asPerson()` refuse a change in it,
+   *   `ctx.env` its bindings, and `ctx.integrations` any request but GET and HEAD, and calling an
+   *   MCP tool. The global `fetch` is the tool's own to leave alone.
    * - Nothing in it is redacted: never put a credential in it. The model never sees it.
    *
    * Chat only: an agent run's ask shows `approvalMessage` and the input.

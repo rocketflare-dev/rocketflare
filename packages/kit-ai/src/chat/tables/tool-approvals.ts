@@ -25,7 +25,7 @@
  */
 
 import { CHAT_APPROVAL_STATUSES } from '@rocketflare/kit-contracts/ai/chat'
-import type { ApprovalCard } from '@rocketflare/kit-contracts/ai/internal/approval-card'
+import type { ShownApprovalCard } from '@rocketflare/kit-contracts/ai/internal/approval-card'
 import { tenantRef, timestamps } from '@rocketflare/kit-core/db/internal/columns'
 import { tenantIsolation } from '@rocketflare/kit-core/db/internal/rls'
 import { users } from '@rocketflare/kit-core/identity/tables/users'
@@ -71,7 +71,7 @@ export const chatToolApprovals = pgTable(
     /** `sha256:<hex>` over `input`'s canonical JSON, checked before the call runs. */
     inputDigest: text('input_digest').notNull(),
     /** The card the tool wrote (`Tool.approvalCard`), as the person was shown it; null for none. */
-    card: jsonb('card').$type<ApprovalCard>(),
+    card: jsonb('card').$type<ShownApprovalCard>(),
     /** The digest of the state that card was made from. Approving compares both with today's. */
     cardState: text('card_state'),
     /** `pending` → `resolved` | `cancelled` | `expired`. Only `pending` is writable. */

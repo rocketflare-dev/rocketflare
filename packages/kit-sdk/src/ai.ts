@@ -69,7 +69,7 @@ import {
   toolInputSchema,
 } from '@rocketflare/kit-ai/tool-loop/agent-loop'
 import { noRequesterUrls } from '@rocketflare/kit-ai/tool-loop/internal/requester-urls'
-import { toolPersonOf } from '@rocketflare/kit-ai/tool-loop/internal/tool-person'
+import { cardRecordsOf, toolPersonOf } from '@rocketflare/kit-ai/tool-loop/internal/tool-person'
 import type { AiProvider } from '@rocketflare/kit-contracts/ai/config'
 import type { PromptKey } from '@rocketflare/kit-contracts/ai/prompts'
 import type { MembershipRole } from '@rocketflare/kit-contracts/org/tenants'
@@ -104,7 +104,7 @@ import type { ToolRequester } from '@rocketflare/kit-core/permissions/internal/m
 import { kitRoles, roleProperties } from '@rocketflare/kit-core/permissions/roles'
 import type { ZodType, z } from 'zod'
 import type { AbilityCheck } from './auth'
-import { boundIntegrations } from './context-integrations'
+import { boundIntegrations, readOnlyIntegrations } from './context-integrations'
 import { tenantEmitter } from './emit'
 import type { ContextIntegrations } from './integrations'
 import type { PluginIngestResult, PluginIngestTextInput } from './knowledge'
@@ -151,6 +151,7 @@ export type { UsageInput } from '@rocketflare/kit-ai/spend/usage'
 // The types a tool's, a loop's or an agent's own signatures name: a plugin writing one names
 // them too (the call a handler is told about, a loop's steps, asks and limits, the authoriser).
 export type {
+  ApprovalCardState,
   InterruptRequest,
   McpToolAnnotations,
   McpToolScope,
@@ -326,6 +327,25 @@ function once<T>(read: () => Promise<T>): () => Promise<T> {
 
 /** Adapt the runtime's tool context. The only place a plugin's tools name a core internal. */
 export function toolCtx(ctx: AgentToolContext): ToolCtx {
+  const records = cardRecordsOf(ctx)
+  const integrations = boundIntegrations(
+    {
+      db: records ?? ctx.db,
+      config: ctx.cfg,
+      units: ctx.units,
+      who: () => ({
+        actor: actorOrPublic(ctx.actor),
+        requesterUserId: ctx.requester?.userId ?? null,
+        ...(ctx.actAs && { actAs: ctx.actAs }),
+        runId: () => activeToolAudit()?.runId ?? null,
+      }),
+      features: tenantId =>
+        ctx.features
+          ? Promise.resolve(ctx.features)
+          : tenantFeatures(ctx.db, ctx.cfg, ctx, tenantId),
+    },
+    ctx.scope.tenantId
+  )
   return {
     db: ctx.db,
     config: ctx.cfg,
@@ -347,26 +367,9 @@ export function toolCtx(ctx: AgentToolContext): ToolCtx {
     // Set on every context the kit builds for tools that run; the public actor stands in for a
     // hand-built one that names nobody (`actorOrPublic`).
     actor: actorOrPublic(ctx.actor),
-    integrations: boundIntegrations(
-      {
-        db: ctx.db,
-        config: ctx.cfg,
-        units: ctx.units,
-        who: () => ({
-          actor: actorOrPublic(ctx.actor),
-          requesterUserId: ctx.requester?.userId ?? null,
-          ...(ctx.actAs && { actAs: ctx.actAs }),
-          runId: () => activeToolAudit()?.runId ?? null,
-        }),
-        features: tenantId =>
-          ctx.features
-            ? Promise.resolve(ctx.features)
-            : tenantFeatures(ctx.db, ctx.cfg, ctx, tenantId),
-      },
-      ctx.scope.tenantId
-    ),
+    integrations: records ? readOnlyIntegrations(integrations) : integrations,
     asPerson: () => {
-      const { readOnly, ...person } = toolPersonOf(ctx)
+      const { readOnly, records: _, ...person } = toolPersonOf(ctx)
       const deps = {
         ...person,
         // The tool's own handle: the stream's in chat, and the organisation's under row-level security.

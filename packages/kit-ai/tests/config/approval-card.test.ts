@@ -3,10 +3,12 @@ import {
   approvalCardSchema,
   APPROVAL_CARD_LIMITS as MAX,
 } from '@rocketflare/kit-contracts/ai/internal/approval-card'
+import { BadRequestError } from '@rocketflare/kit-core/http/errors'
 import { describe, expect, it } from 'vitest'
-import { plainText } from '../../src/chat/internal/approval-card'
+import { cardRefusal, makeApprovalCard, plainText } from '../../src/chat/internal/approval-card'
 import { approvalFields } from '../../src/chat/internal/approvals'
 import { redactForReader, redactSecrets } from '../../src/models/internal/errors'
+import type { Tool } from '../../src/tool-loop/agent-loop'
 
 const fits = (over: object) =>
   approvalCardSchema.safeParse({ title: 'T', undo: false, ...over }).success
@@ -44,17 +46,133 @@ describe('a card’s bounds', () => {
   })
 })
 
-describe('plainText', () => {
-  it('makes what cannot be seen visible, and leaves writing alone', () => {
-    expect(plainText('a\u0000b\u202ec\u2066d\u200be\u00adf\ufeffg\u3164')).toBe(
-      'a\ufffdb\ufffdc\ufffdd\ufffde\ufffdf\ufffdg\ufffd'
-    )
-    expect(plainText('pay\u200dpal \u200c')).toBe('pay\ufffdpal \ufffd')
-    expect(plainText('half \ud83d')).toBe('half \ufffd')
-    expect(plainText('one\r\ntwo\rthree\u2028four\tfive')).toBe('one\ntwo\nthree\nfour five')
-    for (const text of ['👩‍💻', 'می‌خواهم', 'עברית', 'café “q”', '日本語']) {
-      expect(plainText(text)).toBe(text)
+const tool = (approvalCard: () => unknown) => ({ name: 'demo', approvalCard }) as never as Tool
+const made = (over: object) =>
+  makeApprovalCard(
+    tool(() => ({ title: 'T', undo: false, ...over })),
+    {}
+  )
+
+describe('makeApprovalCard', () => {
+  it('takes a state that is plain JSON or dates, and refuses one JSON would blur', async () => {
+    class Page {
+      constructor(readonly id = 1) {}
     }
+    const loop: Record<string, unknown> = {}
+    loop.self = loop
+    const odd = [
+      new Set([1]),
+      new Map([[1, 2]]),
+      new Page(),
+      new Error('one'),
+      Number.NaN,
+      Number.POSITIVE_INFINITY,
+      new Date('never'),
+      Symbol('s'),
+      10n,
+      () => 1,
+      { [Symbol('s')]: 1 },
+      [undefined],
+      Array(1),
+      loop,
+    ]
+    for (const [i, state] of odd.entries()) {
+      await expect(made({ state }), `${i}`).rejects.toThrow('not plain JSON')
+      await expect(made({ state: { deep: [state] } }), `${i} deep`).rejects.toThrow('state.deep[0]')
+    }
+    const digest = async (state: unknown) => (await made({ state }))?.stateDigest
+    const plain = [null, 0, '', false, [], {}, [null], { a: 1 }, { a: 2 }, new Date(0), new Date(1)]
+    expect(new Set(await Promise.all(plain.map(digest))).size).toBe(plain.length)
+    expect(await digest({ a: 1, b: undefined })).toBe(await digest({ a: 1 }))
+  })
+
+  it('gives up on a card that never comes, and on a chat that was stopped', async () => {
+    const never = tool(() => new Promise(() => {}))
+    await expect(makeApprovalCard(never, {}, { ms: 5 })).rejects.toThrow('too long')
+    const stop = new AbortController()
+    const waiting = makeApprovalCard(never, {}, { signal: stop.signal })
+    stop.abort()
+    await expect(waiting).rejects.toThrow('stopped')
+  })
+
+  it('takes an empty list, and keeps every text on one line that is drawn on one', async () => {
+    const one = await made({
+      title: 'Publish?\nSeen by: staff',
+      confirmLabel: 'Yes\n\nNo',
+      rows: [{ label: 'Seen by\nNow', value: [] }],
+    })
+    expect(one?.card).toEqual({
+      title: 'Publish? Seen by: staff',
+      confirmLabel: 'Yes No',
+      rows: [{ label: 'Seen by Now', value: [] }],
+      undo: false,
+    })
+  })
+
+  it('says when it changed what a text would show', async () => {
+    expect((await made(row('a\nb')))?.card.altered).toBeUndefined()
+    expect((await made(row(['a', 'b\u200b'])))?.card.altered).toBe(true)
+  })
+})
+
+describe('cardRefusal', () => {
+  it('passes on the words of an ApiError only', () => {
+    const said = (err: unknown) => cardRefusal({ name: 'demo' }, err)
+    expect(said(new BadRequestError('Say which one.'))).toBe('Say which one.')
+    for (const err of [
+      new Error('at internal-host'),
+      new TypeError('x of undefined'),
+      'text',
+      null,
+    ]) {
+      expect(said(err)).toBe('demo could not work out what it would do.')
+    }
+  })
+})
+
+describe('plainText', () => {
+  const drawn = (value: string) => plainText(value).text
+
+  it('leaves writing alone', () => {
+    const writing = [
+      '👩‍💻 👨‍👩‍👧‍👦 🏳️‍🌈 👍🏽 ❤️ 1️⃣ 🇫🇷 🏴󠁧󠁢󠁥󠁮󠁧󠁿 ☎︎',
+      'می‌خواهم',
+      'क्‍ष',
+      'עברית שָׁלוֹם',
+      'café “q” Vie\u0323\u0302t',
+      '日本語',
+      'one\ntwo\n\nthree\n    four',
+    ]
+    for (const text of writing) expect(plainText(text)).toEqual({ text, altered: false })
+    expect(plainText('10\u00a0€\u3000a\tb\r\nc\u2028d')).toEqual({
+      text: '10 € a b\nc\nd',
+      altered: false,
+    })
+  })
+
+  it('marks what cannot be seen where it stood', () => {
+    const hidden = '\u0000\u202e\u2066\u200b\u00ad\ufeff\u3164\u034f\u115f\u17b4\u180e\u2800\ufe0f'
+    for (const char of [...hidden, '\u{E0041}', '\u{E0100}', '\ud83d']) {
+      expect(plainText(`a${char}b`), char.codePointAt(0)?.toString(16)).toEqual({
+        text: 'a\ufffdb',
+        altered: true,
+      })
+    }
+    expect(drawn('pay\u200dpal \u200c')).toBe('pay\ufffdpal \ufffd')
+    expect(drawn('é\u200dé')).toBe('é\ufffdé')
+    expect(drawn('\u0645\u200c\u200c\u0645')).toBe('\u0645\ufffd\ufffd\u0645')
+    expect(drawn(`a${'\u200d'.repeat(50)}b`)).toBe('a\ufffd[50 hidden characters]b')
+    // A flag of our own spelling hides a word.
+    expect(drawn('🏴\u{E0068}\u{E0069}\u{E007F}')).toBe('🏴\ufffd\ufffd\ufffd')
+    expect(drawn(`e${'\u0301'.repeat(40)}`)).toBe(
+      `e${'\u0301'.repeat(4)}\ufffd[36 hidden characters]`
+    )
+  })
+
+  it('marks what would push the rest out of sight', () => {
+    expect(drawn(`a${'\n'.repeat(300)}b`)).toBe('a\n[299 empty lines]\nb')
+    expect(drawn(`a${'\n\u00a0\u2003'.repeat(300)}b`)).toBe('a\n[299 empty lines]\n  b')
+    expect(drawn(`a${'\u2003'.repeat(60)}b`)).toBe('a [60 spaces] b')
   })
 })
 

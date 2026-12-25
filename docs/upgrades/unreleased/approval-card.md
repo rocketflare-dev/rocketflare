@@ -29,15 +29,23 @@ exports:
 A tool that asks before it runs can write the card the person approves in chat, worked out on the server.
 
 - `Tool.approvalCard(input)` returns a question, labelled rows, before and after values, warnings, how to undo it and the
-  button's words. It may only read. The kit makes the card again on Approve, and runs nothing if it differs. Its limits:
-  `APPROVAL_CARD_LIMITS` in `@rocketflare/kit-sdk/ai`
+  button's words. It may only read. The kit makes the card again on Approve; if it differs, nothing runs and the ask is
+  over. Its limits: `APPROVAL_CARD_LIMITS` in `@rocketflare/kit-sdk/ai`
+- Approving an ask that has a card must send back the `cardDigest` read with it, or it is 409 `approval_unavailable`
+  (`card_not_shown`). The kit's card sends it. A tab opened before the upgrade is told to reload. Declining needs none
+- One reply may make 10 calls that need approval, with or without a card. The model is told the rest did not run
 - A tool without one is asked about as before. Its card, and the line that says how an approved call went, now show a long
-  hyphenated name (`spring-price-list-for-partners-2026`) that they used to hide as a possible key
+  hyphenated name (`spring-price-list-for-partners-2026`) that they used to hide as a possible key. A passphrase made of
+  words and hyphens reads the same, so it shows too, unless its field's name says it is a secret
 - An agent run's ask is unchanged: it shows `approvalMessage` and the input
 
 ## How to apply
 
-Nothing to do.
+- An app with its own `ApproveToolCallCard`, or its own client of
+  `POST /api/chat/conversations/:id/approvals/:approvalId`: draw `card` where there is one, and send
+  `{ status: 'resolved', cardDigest }`. Never send the digest without drawing the card
+- Give a tool its `approvalCard` in a deploy after this one. While both versions of the Worker answer during a rolling
+  deploy, the old one approves such a call without the card, as it does today
 
 ## Conflicts to expect
 

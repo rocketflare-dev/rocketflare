@@ -99,11 +99,15 @@ function ApprovalCard({
     ) : null
   }
   const outcome = approvalOutcome(data, current)
-  const card = data.card ?? null
+  const { card = null, cardDigest } = data
   const title = card?.title ?? data.message
   // Approved (and run) or declined: the assistant goes on from it by itself.
   const reply = (status: 'resolved' | 'cancelled') =>
-    answer.mutate({ status }, { onSuccess: () => onAnswered?.(approvalId) })
+    answer.mutate(
+      // The digest says this card was shown: without it the server runs nothing.
+      { status, ...(status === 'resolved' && card && cardDigest ? { cardDigest } : {}) },
+      { onSuccess: () => onAnswered?.(approvalId) }
+    )
   const failure =
     answer.error instanceof ApiError && answer.error.code !== 'approval_not_pending'
       ? answer.error.message
@@ -138,36 +142,36 @@ function ApprovalCard({
           ))}
         </dl>
       )}
-      {outcome ? (
-        <p className="text-sm text-muted" role="status">
-          {outcome}
+      {failure ? (
+        <p className="text-sm text-error [overflow-wrap:anywhere]" role="alert">
+          {failure}
         </p>
       ) : (
-        <>
-          {failure && (
-            <p className="text-sm text-error" role="alert">
-              {failure}
-            </p>
-          )}
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              className={`btn btn-sm pointer-coarse:min-h-11 ${card?.undo === false ? 'btn-error' : 'btn-primary'}`}
-              disabled={answer.isPending}
-              onClick={() => reply('resolved')}
-            >
-              {card?.confirmLabel ?? 'Approve'}
-            </button>
-            <button
-              type="button"
-              className="btn btn-sm btn-ghost pointer-coarse:min-h-11"
-              disabled={answer.isPending}
-              onClick={() => reply('cancelled')}
-            >
-              Cancel
-            </button>
-          </div>
-        </>
+        outcome && (
+          <p className="text-sm text-muted" role="status">
+            {outcome}
+          </p>
+        )
+      )}
+      {!outcome && (
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            className={`btn btn-sm h-auto min-h-8 max-w-full whitespace-normal py-1 [overflow-wrap:anywhere] pointer-coarse:min-h-11 ${card?.undo === false ? 'btn-error' : 'btn-primary'}`}
+            disabled={answer.isPending}
+            onClick={() => reply('resolved')}
+          >
+            {card?.confirmLabel ?? 'Approve'}
+          </button>
+          <button
+            type="button"
+            className="btn btn-sm btn-ghost pointer-coarse:min-h-11"
+            disabled={answer.isPending}
+            onClick={() => reply('cancelled')}
+          >
+            Cancel
+          </button>
+        </div>
       )}
     </div>
   )

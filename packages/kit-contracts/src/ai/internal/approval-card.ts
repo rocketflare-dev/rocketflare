@@ -31,7 +31,7 @@ const text = z.string().max(APPROVAL_CARD_LIMITS.text)
 export const approvalCardRowSchema = z.union([
   z.strictObject({
     label: line(APPROVAL_CARD_LIMITS.label),
-    value: z.union([text, z.array(text).min(1).max(APPROVAL_CARD_LIMITS.entries)]),
+    value: z.union([text, z.array(text).max(APPROVAL_CARD_LIMITS.entries)]),
   }),
   z.strictObject({
     label: line(APPROVAL_CARD_LIMITS.label),
@@ -69,8 +69,16 @@ export const approvalCardSchema = z
   })
 export type ApprovalCard = z.infer<typeof approvalCardSchema>
 
+/** A card as the kit stores and answers it: what the tool wrote, its text made plain. */
+export const shownApprovalCardSchema = z.strictObject({
+  ...approvalCardSchema.shape,
+  /** The kit replaced or shortened something in its text (a hidden character, a long run of breaks). */
+  altered: z.literal(true).optional(),
+})
+export type ShownApprovalCard = z.infer<typeof shownApprovalCardSchema>
+
 /** The characters of every string in it. */
-function cardLength(value: unknown): number {
+export function cardLength(value: unknown): number {
   if (typeof value === 'string') return value.length
   if (!value || typeof value !== 'object') return 0
   return Object.values(value).reduce<number>((sum, part) => sum + cardLength(part), 0)

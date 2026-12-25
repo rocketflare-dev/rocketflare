@@ -73,10 +73,15 @@ import { conversations, messages } from '../schema'
 import { assertChatBudget } from '../spend/internal/budgets'
 import { recordUsage } from '../spend/usage'
 import { runStreamingChat, type Tool } from '../tool-loop/agent-loop'
-import { toolsForTurn, turnEffects, withReadOnlyCards } from '../tool-loop/internal/chat-person'
+import {
+  recheckedAfterCards,
+  toolsForTurn,
+  turnEffects,
+  withReadOnlyCards,
+} from '../tool-loop/internal/chat-person'
 import type { AgentToolContext } from '../tool-loop/internal/context'
 import type { EgressProvenance } from '../tool-loop/internal/egress-guard'
-import { readOnlyPlatform } from '../tool-loop/internal/read-only-platform'
+import { readOnlyBindings, readOnlyPlatform } from '../tool-loop/internal/read-only-platform'
 import { requesterUrlsFromTexts } from '../tool-loop/internal/requester-urls'
 import { withToolPerson } from '../tool-loop/internal/tool-person'
 import {
@@ -138,6 +143,10 @@ interface ChatTurnParams {
   runId?: string
 }
 
+/** Gated calls one reply may make, those refused included: past a handful nobody reads the cards. */
+const MAX_ASKS_PER_REPLY = 10
+const TOO_MANY_ASKS = `This did not run, and the person was not asked: one reply may make ${MAX_ASKS_PER_REPLY} calls that need their approval. Tell them what is left, and go on with it once they have answered.`
+
 export function streamChatTurn(c: AppContext, params: ChatTurnParams): Response {
   const { tenantId, user, tracer, logger, cfg } = withAuthAndDb(c)
   const { conversation, userMessage, resolved } = params
@@ -178,6 +187,7 @@ export function streamChatTurn(c: AppContext, params: ChatTurnParams): Response 
     const cardsByCall = new Map<string, UnitChatCard[]>()
     // A gated call the person was asked about: its approval card, in place of the tool's own.
     const asked = new Map<string, UnitChatCard>()
+    let asks = 0
     const toolEvents = aguiToolEvents(emit, text, call => {
       const ask = asked.get(call.toolUseId)
       if (ask) {
@@ -268,10 +278,11 @@ export function streamChatTurn(c: AppContext, params: ChatTurnParams): Response 
             // A gated call is stored and shown as a card; the person's Approve runs it later
             // (`answerChatApproval`), as them, after the tool is checked again.
             askApproval: async ({ tool, toolUseId, input }) => {
+              if (++asks > MAX_ASKS_PER_REPLY) return { text: TOO_MANY_ASKS, isError: true }
               const unit = unitOfTool(tool)
               let card: MadeCard | null
               try {
-                card = await makeApprovalCard(tool, input)
+                card = await makeApprovalCard(tool, input, { signal: abort.signal })
               } catch (err) {
                 logger.warn({ err, tool: tool.name }, 'chat: no approval card, so nobody was asked')
                 return { text: cardRefusal(tool, err), isError: true }
@@ -398,10 +409,14 @@ export async function chatToolsFor(
   requesterUrls: ReadonlySet<string> = new Set(),
   /** Where the tools' services put work for after the answer; a stream hands its own. */
   defer?: Defer,
-  /** The request's person, or the same one resolved again since. */
-  auth: AuthContext = withAuthAndDb(c).auth
+  /**
+   * The person, already resolved again for this call (a turn does, before each). Absent: the
+   * request's, who is resolved again once a card is made, before what it was made for may run.
+   */
+  resolved?: AuthContext
 ): Promise<Tool[]> {
   const route = withAuthAndDb(c)
+  const auth = resolved ?? route.auth
   const { cfg } = route
   if (!cfg.CHAT_KNOWLEDGE_TOOLS) return []
   const { units, contracts } = hostOf(c)
@@ -442,11 +457,22 @@ export async function chatToolsFor(
     toolsFor(
       'chat',
       withToolPerson(
-        { ...ctx, db: readOnlyDatabase(db), platform: readOnlyPlatform(platform) },
-        { ...person, readOnly: true }
+        {
+          ...ctx,
+          db: readOnlyDatabase(db),
+          platform: readOnlyPlatform(platform),
+          env: readOnlyBindings(c.env),
+        },
+        { ...person, readOnly: true, records: db }
       )
     )
-  return withReadOnlyCards(tools, reading).map((tool, i) => keptOwner(tool, tools[i]))
+  const carded = withReadOnlyCards(tools, reading)
+  const checked = resolved
+    ? carded
+    : recheckedAfterCards(c, db, auth, carded, now =>
+        chatToolsFor(c, db, requesterUrls, defer, now)
+      )
+  return checked.map((tool, i) => keptOwner(tool, tools[i]))
 }
 
 /**

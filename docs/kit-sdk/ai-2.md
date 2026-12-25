@@ -6,6 +6,17 @@ Agent tools and agents, as a plugin writes them.
 
 The contents are in [`@rocketflare/kit-sdk/ai`](ai.md).
 
+## MapOptions
+
+interface. Declared in `packages/kit-agents/src/runtime/fanout.ts`.
+
+```ts
+interface MapOptions<T>
+```
+
+- `concurrency?: number` — Items in flight at once; clamped to 1…AGENT_MAP_MAX_CONCURRENCY.
+- `keyOf?: (item: T, index: number) => string` — The item's key inside the map — default its index.
+
 ## McpToolAnnotations
 
 interface. Declared in `packages/kit-ai/src/tool-loop/agent-loop.ts`.
@@ -387,14 +398,14 @@ type. Declared in `packages/kit-ai/src/tool-loop/agent-loop.ts`.
 What Tool.approvalCard returns.
 
 ```ts
-type ToolApprovalCard = ApprovalCard & { /** * What the card does not print and the approval depends on: a version, the ids affected. Any JSON. * Only its digest is kept, to be compared on Approve; nobody is shown it. */ state?: unknown }
+type ToolApprovalCard = ApprovalCard & { /** * What the card does not print and the approval depends on: a version, the ids affected. Plain * JSON or dates: a `Set`, a `Map`, an instance, `NaN` or `undefined` in a list is refused, for * two of those would compare equal. Only its digest is kept, to be compared on Approve; nobody * is shown it. */ state?: ApprovalCardState }
 ```
 
 Members of [`ApprovalCard`](ai.md#approvalcard).
 
 Also:
 
-- `state?: unknown` — What the card does not print and the approval depends on.
+- `state?: ApprovalCardState` — What the card does not print and the approval depends on.
 
 ## ToolAuthorization
 
@@ -482,18 +493,3 @@ JSON Schema (draft-07, `$schema` stripped) for a tool input.
 ```ts
 function toolInputSchema(schema: ZodType): JsonSchema
 ```
-
-## ToolLoopCheckpoint
-
-interface. Declared in `packages/kit-ai/src/tool-loop/agent-loop.ts`.
-
-Everything a later attempt needs to carry on where this one stopped.
-
-```ts
-interface ToolLoopCheckpoint
-```
-
-- `messages: ChatMessage[]` — The transcript as of the end of a turn — the seed plus every assistant/tool turn since.
-- `turns: number` — Turns spent across ALL attempts, so `maxTurns` is a run budget rather than a per-attempt one.
-- `usage: TokenUsage` — Tokens billed across all attempts (see `runtime.ts` on why this cannot double-count).
-- `activeMs?: number` — Milliseconds of active loop time across all attempts — what `policy.maxDurationSeconds` counts.

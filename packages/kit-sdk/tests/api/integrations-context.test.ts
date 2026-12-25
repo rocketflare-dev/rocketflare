@@ -19,6 +19,8 @@ import { auditedTools } from '@rocketflare/kit-agents/governance/audit'
 import { agentTriggerSubscribers } from '@rocketflare/kit-agents/runs/internal/triggers'
 import type { Tool } from '@rocketflare/kit-ai/tool-loop/agent-loop'
 import type { AgentToolContext } from '@rocketflare/kit-ai/tool-loop/internal/context'
+import { withToolPerson } from '@rocketflare/kit-ai/tool-loop/internal/tool-person'
+import { readOnlyDatabase } from '@rocketflare/kit-core/db/internal/read-only'
 import type { DeliveredEvent } from '@rocketflare/kit-core/events/internal/types'
 import type { AuthContext } from '@rocketflare/kit-core/http/types'
 import { withActiveSpan } from '@rocketflare/kit-core/observability/internal/context'
@@ -33,8 +35,10 @@ import { personActor } from '@rocketflare/kit-core/permissions/internal/actor'
 import { systemActor } from '@rocketflare/kit-core/permissions/internal/system-actor'
 import { grantActAsAs } from '@rocketflare/kit-integrations/client/acting'
 import { NotConnectedError } from '@rocketflare/kit-integrations/client/errors'
-import { apiKeyAuth, defineIntegration } from '@rocketflare/kit-integrations/define'
+import { createConnectionAs } from '@rocketflare/kit-integrations/connections'
+import { apiKeyAuth, defineIntegration, oauth2Auth } from '@rocketflare/kit-integrations/define'
 import { updateInstallationAs } from '@rocketflare/kit-integrations/installations'
+import { putCredential } from '@rocketflare/kit-integrations/internal/credentials'
 import { startConnectionAs } from '@rocketflare/kit-integrations/management'
 import type { IntegrationUnit } from '@rocketflare/kit-integrations/registry'
 import { createAgentRunWorkflow } from '@rocketflare/kit-platform-cloudflare/agent-run'
@@ -62,6 +66,8 @@ const KEY = 'sdk-integrations-key-sdk-integrations-key-0123456789'
 const cfg = {
   ...loadConfig(createTestEnv({ FEATURES_ENABLED: 'integrations' })),
   OAUTH_ENCRYPTION_KEY: KEY,
+  RENEWED_ID: 'renewed-client',
+  RENEWED_SECRET: 'notasecret',
 }
 const db = setupTestDatabase()
 const TRIGGER_EVENT = 'fixture-act-as.happened'
@@ -77,11 +83,29 @@ const apiKey = (id: string, ownership: 'both' | 'user') =>
     auth: [apiKeyAuth({ fields: [{ name: 'key', label: 'Key', secret: true }], place: 'bearer' })],
     ownership,
   })
+/** Its access token runs out, and the kit fetches the next. */
+const renewed = defineIntegration({
+  id: 'renewed',
+  title: 'Renewed',
+  description: 'A fixture.',
+  hosts: ['api.renewed.example.com'],
+  auth: [
+    oauth2Auth({
+      authorizeUrl: 'https://api.renewed.example.com/authorize',
+      tokenUrl: 'https://api.renewed.example.com/token',
+      scopes: ['read'],
+      pkce: true,
+      flows: ['auth_code'],
+      operatorApp: { clientIdKey: 'RENEWED_ID', clientSecretKey: 'RENEWED_SECRET' },
+    }),
+  ],
+  ownership: 'both',
+})
 const units = [
   {
     id: 'sdk-fixture-ints',
     kind: 'plugin',
-    integrations: [apiKey('shared', 'both'), apiKey('solo', 'user')],
+    integrations: [apiKey('shared', 'both'), apiKey('solo', 'user'), renewed],
   },
 ] as unknown as readonly IntegrationUnit[]
 const unit = units[0] as never
@@ -626,5 +650,67 @@ describe('R4 an event-started run carries actAs from the trigger to the connecti
     expect(run?.actAsUserId).toBeNull()
     expect(run?.output).toMatchObject({ actingAs: expect.stringMatching(/^system:/), actAs: null })
     expect(vendor.calls.at(-1)?.headers.get('authorization')).toBe('Bearer org-token')
+  })
+})
+
+describe('while an approval card is made (`Tool.approvalCard`)', () => {
+  it('reads through a connection, its token refreshed and kept, and sends nothing else', async () => {
+    const w = await world(db)
+    await updateInstallationAs(scopeIn(w, 'admin'), 'renewed', { enabled: true })
+    const { id: connectionId } = await createConnectionAs(scopeIn(w, 'admin'), {
+      integrationId: 'renewed',
+      owner: 'org',
+      label: 'Renewed',
+    })
+    const past = new Date(Date.now() - 1000)
+    for (const credential of [
+      { name: 'access', value: 'stale-fake', expiresAt: past },
+      { name: 'refresh', value: 'refresh-fake' },
+      { name: 'grant', value: 'auth_code' },
+    ]) {
+      await putCredential(
+        w.db as never,
+        cfg as never,
+        { tenantId: w.tenant.id, connectionId },
+        credential
+      )
+    }
+    const sent: string[] = []
+    vi.stubGlobal('fetch', async (input: string | URL, init?: RequestInit) => {
+      const { pathname } = new URL(String(input))
+      sent.push(`${init?.method ?? 'GET'} ${pathname}`)
+      return pathname === '/token'
+        ? Response.json({ access_token: 'next-fake', token_type: 'bearer', expires_in: 3600 })
+        : Response.json({ bearer: new Headers(init?.headers).get('authorization') })
+    })
+
+    const auth = scopeIn(w, 'member').auth
+    const reading = withToolPerson(
+      toolContext(w, 'member', { db: readOnlyDatabase(w.db as never) }),
+      {
+        auth,
+        platform: {} as never,
+        logger,
+        tracer: recordingTracer().tracer,
+        defer: () => {},
+        readOnly: true,
+        records: w.db,
+      }
+    )
+    const { integrations } = toolCtx(reading)
+    const client = await integrations.client({ integration: 'renewed' })
+    const url = 'https://api.renewed.example.com/things'
+    expect(await (await client.fetch(url)).json()).toEqual({ bearer: 'Bearer next-fake' })
+    expect(sent).toEqual(['POST /token', 'GET /things'])
+    expect((await client.credentials()).access).toBe('next-fake')
+
+    const refused = { code: 'read_only_connection' }
+    for (const method of ['POST', 'put', 'DELETE']) {
+      await expect(client.fetch(url, { method })).rejects.toMatchObject(refused)
+      const viaSdk = client.sdk(({ fetch: send }) => send(url, { method }))
+      await expect(viaSdk).rejects.toMatchObject(refused)
+    }
+    await expect(integrations.mcp('renewed').callTool('write')).rejects.toMatchObject(refused)
+    expect(sent).toHaveLength(2)
   })
 })
