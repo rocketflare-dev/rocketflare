@@ -43,7 +43,9 @@ describe('Profile → Sign out everywhere', () => {
 
   it('asks first, saying what keeps working, then lands on the login page', async () => {
     const { dialog, sent } = await ask(() => new Response(null, { status: 204 }))
-    expect(within(dialog).getByText(/API keys and connected AI apps keep working/)).toBeVisible()
+    expect(
+      within(dialog).getByText(/API keys, the command line and connected AI apps keep working/)
+    ).toBeVisible()
     expect(sent()).toBe(0)
     fireEvent.click(within(dialog).getByRole('button', { name: 'Sign out everywhere' }))
     await waitFor(() => expect(screen.getByTestId('path')).toHaveTextContent('/login'))

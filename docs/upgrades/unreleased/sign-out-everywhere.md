@@ -18,6 +18,9 @@ exports:
 
 - `POST /auth/logout/everywhere` ends the caller's own sessions only, this one included. API keys and connected AI clients keep
   working.
+- Signing out lands on `/login?signedOut=1` again, not on the address for a session that ran out. An app whose only sign-in is one OIDC
+  issuer could sign the person straight back in. `useAuth()` has `loginFor(path)`, which a guard of the app's own should use
+  instead of `loginUrl(path)`.
 - `useAuth()` has `logoutEverywhere()`, which rejects and stays signed in when the server did not do it.
 
 ## How to apply

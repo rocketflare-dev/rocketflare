@@ -25,6 +25,7 @@ import { and, eq } from 'drizzle-orm'
 import { describe, expect, inject, it, vi } from 'vitest'
 import { hashToken } from '../../src/crypto/internal/hash'
 import { SESSION_COOKIE_NAME } from '../../src/identity/sessions/cookies'
+import { signOutOfEverySession } from '../../src/identity/sessions/session-actions'
 
 // Multi-tenant behaviour: the mode is pinned here, whatever TENANCY_MODE .env.test sets.
 vi.stubEnv('TENANCY_MODE', 'multi')
@@ -330,6 +331,25 @@ describe('POST /auth/logout/everywhere', () => {
     expect(await status(here)).toBe(401)
     expect(await status(phone)).toBe(401)
     expect(await status(theirs)).toBe(200)
+  })
+
+  it('ends nothing when it cannot tell whose sockets to close, so it can be tried again', async () => {
+    const { user, tenant } = await createTestTenantWithUser(db, 'member')
+    const token = await createTestSession(db, user.id, tenant.id)
+    const refuse = () => {
+      throw new Error('no reads')
+    }
+    const noReads = new Proxy(db, {
+      get: (target, key) =>
+        key === 'select' || key === 'selectDistinct' || key === 'query'
+          ? refuse
+          : Reflect.get(target, key),
+    })
+    const deps = { db: noReads } as unknown as Parameters<typeof signOutOfEverySession>[0]
+    const jar = {} as Parameters<typeof signOutOfEverySession>[1]
+    const auth = { user } as Parameters<typeof signOutOfEverySession>[2]
+    await expect(signOutOfEverySession(deps, jar, auth)).rejects.toThrow('no reads')
+    expect(await status(token)).toBe(200)
   })
 
   it('works from a suspended organisation', async () => {

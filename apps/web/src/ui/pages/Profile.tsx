@@ -392,7 +392,7 @@ function SignOutEverywhere() {
       <ConfirmModal
         isOpen={asking}
         title="Sign out everywhere?"
-        message="This signs you out of every browser and app, including this one. API keys and connected AI apps keep working until you revoke them."
+        message="This signs you out of every browser and mobile app, including this one. API keys, the command line and connected AI apps keep working until their access is revoked: ask an administrator to revoke a key. On a lost device, also sign out of any account you sign in with, such as Google."
         confirmText="Sign out everywhere"
         confirmButtonClass="btn-error"
         isLoading={signOut.isPending}

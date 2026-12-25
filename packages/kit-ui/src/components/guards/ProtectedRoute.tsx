@@ -11,7 +11,6 @@ import type { ReactNode } from 'react'
 import { Navigate, useLocation } from 'react-router'
 import { noTenantRoute, useAuth } from '../../hooks/useAuth'
 import { useDevBuild } from '../../kit-ui'
-import { loginUrl } from '../../navigation/navigation'
 import { LoadingIndicator } from '../shell/LoadingIndicator'
 
 interface ProtectedRouteProps {
@@ -26,14 +25,14 @@ function isAdminPath(pathname: string): boolean {
 }
 
 export function ProtectedRoute({ children, requireTenant = true }: ProtectedRouteProps) {
-  const { status, session, error, refresh } = useAuth()
+  const { status, session, error, loginFor, refresh } = useAuth()
   const location = useLocation()
 
   if (status === 'loading') return <LoadingIndicator size="lg" centered />
 
   if (status === 'unauthenticated') {
     if (error) return <SessionUnavailable error={error} onRetry={refresh} />
-    return <Navigate to={loginUrl(location.pathname + location.search)} replace />
+    return <Navigate to={loginFor(location.pathname + location.search)} replace />
   }
 
   if (requireTenant && session && !session.tenant) {

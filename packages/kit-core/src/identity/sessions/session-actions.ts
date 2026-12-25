@@ -107,7 +107,7 @@ export async function selectSessionTenant(
 interface SignOutDeps {
   db: KitDatabase
   config: CoreConfig
-  logger: Pick<Logger, 'warn'>
+  logger: Pick<Logger, 'info' | 'warn'>
   realtime: Realtime
 }
 
@@ -146,8 +146,11 @@ export async function signOutOfEverySession(
 ): Promise<{ endSessionUrl: string | null }> {
   const { db } = deps
   const userId = auth.user.id
-  await deleteUserSessions(db, userId)
-  closeUserSockets(deps.realtime, await userTenantIds(db, userId), userId)
+  // Read first: once the sessions are gone, a failure could not be tried again to close the sockets.
+  const tenantIds = await userTenantIds(db, userId)
+  const ended = await deleteUserSessions(db, userId)
+  closeUserSockets(deps.realtime, tenantIds, userId)
+  deps.logger.info({ userId, ended }, 'Signed out everywhere')
   clearSessionCookie(jar)
   return { endSessionUrl: await issuerSignOutUrl(deps) }
 }
