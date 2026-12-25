@@ -67,12 +67,14 @@ Read the file you need, never the whole folder. `example-hr` is the small one. T
 | to react when something happened | its event |
 | to read or command it now | its `public.ts`, with the caller's context, along a `dependsOn` edge |
 | its component or hook | its `ui/public.ts`, from your own `ui/`, along the same edge |
+| to show something on a public site a plugin serves | `blocks/index.ts`, imported by that plugin's `app/` folder. The browser loads it: server code only inside `load: () => import('./x.load')` |
 | an agent over both | one run: `ctx.tools` already holds every unit's tools |
 
 - Every function in `public.ts` is `definePublic('<id>', fn)`, so it refuses while the unit is off. The
   callee's grants are not asked: the caller's door decided
 - `dependsOn` names plugins too, and has no cycles
-- **A plugin that needs a domain never imports it.** It declares an extension key the domain fills, or
+- **A plugin that needs a domain never imports it**, save in its `app/` folder, which is the app's
+  (`apps/web/src/plugins/KIT.md`). It declares an extension key the domain fills, or
   publishes a function the domain calls in its own transaction (the domain lists the plugin in
   `dependsOn`), or emits its own event
 - **Another unit's table objects skip its switch and its rules**: the check only warns

@@ -92,6 +92,12 @@ export function tableFindings(
 ): UnitFinding[]
 export function isDomainPublicEntry(target: string, id: string): boolean
 export function isDomainUiDoor(target: string, id: string): boolean
+export function isDomainBlocksEntry(target: string, id: string): boolean
+export function appOwnedPartOf(file: string): 'app' | 'support' | null
+export function mayImportDomain(file: string, target: string, id: string): boolean
+export function domainIdOfPath(target: string): string | null
+export function appFolderFix(id: string): string
+export function browserImportFindings(repoRoot: string, units: readonly Unit[]): UnitFinding[]
 export function isPluginPublishedEntry(target: string, id: string): boolean
 export function importFindings(
   repoRoot: string,

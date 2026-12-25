@@ -33,6 +33,7 @@ import {
   resolveSpecifier,
   suggestionFor,
 } from './surface.mjs'
+import { appFolderFix, appOwnedPartOf, domainIdOfPath, mayImportDomain } from './units.mjs'
 
 const require = createRequire(import.meta.url)
 /** @type {import('typescript6') | null} */
@@ -2435,7 +2436,8 @@ export function hostDirIdOf(repoPath) {
 /**
  * The host module a plugin file's import reaches past the declared entries — `{ target, message }`
  * — or null when the import is allowed: a third-party package, the plugin's own files, another
- * plugin (that is the inter-plugin rule's), its OWN `@/host/<id>/` directory, or a declared entry.
+ * plugin (that is the inter-plugin rule's), its OWN `@/host/<id>/` directory, a declared entry, or
+ * a domain's entry from the plugin's `app/` folder (`mayImportDomain`, `./units.mjs`).
  */
 export function pluginImportCrossing(importer, specifier, line) {
   if (!isPluginFile(importer)) return null
@@ -2460,6 +2462,16 @@ export function pluginImportCrossing(importer, specifier, line) {
     }
   }
   if (isDeclaredForPlugins(normalised)) return null
+  // The plugin's `app/` folder is the app's own code: a domain's entries are open to it, and only
+  // those. Whether `domain` is one of this app's is the units check's to say, which reads the app.
+  const domain = domainIdOfPath(normalised)
+  if (domain !== null && appOwnedPartOf(importer)) {
+    if (mayImportDomain(importer, normalised, domain)) return null
+    return {
+      target: normalised,
+      message: `${where} imports '${specifier}' — ${appFolderFix(domain)}`,
+    }
+  }
   if (
     !PLUGIN_HOST_ROOTS.some(
       root => `${normalised}/`.startsWith(root) || normalised.startsWith(root)

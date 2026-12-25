@@ -711,6 +711,41 @@ describe('the plugin import rule', () => {
     expect(pluginImportIssue(ROUTE, '@/kit')).not.toBeNull()
   })
 
+  it('opens a domain’s entries to the plugin’s app/ folder and its tests’ support/, and no more', () => {
+    const APP = 'apps/web/src/plugins/orders/app/index.ts'
+    const SUPPORT = 'apps/web/src/plugins/orders/tests/api/routes/support/cases.ts'
+    for (const entry of ['@/hr/public', '@/hr/blocks', '@/hr/blocks/index']) {
+      expect(pluginImportIssue(APP, entry), entry).toBeNull()
+      expect(pluginImportIssue(SUPPORT, entry), entry).toBeNull()
+      expect(pluginImportIssue(ROUTE, entry), entry).toMatch(/replace with/)
+      expect(pluginImportIssue('packages/plugin-orders/src/app/x.ts', entry)).toMatch(
+        /replace with/
+      )
+    }
+    expect(pluginImportIssue(APP, '../../../hr/public')).toBeNull()
+    expect(pluginImportIssue(SUPPORT, '../../../../../../../tests/hr/support/people')).toBeNull()
+    expect(pluginImportIssue(APP, '../../../../tests/hr/support/people')).not.toBeNull()
+    for (const deep of [
+      '@/hr/server/leave',
+      '@/hr/db/schema',
+      '@/hr/blocks/team',
+      '@/hr/ui/public',
+    ]) {
+      expect(pluginImportIssue(APP, deep, 4), deep).toBe(
+        `index.ts:4 imports '${deep}' — a plugin's app/ folder reaches the domain 'hr' only through ` +
+          "'@/hr/public' and '@/hr/blocks' (and '@rocketflare/shared/hr/index'): export what you need from one of them"
+      )
+    }
+    // A kit folder of the app is no domain, whatever its file is called.
+    for (const kit of ['@/api/public', '@/ui/blocks', '@/units/public']) {
+      expect(pluginImportIssue(APP, kit), kit).not.toBeNull()
+    }
+    // A dynamic import and a type-level one are held to it too.
+    const read = () =>
+      "const f = () => import('@/hr/server/leave')\ntype T = typeof import('@/hr/public')\n"
+    expect(pluginImportFindings([APP], read).map(f => f.line)).toEqual([1])
+  })
+
   it('says nothing about a core file — this guards ONE direction', () => {
     // `deepImportIssue` owns core→plugin and plugin→plugin; this owns plugin→core.
     expect(pluginImportIssue('apps/web/src/api/index.ts', '@/api/services/jobs')).toBeNull()

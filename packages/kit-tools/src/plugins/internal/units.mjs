@@ -17,8 +17,11 @@
  * - imports: a domain reaches the kit only through the declared entries, another domain only
  *   through its `public.ts` (or its shared contracts; from the importer's own `ui/` files, its UI
  *   door `ui/public.ts`) and only along a declared edge, and a plugin
- *   only through its published entries; a plugin never imports a domain; kit core never imports a
+ *   only through its published entries; a plugin never imports a domain, except in the part of it
+ *   that is the app's own code, its `app/` folder (`mayImportDomain`); kit core never imports a
  *   domain except through the app's unit lists;
+ * - the browser's half: what a plugin's pages and a domain's blocks entry load statically never
+ *   reaches a domain's server code (`browserImportFindings`);
  * - tables: every table a domain defines is in its namespace, no two units (nor a unit and the kit)
  *   define one name, and no unit defines a table inside a domain's namespace — except between two
  *   of the kit's examples, which share `example_` on purpose;
@@ -57,6 +60,7 @@ import {
   normaliseModulePath,
   PLUGIN_ROOTS,
   pluginEntriesUnder,
+  pluginIdOfPath,
   RESERVED_PLUGIN_IDS,
   resolveSpecifier,
   suggestionFor,
@@ -795,6 +799,56 @@ function mayImportUiDoor(unit, file) {
   return file.startsWith(`apps/web/src/${unit.id}/ui/`) || file.startsWith('apps/web/tests/')
 }
 
+/**
+ * A domain's blocks entry, `blocks/index.ts` (or `blocks.tsx`): what it puts on a public site, in
+ * the plugin that serves the site. Server and browser both load it, so it reaches the domain's
+ * server code only through a dynamic `import()` ({@link browserImportFindings}).
+ */
+export function isDomainBlocksEntry(target, id) {
+  return normaliseModulePath(target) === `apps/web/src/${id}/blocks`
+}
+
+/**
+ * The part of an installed plugin that is the app's own code, or null: `'app'` for its
+ * `apps/web/src/plugins/<id>/app/` folder, where the app hands the plugin its own things, and
+ * `'support'` for a `support/` folder of the scaffold's tests, where it hands its cases to the
+ * plugin's suites. The rest of the plugin, its package included, is installable in any app.
+ */
+export function appOwnedPartOf(file) {
+  const id = pluginIdOfPath(file)
+  const root = `apps/web/src/plugins/${id}/`
+  if (id === null || !file.startsWith(root)) return null
+  const rest = file.slice(root.length)
+  if (rest.startsWith('app/')) return 'app'
+  return /^tests\/(?:[^/]+\/)*support\//.test(rest) ? 'support' : null
+}
+
+/**
+ * THE rule for what {@link appOwnedPartOf} may import of the app's domain `id`, which every checker
+ * reads (`pnpm plugin check`, the plugins and the units checks): its `public.ts`, its contracts and
+ * its blocks entry, and from a test's `support/` the domain's own test support
+ * (`apps/web/tests/<id>/support/`). Nothing deeper, and nothing at all for the plugin's own code.
+ */
+export function mayImportDomain(file, target, id) {
+  const part = appOwnedPartOf(file)
+  if (part === null) return false
+  if (isDomainPublicEntry(target, id) || isDomainBlocksEntry(target, id)) return true
+  return (
+    part === 'support' && normaliseModulePath(target).startsWith(`apps/web/tests/${id}/support/`)
+  )
+}
+
+/** The unit id a path under a domain root names (`apps/web/src/<id>/…`), or null for a kit folder. */
+export function domainIdOfPath(target) {
+  const m = /^apps\/web\/(?:src|tests)\/([^/]+)\//.exec(target)
+  return m && unitIdProblem(m[1]) === null ? m[1] : null
+}
+
+/** What to do about an app-owned plugin file's import past a domain's entries. */
+export const appFolderFix = id =>
+  `a plugin's app/ folder reaches the domain '${id}' only through '@/${id}/public' and ` +
+  `'@/${id}/blocks' (and '@rocketflare/shared/${id}/index'): export what you need from one of them`
+
 /** Where a plugin's manifest sits: its web tree's anchor, or its package's root. */
 const PLUGIN_MANIFESTS = id => [
   `apps/web/src/plugins/${id}/plugin.json`,
@@ -911,13 +965,16 @@ export function importFindings(repoRoot, units, { coreFiles = null } = {}) {
         }
         if (owner) {
           if (unit.kind === 'plugin' && owner.kind === 'domain') {
+            if (mayImportDomain(file, normalised, owner.id)) continue
             out.push(
               finding('fail', unit.id, 'plugin-imports-domain', {
                 ...where(file, imported.line),
                 problem: `imports '${imported.specifier}' from the app's domain '${owner.id}'`,
-                fix:
-                  'a plugin is installable in any app, so it cannot know this one’s domains — ' +
-                  'offer an extension point (ServerPlugin.extensions) or an event the domain handles',
+                fix: appOwnedPartOf(file)
+                  ? appFolderFix(owner.id)
+                  : 'a plugin is installable in any app, so it cannot know this one’s domains — ' +
+                    'offer an extension point (ServerPlugin.extensions) or an event the domain ' +
+                    `handles. The app's own wiring goes in apps/web/src/plugins/${unit.id}/app/`,
               })
             )
             continue
@@ -1006,7 +1063,20 @@ export function importFindings(repoRoot, units, { coreFiles = null } = {}) {
           continue
         }
         // Kit core. A domain reaches it only through the declared entries — the plugin rule.
-        if (unit.kind !== 'domain') continue
+        if (unit.kind !== 'domain') {
+          // `appOwnedPartOf` may name a DOMAIN's entry; a folder the app never listed is none.
+          const id = domainIdOfPath(normalised)
+          if (id !== null && mayImportDomain(file, normalised, id)) {
+            out.push(
+              finding('fail', unit.id, 'plugin-imports-domain', {
+                ...where(file, imported.line),
+                problem: `imports '${imported.specifier}', and '${id}' is no domain of this app`,
+                fix: `add the domain to ${APP_LISTS.web}, or move the code into apps/web/src/plugins/${unit.id}/app/`,
+              })
+            )
+          }
+          continue
+        }
         if (appListFiles.has(normalised)) {
           out.push(
             finding('fail', unit.id, 'kit-import', {
@@ -1047,6 +1117,68 @@ export function importFindings(repoRoot, units, { coreFiles = null } = {}) {
             fix: `wire the domain in ${APP_LISTS.web} (and its twins); core reads every domain through the unit list`,
           })
         )
+      }
+    }
+  }
+  return out
+}
+
+// ---------------------------------------------------------------- the browser's half
+
+/** A domain's server half: its door, its services, its tables and its `defineDomain`. */
+const isDomainServerModule = (target, id) =>
+  new RegExp(`^apps/web/src/${id}(?:/(?:public|server|db)(?:/|$)|$)`).test(target)
+
+/**
+ * The client/server split across a plugin's `app/` folder. What the browser loads (a plugin's
+ * `ui.ts` and `ui/`, and every blocks entry its `app/` names) is followed through its static value
+ * imports, inside the plugin's web tree and the domains; reaching a domain's server half that way
+ * is a `fail`, because the bundle would hold it. A type, and a dynamic `import()` inside a loader,
+ * are not followed.
+ */
+export function browserImportFindings(repoRoot, units) {
+  const domains = units.filter(u => u.kind === 'domain')
+  const plugins = units.filter(u => u.kind === 'plugin')
+  const out = []
+  const seen = new Set()
+  const importsOf = file =>
+    moduleImports(read(repoRoot, file), file)
+      .filter(i => !i.typeOnly)
+      .map(i => ({ ...i, target: resolveSpecifier(file, i.specifier) }))
+      .filter(i => i.target !== null)
+  const follow = (plugin, file) => {
+    if (seen.has(file)) return
+    seen.add(file)
+    for (const { specifier, target, line } of importsOf(file)) {
+      const normalised = normaliseModulePath(target)
+      const domain = unitOfPath(normalised, domains)
+      if (domain && isDomainServerModule(normalised, domain.id)) {
+        out.push(
+          finding('fail', unitOfPath(file, domains)?.id ?? plugin.id, 'browser-imports-server', {
+            file,
+            line,
+            problem: `imports '${specifier}', server code of the domain '${domain.id}', and the browser loads this file`,
+            fix: 'use `import type`, or import it inside the function that runs on the server: `await import(…)`',
+          })
+        )
+        continue
+      }
+      const next = fileFor(repoRoot, normalised)
+      if (next && (domain || next.startsWith(`apps/web/src/plugins/${plugin.id}/`))) {
+        follow(plugin, next)
+      }
+    }
+  }
+  for (const plugin of plugins) {
+    const web = `apps/web/src/plugins/${plugin.id}/`
+    for (const file of plugin.files) {
+      if (!file.startsWith(web) || isTestFile(file)) continue
+      if (/^ui(?:\.tsx?$|\/)/.test(file.slice(web.length))) follow(plugin, file)
+      if (appOwnedPartOf(file) !== 'app') continue
+      for (const { target } of importsOf(file)) {
+        const domain = domains.find(d => isDomainBlocksEntry(target, d.id))
+        const entry = domain && fileFor(repoRoot, normaliseModulePath(target))
+        if (entry) follow(plugin, entry)
       }
     }
   }
@@ -1725,6 +1857,7 @@ export function unitFindings(repoRoot, { manifest = null, units = null } = {}) {
     ...identityFindings(repoRoot, all),
     ...tableFindings(all, { kitTables: kitTableDefinitions(repoRoot) }),
     ...importFindings(repoRoot, all),
+    ...browserImportFindings(repoRoot, all),
     ...kitInternalFindings(repoRoot, all),
     ...publicDoorFindings(repoRoot, all),
     ...sectionFindings(repoRoot, all),
