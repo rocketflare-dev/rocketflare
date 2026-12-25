@@ -677,6 +677,7 @@
     "kit-core/./identity/sign-in/internal/site-access#SiteCaller": { "kind": "interface", "tier": "kit-internal", "hash": "296d42d2d1b7", "refs": ["PersonActor","User"] },
     "kit-core/./identity/sign-in/internal/site-access#SiteInvitation": { "kind": "interface", "tier": "kit-internal", "hash": "359c06656c55", "refs": [] },
     "kit-core/./identity/sign-in/internal/site-access#SiteVisitorDeps": { "kind": "interface", "tier": "kit-internal", "hash": "ec342f7537d3", "refs": ["SiteAccessDeps"] },
+    "kit-core/./identity/sign-in/internal/site-access#endMembershipOffered": { "kind": "function", "tier": "kit-internal", "hash": "feb95c7e5922", "refs": ["Actor","Platform","Realtime","SiteAccessDeps"] },
     "kit-core/./identity/sign-in/internal/site-access#endSiteMembership": { "kind": "function", "tier": "kit-internal", "hash": "63a77d5244ec", "refs": ["Platform","Realtime","SiteAccessDeps","SiteCaller"] },
     "kit-core/./identity/sign-in/internal/site-access#inviteToSite": { "kind": "function", "tier": "kit-internal", "hash": "22ccbcd5ff4e", "refs": ["SiteAccessDeps","SiteCaller","SiteInvitation"] },
     "kit-core/./identity/sign-in/internal/site-access#inviterStanding": { "kind": "function", "tier": "kit-internal", "hash": "5af9663f0844", "refs": ["CoreUnit"] },

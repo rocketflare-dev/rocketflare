@@ -248,7 +248,7 @@
     "kit-sdk/./identity#PluginIdentityUser": { "kind": "interface", "tier": "public", "hash": "ecccb5099b7d", "refs": [] },
     "kit-sdk/./identity#PluginLoginMethodDeclaration": { "kind": "interface", "tier": "public", "hash": "7099e17e79aa", "refs": [] },
     "kit-sdk/./identity#PluginMember": { "kind": "interface", "tier": "public", "hash": "38c23485f6fd", "refs": ["MembershipRole","MembershipSource"] },
-    "kit-sdk/./identity#PluginProvision": { "kind": "interface", "tier": "public", "hash": "de59904f397f", "refs": ["IdpAppRole","MembershipRole","MembershipSource","PluginDeprovisionResult","PluginIdentityUser","PluginMember"] },
+    "kit-sdk/./identity#PluginProvision": { "kind": "interface", "tier": "public", "hash": "2464acda2110", "refs": ["IdpAppRole","MembershipRole","MembershipSource","PluginDeprovisionResult","PluginIdentityUser","PluginMember"] },
     "kit-sdk/./identity#PluginSignInInput": { "kind": "interface", "tier": "public", "hash": "55d2049e3613", "refs": ["IdpAppRole"] },
     "kit-sdk/./identity#RegisterExternalInput": { "kind": "interface", "tier": "public", "hash": "79008a57ce31", "refs": [] },
     "kit-sdk/./identity#SsoRequirement": { "kind": "interface", "tier": "public", "hash": "bd0a8c2008f6", "refs": [] },

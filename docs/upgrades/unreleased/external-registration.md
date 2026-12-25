@@ -51,6 +51,7 @@ A plugin can register outside people on its public site, or invite them, under a
 
 - `identityFor(c, id)` gains `register`, `invite`, `revokeInvitation` and `endMembership`, and a plugin the hook
   `onExternalMemberAdmitted`. `.claude/skills/rf-plugin/reference.md`, "Identity and SSO"
+- `provisionFor(ctx, id).endExternalMembership({ tenantId, userId })` ends such a membership from a job
 - New events `kit.member.joined` and `kit.member.left`, for external people only
 - Removing somebody whose role is external, or is one the app no longer declares, now deletes their sessions for that
   organisation and revokes the API keys they made there. Removing anybody else is unchanged

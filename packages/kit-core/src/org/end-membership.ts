@@ -47,7 +47,8 @@ export interface EndMembershipInput {
   userId: string
   /** The role the caller's own check was made on; a row that holds another by then stays (409). */
   role: string
-  actorUserId: string
+  /** Null: no person did, but a job of the unit that offers their role. */
+  actorUserId: string | null
   /** Who the activity row is written as (`auth.actor`). */
   actor: Actor | null | undefined
   /** Who the units' `beforeMembershipEnded` acts as. */
@@ -67,7 +68,7 @@ export async function endMembership(db: KitDatabase, input: EndMembershipInput):
     userId,
     tenantId,
     reason: 'member_removed',
-    actorUserId: input.actorUserId,
+    ...(input.actorUserId && { actorUserId: input.actorUserId }),
   }
   // Before the transaction, while the person's own rows still exist: the units' `beforeMembershipEnded`
   // (a revocation at an outside service, network I/O). The transaction below then deletes them.

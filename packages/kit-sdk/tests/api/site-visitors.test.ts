@@ -8,6 +8,7 @@
 
 import { createApp } from '@kit-app/api/index'
 import {
+  activityEvents,
   domainSettings,
   emailOutbox,
   magicLinkTokens,
@@ -345,7 +346,14 @@ site.post('/forget', async c => {
   return c.json(await identityFor(c, ID).provision.deleteFormerExternal(input))
 })
 
-const forms = ['/form', '/join', '/invite', '/leave', '/out', '/forget'].map(path => ({ path }))
+site.post('/end', async c => {
+  const input = await c.req.json()
+  return c.json(await identityFor(c, ID).provision.endExternalMembership(input))
+})
+
+const forms = ['/form', '/join', '/invite', '/leave', '/out', '/forget', '/end'].map(path => ({
+  path,
+}))
 const plugin = {
   id: ID,
   kind: 'plugin',
@@ -1286,6 +1294,56 @@ describe.each(MODES)('who is a visitor: %s', (_name, inMode) => {
           .where(and(eq(userSessions.userId, v.user.id), isNotNull(userSessions.siteHost)))
       expect(await rows(leaver)).toEqual([])
       expect(await rows(stays)).toHaveLength(1)
+    }))
+
+  it('ends an external membership that no person asked to end, and no other', () =>
+    inMode(async d => {
+      const [gone, stays] = [await partner(d), await partner(d)]
+      const staff = await createTestUser(d.db)
+      await linkUserToTenant(d.db, staff.id, d.tenantId, 'member')
+      const end = async (userId: string, tenantId = d.tenantId) => {
+        const res = await jsonPost(d, '/end', { tenantId, userId })
+        return res.status === 200 ? res.json() : res.status
+      }
+      const members = async () =>
+        (
+          await d.db
+            .select({ id: tenantUsers.userId })
+            .from(tenantUsers)
+            .where(eq(tenantUsers.tenantId, d.tenantId))
+        ).map(row => row.id)
+      const elsewhere = d.other
+      if (elsewhere) {
+        await linkUserToTenant(d.db, gone.user.id, elsewhere.tenantId, ROLE as never)
+        await visitorSession(d, gone, elsewhere.host, elsewhere.tenantId)
+      }
+      expect(await end(staff.id)).toBe(false)
+      expect(await end('nonsense')).toBe(false)
+      expect(await end(gone.user.id, crypto.randomUUID())).toBe(404)
+      expect(await members()).toEqual(expect.arrayContaining([gone.user.id, staff.id]))
+
+      expect(await end(gone.user.id)).toBe(true)
+      // A job may run it again.
+      expect(await end(gone.user.id)).toBe(false)
+      const left = await members()
+      expect(left).not.toContain(gone.user.id)
+      expect(left).toEqual(expect.arrayContaining([stays.user.id, staff.id]))
+      const sessions = await d.db
+        .select()
+        .from(userSessions)
+        .where(eq(userSessions.userId, gone.user.id))
+      expect(sessions.map(row => row.siteHost)).toEqual(elsewhere ? [elsewhere.host] : [])
+      const [logged] = await d.db
+        .select()
+        .from(activityEvents)
+        .where(
+          and(
+            eq(activityEvents.type, 'member.removed'),
+            eq(activityEvents.subjectId, gone.user.id),
+            eq(activityEvents.tenantId, d.tenantId)
+          )
+        )
+      expect(logged?.userId).toBeNull()
     }))
 
   it('signs a person out of every site of the organisation, and of nothing else', () =>
