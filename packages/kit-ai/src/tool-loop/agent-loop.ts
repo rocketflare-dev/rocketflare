@@ -151,7 +151,7 @@ export interface Tool<Input = unknown> {
    * characters, anything hidden in it marked; wrap a name in `isolateName`. Where it throws, or the
    * input does not parse, the kit's own words stand. Kept with the call, so an old one reads the same.
    */
-  label?: string | { bivarianceHack(input: Input): string }['bivarianceHack']
+  label?: string | { bivarianceHack(input: NoInfer<Input>): string }['bivarianceHack']
   /**
    * One sentence for the model about when to use this tool, appended to the system prompt on the
    * turns this tool is offered (chat and agent runs) and on no other — so an app need not rewrite

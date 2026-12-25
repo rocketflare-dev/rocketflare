@@ -449,7 +449,7 @@ interface Tool<Input = unknown>
 
 - `name: string`
 - `description: string`
-- `label?: string | { bivarianceHack(input: Input): string }['bivarianceHack']` — What the kit chat shows a person while this tool runs (`'Looking up a customer'`), in place of the wire name.
+- `label?: string | { bivarianceHack(input: NoInfer<Input>): string }['bivarianceHack']` — What the kit chat shows a person while this tool runs (`'Looking up a customer'`), in place of the wire name.
 - `promptHint?: string` — One sentence for the model about when to use this tool, appended to the system prompt on the turns this tool is offered (chat and agent runs) and on no other — so an app need not rewrite the `chat` prompt to explain its tools.
 - `schema: ZodType<Input>` — zod schema for the input — validated before `handler` runs and rendered to JSON Schema for the model.
 - `handler?(input: Input, call?: ToolCallInfo): Promise<string>` — Method syntax on purpose.

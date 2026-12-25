@@ -32,6 +32,7 @@ import type { RegisteredRole } from '@rocketflare/kit-contracts/registry/registr
 import type { AppAbility, RoleMatrix } from '@rocketflare/kit-core/permissions/internal'
 import {
   buildAbility,
+  externalRoles,
   roleHolds,
   roleMatrixOf,
   roleProperties,
@@ -87,14 +88,17 @@ export function withAppRoleMatrix(): void {
 }
 
 /**
- * The organisation's roles of the matrix in force, highest rank first, the platform's visiting
- * role left out: the roles a test may act as.
+ * The roles of the organisation's own people in the matrix in force, highest rank first: the roles a
+ * test may act as. Left out are the platform's visiting role and every external one
+ * (`AddedRole.external`): an outside person reaches no page or route of the app's own host, so
+ * neither stands for "a member who may not".
  */
 function tenantRoles(): RegisteredRole[] {
   const matrix = appRoleMatrix()
+  const external = externalRoles(matrix)
   const ranked = (matrix.contracts?.keys ?? Object.keys(matrix.roles)) as readonly string[]
   return ranked.filter(
-    r => r in matrix.roles && !roleProperties(matrix, r).platform
+    r => r in matrix.roles && !roleProperties(matrix, r).platform && !external.includes(r)
   ) as RegisteredRole[]
 }
 
@@ -107,8 +111,8 @@ export function roleCan(role: RegisteredRole, action: Actions, subject: CoreSubj
 }
 
 /**
- * The organisation's roles of the matrix in force, highest rank first, the platform's visiting
- * role left out: the roles an app's test may act as.
+ * The roles of the organisation's own people in the matrix in force, highest rank first: the roles
+ * an app's test may act as. The platform's visiting role and the external ones are left out.
  */
 export function tenantRoleKeys(): RegisteredRole[] {
   return tenantRoles()
@@ -127,7 +131,7 @@ export function roleThatCan(action: Actions, subject: CoreSubject): RegisteredRo
 /**
  * The lowest-ranked role of the matrix in force that may NOT `action` a `subject` record it does
  * not own (no unconditional cell), or null when every role may: who a test acts as when it needs
- * someone who is refused.
+ * someone who is refused. Never an external role: name one yourself to test an outside person.
  */
 export function roleThatCannot(action: Actions, subject: CoreSubject): RegisteredRole | null {
   const matrix = appRoleMatrix()

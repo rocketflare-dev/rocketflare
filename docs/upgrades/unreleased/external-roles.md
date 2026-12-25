@@ -52,6 +52,8 @@ offer roles to register. A role the app no longer declares now reaches nothing.
 - In an app with an external role, the gate warns (`[kit-check] staff-queries`) of a function that reads `tenant_users` and
   uses neither. `everyMemberQueries` in `apps/web/src/kit-checks.ts` lists the files that mean everybody
 - A unit's grant that gives an external role one of the kit's subjects stops the app on its first request
+- In a test, `roleThatCan`, `roleThatCannot`, `roleWhere` and `tenantRoleKeys` of `@testkit/integration` never answer an
+  external role: "someone who may not" is one of the organisation's own people. Name an external role yourself to test it
 - With every stored role declared and no external role, every list, picker and check answers as before
 
 ## How to apply

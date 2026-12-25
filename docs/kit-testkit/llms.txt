@@ -304,7 +304,7 @@ roleCan fixtures/roles:29-38 function — Whether `role` may `action` every `sub
 roleThatCan fixtures/roles:39-48 function — The highest-ranked role of the matrix in force that may `action` every `subject` record (an unconditional cell, `roleHolds`), or null when none may.
 roleThatCannot fixtures/roles:49-58 function — The lowest-ranked role of the matrix in force that may NOT `action` a `subject` record it does not own (no unconditional cell), or null when every role may.
 roleWhere fixtures/roles:59-68 function — The highest-ranked role of the matrix in force whose compiled ability passes `test`, for a person of an organisation (by default the UI fixtures' `IDS.user` in `IDS.tenant`, so a record naming that person reads as theirs), or null when none does.
-tenantRoleKeys fixtures/roles:69-78 function — The organisation's roles of the matrix in force, highest rank first, the platform's visiting role left out.
+tenantRoleKeys fixtures/roles:69-78 function — The roles of the organisation's own people in the matrix in force, highest rank first.
 withAppRoleMatrix fixtures/roles:79-88 function — Run this plugin package's test file under the app's composed matrix instead of the kit's default.
 withKitDefaultRoles fixtures/roles:89-98 function — Run this file's tests under the kit's default cells (kitDefaultRoleMatrix).
 withRoleMatrix fixtures/roles:99-107 function — Run this file's tests under `matrix` (a value, or a function read when the file starts).
@@ -458,7 +458,7 @@ stubHealthFetch integration-2:99-108 function — Stub `fetch` so `/api/health` 
 stubs integration-2:109-118 function — Typed access to the in-memory stubs behind a `createTestEnv()` env.
 stubSessionFetch integration-2:119-128 function — Layer a `/auth/session` answer over whatever `fetch` the test already installed.
 TaskReport integration-2:129-142 interface
-tenantRoleKeys integration-2:143-152 function — The organisation's roles of the matrix in force, highest rank first, the platform's visiting role left out.
+tenantRoleKeys integration-2:143-152 function — The roles of the organisation's own people in the matrix in force, highest rank first.
 testDatabaseUrl integration-2:153-160 function
 TestEnv integration-2:161-175 type — Structurally `Cloudflare.Env` so it can be passed straight to `app.request`, `queue()` and `scheduled()`.
 testKitUi integration-2:176-183 function
