@@ -28,13 +28,25 @@ import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { and, eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { z } from 'zod'
-import { defineTool, type Tool, type ToolApprovalCard, type ToolCtx, toolCtx } from '../../src/ai'
+import {
+  defineTool,
+  sameApprovalState,
+  type Tool,
+  type ToolApprovalCard,
+  type ToolCallInfo,
+  type ToolCtx,
+  toolCtx,
+} from '../../src/ai'
 
 const UNIT = 'card-fixture'
 type Input = { id: string; name: string }
 interface State {
   client: FakeChatClient | null
   ran: Input[]
+  /** What the kit told each handler that ran. */
+  told: (ToolCallInfo | undefined)[]
+  /** Runs as the handler starts, before it compares. */
+  late: (() => unknown) | null
   /** The role it ran with. */
   role: string | null
   /** Instead of the fixture's own card. `null`: the tool has none. */
@@ -68,11 +80,17 @@ function tools(ctx: ToolCtx): Tool[] {
   }
   const rename = {
     description: 'Rename a type',
-    schema: z.object({ id: z.string(), name: z.string() }),
+    // Loose, so whatever the model adds reaches the handler as input.
+    schema: z.looseObject({ id: z.string(), name: z.string() }),
     egress: false,
     sideEffects: true,
     approvalMessage: 'Rename a type?',
-    handler: async (input: Input) => {
+    handler: async (input: Input, call?: ToolCallInfo) => {
+      state.told.push(call)
+      await state.late?.()
+      if (state.late && !sameApprovalState(call?.approvedState, { version: state.version })) {
+        return ctx.asPerson().conflict('It changed as this was approved.')
+      }
       state.ran.push(input)
       state.role = ctx.asPerson().role
       await ctx
@@ -120,6 +138,8 @@ beforeEach(() => {
   Object.assign(state, {
     client: null,
     ran: [],
+    told: [],
+    late: null,
     role: null,
     card: undefined,
     version: 1,
@@ -132,7 +152,8 @@ type Mode = 'enforce' | 'off'
 async function turn(
   mode: Mode = 'enforce',
   calls: (string | string[])[] = ['card_rename'],
-  tool = 'New name'
+  tool = 'New name',
+  extra: object = {}
 ) {
   const tenant = await createTestTenant(db)
   const user = await createTestUser(db)
@@ -152,7 +173,7 @@ async function turn(
       ...calls.map((names, i) => ({
         toolUses: [names]
           .flat()
-          .map((name, n) => ({ id: `call_${i}_${n}`, name, input: { id, name: tool } })),
+          .map((name, n) => ({ id: `call_${i}_${n}`, name, input: { id, name: tool, ...extra } })),
       })),
       { text: 'Done.' },
     ] as never,
@@ -244,6 +265,55 @@ describe.each(['enforce', 'off'] as const)('a card, row-level security %s', mode
 })
 
 describe('approving a card', () => {
+  it('tells the handler the state that was approved, for it to compare again', async () => {
+    const t = await turn()
+    state.card = async () => ({
+      title: 'T',
+      undo: false,
+      state: { version: state.version, at: new Date(0) },
+    })
+    await t.start()
+    expect((await t.answer()).status).toBe(200)
+    expect(state.told[0]?.approvedState).toEqual({ version: 1, at: '1970-01-01T00:00:00.000Z' })
+    expect(await t.modelRead()).not.toContain('1970-01-01')
+  })
+
+  it('lets the handler refuse what changed after the kit last looked', async () => {
+    const t = await turn()
+    await t.start()
+    state.late = () => {}
+    expect((await t.answer()).body).toMatchObject({ failed: false })
+    expect(state.ran).toHaveLength(1)
+
+    const late = await turn()
+    await late.start()
+    state.late = () => {
+      state.version = 2
+    }
+    expect((await late.answer()).body).toMatchObject({
+      failed: true,
+      outcome: 'It changed as this was approved.',
+    })
+    expect(state.ran).toHaveLength(1)
+  })
+
+  it('tells the handler of no approved state but its card’s own, whoever claims one', async () => {
+    const claims = { approvedState: { version: 1 } }
+    const cards: State['card'][] = [null, async () => ({ title: 'T', undo: false })]
+    for (const card of cards) {
+      state.card = card
+      const t = await turn('enforce', ['card_rename'], 'New name', claims)
+      await t.start()
+      const { cardDigest } = await t.shown()
+      const sent = { status: 'resolved', ...(cardDigest && { cardDigest }) }
+      expect((await t.answer('resolved', { ...sent, ...claims })).status).toBe(400)
+      expect((await t.answer('resolved', sent)).status).toBe(200)
+      expect(state.ran.at(-1)).toMatchObject(claims)
+      expect(state.told.at(-1)).not.toHaveProperty('approvedState')
+    }
+    expect(state.told).toHaveLength(2)
+  })
+
   it('runs as who they are once the card is made', async () => {
     const t = await turn()
     let approving = false

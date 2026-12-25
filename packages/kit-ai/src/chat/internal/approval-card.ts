@@ -21,7 +21,7 @@ import { stableStringify } from '@rocketflare/kit-core/crypto/internal/stable-st
 import { pgErrorCode } from '@rocketflare/kit-core/db/client'
 import { READ_ONLY_VIOLATION } from '@rocketflare/kit-core/db/internal/read-only'
 import { ApiError, BadRequestError } from '@rocketflare/kit-core/http/errors'
-import type { Tool } from '../../tool-loop/agent-loop'
+import type { ApprovalCardState, Tool } from '../../tool-loop/agent-loop'
 
 /** A value as `jsonb` holds it: what is stored, compared, shown and run are one value. */
 export function asStoredJson(value: unknown): unknown {
@@ -36,6 +36,8 @@ export async function jsonDigest(value: unknown): Promise<string> {
 /** A card as it is shown, and the digest of the state its tool attached. */
 export interface MadeCard {
   card: ShownApprovalCard
+  /** That state as JSON, the very value the digest is of; undefined where it attached none. */
+  state?: ApprovalCardState
   stateDigest: string | null
 }
 
@@ -197,12 +199,12 @@ export async function makeApprovalCard(
 ): Promise<MadeCard | null> {
   if (!tool.approvalCard) return null
   const written = await inTime(Promise.resolve(tool.approvalCard(input)), limits)
-  const { state, ...made } = written
-  const parsed = approvalCardSchema.safeParse(made)
+  const { state, ...rest } = written
+  const parsed = approvalCardSchema.safeParse(rest)
   const card = parsed.success ? shownApprovalCardSchema.safeParse(shown(parsed.data)) : parsed
   if (!card.success || cardLength(card.data) > APPROVAL_CARD_LIMITS.total) {
     const issues = card.error?.issues ?? []
-    if (tooMuch(made) || issues.every(issue => issue.code === 'too_big')) {
+    if (tooMuch(rest) || issues.every(issue => issue.code === 'too_big')) {
       throw new BadRequestError(
         `This is more than one approval card can show the person (${APPROVAL_CARD_LIMITS.total} characters, ${APPROVAL_CARD_LIMITS.rows} rows). Do it in smaller steps.`
       )
@@ -213,10 +215,25 @@ export async function makeApprovalCard(
   if (odd) {
     throw new Error(`The approval card of ${tool.name}: ${odd} is not plain JSON or a date`)
   }
-  return {
-    card: asStoredJson(card.data) as ShownApprovalCard,
-    stateDigest: state === undefined ? null : await jsonDigest(state),
-  }
+  const made = { card: asStoredJson(card.data) as ShownApprovalCard }
+  if (state === undefined) return { ...made, stateDigest: null }
+  // A copy: what the tool does to its own object afterwards is not what was matched.
+  const kept = asStoredJson(state) as ApprovalCardState
+  return { ...made, state: kept, stateDigest: await jsonDigest(kept) }
+}
+
+/**
+ * Is `now`, worked out in the handler, the state the person approved (`ToolCallInfo.approvedState`)?
+ * As JSON, whatever the order of its keys, a date being its ISO string. False where nothing was
+ * approved, and for a state no card could hold. Pure.
+ */
+export function sameApprovalState(
+  approved: ApprovalCardState | undefined,
+  now: ApprovalCardState
+): boolean {
+  // `undefined`, on either side, is not plain.
+  if (notPlain(approved) || notPlain(now)) return false
+  return stableStringify(asStoredJson(approved)) === stableStringify(asStoredJson(now))
 }
 
 /** Would the person read the same card today, over the same state? Pure. */

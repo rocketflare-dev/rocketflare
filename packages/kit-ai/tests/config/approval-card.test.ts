@@ -5,7 +5,12 @@ import {
 } from '@rocketflare/kit-contracts/ai/internal/approval-card'
 import { BadRequestError } from '@rocketflare/kit-core/http/errors'
 import { describe, expect, it } from 'vitest'
-import { cardRefusal, makeApprovalCard, plainText } from '../../src/chat/internal/approval-card'
+import {
+  cardRefusal,
+  makeApprovalCard,
+  plainText,
+  sameApprovalState,
+} from '../../src/chat/internal/approval-card'
 import { approvalFields } from '../../src/chat/internal/approvals'
 import { redactForReader, redactSecrets } from '../../src/models/internal/errors'
 import type { Tool } from '../../src/tool-loop/agent-loop'
@@ -86,6 +91,14 @@ describe('makeApprovalCard', () => {
     expect(await digest({ a: 1, b: undefined })).toBe(await digest({ a: 1 }))
   })
 
+  it('keeps a copy of the state, not the tool’s own object', async () => {
+    const state = { version: 1, held: [{ id: 'a' }] }
+    const card = await made({ state })
+    state.version = 2
+    state.held.push({ id: 'b' })
+    expect(card?.state).toEqual({ version: 1, held: [{ id: 'a' }] })
+  })
+
   it('gives up on a card that never comes, and on a chat that was stopped', async () => {
     const never = tool(() => new Promise(() => {}))
     await expect(makeApprovalCard(never, {}, { ms: 5 })).rejects.toThrow('too long')
@@ -112,6 +125,20 @@ describe('makeApprovalCard', () => {
   it('says when it changed what a text would show', async () => {
     expect((await made(row('a\nb')))?.card.altered).toBeUndefined()
     expect((await made(row(['a', 'b\u200b'])))?.card.altered).toBe(true)
+  })
+})
+
+describe('sameApprovalState', () => {
+  it('compares as JSON, and never says yes to nothing or to what JSON would blur', () => {
+    const at = new Date(0)
+    expect(sameApprovalState({ a: 1, at: at.toISOString() }, { at, a: 1 })).toBe(true)
+    expect(sameApprovalState(null, null)).toBe(true)
+    expect(sameApprovalState({ a: 1 }, { a: 2 })).toBe(false)
+    expect(sameApprovalState([1, 2], [2, 1])).toBe(false)
+    expect(sameApprovalState(undefined, null)).toBe(false)
+    expect(sameApprovalState(undefined, undefined as never)).toBe(false)
+    expect(sameApprovalState({}, new Set([1]) as never)).toBe(false)
+    expect(sameApprovalState([null], [undefined] as never)).toBe(false)
   })
 })
 

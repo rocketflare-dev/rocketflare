@@ -6,6 +6,45 @@ Agent tools and agents, as a plugin writes them.
 
 The contents are in [`@rocketflare/kit-sdk/ai`](ai.md).
 
+## ToolCtx
+
+interface.
+
+What `ServerPlugin.tools(ctx)` is handed, spelled as the plugin surface rather than as the runtime's internal shape.
+
+```ts
+interface ToolCtx
+```
+
+- `db: Database`
+- `config: PluginConfig`
+- `env: PluginBindings`
+- `platform: Pick<PluginPlatform, 'ai' | 'storage' | 'converter'>` — The capabilities a tool runs on, the run's own.
+- `scope: AccessScope`
+- `tenantId: string` — The run's tenant — `scope.tenantId`, surfaced because every query needs it.
+- `can: AbilityCheck` — Does the requester hold this CASL grant now? Offer a tool that writes only when they hold your subject's manage (`ctx.can('manage', MY_SUBJECT)`) — never decide that from `scope.bypass`, which is the row-visibility flag and is true for roles your grants treat as read-only.
+- `maxDocumentChars?: number` — The CALLER's budget for one document window, in characters.
+- `requesterUrls: ReadonlySet<string>` — The http(s) URLs the person behind this call wrote themselves, normalised with `new URL()` and no fragment.
+- `storage(): StorageService` — R2 (the `FILES` bucket), or a 503 `storage_not_configured` — the same service every other context's `storage()` returns.
+- `features(): Promise<readonly string[]>` — The feature keys the run's organisation has — what `ctx.features(tenantId)` answers in a job.
+- `requester: ToolRequester | null` — The person behind this call — their role, the admin-level flag (owner, admin, support or a global admin) and their groups with each group's TYPE name — or `null` for a run nobody started.
+- `unitRole: MembershipRole | null` — The requester's role inside the unit whose `tools(ctx)` builder this is — their tenant role, raised by a domain grant one of their groups holds here.
+- `isUnitAdmin: boolean` — Admin-level inside this unit (a global admin always is); `false` with no requester.
+- `units: PluginContext['units']` — The app's units, as the run was handed them.
+- `actor: Actor` — Who the tools act for.
+- `integrations: ContextIntegrations` — The integrations the requester's call may use (`./integrations`).
+- `asPerson(): PersonCtx` — The person who asked, as a route's service takes them.
+
+## toolInputSchema
+
+function. Declared in `packages/kit-ai/src/tool-loop/agent-loop.ts`.
+
+JSON Schema (draft-07, `$schema` stripped) for a tool input.
+
+```ts
+function toolInputSchema(schema: ZodType): JsonSchema
+```
+
 ## ToolLoopCheckpoint
 
 interface. Declared in `packages/kit-ai/src/tool-loop/agent-loop.ts`.

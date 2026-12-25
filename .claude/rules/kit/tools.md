@@ -54,7 +54,20 @@ editing `buildAgentTools`. MCP's known gaps: `docs/CONCEPTS.md` §19; trying it 
   characters. Work the card and the handler out with one function, and put in `state` what the card does
   not print (a version, the ids), as plain JSON or dates. It runs again on Approve and must answer the
   same, so no clock, random value or model in it. Refuse with an `ApiError` (`me.badRequest('…')`): the
-  model reads no other error's words. Check the version again inside the handler's own transaction
+  model reads no other error's words
+- **That handler compares again, under its own lock**: something can change between the kit's check and
+  the write. `call.approvedState` is the state the person approved, from the kit, never from the model;
+  absent on a call no such card was approved for, which `sameApprovalState` answers `false`:
+
+  ```ts
+  handler: (input, call) => me.db.transaction(async tx => {
+    const [page] = await tx.select().from(pages).where(mine(input.id)).for('update')
+    if (!page || !sameApprovalState(call?.approvedState, stateOf(page))) {
+      return me.conflict('The page changed as this was approved, so nothing was done. Ask again.')
+    }
+    // … make the change on `tx`
+  })
+  ```
 - `mcp.annotations` are hints, never a security boundary; set `openWorldHint` on a tool that reaches
   the web
 

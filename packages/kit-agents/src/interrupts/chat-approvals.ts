@@ -26,7 +26,7 @@
  *     nothing run, the ask left pending, except a changed card's: that ask is over
  *  7. ONE compare-and-set `pending → resolved`, which holds 3 and 4 again, for a card takes time: a
  *     second Approve is 409 `approval_not_pending`, so the call runs at most once
- *  8. the call runs as the person, under a trace naming who asked and who approved, with ONE
+ *  8. the call runs as the person, told the state its card was matched on (`approvedState`), under a trace naming who asked and who approved, with ONE
  *     `tool.called` row (`recordApprovedToolCall`) naming the approval; the tool's own result
  *     (a remote server's re-check of policy and trust included) is what the model reads
  *  9. the outcome joins the conversation as a `tool` row, and its short summary is kept for the card
@@ -165,8 +165,8 @@ export async function answerChatApproval(
     )
   }
   // The card is worked out again, as late as it can be: what they approved is what it says now.
+  let now: MadeCard | null = null
   if (row.card || tool.approvalCard) {
-    let now: MadeCard | null
     try {
       now = await makeApprovalCard(tool, reparsed.data)
     } catch (err) {
@@ -216,7 +216,10 @@ export async function answerChatApproval(
             fullArgs: deps.cfg.AGENT_AUDIT_FULL_ARGS === true,
             approval: { approvalId: row.id, approvedByUserId: auth.user.id },
           },
-          () => runApprovedToolCall(tool, row.input, row.toolCallId)
+          () =>
+            runApprovedToolCall(tool, row.input, row.toolCallId, {
+              ...(now?.state !== undefined && { approvedState: now.state }),
+            })
         )
       } catch (err) {
         deps.logger.error({ err, tool: row.toolName }, 'audit: could not record a tool call')

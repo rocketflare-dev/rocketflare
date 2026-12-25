@@ -14,6 +14,10 @@ exports:
     change: compatible
   - row: kit-ai/./tool-loop/agent-loop#Tool
     change: compatible
+  - row: kit-ai/./tool-loop/agent-loop#ToolCallInfo
+    change: compatible
+  - row: kit-ai/./tool-loop/agent-loop#runApprovedToolCall
+    change: compatible
   - row: kit-contracts/./ai/chat#answerChatApprovalRequestSchema
     change: compatible
   - row: kit-contracts/./ai/chat#chatApprovalSchema
@@ -35,6 +39,8 @@ A tool that asks before it runs can write the card the person approves in chat, 
   over. Its limits: `APPROVAL_CARD_LIMITS` in `@rocketflare/kit-sdk/ai`
 - Approving an ask that has a card must send back the `cardDigest` read with it, or it is 409 `approval_unavailable`
   (`card_not_shown`). The kit's card sends it. A tab opened before the upgrade is told to reload. Declining needs none
+- The handler of such a call is told the state the person approved, as `call.approvedState`. Compare it, with
+  `sameApprovalState` from `@rocketflare/kit-sdk/ai`, under the lock the change is made with
 - One reply may make 10 calls that need approval, with or without a card. The model is told the rest did not run
 - A tool without one is asked about as before. Its card, and the line that says how an approved call went, now show a long
   hyphenated name (`spring-price-list-for-partners-2026`) that they used to hide as a possible key. A passphrase made of

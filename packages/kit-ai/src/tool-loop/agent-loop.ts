@@ -338,6 +338,16 @@ export interface ToolCallInfo {
    * key. The model's call id today (the journal is what keeps it stable across a retry).
    */
   idempotencyKey?: string
+  /**
+   * The `state` of the card the person approved this call by ({@link Tool.approvalCard}), as JSON (a
+   * date is its ISO string). The kit made it again for this answer and matched it with what they were
+   * shown. Compare it with what is there now, under the lock the change is made with
+   * (`sameApprovalState`): something can still change between the kit's check and the handler.
+   *
+   * Absent: nobody approved a card with a state for this call (no card, a call the gate let through,
+   * an agent run, a handler run by hand). It is never the model's or the client's to set.
+   */
+  approvedState?: ApprovalCardState
 }
 
 /**
@@ -1109,10 +1119,15 @@ function runHandler(
   tool: Tool | undefined,
   name: string,
   input: unknown,
-  toolUseId?: string
+  toolUseId?: string,
+  approved?: Pick<ToolCallInfo, 'approvedState'>
 ): Promise<{ text: string; isError: boolean }> {
   return traceToolCall(name, toolUseId, input, () =>
-    executeHandler(tool, name, input, { toolCallId: toolUseId, idempotencyKey: toolUseId })
+    executeHandler(tool, name, input, {
+      toolCallId: toolUseId,
+      idempotencyKey: toolUseId,
+      ...approved,
+    })
   )
 }
 
@@ -1151,9 +1166,11 @@ async function executeHandler(
 export function runApprovedToolCall(
   tool: Tool,
   input: unknown,
-  toolCallId: string
+  toolCallId: string,
+  /** The state of the card it was approved by, where it had one ({@link ToolCallInfo.approvedState}). */
+  approved?: Pick<ToolCallInfo, 'approvedState'>
 ): Promise<{ text: string; isError: boolean }> {
-  return runHandler(tool, tool.name, input, toolCallId)
+  return runHandler(tool, tool.name, input, toolCallId, approved)
 }
 
 /**
