@@ -6,6 +6,8 @@ touches_surfaces: []
 requires_surfaces: []
 manual: false
 exports:
+  - row: kit-agents/./interrupts/chat-approvals#AnswerChatApprovalDeps
+    change: compatible
   - row: kit-ai/./chat/schema#chatToolApprovals
     change: compatible
   - row: kit-ai/./schema#chatToolApprovals
