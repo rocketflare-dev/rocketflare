@@ -41,6 +41,7 @@ import path from 'node:path'
 import { orderForeignKeys } from '../database/internal/statement-order.mjs'
 import { formatJson } from '../repository/json-format.mjs'
 import { isKitRepository } from '../repository/kit-repository.mjs'
+import { checkBase } from './base-check.mjs'
 import { destructiveStatements, reviewStatements } from './destructive-sql.mjs'
 import { compareVersions, UPGRADE_ROOT_ENV, VERSION_RE } from './internal/upgrade-lib.mjs'
 import { LEGACY_LOCK_FILE, readLegacyLock } from './legacy-lock.mjs'
@@ -97,7 +98,7 @@ export const UNSIGNED =
 export const EXIT = Object.freeze({ ok: 0, refused: 1, usage: 2 })
 
 export const USAGE = `usage: pnpm kit:upgrade [--to X.Y.Z] [--apply] [--repo <path|url>] [--base <commit>]
-                         [--no-gate] [--no-fetch]
+                         [--own <path>]… [--no-gate] [--no-fetch]
 
   pnpm kit:upgrade                 the plan for the newest release: what would change, and why
   pnpm kit:upgrade --to 1.2.0      the plan for that release
@@ -107,7 +108,10 @@ export const USAGE = `usage: pnpm kit:upgrade [--to X.Y.Z] [--apply] [--repo <pa
                                    changed, and the report names the source
   --base <commit>                  merge from this commit of the kit, not from the release
                                    .rocketflare.json records: for an app that holds an unreleased
-                                   kit, the commit it holds. Needs --to
+                                   kit, the commit it holds. Needs --to. Refused when a package
+                                   file of the app is another kit commit's
+  --own <path>                     with --base: this package file is the app's own on purpose,
+                                   though a kit commit has the same one. Once a file
   --no-gate                        accepted for older callers; the upgrade never runs the gate
   --no-fetch                       use the mirror in .upgrade/kit.git as it is
 
@@ -126,7 +130,7 @@ command failed · 2 usage`
  * The arguments. **The hand-over contract** (fixed in 1.0.0): the upgrader that runs first is the
  * app's installed one, which may be older than the release it takes, so it reads only the flags
  * that pick and fetch the two trees (`--to`, `--repo`, `--base`, `--no-fetch`) and the few it acts on itself
- * (`--apply`, `--no-gate`, `--help`), and with `passThrough` it keeps every other argument, in
+ * (`--apply`, `--own`, `--no-gate`, `--help`), and with `passThrough` it keeps every other argument, in
  * order, in `passThrough`: the argv handed over carries them to the target release's upgrader,
  * which reads them strictly and refuses one it does not know. So a flag a later release adds works
  * on the first upgrade to that release. A handed-over run, or one that will not hand over, is
@@ -140,6 +144,7 @@ export function parseArgs(argv, { passThrough = false } = {}) {
     fetch: true,
     repo: null,
     base: null,
+    own: [],
     passThrough: [],
   }
   for (let i = 0; i < argv.length; i += 1) {
@@ -160,6 +165,10 @@ export function parseArgs(argv, { passThrough = false } = {}) {
       args.base = argv[i + 1]
       i += 1
     } else if (a.startsWith('--base=')) args.base = a.slice('--base='.length)
+    else if (a === '--own' && argv[i + 1]) {
+      args.own.push(argv[i + 1])
+      i += 1
+    } else if (a.startsWith('--own=')) args.own.push(a.slice('--own='.length))
     else if (passThrough) args.passThrough.push(a)
     else return { error: `unknown argument '${a}'` }
   }
@@ -170,6 +179,7 @@ export function parseArgs(argv, { passThrough = false } = {}) {
     }
     if (args.to === null) return { error: '--base needs --to X.Y.Z' }
   }
+  if (args.own.length > 0 && args.base === null) return { error: '--own needs --base <commit>' }
   if (args.to !== null && !VERSION_RE.test(args.to)) {
     return {
       error: `--to takes a release, X.Y.Z (a branch or a commit is not a release): '${args.to}'`,
@@ -543,6 +553,30 @@ export function runUpgrade(options) {
     })
   }
 
+  // The base a person named is held to what the app's files say, before anything is planned from it.
+  let baseCheck = null
+  if (args.base !== null) {
+    baseCheck = checkBase({ ...fetched, root, gitDir: mirror.dir, declared: args.own })
+    if (!baseCheck.ancestor) {
+      log(
+        `note: commit ${args.base} is not in the history of release ${target} (a scratch or a squashed release has none), so only the files can say whether it is the kit this app holds.`
+      )
+    }
+    if (baseCheck.other.length > 0) {
+      const short = baseCheck.holds.slice(0, 12)
+      return refuse(
+        `this app does not hold the kit at commit ${args.base}: ${baseCheck.other.length} of its package files ${baseCheck.other.length === 1 ? 'is' : 'are'} another kit commit's, so a change the kit made in between would be lost without a conflict`,
+        [
+          ...baseCheck.other.map(f => `${f.path}: as commit ${f.commit.slice(0, 12)} wrote it`),
+          fetched.base.commit.startsWith(baseCheck.holds)
+            ? 'the rest of the app matches that commit: if you put these files there on purpose, name each with --own <path>'
+            : `name the commit the app holds: ${short} is the closest to its files. A file you put there on purpose: --own <path>`,
+        ]
+      )
+    }
+    for (const line of ownFilesOutput(baseCheck, args.base, target)) log(line)
+  }
+
   // 4–5. The plan: every decision, before any write. A file the retired lock held is merged from
   // the release it records: those releases' files are fetched first (a partial mirror has none).
   if (heldBases.length > 0) {
@@ -567,6 +601,13 @@ export function runUpgrade(options) {
     comparePlugin: options.comparePlugin,
     heldBase: heldBaseReader(mirror.dir),
   })
+  for (const f of baseCheck?.own ?? []) {
+    plan.packages?.warnings.push({
+      id: f.path.split('/')[1],
+      warning: `${f.path}: ${ownFileSays(f)} (--base ${args.base})`,
+      details: [],
+    })
+  }
   const rootRel = `${UPGRADE_DIR}/${target}`
   if (plan.status === 'refused') {
     const report = writeReport(workDir, plan, { rootRel })
@@ -603,6 +644,23 @@ export function runUpgrade(options) {
     warn,
     afterWrite: options.afterWrite,
   })
+}
+
+const ownFileSays = f =>
+  f.missing
+    ? "not in the app; check that you deleted it, and that the app's kit is not from before it"
+    : "neither the base's nor the release's; check that the edit is the app's own"
+
+/**
+ * The package files that only a person can tell apart from a wrong `--base`, one a line: kept or
+ * merged as the app's edits. No lines when every file is the base's or the release's.
+ */
+export function ownFilesOutput({ own }, base, target) {
+  if (own.length === 0) return []
+  return [
+    `Taken as the app's own edits (${own.length}): package files that are neither commit ${base}'s nor release ${target}'s. If one is not your edit, --base names the wrong commit, and a change of the kit's would be lost:`,
+    ...own.map(f => `  - ${f.path}${f.missing ? ' (not in the app)' : ''}`),
+  ]
 }
 
 /**

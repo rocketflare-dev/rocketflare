@@ -192,6 +192,106 @@ describe('--base: an app that holds an unreleased kit', () => {
   })
 })
 
+describe('--base naming a commit the app does not hold', () => {
+  const ALPHA = 'packages/kit-alpha/src/alpha.ts'
+  const LATER = 'packages/kit-alpha/src/later.ts'
+  /**
+   * The app holds the kit at `held`. The kit then changes ALPHA and adds LATER at `later`, and
+   * 1.0.1 ships both as they were there: with `--base later`, neither is a change since the base.
+   */
+  function scenes() {
+    const { kit, copy } = scene()
+    const first = (n: string) => kit.read(ALPHA).replace(/^.*\n/, `export const line1 = '${n}'\n`)
+    const untagged = (files: Record<string, string>) => {
+      const commit = kit.release('1.0.9', files)
+      gitIn(kit.dir, 'tag', '-d', '1.0.9')
+      return commit
+    }
+    const [mine, theirs] = [first('held'), first('later')]
+    const held = untagged({ [ALPHA]: mine })
+    copy.write(ALPHA, mine)
+    copy.commit('take the unreleased kit')
+    const later = untagged({ [ALPHA]: theirs, [LATER]: 'export const later = 1\n' })
+    kit.release('1.0.1', { 'README.md': '# Rocketflare\n\none\n' })
+    return { kit, copy, held, later, mine, theirs }
+  }
+  const to = (base: string, ...more: string[]) => ['--to', '1.0.1', '--base', base, ...more]
+
+  it('is refused, naming the files, the commit each is from and the commit to name instead', () => {
+    const { copy, held, later, mine, theirs } = scenes()
+    for (const argv of [to(later), to(later, '--apply')]) {
+      const r = upgrade(copy, argv)
+      expect(r.exitCode, r.out).toBe(1)
+      expect(r.out).toContain(`this app does not hold the kit at commit ${later}`)
+      expect(r.out).toContain(`${ALPHA}: as commit ${held.slice(0, 12)} wrote it`)
+      expect(r.out).toContain(`${held.slice(0, 12)} is the closest to its files`)
+      expect(r.out).toContain('Nothing was written.')
+    }
+    expect(copy.read(ALPHA)).toBe(mine)
+    const right = upgrade(copy, to(held, '--apply'))
+    expect(right.exitCode, right.out).toBe(0)
+    expect(right.out).not.toContain("Taken as the app's own edits")
+    expect(copy.read(ALPHA)).toBe(theirs)
+    expect(copy.exists(LATER)).toBe(true)
+  })
+
+  it('--own takes the file as the app’s, and the rest is listed before a plan and before a write', () => {
+    const { copy, later, mine } = scenes()
+    for (const argv of [to(later, '--own', ALPHA), to(later, `--own=${ALPHA}`, '--apply')]) {
+      const r = upgrade(copy, argv)
+      expect(r.exitCode, r.out).toBe(0)
+      expect(r.out).toContain("Taken as the app's own edits (2)")
+      expect(r.out).toContain(`  - ${ALPHA}\n`)
+      expect(r.out).toContain(`  - ${LATER} (not in the app)`)
+      expect(readFileSync(r.report?.md ?? '', 'utf8')).toContain(`${LATER}: not in the app`)
+    }
+    expect(copy.read(ALPHA)).toBe(mine)
+  })
+
+  it('an app with its own edit of a package file upgrades, the edit listed and kept', () => {
+    const { copy, held, theirs } = scenes()
+    copy.write(ALPHA, `${copy.read(ALPHA)}export const ours = 1\n`)
+    copy.commit('an edit of ours')
+    const r = upgrade(copy, to(held, '--apply'))
+    expect(r.exitCode, r.out).toBe(0)
+    expect(r.out).toContain(`  - ${ALPHA}`)
+    expect(r.out.indexOf("Taken as the app's own edits")).toBeGreaterThan(-1)
+    expect(copy.read(ALPHA)).toBe(`${theirs}export const ours = 1\n`)
+  })
+
+  it('a file the app already took from the release is not asked about', () => {
+    const { copy, held, theirs } = scenes()
+    copy.write(ALPHA, theirs)
+    copy.commit('take the release’s file early')
+    const r = upgrade(copy, to(held))
+    expect(r.exitCode, r.out).toBe(0)
+    expect(r.out).not.toContain("Taken as the app's own edits")
+  })
+
+  it('says when the commit is not in the release’s history, and goes by the files', () => {
+    const { kit, copy, held, theirs } = scenes()
+    expect(upgrade(copy, to(held)).out).not.toContain('is not in the history of release')
+    // The release as one commit of its own, on no branch the commit is on.
+    gitIn(kit.dir, 'branch', 'work')
+    gitIn(kit.dir, 'tag', '-d', '1.0.1')
+    gitIn(kit.dir, 'checkout', '-q', '--orphan', 'squashed')
+    const squashed = kit.release('1.0.1')
+    rmSync(path.join(copy.root, '.upgrade'), { recursive: true, force: true })
+    // Named by mistake, the squashed commit shares no history with the one the app holds.
+    expect(upgrade(copy, to(squashed)).out).toContain(`as commit ${held.slice(0, 12)} wrote it`)
+    const r = upgrade(copy, to(held, '--apply'))
+    expect(r.exitCode, r.out).toBe(0)
+    expect(r.out).toContain(`commit ${held} is not in the history of release 1.0.1`)
+    expect(copy.read(ALPHA)).toBe(theirs)
+  })
+
+  it('--own without --base is a usage error', () => {
+    const { copy } = scene()
+    const r = upgrade(copy, ['--own', ALPHA])
+    expect([r.exitCode, r.out]).toEqual([2, expect.stringContaining('--own needs --base')])
+  })
+})
+
 describe("git's refusal of a moved tag", () => {
   it('names the tags a fetch would have clobbered', () => {
     expect(

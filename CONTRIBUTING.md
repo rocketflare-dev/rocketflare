@@ -183,7 +183,9 @@ holds an app's test port.
 
 An app that already holds an unreleased kit takes a later one from the commit it holds, not from the release its stamp
 names: `pnpm kit:upgrade --to X.Y.Z --repo <kit clone> --base <commit>`, over a scratch release (`buildScratchRelease` in
-`scripts/lib/rehearse-upgrade.mjs`) or the real one. The report still lists the porting notes since the stamp.
+`scripts/lib/rehearse-upgrade.mjs`) or the real one. A commit the app does not hold is refused where the
+app's files show it (`--own <path>` for a file taken from the kit on purpose). The report still lists the porting notes
+since the stamp.
 
 ### <a name="commit-message-guidelines"></a> Commit message guidelines
 

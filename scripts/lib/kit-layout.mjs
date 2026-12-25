@@ -1666,6 +1666,9 @@ export const LAYOUT = Object.freeze({
       'upgrade/tree-lock.mjs':
         'the one lock every command that writes the tree takes (`plugin add|upgrade|remove|convert`, `kit:upgrade` with `--apply`, the rename): a second refuses naming the first, a stale one is taken over',
       'upgrade/tree-lock.d.mts': 'with its module',
+      'upgrade/base-check.mjs':
+        'whether the commit `kit:upgrade --base` names is the kit the app holds: the app’s package files that are neither its nor the release’s, and those that are another kit commit’s',
+      'upgrade/base-check.d.mts': 'with its module',
       'upgrade/legacy-lock.mjs':
         'the retired `.rocketflare.lock.json` of a 1.0–1.5 app, read once by the upgrade that deletes it: its held files (merged from their recorded release) and its plugin rows',
       'upgrade/legacy-lock.d.mts': 'with its module',
