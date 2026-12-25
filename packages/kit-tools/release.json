@@ -1240,7 +1240,7 @@
     "kit-integrations": {
       "name": "@rocketflare/kit-integrations",
       "version": "1.16.1",
-      "digest": "29bc4564de01cf5f174fad11e1ac601ccb8fd944c15be57553b691e9de86be68",
+      "digest": "3c2c5ecef9f1ad726288a1b7033fc4aaf95b5af3c658e2c038bc6f4bac23ae2d",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "hono": "4.13.16",
@@ -1377,7 +1377,6 @@
         "tests/config/mcp-declared-url.test.ts": "96b96b60789d7039355d500faca93c2f874adf78e218ecb5aa80be5536177190",
         "tests/config/mcp-tool-names.test.ts": "6c71d9d6b603f2214f36c86f651794ad38b2fe600e6f12e740892e9ce1954dfc",
         "tests/config/token-request.test.ts": "b916f37cb4b75907b9bcbc159f0d6ae66caf96af72b062e8ef7a9e1cf1448922",
-        "tests/conformance/client.ts": "e1ed6dd3e3a2c2a0c15201242b17358600dc02152df059583d8694ccf5c8181d",
         "tsconfig.json": "74a06b559d95544d487219d2ec74967ef9d0946fed0817b50acb70fc7649c801"
       }
     },
@@ -1982,7 +1981,7 @@
     "kit-tools": {
       "name": "@rocketflare/kit-tools",
       "version": "1.16.1",
-      "digest": "a2676427d485be698fb611ffb3f3ecb18a923636cc33e15370c1ef8ca5755654",
+      "digest": "1ae45dd2ce205ccad718d92e5cd4d89221e9469ef56a077b78ee8d5313821396",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "oxc-parser": "0.160.0",
@@ -2048,7 +2047,7 @@
         "bin/upgrade.mjs": "4bf7c76fd5fcf27ad1265757fc9dee5801e219b64bc9ad54b2080a7f29edabd1",
         "bin/verify.mjs": "8073dd8d07747cd8b97ade5b307c5d035d6b8821997aa7dd7da98afbb4b7c741",
         "bin/wrangler-deploy.mjs": "2a98bd1007f31c5e761a70b2f4fc7370feacf533cf9630ad6243fbea00b36a11",
-        "kit.json": "0a9b39a0b71577e79529a1c51758ee93e20f198fd7221b682c35726ed0cf96d6",
+        "kit.json": "772a04829bf809486dbc098a3bd8945014049e461dd2928ae8b24a7425f6a44a",
         "ledger/kit-agents.json": "00b9432963f28d8c8657064df0fb34a90887bc7e8bb7e4db522202b18e9f690e",
         "ledger/kit-ai.json": "bda4d581468b1281c67659088a5b646305c9e95885dc081fb67ddfad27f34532",
         "ledger/kit-cli.json": "1bf51c5b2e405deff746bcb0165dbe54386b27fe04770fe000bda5d1bd15d9e2",

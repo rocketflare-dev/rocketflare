@@ -96,8 +96,9 @@ Commands, conventions and where a test lives: `.claude/rules/kit/testing.md`. Th
   in kit-examples to what `pnpm examples add` can carry.
 - kit-evals' tests run in `apps/evals` (`apps/evals/vitest.unit.config.ts`), not in `pkg-*`.
 - **The MCP conformance suite** (`@modelcontextprotocol/conformance`, pinned): `pnpm mcp:conformance` runs its client
-  scenarios against kit-integrations' MCP client (`packages/kit-integrations/tests/conformance/client.ts`) at every
-  revision the client speaks, offline, and `apps/web/tests/kit-only/mcp-conformance.test.ts` runs it in `kit-only`.
+  scenarios against kit-integrations' MCP client (through
+  `apps/web/tests/kit-only/fixtures/mcp-conformance-client.ts`) at every revision the client speaks, offline, and
+  `apps/web/tests/kit-only/mcp-conformance.test.ts` runs it in `kit-only`.
   A known failure is a line in `scripts/mcp-conformance-baseline.yml` with its reason; bump the pin on purpose.
 - **The local Neon proxy** (`ghcr.io/rocketflare-dev/local-neon-proxy`) is our image, pinned by digest in both compose
   files, which are bumped together. Its start script is baked in: edit `apps/web/docker/neon-proxy-start.sh`, rebuild and
