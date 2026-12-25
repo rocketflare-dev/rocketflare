@@ -14,14 +14,15 @@ exports:
 
 ## What changed
 
-- A public site can name the paths where its staff look at it (`publicSites.previews`). Its router gets those requests
-  with their cookies and query string, no signed-in visitor is read for them, no copy of the answer is kept, and the
-  kit's sign-in and sign-out forms do not post from them.
+A public site can name the paths where its own staff look at it, such as an unpublished page (`publicSites.previews`).
+
+- Its router gets those requests with their cookies and query string, no signed-in visitor is read for them, no copy of
+  the answer is kept, and the kit's sign-in and sign-out forms do not post from them.
 - A site that names none works as before.
 
 ## How to apply
 
-- Nothing.
+None.
 
 ## Conflicts to expect
 
