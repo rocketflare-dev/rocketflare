@@ -535,7 +535,7 @@ describe.each([
     // A context, or the app's contracts where a service has no context to pass.
     it.each([
       ['a context', { units: UNITS }],
-      ['the app’s contracts', { roles: APP_ROLES }],
+      ['the app’s contracts', kit.contracts],
     ])('leaves them out of an app’s own query, by staffOnly over %s', async (_, ctx) => {
       const o = await org()
       const retired = await person(o.tenant.id, RETIRED)

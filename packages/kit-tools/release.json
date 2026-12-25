@@ -624,7 +624,7 @@
     "kit-core": {
       "name": "@rocketflare/kit-core",
       "version": "1.17.0",
-      "digest": "1c3e69ca034a3cff32c463b30346c04e0405a2de7afe6602992ff25304ad3acc",
+      "digest": "e0cf78e6a80923d5bd34360adfb65d8b99296630c1d2f45202809b9f44b89bdd",
       "dependencies": {
         "@casl/ability": "7.1.1",
         "@hono/zod-validator": "0.9.1",
@@ -959,7 +959,7 @@
         "tests/api/roles-administer-without-reading.test.ts": "b39ddd51e69acf8d0c8a5dbf507437a5a00e663c8eda7dbadd35f55d1c752541",
         "tests/api/roles-ahead-of-rollout.test.ts": "c4909a9b12a653117c04f4d635b0e3171e4d41ead5af9a2fda833584728ba6a8",
         "tests/api/roles-confined-role.test.ts": "d4a13bc9347f276702f2fe6b57dd7a6e16264702a45a66b93aaaa0de6aac525e",
-        "tests/api/roles-external-role.test.ts": "4fb4151f54137f5c6eaf8d94920e04bb258db28e1d16bdc09ce0157213020431",
+        "tests/api/roles-external-role.test.ts": "0cb7086ee4e697998194068100853818c3a8824eccda9f3669a1c118949f9109",
         "tests/api/roles-fixture-app.test.ts": "30edafe893aa80059b206944eea50462b76aa5ac05aa7bdd9826e4a777aadfe6",
         "tests/api/roles-surfaces.test.ts": "9fe3a49220c1431d39f7648b891ab300a4458139b7149a5d44253621c6fb5258",
         "tests/api/roster-readiness-pins.test.ts": "680baffc5e29b26feee645c4f58fe4608f0fb30c669bf139ca9f69a6da93a19f",
@@ -1503,7 +1503,7 @@
     "kit-sdk": {
       "name": "@rocketflare/kit-sdk",
       "version": "1.17.0",
-      "digest": "0af3836add0e8e605008d862d0e9573d4c2cc82b12c2f8bb6a469ba72d99d3f1",
+      "digest": "0d58e682f47c6affcf946b8c19e8e3dbe21a2e85ddead7aeb4b31bcfa95c73e5",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "hono": "4.13.16",
@@ -1525,7 +1525,7 @@
         "src/agent-runs.ts": "038906d83c6d5c4beb0d4a842f4dfd1e18bb26131e834d15d0647caaf0c4bbc7",
         "src/ai.ts": "4b1c50cf246bd7b16ba6207373dd5fab583f6a56003224af13e6c89a4d5f4812",
         "src/assembly.ts": "f4037c19e10df5b35809e476db970e7c43f57c4b8d331844c0473d6582616663",
-        "src/auth.ts": "fed44539d1871b3a0430de32a66df731d48dc660ca9feb0027f2ec1308cb6091",
+        "src/auth.ts": "196d145cd52fec93e4733a40f4dd1dfe8beb8eb4c534b800d3c363b86466e01f",
         "src/chat.ts": "73f8187f53252f413b3200a685f4bb1341cfacc063a1fc65bd05deb2724c5360",
         "src/context-integrations.ts": "eec78c76082b499b0023593bff92ed981f9372274a333483c90943ffeefbd56e",
         "src/db.ts": "2ec2cd6a43250bbd9c7fed5ca29d3535a7e9416bf11ae9221b06644a064bdeb6",
