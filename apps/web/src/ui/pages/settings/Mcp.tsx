@@ -357,7 +357,7 @@ function ToolRow({
         {!unavailable && tool.withoutApproval && (
           <p className="text-sm mt-1">
             In this app, it asks a person to approve before it runs. A connected app runs it without
-            that; whether to ask is up to the app and its settings. The reason given:{' '}
+            that; whether to ask is up to that app and its settings. The reason given:{' '}
             <q>{tool.withoutApproval}</q>
           </p>
         )}

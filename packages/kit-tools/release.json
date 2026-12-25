@@ -10,7 +10,7 @@
     "kit-agents": {
       "name": "@rocketflare/kit-agents",
       "version": "1.16.1",
-      "digest": "e4ffeed47e02e1dbb9258b0053f72b7a145b199bc5cf54b5c4c968c3db760749",
+      "digest": "9e35a8387b4dd7a9e4c3bad4f5f1c3678d450709465ac41f2ef15d7fc011fb05",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "hono": "4.13.16",
@@ -148,7 +148,7 @@
         "tests/api/traces.test.ts": "29bc0540eb8d2b53bdbd53cd7d410a4c817ec88f15dea0bc9d564075eb6ec267",
         "tests/config/agent-directory.test.ts": "1bff5d604f8ec4dc1faf4a0ddb834b82b6fdf13bb84a44cee20259ba490dbb2c",
         "tests/config/agent-key-typing.test.ts": "f2844a048d8ea549dc17f72b4749555e644df6b51d541509e9bb17fe2b372309",
-        "tests/config/agent-loop-journal.test.ts": "6cfde14501b5b7e88a278b30ac3fbce5cbbbecf90e3a590e98dd490aac0a0d7a",
+        "tests/config/agent-loop-journal.test.ts": "6d0210781b8b22115f6830dfd82b05323fd06c8ec5bcb9e60dfbd20a70dc39a7",
         "tests/config/agent-recording.test.ts": "b191a02edfc9cd76eb27f5e6e0cfd8b5d2de406821be50610eae1762c9c48986",
         "tests/config/agents-unit-sweep-cron.test.ts": "5a2b118537789e2547b15d2a8a47ef268b1f9c493f2595be56e8a1d774eba161",
         "tests/config/replay-diff.test.ts": "74ae6b6ba32224fcbba67eeb0279432133f4f69b9fbaeea09f0b5cff4583a5bf",
