@@ -58,7 +58,7 @@ import { resolvePublicSiteTenant } from '../../../org/internal/public-site-tenan
 import { tenantUsers } from '../../../org/internal/tables/tenant-users'
 import type { Tenant } from '../../../org/tables/tenants'
 import { roleMatrixIfAny } from '../../../permissions/internal/abilities'
-import type { PersonActor } from '../../../permissions/internal/actor'
+import type { Actor, PersonActor } from '../../../permissions/internal/actor'
 import { systemActor } from '../../../permissions/internal/system-actor'
 import { roleContractsOf } from '../../../permissions/roles'
 import type { Platform } from '../../../platform/types'
@@ -612,11 +612,37 @@ export async function revokeSiteInvitation(
  * anybody else, staff and another plugin's people alike.
  */
 export async function endSiteMembership(
-  deps: Omit<SiteAccessDeps, 'platform' | 'sso'> & { platform: Platform; realtime?: Realtime },
+  deps: EndSiteMembershipDeps,
   input: { caller: SiteCaller; pluginId: string; userId: string }
 ): Promise<void> {
-  const db = ownerDatabase(deps.db)
   const { tenantId, user, actor } = input.caller
+  const { pluginId, userId } = input
+  const by = { actorUserId: user.id, actor }
+  if (await endMembershipOffered(deps, { tenantId, pluginId, userId, ...by })) return
+  throw new NotFoundError('Member not found', ERROR_CODES.notFound)
+}
+
+type EndSiteMembershipDeps = Omit<SiteAccessDeps, 'platform' | 'sso'> & {
+  platform: Platform
+  realtime?: Realtime
+}
+
+/**
+ * The step under `endSiteMembership` and the SDK's `provisionFor(ctx, id).endExternalMembership`,
+ * whose job no person asked for. `false`: they hold no role this plugin offers, and nothing changed.
+ */
+export async function endMembershipOffered(
+  deps: EndSiteMembershipDeps,
+  input: {
+    tenantId: string
+    pluginId: string
+    userId: string
+    actorUserId: string | null
+    actor: Actor | undefined
+  }
+): Promise<boolean> {
+  const db = ownerDatabase(deps.db)
+  const { tenantId, actorUserId, actor } = input
   const [row] = z.string().uuid().safeParse(input.userId).success
     ? await db
         .select({ role: tenantUsers.role })
@@ -624,18 +650,17 @@ export async function endSiteMembership(
         .where(and(eq(tenantUsers.tenantId, tenantId), eq(tenantUsers.userId, input.userId)))
         .limit(1)
     : []
-  if (!row || !offersExternalRole(deps.units, input.pluginId, row.role)) {
-    throw new NotFoundError('Member not found', ERROR_CODES.notFound)
-  }
+  if (!row || !offersExternalRole(deps.units, input.pluginId, row.role)) return false
   await endMembership(db, {
     tenantId,
     userId: input.userId,
     role: row.role,
-    actorUserId: user.id,
+    actorUserId,
     actor,
     runsAs: actor,
     units: deps.units,
     after: { platform: deps.platform, config: deps.config, logger: deps.logger },
     realtime: deps.realtime,
   })
+  return true
 }

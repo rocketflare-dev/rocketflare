@@ -229,16 +229,16 @@ PluginPublicMount http:144-153 type — One UNAUTHENTICATED mount.
 PluginPublicMountOptions http:154-166 interface — How the host guards one public mount before its router runs.
 PublicSiteCsp http:167-182 interface — Developer-declared additions to the strict public CSP.
 PublicSiteFormPath http:183-194 interface
-PublicSitesDeclaration http:195-212 interface — A public website answered from the Worker on its own hostnames (`http/middleware/public-sites.ts`).
-rateLimit http:213-222 function — Rate-limit one of a unit's routes.
-readFlowCookie http:223-232 function — Read a unit's own flow cookie (`setFlowCookie` says which names).
-requestCtx http:233-242 function — Build a plugin's request context from the core one.
-RequestCtx http:243-259 interface — What a route handler is handed.
-RequestVisibility http:260-273 interface — Reading and writing who may see one of a plugin's own rows.
-setFlowCookie http:274-283 function — A unit's own in-flight auth flow (an OAuth connect's state, PKCE verifier, return path), held in a short-lived cookie the kit's own sign-in uses too.
-UnitCookieJar http:284-297 interface — A unit's own cookies, as cookieJar hands them out.
-UnitRateLimitOptions http:298-312 interface — A unit route's own rate limit.
-validate http:313-319 function
+PublicSitesDeclaration http:195-213 interface — A public website answered from the Worker on its own hostnames (`http/middleware/public-sites.ts`).
+rateLimit http:214-223 function — Rate-limit one of a unit's routes.
+readFlowCookie http:224-233 function — Read a unit's own flow cookie (`setFlowCookie` says which names).
+requestCtx http:234-243 function — Build a plugin's request context from the core one.
+RequestCtx http:244-260 interface — What a route handler is handed.
+RequestVisibility http:261-274 interface — Reading and writing who may see one of a plugin's own rows.
+setFlowCookie http:275-284 function — A unit's own in-flight auth flow (an OAuth connect's state, PKCE verifier, return path), held in a short-lived cookie the kit's own sign-in uses too.
+UnitCookieJar http:285-298 interface — A unit's own cookies, as cookieJar hands them out.
+UnitRateLimitOptions http:299-313 interface — A unit route's own rate limit.
+validate http:314-320 function
 ExternalInvitation identity:13-23 interface
 ExternalRegistration identity:24-35 interface — What `register` answers, the same whoever has the address.
 identityFor identity:36-45 function — Both halves, bound to this request and this plugin's namespace.
@@ -249,12 +249,12 @@ PluginIdentity identity:87-104 interface — `identityFor(c, pluginId)`.
 PluginIdentityUser identity:105-120 interface — A person as this module answers them.
 PluginLoginMethodDeclaration identity:121-136 interface — What a plugin declares; the host namespaces `id` as `<plugin id>:<id>` on the wire.
 PluginMember identity:137-154 interface — One row of `listMembers`.
-PluginProvision identity:155-172 interface — Tenant-explicit user and membership writes with no session.
-PluginSignInInput identity:173-193 interface — What a plugin's IdP proved about the person, handed to `signIn`.
-provisionFor identity:194-203 function — The cookie-free half.
-RegisterExternalInput identity:204-218 interface — `identityFor(c, id).register(…)`.
-resolveOwnerTenant identity:219-229 function — The tenant that owns a public surface.
-SsoRequirement identity:230-244 interface — What a plugin's `ssoPolicy` answers for an email whose domain one of its connections claims.
+PluginProvision identity:155-173 interface — Tenant-explicit user and membership writes with no session.
+PluginSignInInput identity:174-194 interface — What a plugin's IdP proved about the person, handed to `signIn`.
+provisionFor identity:195-204 function — The cookie-free half.
+RegisterExternalInput identity:205-219 interface — `identityFor(c, id).register(…)`.
+resolveOwnerTenant identity:220-230 function — The tenant that owns a public surface.
+SsoRequirement identity:231-245 interface — What a plugin's `ssoPolicy` answers for an email whose domain one of its connections claims.
 apiKeyAuth integrations:17-26 function — `apiKeyAuth({ fields, place })`.
 ApiKeyAuth integrations:27-42 interface — An API-key credential.
 ApiKeyPlacement integrations:43-52 type — Where an API key goes on a request.
@@ -398,7 +398,7 @@ PluginSettingsTab plugin-types:468-482 interface — One unit settings tab.
 PublicOutsideMount plugin-types:483-502 interface — No session, no key.
 PublicSiteCsp plugin-types:503-518 interface — Developer-declared additions to the strict public CSP.
 PublicSiteFormPath plugin-types:519-530 interface
-PublicSitesDeclaration plugin-types:531-547 interface — A public website answered from the Worker on its own hostnames (`http/middleware/public-sites.ts`).
+PublicSitesDeclaration plugin-types:531-548 interface — A public website answered from the Worker on its own hostnames (`http/middleware/public-sites.ts`).
 PublicSiteVisitors plugin-types-2:9-22 interface — What PublicSitesDeclaration.visitors may say beside `true`.
 RouterLoader plugin-types-2:23-32 type — A router loaded on first use.
 ServerDomain plugin-types-2:33-52 interface — A domain as the registries see it.

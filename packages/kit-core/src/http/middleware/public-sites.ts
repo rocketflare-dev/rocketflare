@@ -563,6 +563,8 @@ async function generationOf(
  *    the answer; somebody, and the router is asked again as them.
  *
  * With nothing to look up (no cache, or this request is not cached) who they are is read first.
+ *
+ * A path that the declaration calls a preview skips all of it.
  */
 async function answerPage(
   c: AppContext,
@@ -573,6 +575,9 @@ async function answerPage(
   visitors: boolean
 ): Promise<Response> {
   const declaration = site.declaration
+  if (declaration.previews?.(url.pathname)) {
+    return uncached(await runRouter(c, site, withoutVisitor(c, c.req.raw)), 'private, no-store')
+  }
   const head = c.req.method === 'HEAD'
   const logger = c.get('logger')
   const cache = edgeCache()
@@ -700,7 +705,7 @@ export function publicSitesMiddleware(
     }
 
     const declared = { ...declaredCsp(site, c, host, config, url.pathname) }
-    if (visitors) {
+    if (visitors && !site.declaration.previews?.(url.pathname)) {
       const posts = [SITE_AUTH_PATHS.request, SITE_AUTH_PATHS.logout]
       declared.formAction = [...(declared.formAction ?? []), ...posts]
     }

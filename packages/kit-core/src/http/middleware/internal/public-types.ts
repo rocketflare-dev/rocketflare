@@ -244,6 +244,13 @@ export interface PublicSitesDeclaration {
    *   visitor, and that second answer is never stored.
    */
   visitors?: true | PublicSiteVisitors
+  /**
+   * Which paths show the site to its own staff and to nobody else, such as an unpublished page. The
+   * router answers them, once, and alone decides who may look: it gets the query string and every cookie
+   * but the visitor's. Nobody is a visitor there, no copy is looked up or kept, here or in the browser,
+   * and the kit's sign-in and sign-out forms do not post from them. Called on every GET.
+   */
+  previews?: (pathname: string) => boolean
   /** Omitted = no caching. `generation` must not touch Postgres; null = do not cache this request. */
   cache?: {
     generation: (env: RegisteredBindings, config: AppConfig) => Promise<string | null>

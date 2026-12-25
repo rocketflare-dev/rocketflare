@@ -178,6 +178,8 @@ under `multi`, a host bound by id; without them the site stays anonymous.
   kit's own page and logs why.
 - `publicCtx(c).visitor` is `{ userId, tenantId, email, name, role, attrs }` or null, and `c.get('db')` is then limited to
   the organisation. Filter by it as well: RLS may be off.
+- `previews: pathname => boolean` names the paths where staff look at the site. The router gets those with their
+  query string and cookies, for nobody, and decides itself who may see them; nothing of them is stored.
 - **The router is asked as an anonymous visitor first.** Set `PUBLIC_SITE_BY_VISITOR_HEADER` to `1` on an answer that
   would differ for somebody signed in. Only then, or after a `no-store`, is it asked again as the visitor: an answer
   with neither is everybody's.
@@ -275,10 +277,12 @@ mints the session and answers the redirect, refusals included. Namespace `subjec
 - Codes, limits and what staff are told that an outside inviter is not: the doc comments in `packages/kit-sdk/src/identity.ts`.
 
 **`provisionFor(ctx, '<id>')`** is the half without a cookie, for SCIM or a sync job: `findUser`,
-`upsertUser`, `setMembership`, `removeMembership`, `deprovision`, `listMembers`, `deleteFormerExternal`. A suspended tenant answers
-403 `tenant_suspended`.
+`upsertUser`, `setMembership`, `removeMembership`, `deprovision`, `listMembers`, `endExternalMembership`,
+`deleteFormerExternal`. A suspended tenant answers 403 `tenant_suspended`.
 
 - `removeMembership` drops the `idp` row and unpins sessions.
+- `endExternalMembership({ tenantId, userId })` is `endMembership` for a job, which has no signed-in person: only a
+  holder of a role your plugin offers, else `false`.
 - `deleteFormerExternal({ tenantId, userId })` deletes the account of an outside person who left, when nothing in the
   deployment needs it. Call it from your `kit.member.left` handler. Rows of yours that refer to them follow your `onDelete`:
   `set null` for what the organisation keeps. In activity rows, name a person by id, never by address. They still cannot

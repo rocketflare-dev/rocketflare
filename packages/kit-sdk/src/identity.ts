@@ -107,6 +107,7 @@ import {
   safeRedirectPath,
 } from '@rocketflare/kit-core/identity/sign-in/internal/login-redirects'
 import {
+  endMembershipOffered,
   endSiteMembership,
   inviteToSite,
   requestSiteRegistration,
@@ -280,6 +281,13 @@ export interface PluginProvision {
    * External users (people holding an `external` role) are left out: no directory manages them.
    */
   listMembers(input: { tenantId: string }): Promise<PluginMember[]>
+  /**
+   * Remove an external person from `tenantId` where no person signed in asks for it: a job, after the
+   * app's own record behind them has gone. What ends is what `identityFor(c, id).endMembership` ends. Only
+   * a holder of a role this plugin offers; `false`, and nothing changes, for anybody else, so a job may
+   * run it again. The activity names who the context acts as. The plugin decides whether it may.
+   */
+  endExternalMembership(input: { tenantId: string; userId: string }): Promise<boolean>
   /**
    * Delete the account of an external person who has left `tenantId`, once nothing needs it: they are
    * in no organisation at all, never were staff, are no global admin, are not blocked, have neither a
@@ -691,6 +699,17 @@ export function provisionFor(ctx: PluginContext, pluginId: string): PluginProvis
         ctx.logger.info({ plugin: pluginId, userId }, 'identity.deprovision: blocked (single)')
       }
       return { ...result, sessionsEnded: result.sessionsEnded + ended, blocked: true }
+    },
+
+    async endExternalMembership({ tenantId, userId }) {
+      await requireTenant(ctx, tenantId, pluginId)
+      const { config, logger, platform, actor } = ctx
+      const ended = await endMembershipOffered(
+        { db, config, logger, platform, units, realtime },
+        { tenantId, pluginId, userId, actor, actorUserId: null }
+      )
+      await realtime.flush()
+      return ended
     },
 
     async deleteFormerExternal({ tenantId, userId }) {
