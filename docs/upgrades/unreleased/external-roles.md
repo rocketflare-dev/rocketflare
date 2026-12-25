@@ -49,8 +49,9 @@ offer roles to register. A role the app no longer declares now reaches nothing.
   Owners and admins see them on the People page and give them a role; other roles, pickers and
   groups leave them out, and an identity provider moves them only if it wrote the membership
 - **An unknown field in `APP_ROLES` is refused at start**, so a misspelt one no longer passes unnoticed
-- In an app with an external role, `pnpm gate` fails (`staff-queries`) on a function that reads `tenant_users`, or a page
-  that lists members, and leaves nobody out. `everyMemberQueries` in `apps/web/src/kit-checks.ts` lists the files that mean everybody
+- In an app with an external role, `pnpm gate` fails (`staff-queries`) on a query of `tenant_users` whose file does
+  not say who counts, or a page that lists members without `kind: 'staff'`. `everyMemberQueries` in
+  `apps/web/src/kit-checks.ts` lists the files that mean everybody
 - A unit's grant that gives an external role one of the kit's subjects stops the app on its first request
 - In a test, `roleThatCan`, `roleThatCannot`, `roleWhere` and `tenantRoleKeys` of `@testkit/integration` never answer an
   external role: "someone who may not" is one of the organisation's own people. Name an external role yourself to test it

@@ -1982,7 +1982,7 @@
     "kit-tools": {
       "name": "@rocketflare/kit-tools",
       "version": "1.16.1",
-      "digest": "8999825cf48bf6b79e9530c3cb21559ba6fac044004cc38382775360342b72aa",
+      "digest": "f3076941d725d73ea5dc3a08f9ebcd3f4bbba0567a7fc0f1079059b0fe1a893a",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "oxc-parser": "0.160.0",
@@ -2069,7 +2069,7 @@
         "src/checks/instance-checks.ts": "5b939903366d2e25894b60fe2c48d44607d0033a4f2380318dcfd2990bdbfa24",
         "src/checks/node-apis.ts": "a3679f1739df824a800cb1be7db8bd7844397ef8f37abf944820353d3a928d5c",
         "src/checks/shared-imports.ts": "2a0d08a0eb94261a5a86fd8a1a6b04a9493b33692dc380fcbddbcbbb565355a5",
-        "src/checks/staff-queries.ts": "ddf90bbc139d8c311c2131dd3468a5a1346f023bda6f29726383d0c3600f4c9a",
+        "src/checks/staff-queries.ts": "0794a3b7ca6521607af08ceb63b0165874f04cb55e996a727f2e601cc2e10c13",
         "src/checks/unscoped.ts": "d34ac2343db2cbc36d73bacce89716c3d8da1b3cde35f419405aad1b7f88f36d",
         "src/database/db-roles.ts": "3236e050900e7003f535a14c29864edbd84ef9a865ffee8c5bfa79253c09be9b",
         "src/database/internal/sql.ts": "ba0b5c4cf08ef7d28a032bb436ccb42a0d46f98b7a250def886f19e9d6c74b80",
@@ -2414,7 +2414,7 @@
         "tests/config/seed-features.test.ts": "ec1c35c77860f841568d42345c788bbe258fcbb0c15317d8fd11dd32a2a380ac",
         "tests/config/seed-run-events.test.ts": "5ad27ca28bf1ba2da00aa531fac425d9a92071d19bcf2d464c782fb4220045e7",
         "tests/config/single-copy.test.ts": "d71104e5fbd185ba2e50a1d7baebf2b83caef63f0a33c9c469535c9e5612aaac",
-        "tests/config/staff-queries.test.ts": "6b4bd02dd4822cd263063f5a2184f83cbcd77a9be3ad3f03d519cb1c54b0fde5",
+        "tests/config/staff-queries.test.ts": "fca66eb1ac465d5d00a22615b803aa97afc9fe227d6377e8283b0edfc7f4a09b",
         "tests/config/startup-probe.test.ts": "adc247b667443a36b0c53af57cb7ac254c37a4f9a79d4a4397ea857d0f917bcc",
         "tests/config/statement-order.test.ts": "2011cb3ba6da6b60066d2624058e43b6d7c3534cf0876041c0d894350683bfeb",
         "tests/config/suggested-entry.test.ts": "294c61859ecf8eb420d2734fbdf9d7d05402c7fbd68aebded68b3fd91816b166",
