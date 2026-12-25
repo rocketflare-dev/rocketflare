@@ -36,6 +36,7 @@ export const RESERVED_PLUGIN_IDS: ReadonlySet<string>
 export const SUGGESTED_ENTRY: ReadonlyArray<readonly [string, string]>
 export const FORMER_SUGGESTED_ENTRY: ReadonlyArray<readonly [string, string]>
 
+export { pluginAppFolder } from '../convert/places.mjs'
 export function normaliseModulePath(p: string): string
 export function pluginIdOfPath(repoPath: string): string | null
 export function resolveSpecifier(importer: string, specifier: string): string | null

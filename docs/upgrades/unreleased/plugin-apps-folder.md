@@ -13,6 +13,7 @@ A plugin may bring an app of its own, such as a phone app, in a folder of `apps/
 
 - `pnpm plugin add`, `upgrade` and `remove` treat `apps/<id>/` as they do the plugin's other scaffold: the app edits it, and an upgrade merges.
 - An install or upgrade refuses when the app already has a folder of that name, and `remove` never takes one the plugin did not bring.
+- That app may import its own plugin's subpaths, as the plugin's other scaffold may.
 - `web`, `cli` and `evals` are no longer plugin ids: they are the kit's app folders.
 
 ## How to apply

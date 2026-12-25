@@ -330,6 +330,8 @@ export function normaliseModulePath(p) {
   return p.replace(/\.(tsx?|jsx?)$/, '').replace(/\/index$/, '')
 }
 
+export { pluginAppFolder } from '../convert/places.mjs'
+
 /** The plugin id a repo-relative path belongs to, or null when it is not inside a plugin. */
 export function pluginIdOfPath(repoPath) {
   for (const root of PLUGIN_ROOTS) {

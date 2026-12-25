@@ -566,6 +566,19 @@ describe('a plugin or kit code built as a workspace package (packages/plugin-*, 
     expect(
       deepImportIssue('apps/web/src/ui/pages/Home.tsx', '@rocketflare/plugin-orders/engine')
     ).toMatch(/reach a plugin only through its entry/)
+    // Nor is the app of its own it brought anybody else's: only that folder, by its whole name.
+    expect(
+      deepImportIssue('apps/orders/src/app/index.tsx', '@rocketflare/plugin-orders/engine')
+    ).toBeNull()
+    for (const other of [
+      'apps/orders-admin/index.ts',
+      'apps/billing/index.ts',
+      'apps/cli/src/index.ts',
+    ]) {
+      expect(deepImportIssue(other, '@rocketflare/plugin-orders/engine')).toMatch(
+        /reach a plugin only through its entry/
+      )
+    }
   })
 
   it('reaches the kit only through a declared package, never another kit package', () => {

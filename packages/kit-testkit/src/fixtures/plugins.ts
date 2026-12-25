@@ -33,6 +33,7 @@ import {
   DECLARED_ENTRIES,
   normaliseModulePath,
   PLUGIN_ROOTS,
+  pluginAppFolder,
   pluginEntriesUnder,
   pluginIdOfPath,
   RESERVED_PLUGIN_IDS,
@@ -124,7 +125,8 @@ export function isPluginEntry(repoPath: string): boolean {
 
 /**
  * One message when `importer` reaches past a plugin's published entry, else null. Importing from
- * INSIDE the same plugin is always fine, and so is a barrel line.
+ * INSIDE the same plugin is always fine, the app of its own it brought (`apps/<id>/`) included, and
+ * so is a barrel line.
  */
 export function deepImportIssue(importer: string, specifier: string): string | null {
   const target = resolveSpecifier(importer, specifier)
@@ -132,6 +134,7 @@ export function deepImportIssue(importer: string, specifier: string): string | n
   const targetPlugin = pluginIdOfPath(target)
   if (!targetPlugin) return null
   if (pluginIdOfPath(importer) === targetPlugin) return null
+  if (importer.startsWith(pluginAppFolder(targetPlugin))) return null
   if (BARRELS.includes(importer)) return null
   if (isPluginEntry(target)) return null
   return `${importer} imports ${specifier} — reach a plugin only through its entry (${targetPlugin}, ${targetPlugin}/ui)`

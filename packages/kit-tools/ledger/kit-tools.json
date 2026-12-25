@@ -464,6 +464,7 @@
     "kit-tools/./plugins/internal/surface#moduleImports": { "kind": "function", "tier": "kit-internal", "hash": "cfc0228aaaec", "refs": ["ModuleImport"] },
     "kit-tools/./plugins/internal/surface#normaliseModulePath": { "kind": "function", "tier": "kit-internal", "hash": "88e09c945565", "refs": [] },
     "kit-tools/./plugins/internal/surface#parseProgram": { "kind": "function", "tier": "kit-internal", "hash": "3f621657b9b3", "refs": [] },
+    "kit-tools/./plugins/internal/surface#pluginAppFolder": { "kind": "function", "tier": "kit-internal", "hash": "88e09c945565", "refs": [] },
     "kit-tools/./plugins/internal/surface#pluginEntriesUnder": { "kind": "function", "tier": "kit-internal", "hash": "24dd8aa14063", "refs": [] },
     "kit-tools/./plugins/internal/surface#pluginIdOfPath": { "kind": "function", "tier": "kit-internal", "hash": "b279363ede5d", "refs": [] },
     "kit-tools/./plugins/internal/surface#readLedger": { "kind": "function", "tier": "kit-internal", "hash": "7deb82506dc0", "refs": ["Ledger"] },
