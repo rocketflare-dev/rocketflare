@@ -24,55 +24,54 @@ export function ToolApprovalCard({ card }: { card: Card }) {
     observer.observe(el)
     return () => observer.disconnect()
   }, [])
-  const rows = card.rows ?? []
+  const { rows = [], warnings = [], undo } = card
   return (
     <>
-      {card.warnings?.map((warning, i) => (
-        // biome-ignore lint/suspicious/noArrayIndexKey: fixed data, never reordered
-        <p key={i} className="flex gap-2 text-sm">
-          <ExclamationTriangleIcon
-            className="mt-0.5 h-4 w-4 shrink-0 text-warning"
-            aria-hidden="true"
-          />
-          <span dir="auto" className={TEXT}>
-            <span className="sr-only">Warning: </span>
-            {warning}
-          </span>
-        </p>
-      ))}
-      {rows.length > 0 && (
+      {(rows.length > 0 || warnings.length > 0 || undo !== false) && (
         <div>
           <section
             ref={box}
             aria-label="What will happen"
             tabIndex={scrolls ? 0 : undefined}
-            className="max-h-[min(20rem,45dvh)] overflow-y-auto overscroll-contain"
+            className="max-h-[min(20rem,45dvh)] space-y-2 overflow-y-auto overscroll-contain pr-2 text-sm"
           >
-            <dl className="space-y-2 text-sm">
-              {rows.map((row, i) => (
-                // biome-ignore lint/suspicious/noArrayIndexKey: fixed data, never reordered
-                <div key={i}>
-                  <dt dir="auto" className={`text-xs text-muted ${TEXT}`}>
-                    {row.label}
-                  </dt>
-                  <RowValue row={row} />
-                </div>
-              ))}
-            </dl>
+            {warnings.map((warning, i) => (
+              // biome-ignore lint/suspicious/noArrayIndexKey: fixed data, never reordered
+              <p key={i} className="flex gap-2">
+                <ExclamationTriangleIcon
+                  className="mt-0.5 h-4 w-4 shrink-0 text-warning"
+                  aria-hidden="true"
+                />
+                <span className={TEXT}>
+                  <span className="sr-only">Warning: </span>
+                  <bdi>{warning}</bdi>
+                </span>
+              </p>
+            ))}
+            {rows.length > 0 && (
+              <dl className="space-y-2">
+                {rows.map((row, i) => (
+                  // biome-ignore lint/suspicious/noArrayIndexKey: fixed data, never reordered
+                  <div key={i}>
+                    <dt dir="auto" className={`text-xs text-muted ${TEXT}`}>
+                      {row.label}
+                    </dt>
+                    <RowValue row={row} />
+                  </div>
+                ))}
+              </dl>
+            )}
+            {undo !== false && (
+              <p className={TEXT}>
+                <span className="text-muted">To undo it: </span>
+                <bdi>{undo}</bdi>
+              </p>
+            )}
           </section>
           {scrolls && <p className="pt-1 text-xs text-muted">Scroll to read it all.</p>}
         </div>
       )}
-      <p dir="auto" className={`text-sm ${TEXT}`}>
-        {card.undo === false ? (
-          <strong className="font-semibold">This cannot be undone.</strong>
-        ) : (
-          <>
-            <span className="text-muted">To undo it: </span>
-            {card.undo}
-          </>
-        )}
-      </p>
+      {undo === false && <p className="text-sm font-semibold">This cannot be undone.</p>}
     </>
   )
 }

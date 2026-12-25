@@ -101,7 +101,7 @@ describe('the chat approval card', () => {
     expect(view.getAllByRole('listitem').map(li => li.textContent)).toEqual(['Home', '(empty)'])
     expect(view.getByText('Everyone').closest('dd')).toHaveTextContent('Now: Everyone')
     expect(view.getByText('(none)').closest('dd')).toHaveTextContent('After: (none)')
-    expect(view.getByText('Two forms stop working.')).toHaveTextContent('Warning:')
+    expect(view.getByText('Two forms stop working.').closest('p')).toHaveTextContent('Warning:')
     expect(view.getByText('This cannot be undone.')).toBeInTheDocument()
     expect(view.queryByText('ann@example.com')).toBeNull()
     expect(view.queryByRole('button', { name: 'Approve' })).toBeNull()
@@ -117,7 +117,7 @@ describe('the chat approval card', () => {
     stubFetch({ [`GET ${PATH}`]: () => jsonResponse(approval({ card })) })
     render()
     const how = await screen.findByText('Publish version 3 again.')
-    expect(how).toHaveTextContent('To undo it: Publish version 3 again.')
+    expect(how.closest('p')).toHaveTextContent('To undo it: Publish version 3 again.')
     expect(screen.getByRole('button', { name: 'Approve' })).toBeEnabled()
   })
 

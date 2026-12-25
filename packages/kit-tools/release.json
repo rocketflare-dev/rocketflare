@@ -2450,7 +2450,7 @@
     "kit-ui": {
       "name": "@rocketflare/kit-ui",
       "version": "1.16.1",
-      "digest": "72153de9cace61c7f548643a8fcc71a88313826d70fce2e8953845f9b7605de3",
+      "digest": "468d3ff16e8c89d09e4e2cc7a6b09dc088cdd629c27900eb6e18b4841e8b72dd",
       "dependencies": {
         "@casl/ability": "7.1.1",
         "@heroicons/react": "2.2.0",
@@ -2517,7 +2517,7 @@
         "src/components/chat/FeedbackThumbs.tsx": "0326d41d3d006f4e5d0d8adbbc086e582af9d004d7f36133336025f158a938e2",
         "src/components/chat/Markdown.tsx": "9a8e827d054aa0ff35f2dc95564d70beb224e4219f47c1624a6ea803c8293ff7",
         "src/components/chat/StatRows.tsx": "621cd9fdfda4325ebf12472a2e043726669cb99cfc22db0632ba78e5d9840877",
-        "src/components/chat/ToolApprovalCard.tsx": "d7a91464385b3eb52c502139ac55dbc8561d4239315403ea04c1bec42c6f98d7",
+        "src/components/chat/ToolApprovalCard.tsx": "001a939b55366fa4abecef4fe3a90557fbc4f256f7b4f516ff15e239b6f79c75",
         "src/components/chat/UnitChatCards.tsx": "0bb9dadfbb6e8b15be4e64fd44ab1aca626b1890b49f9fc0c2ffe358679b73ee",
         "src/components/documents/IngestTextForm.tsx": "ac06e25bf9da3f39abac4b7af48882f3e77e1110e7d6cc29da87d4887d6b2176",
         "src/components/documents/UploadDocumentForm.tsx": "bebea5f5d4b70aac07a8ca62e01aecedacf448fd3ed9a8763084252fbee62440",
@@ -2711,7 +2711,7 @@
         "tests/ui/activity-words.test.ts": "93c9f4570f102bd74b1214495f564936a61e1e592b4d1c8667d1e8af01c98a23",
         "tests/ui/api-client.test.ts": "0ac49854900f6f2189fbecbd035c4036573f032eeaff2b5aa98e27ab99b7c55f",
         "tests/ui/app-version.test.tsx": "e0cdabdd109d0c96f19a06ab56945c39cd1ef0de7f3731f04f4b3d0c2eb9d58a",
-        "tests/ui/approve-tool-call-card.test.tsx": "a4036488fa288c31e2feb6b6219e71224f9924acc3c0ea980991999ab61e9277",
+        "tests/ui/approve-tool-call-card.test.tsx": "e0631c21cf4acae3c90dd6b10ff573ccacfaa3da80ffea3dd5237be290f358ef",
         "tests/ui/auth-brand.test.tsx": "29997d84e7be251668cf04c31769d86c56a7642d5cee1712ee709bf65f2f5416",
         "tests/ui/chat-continue.test.tsx": "49d88184d35807b0b87fd07f229a3d9b00d70bfd3d21eb57d15ac19b11bcc9ad",
         "tests/ui/chat-hand-over.test.tsx": "3d90abac64a6a6814eda0df0b4065f1d53d068bdbc547618c109b37ff93312e7",
