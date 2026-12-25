@@ -4,6 +4,7 @@
  * `canCreateTenant` allows it. Disabled in single mode — except to say that the organisation is
  * suspended. A session whose selected organisation is suspended lands here (`suspendedTenant`): the
  * page says so, marks that row and leaves the person's other memberships to choose from.
+ * `?returnUrl=` (a sign-in that began outside the app) is where choosing or creating one leads.
  */
 
 import { BuildingOffice2Icon, ChevronRightIcon, PlusIcon } from '@heroicons/react/24/outline'
@@ -18,6 +19,7 @@ import { EmptyState, FieldError, fieldErrorFor } from '@rocketflare/kit-ui/compo
 import { useAuth } from '@rocketflare/kit-ui/hooks/useAuth'
 import { useCreateTenant } from '@rocketflare/kit-ui/hooks/useTenant'
 import { useOrgWords } from '@rocketflare/kit-ui/kit-ui'
+import { hardNavigate, safeReturnUrl } from '@rocketflare/kit-ui/navigation/navigation'
 import { useState } from 'react'
 import { Navigate, useNavigate, useSearchParams } from 'react-router'
 
@@ -35,6 +37,7 @@ export default function SelectTenant() {
     selectTenant,
     logout,
   } = useAuth()
+  const returnUrl = safeReturnUrl(searchParams.get('returnUrl'))
   const [switching, setSwitching] = useState<string | null>(null)
   const [creating, setCreating] = useState(canCreateTenant && searchParams.get('create') === '1')
 
@@ -48,12 +51,18 @@ export default function SelectTenant() {
     )
   }
 
+  // A return path may be one the server answers (`/auth/native`), so it is a full page load.
+  const leave = () => {
+    if (returnUrl === '/') navigate('/', { replace: true })
+    else hardNavigate(returnUrl)
+  }
+
   const choose = async (id: string) => {
-    if (id === tenant?.id) return navigate('/', { replace: true })
+    if (id === tenant?.id) return leave()
     setSwitching(id)
     try {
       await selectTenant(id)
-      navigate('/', { replace: true })
+      leave()
     } finally {
       setSwitching(null)
     }
@@ -65,7 +74,10 @@ export default function SelectTenant() {
       footer={user ? <SignedInAs email={user.email} onSignOut={() => logout()} /> : null}
     >
       {creating && canCreateTenant ? (
-        <CreateOrgForm onCancel={tenants.length > 0 ? () => setCreating(false) : undefined} />
+        <CreateOrgForm
+          returnUrl={returnUrl}
+          onCancel={tenants.length > 0 ? () => setCreating(false) : undefined}
+        />
       ) : (
         <>
           <h1 className="text-lg font-semibold mb-1">Choose {words.anOrganisation}</h1>
@@ -151,8 +163,8 @@ function SuspendedNotice({ name, hasOthers }: { name: string; hasOthers: boolean
   )
 }
 
-function CreateOrgForm({ onCancel }: { onCancel?: () => void }) {
-  const create = useCreateTenant()
+function CreateOrgForm({ returnUrl, onCancel }: { returnUrl: string; onCancel?: () => void }) {
+  const create = useCreateTenant({ returnUrl })
   const words = useOrgWords()
   const [name, setName] = useState('')
   const [slug, setSlug] = useState('')

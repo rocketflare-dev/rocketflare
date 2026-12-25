@@ -37,6 +37,14 @@ export const ERROR_CODES = {
    */
   ssoRequired: 'sso_required',
   tenancyModeSingle: 'tenancy_mode_single',
+  /** 400: a native app's one-time sign-in code that is unknown, used, expired or not this app's. */
+  invalidCode: 'invalid_code',
+  /** 403: a session visiting an organisation as support, or acting for somebody else, is not handed on. */
+  actingSession: 'acting_session',
+  /** 403: the session is older than the deployment now lets one be, so it signs in again first. */
+  signInAgain: 'sign_in_again',
+  /** 409: the browser's account or organisation is no longer the one the page showed. */
+  sessionChanged: 'session_changed',
   csrf: 'csrf_failed',
   /** 403: the API key is valid but its scopes do not allow this method. */
   insufficientScope: 'insufficient_scope',

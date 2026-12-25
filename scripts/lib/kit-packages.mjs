@@ -816,6 +816,7 @@ export const KIT_UI_ENTRIES = Object.freeze([
   'hooks/useAuthMethods',
   'hooks/useSignIn',
   'hooks/useCliSignIn',
+  'hooks/useNativeSignIn',
   'hooks/useOAuthConsent',
 
   // admin: the platform console's tenants, users and access requests.
@@ -1132,6 +1133,8 @@ const CORE_ENTRIES = Object.freeze([
   'identity/sign-in/dev-login',
   'identity/sign-in/login',
   'identity/sign-in/magic-link-sign-in',
+  'identity/sign-in/native-apps',
+  'identity/sign-in/native-sign-in',
   'identity/providers/oauth-providers',
   'identity/sign-in/oauth-sign-in',
   'identity/providers',

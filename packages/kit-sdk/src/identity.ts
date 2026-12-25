@@ -945,7 +945,8 @@ export function identityFor(c: AppContext, pluginId: string, sso?: SsoCheck): Pl
         cookieJar(c),
         loginRequestMeta(c.req.raw.headers),
         user,
-        selected
+        selected,
+        { sso: { pluginId, connectionId: input.connectionId } }
       )
       return c.redirect(safeRedirectPath(input.redirectTo), 302)
     },

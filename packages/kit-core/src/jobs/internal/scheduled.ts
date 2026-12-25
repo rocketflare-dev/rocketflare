@@ -25,6 +25,7 @@ import { featureOffTenants } from '../../features/internal/features'
 import { prunePendingUploads } from '../../files/uploads'
 import { resealDepartureKeys } from '../../identity/erased-departures'
 import { pruneMagicLinkTokens } from '../../identity/sign-in/magic-link'
+import { pruneNativeSignInCodes } from '../../identity/sign-in/native-sign-in'
 import { userSessions } from '../../identity/tables/user-sessions'
 import { type Logger, loggerFor } from '../../observability/logger'
 import { aiSpans } from '../../observability/tables/ai-spans'
@@ -161,7 +162,7 @@ export interface TaskReport {
 }
 
 /**
- * Expired sessions, expired/consumed magic links, expired invitations older than 30 days, and the
+ * Expired sessions, expired/consumed magic links, expired native sign-in codes, expired invitations older than 30 days, and the
  * daily invitation-mail and organisation-creation counters from before yesterday.
  */
 export async function runPruneExpired(db: KitDatabase) {
@@ -172,10 +173,18 @@ export async function runPruneExpired(db: KitDatabase) {
       .returning({ id: userSessions.id })
   ).length
   const magicLinks = await pruneMagicLinkTokens(db)
+  const nativeSignInCodes = await pruneNativeSignInCodes(db)
   const invitations = await pruneInvitations(db)
   const invitationSendCounters = await pruneInvitationSendCounters(db)
   const tenantCreationCounters = await pruneTenantCreationCounters(db)
-  return { sessions, magicLinks, invitations, invitationSendCounters, tenantCreationCounters }
+  return {
+    sessions,
+    magicLinks,
+    nativeSignInCodes,
+    invitations,
+    invitationSendCounters,
+    tenantCreationCounters,
+  }
 }
 
 /** Nightly prune of expired rows: counts are logged so the run is auditable. */

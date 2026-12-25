@@ -63,6 +63,7 @@ import {
 import { createRouter } from '@rocketflare/kit-core/http/router'
 import type { AppEnv } from '@rocketflare/kit-core/http/types'
 import { identityEventsRouter } from '@rocketflare/kit-core/identity/idp/identity-events-router'
+import { assertNativeSignInApps } from '@rocketflare/kit-core/identity/sign-in/native-apps'
 import {
   describeUnitGrantScope,
   unitGrantScope,
@@ -136,6 +137,8 @@ export function createApp(units: readonly AppUnit[]): Hono<AppEnv> {
   assertNoReservedPluginPaths(units)
   // A unit's MCP prompt whose name is not an MCP name, or one another unit's prompt already has.
   assertMcpPrompts(units)
+  // A native app whose sign-in redirect is unsafe, malformed or two units' at once.
+  assertNativeSignInApps(units)
   // A unit granting on a subject it does not declare is reported once per app built, not refused
   // yet: the rule still runs (`permissions/unit-grants.ts`).
   warnUnitGrantScope(units)

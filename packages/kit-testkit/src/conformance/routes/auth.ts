@@ -18,6 +18,9 @@
  *   provider the deployment has not configured is its declared 404.
  * - U11 PROMISED: `listLinkedProvidersRoute` parses; `unlinkProviderRoute` on a provider not linked
  *   is its declared 404.
+ * - U13 PROMISED: `nativeSignInRoute`, `nativeSignInDetailsRoute`, `confirmNativeSignInRoute` and
+ *   `redeemNativeSignInRoute` refuse a redirect URI or a code nobody declared or minted, each with a
+ *   status and code it declares (404 where no unit declares a native app).
  * - U12 PROMISED: every `session` route refuses a request with no credentials, and an API key.
  *
  * In a `TENANCY_MODE=single` app, `selectTenantRoute` answers its declared 404
@@ -26,9 +29,14 @@
 import {
   cliSignInRoute,
   confirmCliSignInRoute,
+  confirmNativeSignInRoute,
   listLinkedProvidersRoute,
+  nativeSignInDetailsRoute,
+  nativeSignInRoute,
+  redeemNativeSignInRoute,
   unlinkProviderRoute,
 } from '@rocketflare/kit-contracts/routes/auth'
+import type { AnyRouteContract } from '@rocketflare/kit-contracts/routes/contract'
 import {
   devLoginRoute,
   getAuthMethodsRoute,
@@ -194,6 +202,42 @@ export const describeAuthRoutes = conformance(
           params: { provider: required(host.oauthProvider, 'oauthProvider') },
         }),
         declared(unlinkProviderRoute, 404)
+      )
+    })
+
+    it('U13 auth.native*: what nobody declared or minted is refused as the contract says', async () => {
+      const { owner } = await sessions()
+      const redirectUri = 'conformance-undeclared://auth'
+      const challenge = 'c'.repeat(43)
+      const state = 's'.repeat(32)
+      const ids = { userId: NO_SUCH_ID, tenantId: NO_SUCH_ID }
+      const refused = async (route: AnyRouteContract, status: number, res: Response) =>
+        expectRefusal(res, declared(route, res.status === 404 ? 404 : status))
+      const query = { redirect_uri: redirectUri, challenge, state }
+      await refused(
+        nativeSignInRoute,
+        400,
+        await callAs(host, nativeSignInRoute, undefined, { query })
+      )
+      await refused(
+        nativeSignInDetailsRoute,
+        400,
+        await callAs(host, nativeSignInDetailsRoute, owner, {
+          query: { redirect_uri: redirectUri },
+        })
+      )
+      await refused(
+        confirmNativeSignInRoute,
+        400,
+        await callAs(host, confirmNativeSignInRoute, owner, {
+          body: { redirectUri, challenge, state, ...ids },
+        })
+      )
+      const body = { code: 'n'.repeat(43), verifier: 'v'.repeat(64) }
+      await refused(
+        redeemNativeSignInRoute,
+        400,
+        await callAs(host, redeemNativeSignInRoute, undefined, { body })
       )
     })
 

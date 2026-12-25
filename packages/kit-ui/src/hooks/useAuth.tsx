@@ -79,6 +79,29 @@ function signedOutUrl(login: string): string {
   return `${login}${login.includes('?') ? '&' : '?'}signedOut=1`
 }
 
+const RETURN_AFTER_ISSUER = 'kit:return-after-sign-out'
+
+/**
+ * The issuer returns a signed-out browser to the one address registered with it, `/login`, so the
+ * page to come back to waits in this tab. Storage may be refused; the person then lands on `/login`.
+ */
+function keepReturn(returnUrl: string | undefined): void {
+  try {
+    if (returnUrl) sessionStorage.setItem(RETURN_AFTER_ISSUER, returnUrl)
+    else sessionStorage.removeItem(RETURN_AFTER_ISSUER)
+  } catch {}
+}
+
+function takeReturn(): string | null {
+  try {
+    const kept = sessionStorage.getItem(RETURN_AFTER_ISSUER)
+    sessionStorage.removeItem(RETURN_AFTER_ISSUER)
+    return kept
+  } catch {
+    return null
+  }
+}
+
 /**
  * Where a signed-in user with NO active tenant belongs. A pending/rejected access request
  * always wins; otherwise pick an org, or wait for approval, or learn that invites are required.
@@ -156,6 +179,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => setUnauthorizedHandler(null)
   }, [queryClient])
 
+  // Back from the issuer's sign-out: `/login`, without the page `logout` was asked to return to.
+  useEffect(() => {
+    if (currentPath() !== signedOutUrl('/login')) return
+    const kept = takeReturn()
+    if (kept) navigateTo(signedOutUrl(loginUrl(kept)), { replace: true })
+  }, [])
+
   const selectTenant = useCallback(
     async (tenantId: string) => {
       const session = await callRoute(selectTenantRoute, { body: { tenantId } })
@@ -178,8 +208,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         endSessionUrl = res?.endSessionUrl ?? null
       } finally {
         replaceSession(queryClient, null)
-        if (endSessionUrl) hardNavigate(endSessionUrl)
-        else navigateTo(signedOutUrl(returnUrl ? loginUrl(returnUrl) : '/login'), { replace: true })
+        if (endSessionUrl) {
+          keepReturn(returnUrl)
+          hardNavigate(endSessionUrl)
+        } else
+          navigateTo(signedOutUrl(returnUrl ? loginUrl(returnUrl) : '/login'), { replace: true })
       }
     },
     [queryClient]

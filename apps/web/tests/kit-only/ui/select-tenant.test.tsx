@@ -3,7 +3,8 @@
  * server would allow it — never under IdP-managed tenancy or while access is pending, including
  * through the `?create=1` deep link the org switcher uses.
  */
-import { screen } from '@testing-library/react'
+import * as navigation from '@rocketflare/kit-ui/navigation/navigation'
+import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import SelectTenant from '@/ui/pages/SelectTenant'
 import {
@@ -40,6 +41,33 @@ describe('SelectTenant and creating an organisation', () => {
     })
     expect(screen.queryByLabelText(/Organisation name|Name/)).not.toBeInTheDocument()
     expect(screen.getByText('Ask an administrator to add you to one.')).toBeInTheDocument()
+  })
+})
+
+describe('SelectTenant with a return path', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  it.each([
+    ['/auth/native?state=x', '/auth/native?state=x'],
+    ['https://evil.test/', null],
+  ])('%s: goes to %s once an organisation is chosen', async (returnUrl, target) => {
+    const hardNavigate = vi.spyOn(navigation, 'hardNavigate').mockImplementation(() => {})
+    const tenant = makeTenant()
+    stubFetch({ 'POST /auth/select-tenant': makeSession({ tenant }) })
+    renderWithProviders(<SelectTenant />, {
+      session: makeSession({ tenant: null, tenants: [tenant] }),
+      route: `/select-tenant?${new URLSearchParams({ returnUrl })}`,
+    })
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(tenant.name) }))
+    if (target) {
+      await waitFor(() => expect(hardNavigate).toHaveBeenCalledWith(target))
+    } else {
+      await waitFor(() => expect(navigation.currentPath()).toBe('/'))
+      expect(hardNavigate).not.toHaveBeenCalled()
+    }
   })
 })
 

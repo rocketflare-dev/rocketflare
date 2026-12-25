@@ -81,6 +81,28 @@ describe('useAuth', () => {
     expect(screen.getByTestId('path')).toHaveTextContent('/settings')
   })
 
+  it('comes back from the issuer to the page logout was asked to return to, once', async () => {
+    stubFetch({ 'POST /auth/logout': { endSessionUrl: 'https://idp.test/logout' } })
+    const first = renderWithProviders(<LogoutProbe returnUrl="/invite/abc" />, {
+      session: makeSession(),
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }))
+    await waitFor(() => expect(hardNavigate).toHaveBeenCalledWith('https://idp.test/logout'))
+    first.unmount()
+
+    const back = renderWithProviders(<Probe />, { session: null, route: '/login?signedOut=1' })
+    await waitFor(() =>
+      expect(screen.getByTestId('path')).toHaveTextContent(
+        '/login?returnUrl=%2Finvite%2Fabc&signedOut=1'
+      )
+    )
+    back.unmount()
+    renderWithProviders(<Probe />, { session: null, route: '/login?signedOut=1' })
+    await waitFor(() => expect(screen.getByTestId('status')).toHaveTextContent('unauthenticated'))
+    expect(screen.getByTestId('path')).toHaveTextContent(/signedOut=1$/)
+    expect(screen.getByTestId('path')).not.toHaveTextContent('returnUrl')
+  })
+
   it('is loading, then unauthenticated on 401', async () => {
     renderWithProviders(<Probe />, { session: null })
     expect(screen.getByTestId('status')).toHaveTextContent('loading')

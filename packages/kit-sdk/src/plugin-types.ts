@@ -44,6 +44,7 @@ import type {
 import type { CspSources } from '@rocketflare/kit-core/http/middleware/security-headers'
 import type { UnitOutsideMount } from '@rocketflare/kit-core/http/outside-mounts'
 import type { PluginLoginMethodDeclaration } from '@rocketflare/kit-core/identity/sign-in/internal/plugin-login-methods'
+import type { NativeSignInApp } from '@rocketflare/kit-core/identity/sign-in/native-apps'
 import type { SsoPolicy } from '@rocketflare/kit-core/identity/sign-in/sso-policy'
 import type { JobHandler } from '@rocketflare/kit-core/jobs/internal/consumer'
 import type { ScheduledTask } from '@rocketflare/kit-core/jobs/internal/scheduled'
@@ -109,6 +110,7 @@ export type {
   PublicOutsideMount,
   UnitOutsideMount,
 } from '@rocketflare/kit-core/http/outside-mounts'
+export type { NativeSignInApp } from '@rocketflare/kit-core/identity/sign-in/native-apps'
 export type {
   AfterCommitContext,
   ExternalMemberAdmitted,
@@ -248,6 +250,17 @@ export interface ServerPlugin<S extends SharedPlugin = SharedPlugin> {
    * flow — the plugin's public route does, and finishes it with `identityFor(c, id).signIn(...)`.
    */
   loginMethods?: (cfg: AppConfig) => readonly PluginLoginMethodDeclaration[]
+  /**
+   * Phone or desktop apps that sign a person in through the system browser and get an ordinary
+   * session (`/auth/native`). `redirectUri` is where the browser hands back a one-time code: an https
+   * app link, a scheme of the app's own (`acme://auth`), or `http://127.0.0.1/<path>`, any port, for a
+   * desktop app. It is matched exactly. `name` is what the page that asks the person calls the app.
+   * `developmentOnly` counts only where `APP_ENV` is set to `development`. A redirect that could run
+   * code, leave the device in the clear or belong to two apps stops the app when it is built. With
+   * none declared the routes answer 404. Turned off for an organisation, the unit's apps sign nobody
+   * in there.
+   */
+  nativeSignIn?: readonly NativeSignInApp[]
   /**
    * "SSO required" for the emails one of this plugin's connections claims (a DNS-verified domain):
    * answer `{ required: true, methodId }` — `methodId` one of THIS plugin's `loginMethods(cfg)` ids,

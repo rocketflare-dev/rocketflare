@@ -82,6 +82,8 @@ Writing an agent: `.claude/rules/kit/agents.md`.
 - `ssoPolicy` answers `required` only for a proved domain, with `tenantId`, and `connectionId` when
   tenants have their own connections. **Every new sign-in path asks the policy before it admits**, and
   a policy that throws refuses the sign-in
+- A phone or desktop app of the plugin's is a `nativeSignIn` entry: the kit asks the person, checks the session and
+  sets the cookie. Never hand a session token over in a body or a URL
 - An auth flow's state is a flow cookie: `setFlowCookie(cookieJar(c), '__Host-<id>_<name>', value)`
 - Codes and semantics: `.claude/skills/rf-plugin/reference.md`, "Identity and SSO"
 

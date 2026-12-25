@@ -16,6 +16,7 @@ CLI commands and their tests) is copied here under `<id>/` and is the app's.
 
 - **The engine imports no scaffold file.** The scaffold's `server.ts` (`withRoutes`) and `ui.ts`
   (`withPages`) attach it to the engine
+- A phone or desktop app signs people in through `nativeSignIn`, never a WebView or a token route of the plugin's own
 - A route lives under `/api/<id>`, public ones under `/api/hooks/<id>`; a path another party fixes is an
   `outsideMounts` entry
 

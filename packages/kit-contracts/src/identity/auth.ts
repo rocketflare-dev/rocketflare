@@ -163,6 +163,55 @@ export const cliConfirmResponseSchema = z.object({
 })
 export type CliConfirmResponse = z.infer<typeof cliConfirmResponseSchema>
 
+const redirectUriSchema = z.string().max(2048)
+/** base64url of the SHA-256 of the native app's verifier (PKCE S256). */
+const challengeSchema = z.string().regex(/^[A-Za-z0-9_-]{43}$/)
+const nativeStateSchema = z.string().regex(/^[A-Za-z0-9_-]{32,256}$/)
+
+/**
+ * `GET /auth/native`: what a native app opens the system browser with. `redirect_uri` is one a unit
+ * declares (`nativeSignIn`); `state` is the app's own value, handed back untouched.
+ */
+export const nativeSignInQuerySchema = z.object({
+  redirect_uri: redirectUriSchema,
+  challenge: challengeSchema,
+  state: nativeStateSchema,
+})
+
+/** `GET /auth/native/request`: who would be signed in, to which app. The page shows these. */
+export const nativeSignInDetailsSchema = z.object({
+  app: z.object({ name: z.string() }),
+  user: z.object({ id: z.string().uuid(), name: z.string(), email: z.string() }),
+  tenant: z.object({ id: z.string().uuid(), name: z.string() }),
+})
+export type NativeSignInDetails = z.infer<typeof nativeSignInDetailsSchema>
+
+/**
+ * `POST /auth/native/confirm`: the person's "yes", naming the account and the organisation the page
+ * showed them, so a session that changed in another tab is refused rather than handed over.
+ */
+export const nativeConfirmRequestSchema = z.object({
+  redirectUri: redirectUriSchema,
+  challenge: challengeSchema,
+  state: nativeStateSchema,
+  userId: z.string().uuid(),
+  tenantId: z.string().uuid(),
+})
+export type NativeConfirmRequest = z.infer<typeof nativeConfirmRequestSchema>
+
+export const nativeConfirmResponseSchema = z.object({
+  /** The app's redirect URI with `code` and `state`, for the page to navigate to. */
+  redirectTo: z.string(),
+})
+export type NativeConfirmResponse = z.infer<typeof nativeConfirmResponseSchema>
+
+/** `POST /auth/native/redeem`: the one-time code, and the verifier only the asking app holds. */
+export const nativeRedeemRequestSchema = z.object({
+  code: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
+  verifier: z.string().regex(/^[A-Za-z0-9._~-]{43,128}$/),
+})
+export type NativeRedeemRequest = z.infer<typeof nativeRedeemRequestSchema>
+
 export const magicLinkRequestSchema = z.object({
   email: z.string().trim().toLowerCase().email(),
   redirectTo: redirectToSchema.optional(),

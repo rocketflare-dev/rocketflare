@@ -32,6 +32,8 @@ const KIT_GOLDEN = {
   'auth.session': ['auth', 'session'],
   'auth.methods': ['auth', 'methods'],
   'auth.providers': ['auth', 'providers'],
+  'auth.nativeRequest()': ['auth', 'native-request', undefined],
+  'auth.nativeRequest(sample)': ['auth', 'native-request', 'acme://auth'],
   'oauthConsent.all': ['oauth-consent'],
   'oauthConsent.detail()': ['oauth-consent', undefined],
   'oauthConsent.detail(sample)': ['oauth-consent', 'req-1'],

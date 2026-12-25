@@ -109,6 +109,8 @@
     "./identity/sign-in/internal/site-access": "./src/identity/sign-in/internal/site-access.ts",
     "./identity/sign-in/login": "./src/identity/sign-in/login.ts",
     "./identity/sign-in/magic-link-sign-in": "./src/identity/sign-in/magic-link-sign-in.ts",
+    "./identity/sign-in/native-apps": "./src/identity/sign-in/native-apps.ts",
+    "./identity/sign-in/native-sign-in": "./src/identity/sign-in/native-sign-in.ts",
     "./identity/sign-in/oauth-sign-in": "./src/identity/sign-in/oauth-sign-in.ts",
     "./identity/sign-in/sso-policy": "./src/identity/sign-in/sso-policy.ts",
     "./identity/tables/users": "./src/identity/tables/users.ts",

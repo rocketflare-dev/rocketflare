@@ -114,6 +114,13 @@ export const ACTOR_EXEMPT = Object.freeze([
       'as `storeUploadedFile`: the `files` index row, the act recorded by the caller’s own row',
   }),
   Object.freeze({
+    file: 'kit-core/identity/sign-in/native-sign-in',
+    name: 'confirmNativeSignIn',
+    kind: 'by-design',
+    reason:
+      'mints a one-time code for the signed-in person themselves, resolved from their own session (`currentAuth`), which it refuses when its actor is anybody else; a sign-in writes no activity row and the code has no actor column',
+  }),
+  Object.freeze({
     file: 'kit-core/notifications/notifications',
     name: 'notify',
     kind: 'by-design',

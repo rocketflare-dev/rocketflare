@@ -14,9 +14,10 @@ means `tenantIsolation()`; "revoked" means `RLS_REVOKED_TABLES`; "excluded" mean
 | Table | File | Tenant key | RLS | Notes |
 |---|---|---|---|---|
 | `users` | `packages/kit-core/src/identity/tables/users.ts` | none (membership) | `membershipIsolation()` | a global person; unique `lower(email)`; `isGlobalAdmin`, `blockedAt`, `emailVerifiedAt` |
-| `user_sessions` | `packages/kit-core/src/identity/tables/user-sessions.ts` | none | revoked | `tokenHash` (SHA-256 of the cookie), `selectedTenantId` = the current tenant |
+| `user_sessions` | `packages/kit-core/src/identity/tables/user-sessions.ts` | none | revoked | `tokenHash` (SHA-256 of the cookie), `selectedTenantId` = the current tenant; `ssoPluginId`, `ssoConnectionId` = the plugin sign-in it came from |
 | `oauth_providers` | `packages/kit-core/src/identity/tables/oauth-providers.ts` | none | revoked | unique `(provider, provider_user_id)`; `*Enc` tokens |
 | `magic_link_tokens` | `packages/kit-core/src/identity/tables/magic-link-tokens.ts` | none | revoked | keyed by email; `consumedAt` makes it single-use |
+| `native_sign_in_codes` | `packages/kit-core/src/identity/tables/native-sign-in-codes.ts` | none | revoked | a native app's one-time sign-in code: `codeHash`, the app's PKCE `challenge`, the browser session it came from (cascade, so signing out ends it); 60 seconds, deleted on use, pruned nightly |
 | `access_requests` | `packages/kit-core/src/identity/tables/access-requests.ts` | none | revoked | the gated sign-up queue; `status` enum |
 | `api_keys` | `packages/kit-core/src/identity/tables/api-keys.ts` | `tenant_id` | ✓ | `keyHash` unique, `keyPrefix`, `scopes[]`, soft `revokedAt` |
 | `tenants` | `packages/kit-core/src/org/tables/tenants.ts` | `id` | `tenantIsolation('tenants', sql\`id\`)` | `status` enum, `seedDataCreated`, `lastAccessedAt` |

@@ -37,6 +37,13 @@ export const userSessions = pgTable(
      * nothing changes. Its `tokenHash` is `site:<hash>`, so the app's own lookup never finds it.
      */
     siteHost: text('site_host'),
+    /**
+     * The plugin whose single sign-on made the session, and its connection. A session handed to a
+     * native app must satisfy an organisation's SSO rule as the sign-in did
+     * (`../sign-in/native-sign-in.ts`). Null for the kit's own methods.
+     */
+    ssoPluginId: text('sso_plugin_id'),
+    ssoConnectionId: text('sso_connection_id'),
     ip: text('ip'),
     userAgent: text('user_agent'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),

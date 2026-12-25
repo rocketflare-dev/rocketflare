@@ -135,6 +135,7 @@
     "./hooks/useMemberAccess": "./src/hooks/useMemberAccess.ts",
     "./hooks/useMembers": "./src/hooks/useMembers.ts",
     "./hooks/useMyConnections": "./src/hooks/useMyConnections.ts",
+    "./hooks/useNativeSignIn": "./src/hooks/useNativeSignIn.ts",
     "./hooks/useNavBadges": "./src/hooks/useNavBadges.ts",
     "./hooks/useNavGuard": "./src/hooks/useNavGuard.ts",
     "./hooks/useNavigationEntries": "./src/hooks/useNavigationEntries.ts",

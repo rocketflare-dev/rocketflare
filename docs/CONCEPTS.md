@@ -59,7 +59,9 @@ surface. A suspended organisation is closed and runs nothing; a deleted one casc
 Sessions are rows in a `__Host-` cookie, 30 days sliding. Sign-in is by magic link (needs no credentials), Google,
 Microsoft, any one OIDC issuer (which may also manage organisations and roles), or a plugin's own method (SAML, a
 per-tenant connection); a plugin may require SSO per email domain. API keys are Bearer tokens that act as their
-creator in one organisation, scoped `read` or `write`. The CLI signs in through a loopback handoff. Every security
+creator in one organisation, scoped `read` or `write`. The CLI signs in through a loopback handoff. A
+phone or desktop app a unit declares (`nativeSignIn`) signs in through the system browser, `/auth/native`, and gets an
+ordinary session no better than the browser's. Every security
 decision is in kit-core's `identity/`, so an app may rewrite a login route and keep the checks.
 
 **Read**
@@ -74,6 +76,8 @@ decision is in kit-core's `identity/`, so an app may rewrite a login route and k
   in 15 minutes the route still answers 202 and sends nothing. The login rate limit and the operation locks sit on KV,
   so two simultaneous callers can both pass: a guard against a double click, not a mutex. A global admin who enters a
   suspended organisation is refused `/api/admin/*` until they switch
+- **Native apps**: nothing lists or ends one app's session, only "log out everywhere"; signing the browser out leaves
+  the app signed in; somebody under an SSO rule whose browser session is older than the upgrade signs in once more
 - **Providers**: no token refresh; a personal Microsoft account signs in only once linked from account settings; one
   OIDC issuer per deployment; the `groups` claim is read and not mapped; no back-channel logout; no `private_key_jwt`
 - **IdP-managed**: without `IDENTITY_WEBHOOK_SECRET` a removal waits for the next sign-in or the session's end; the

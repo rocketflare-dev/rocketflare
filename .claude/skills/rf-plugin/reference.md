@@ -306,6 +306,21 @@ an address whose domain the connection proved, else `null`.
 - It runs on every sign-in attempt: one indexed lookup. **A throw fails closed for that address.**
   `BOOTSTRAP_ADMIN_EMAILS` are exempt.
 
+**`nativeSignIn: [{ name, redirectUri, developmentOnly? }]`** lets a phone or desktop app sign in through the system
+browser. `name` is what the kit's page calls the app; the allowed redirects are on `NativeSignInApp`.
+
+1. Keep a random `verifier` (43 to 128 url-safe characters) and `state` (32 or more) in the app. Open the system browser at
+   `/auth/native?redirect_uri=…&challenge=<base64url SHA-256 of verifier>&state=…`.
+2. The person signs in as usual and says yes on the kit's page. The browser goes to `<redirectUri>?code=…&state=…`.
+   Check `state`. A loopback redirect takes any port.
+3. Within 60 seconds, `POST /auth/native/redeem {"code","verifier"}` from the app, with no `Origin`: 204, and the session
+   is the `Set-Cookie`. A code is used up by its first attempt, right or wrong. Codes: `redeemNativeSignInRoute`.
+
+- `sso_required` and `sign_in_again` mean the browser must sign in again: start over from step 1.
+- The session ends when the browser's own bound does, and stays when the browser signs out.
+- Nobody is handed on while visiting as support, under an external or confined role, or while your plugin is off for
+  the organisation.
+
 **A new sign-in path in the host** asks `ssoDecisionFor(db, cfg, emails, logger)` with every address
 involved (asserted and account), then `ssoAllows(decision, 'core' | { pluginId, connectionId? })`. A
 refusal redirects to `ssoRequiredLoginPath(decision, { returnUrl })`, or answers 403 `sso_required` with

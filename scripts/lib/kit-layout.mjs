@@ -476,6 +476,12 @@ export const LAYOUT = Object.freeze({
         'what a site says of itself, asked by its sign-in pages and by the mail that leads to them',
       'http/middleware/public-site-claims.ts':
         'which unit serves which public host, private: the public-sites middleware and an invitation read the same answer',
+      'identity/sign-in/native-apps.ts':
+        'which native apps the units let sign in through the browser, public: the app checks the declarations when it is built',
+      'identity/sign-in/native-sign-in.ts':
+        "a native app's sign-in through the system browser, public: the app's `/auth/native` routes call it",
+      'identity/tables/native-sign-in-codes.ts':
+        "a native app's one-time sign-in codes, public through the schema slice",
       'identity/sign-in/site-links.ts':
         "an external person's emailed link, private: the token engine under site-access and site-redemption",
       'identity/sign-in/site-mail.ts':
@@ -1216,6 +1222,8 @@ export const LAYOUT = Object.freeze({
         'new in 1.x: Home’s outstanding accounts and the button that starts one',
       'components/integrations/OutstandingConnectionsBadge.tsx':
         'new in 1.x: the count beside My connections in the account menu',
+      'hooks/useNativeSignIn.ts':
+        'signing in to a native app from the browser: who, to what, the yes and the change of account, beside `useCliSignIn`',
       'hooks/useFollowLog.ts':
         'new in 1.x: keep a chat log at its end while it grows, a late card included',
       'hooks/useMcpServers.ts':

@@ -1,6 +1,6 @@
 /**
  * Session establishment, the last step of every sign-in (magic link, OAuth/OIDC, dev login, a
- * plugin's `identityFor().signIn`): mint the session for the chosen tenant (else the person's
+ * plugin's `identityFor().signIn`, a native app's redeemed code): mint the session for the chosen tenant (else the person's
  * oldest membership, else none) and set the `__Host-session` cookie through the jar.
  *
  * Under IdP-managed tenancy every session, however it signed in, ends `OIDC_SESSION_MAX_AGE_DAYS`
@@ -14,7 +14,7 @@ import type { KitDatabase } from '../../db/client'
 import type { AuthContext } from '../../http/types'
 import { defaultTenantFor } from '../admission'
 import { type CookieJar, setSessionCookie } from '../sessions/cookies'
-import { createSession } from '../sessions/internal/sessions'
+import { createSession, type SessionSso } from '../sessions/internal/sessions'
 import type { User } from '../tables/users'
 
 /**
@@ -56,7 +56,9 @@ export async function establishSession(
   jar: CookieJar,
   meta: LoginRequestMeta,
   user: User,
-  selectedTenantId?: string | null
+  selectedTenantId?: string | null,
+  /** What the session carries of the sign-in, or the session, it came from. */
+  from: { sso?: SessionSso | null; endsBy?: Date | null } = {}
 ): Promise<EstablishedSession> {
   const { db, config } = deps
   const tenantId = selectedTenantId ?? (await defaultTenantFor(db, user.id))
@@ -66,6 +68,8 @@ export async function establishSession(
     ip: meta.ip,
     userAgent: meta.userAgent,
     maxAgeMs: isIdpManaged(config) ? config.OIDC_SESSION_MAX_AGE_DAYS * DAY_MS : undefined,
+    endsBy: from.endsBy,
+    sso: from.sso,
   })
   setSessionCookie(jar, session.token, session.expiresAt)
   return { sessionId: session.id, tenantId, token: session.token }

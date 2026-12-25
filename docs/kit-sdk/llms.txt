@@ -378,50 +378,51 @@ ExternalPerson plugin-types:210-224 interface — Whose attributes a unit is ask
 McpPromptDef plugin-types:225-241 interface — One MCP prompt a unit serves (`ServerPlugin.mcpPrompts`).
 MembershipEnded plugin-types:242-256 interface — A person's membership ended (`tenantId`), or they were blocked everywhere (no `tenantId`).
 MountedRouter plugin-types:257-266 type — What a mount slot takes.
-NavBadgeSource plugin-types:267-281 interface — A live count a unit or the app puts on a nav item of its own (`UiPlugin.navBadges`, `createKitUi({ navBadges })`), keyed by the `badgeKey` the item names.
-NotificationLinkFn plugin-types:282-291 type — One unit notification type's deep link.
-NotificationLinks plugin-types:292-301 type — A unit's `notificationLinks`.
-PersonAttributes plugin-types:302-311 type — What a plugin knows of an external person that its pages and queries scope by.
-PluginHeaderItem plugin-types:312-328 type — One item in the app's top bar — a search box, a help button.
-PluginHeaderPlacement plugin-types:329-338 type — Where in the top bar a plugin header item sits.
-PluginHomeCard plugin-types:339-354 type — One card in Home's "what needs doing" section (`UiPlugin.homeCards`).
-PluginMount plugin-types:355-364 type — One entry of the mount table in `api/index.ts`.
-PluginNavGroup plugin-types:365-379 interface — A nav group, placed after a core item (`after`) or before a named core group (`before`, "Organisation" by default).
-PluginPublicMount plugin-types:380-389 type — One UNAUTHENTICATED mount.
-PluginPublicMountOptions plugin-types:390-402 interface — How the host guards one public mount before its router runs.
-PluginRequires plugin-types:403-416 interface — What `pnpm plugin check` verifies before an install, mirrored from the plugin's manifest.
-PluginRoute plugin-types:417-428 type — One page of a unit.
-PluginRouteFields plugin-types:429-442 interface — What a route says beside its code (`PluginRoute`).
-PluginRouteTier plugin-types:443-450 type
-PluginSeedContext plugin-types:451-467 interface — Everything a plugin's `seed` (`pnpm seed`) and `seedDemo` (`pnpm seed --demo`) hooks are given.
-PluginSettingsTab plugin-types:468-482 interface — One unit settings tab.
-PublicOutsideMount plugin-types:483-502 interface — No session, no key.
-PublicSiteCsp plugin-types:503-518 interface — Developer-declared additions to the strict public CSP.
-PublicSiteFormPath plugin-types:519-530 interface
-PublicSitesDeclaration plugin-types:531-548 interface — A public website answered from the Worker on its own hostnames (`http/middleware/public-sites.ts`).
-PublicSiteVisitors plugin-types-2:9-22 interface — What PublicSitesDeclaration.visitors may say beside `true`.
-RouterLoader plugin-types-2:23-32 type — A router loaded on first use.
-ServerDomain plugin-types-2:33-52 interface — A domain as the registries see it.
-ServerPlugin plugin-types-2:53-96 interface
-ServerUnit plugin-types-2:97-118 type — One entry of the unit list every server registry iterates (`apps/web/src/units/server.ts`).
-TenantDeletionRefusal plugin-types-2:119-130 interface — A unit's deliberate "this organisation is not deleted", returned from `onTenantDeleting`.
-TenantSuspendedContext plugin-types-2:131-159 interface — What a unit's `onTenantSuspended` is handed besides the database and the tenant.
-UiDomain plugin-types-2:160-173 interface
-UiPlugin plugin-types-2:174-198 interface
-UiUnit plugin-types-2:199-216 type — The UI twin of `ServerUnit` (`apps/web/src/units/ui.ts`; gated by `createKitUi`).
-UnitKind plugin-types-2:217-226 type — What a unit is.
-UnitOutsideMount plugin-types-2:227-234 type
-UnitSection plugin-types-2:235-250 interface — A section one unit puts on another's page (`UiPlugin.sections`), or on its own.
-UnitSectionProps plugin-types-2:251-264 interface — What a host page hands a section it renders in one of its slots (`UnitSections`).
-UserMenuLink plugin-types-2:265-280 interface — A link in the header's account menu (`UiPlugin.userMenu`, `createKitUi({ userMenu })`).
-VisitorMail plugin-types-2:281-295 interface — One rendered mail.
-VisitorMailContent plugin-types-2:296-313 interface — What a public site's mail to an external person says, for the site to lay out and word.
-VisitorPage plugin-types-2:314-332 interface — How a site's sign-in pages look.
-VisitorPageColors plugin-types-2:333-347 interface — Each `#rrggbb`.
-VisitorPageContent plugin-types-2:348-360 interface — Which of the kit's pages under `/__auth/` a site is asked to give its look to.
-VisitorPageContext plugin-types-2:361-375 interface — Where a page's look is asked for.
-VisitorPageFont plugin-types-2:376-388 interface — One font file of a site's typeface.
-VisitorSiteContext plugin-types-2:389-401 interface — Where a mail renderer or a check is running.
+NativeSignInApp plugin-types:267-280 interface — One phone or desktop app a unit declares.
+NavBadgeSource plugin-types:281-295 interface — A live count a unit or the app puts on a nav item of its own (`UiPlugin.navBadges`, `createKitUi({ navBadges })`), keyed by the `badgeKey` the item names.
+NotificationLinkFn plugin-types:296-305 type — One unit notification type's deep link.
+NotificationLinks plugin-types:306-315 type — A unit's `notificationLinks`.
+PersonAttributes plugin-types:316-325 type — What a plugin knows of an external person that its pages and queries scope by.
+PluginHeaderItem plugin-types:326-342 type — One item in the app's top bar — a search box, a help button.
+PluginHeaderPlacement plugin-types:343-352 type — Where in the top bar a plugin header item sits.
+PluginHomeCard plugin-types:353-368 type — One card in Home's "what needs doing" section (`UiPlugin.homeCards`).
+PluginMount plugin-types:369-378 type — One entry of the mount table in `api/index.ts`.
+PluginNavGroup plugin-types:379-393 interface — A nav group, placed after a core item (`after`) or before a named core group (`before`, "Organisation" by default).
+PluginPublicMount plugin-types:394-403 type — One UNAUTHENTICATED mount.
+PluginPublicMountOptions plugin-types:404-416 interface — How the host guards one public mount before its router runs.
+PluginRequires plugin-types:417-430 interface — What `pnpm plugin check` verifies before an install, mirrored from the plugin's manifest.
+PluginRoute plugin-types:431-442 type — One page of a unit.
+PluginRouteFields plugin-types:443-456 interface — What a route says beside its code (`PluginRoute`).
+PluginRouteTier plugin-types:457-464 type
+PluginSeedContext plugin-types:465-481 interface — Everything a plugin's `seed` (`pnpm seed`) and `seedDemo` (`pnpm seed --demo`) hooks are given.
+PluginSettingsTab plugin-types:482-496 interface — One unit settings tab.
+PublicOutsideMount plugin-types:497-516 interface — No session, no key.
+PublicSiteCsp plugin-types:517-532 interface — Developer-declared additions to the strict public CSP.
+PublicSiteFormPath plugin-types:533-543 interface
+PublicSitesDeclaration plugin-types-2:9-27 interface — A public website answered from the Worker on its own hostnames (`http/middleware/public-sites.ts`).
+PublicSiteVisitors plugin-types-2:28-41 interface — What PublicSitesDeclaration.visitors may say beside `true`.
+RouterLoader plugin-types-2:42-51 type — A router loaded on first use.
+ServerDomain plugin-types-2:52-71 interface — A domain as the registries see it.
+ServerPlugin plugin-types-2:72-116 interface
+ServerUnit plugin-types-2:117-138 type — One entry of the unit list every server registry iterates (`apps/web/src/units/server.ts`).
+TenantDeletionRefusal plugin-types-2:139-150 interface — A unit's deliberate "this organisation is not deleted", returned from `onTenantDeleting`.
+TenantSuspendedContext plugin-types-2:151-179 interface — What a unit's `onTenantSuspended` is handed besides the database and the tenant.
+UiDomain plugin-types-2:180-193 interface
+UiPlugin plugin-types-2:194-218 interface
+UiUnit plugin-types-2:219-236 type — The UI twin of `ServerUnit` (`apps/web/src/units/ui.ts`; gated by `createKitUi`).
+UnitKind plugin-types-2:237-246 type — What a unit is.
+UnitOutsideMount plugin-types-2:247-254 type
+UnitSection plugin-types-2:255-270 interface — A section one unit puts on another's page (`UiPlugin.sections`), or on its own.
+UnitSectionProps plugin-types-2:271-284 interface — What a host page hands a section it renders in one of its slots (`UnitSections`).
+UserMenuLink plugin-types-2:285-300 interface — A link in the header's account menu (`UiPlugin.userMenu`, `createKitUi({ userMenu })`).
+VisitorMail plugin-types-2:301-315 interface — One rendered mail.
+VisitorMailContent plugin-types-2:316-333 interface — What a public site's mail to an external person says, for the site to lay out and word.
+VisitorPage plugin-types-2:334-352 interface — How a site's sign-in pages look.
+VisitorPageColors plugin-types-2:353-367 interface — Each `#rrggbb`.
+VisitorPageContent plugin-types-2:368-380 interface — Which of the kit's pages under `/__auth/` a site is asked to give its look to.
+VisitorPageContext plugin-types-2:381-395 interface — Where a page's look is asked for.
+VisitorPageFont plugin-types-2:396-408 interface — One font file of a site's typeface.
+VisitorSiteContext plugin-types-2:409-421 interface — Where a mail renderer or a check is running.
 memberCan public:15-24 function — Does this person hold this grant in this tenant RIGHT NOW? For a public callback completing something a signed state started — an OAuth connection, a consent — where the state only proves who minted it, and when.
 PUBLIC_MOUNT_ROOT public:25-34 const — The prefix every public mount lives under; the plugin's id is the next segment.
 PUBLIC_SITE_BY_VISITOR_HEADER public:35-44 const — Set by a router (to `1`) on an answer that would differ for a signed-in visitor.

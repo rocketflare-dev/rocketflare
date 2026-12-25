@@ -90,6 +90,7 @@ A case id is a public name: a renamed case keeps its old key working for one rel
 | `route:auth U10` | authentication | never | auth.oauth-start: to the provider, the state cookie set |
 | `route:auth U10b` | behaviour | with a reason | auth.oauth-start: a provider not configured is 404 |
 | `route:auth U11` | behaviour | with a reason | auth.providers: the linked providers parse; unlinking one not linked is 404 |
+| `route:auth U13` | authentication | never | auth.native*: what nobody declared or minted is refused as the contract says |
 
 ## route:budgets
 
