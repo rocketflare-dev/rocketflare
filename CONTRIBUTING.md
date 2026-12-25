@@ -181,6 +181,10 @@ throwaway worktree of each app, runs its gate, and writes `rehearsal.md` and `re
 neither in the kit nor in an app. The app checkout is only read. Use `--env TEST_DB_PORT=<port>` when another server
 holds an app's test port.
 
+An app that already holds an unreleased kit takes a later one from the commit it holds, not from the release its stamp
+names: `pnpm kit:upgrade --to X.Y.Z --repo <kit clone> --base <commit>`, over a scratch release (`buildScratchRelease` in
+`scripts/lib/rehearse-upgrade.mjs`) or the real one. The report still lists the porting notes since the stamp.
+
 ### <a name="commit-message-guidelines"></a> Commit message guidelines
 
 The subject is imperative, under 72 characters, with no trailing period. After a blank line, the body says why, and what
