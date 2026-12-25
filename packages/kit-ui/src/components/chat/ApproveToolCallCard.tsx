@@ -108,8 +108,10 @@ function ApprovalCard({
       { status, ...(status === 'resolved' && card && cardDigest ? { cardDigest } : {}) },
       { onSuccess: () => onAnswered?.(approvalId) }
     )
+  // Not once it was answered elsewhere: the outcome is what happened.
+  const unanswered = data.status === 'pending' || data.status === 'expired'
   const failure =
-    answer.error instanceof ApiError && answer.error.code !== 'approval_not_pending'
+    unanswered && answer.error instanceof ApiError && answer.error.code !== 'approval_not_pending'
       ? answer.error.message
       : null
   return (

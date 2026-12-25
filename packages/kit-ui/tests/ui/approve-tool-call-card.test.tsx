@@ -182,6 +182,22 @@ describe('the chat approval card', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('It has changed.')
   })
 
+  it('shows what happened, not an old refusal, once it was answered elsewhere', async () => {
+    let status = 'pending'
+    stubFetch({
+      [`GET ${PATH}`]: () => jsonResponse(approval({ status, failed: false })),
+      [`POST ${PATH}`]: () => {
+        status = 'resolved'
+        const body = { error: 'Not now.', statusCode: 409, code: 'approval_unavailable' }
+        return jsonResponse(body, 409)
+      },
+    })
+    render()
+    fireEvent.click(await screen.findByRole('button', { name: 'Approve' }))
+    await screen.findByText('Approved: done.')
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
   it('says why the call can no longer run, and keeps Cancel', async () => {
     stubFetch({
       [`GET ${PATH}`]: () => jsonResponse(approval()),
