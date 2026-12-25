@@ -41,6 +41,9 @@ A tool that asks before it runs can write the card the person approves in chat, 
   (`card_not_shown`). The kit's card sends it. A tab opened before the upgrade is told to reload. Declining needs none
 - The handler of such a call is told the state the person approved, as `call.approvedState`. Compare it, with
   `sameApprovalState` from `@rocketflare/kit-sdk/ai`, under the lock the change is made with
+- An approved call goes on to its end, and its outcome is kept, when its person reloads or closes the page: a disconnect
+  could stop it half way. A Worker allows it 30 seconds from then (`waitUntil`); a longer one belongs in a job or an
+  agent run. While the client waits there is no such limit, as before
 - One reply may make 10 calls that need approval, with or without a card. The model is told the rest did not run
 - A tool without one is asked about as before. Its card, and the line that says how an approved call went, now show a long
   hyphenated name (`spring-price-list-for-partners-2026`) that they used to hide as a possible key. A passphrase made of
@@ -52,6 +55,8 @@ A tool that asks before it runs can write the card the person approves in chat, 
 - An app with its own `ApproveToolCallCard`, or its own client of
   `POST /api/chat/conversations/:id/approvals/:approvalId`: draw `card` where there is one, and send
   `{ status: 'resolved', cardDigest }`. Never send the digest without drawing the card
+- An app that changed `apps/web/src/api/routes/chat.ts`: its approve route must pass `answerChatApproval` the route's
+  `defer`, and `signal` from `c.req.raw`, as the kit's does. Without `defer` it works as before, disconnects included
 - An app whose approve route passes `chatToolsFor` a person it resolved itself (the fifth argument) skips the kit's
   second look at them, after the card is made. Leave the argument out, as the kit's route does
 - A card that names something people typed puts the name through `isolateName` (`@rocketflare/kit-sdk/ai`) in its

@@ -25,7 +25,8 @@
  *     shown, over the same state. Any of them → 409 `approval_unavailable` with `details.reason`,
  *     nothing run, the ask left pending, except a changed card's: that ask is over
  *  7. ONE compare-and-set `pending → resolved`, which holds 3 and 4 again, for a card takes time: a
- *     second Approve is 409 `approval_not_pending`, so the call runs at most once
+ *     second Approve is 409 `approval_not_pending`, so the call runs at most once. From here to 9 a
+ *     client that goes away stops nothing (`defer`), within the runtime's limit
  *  8. the call runs as the person, told the state its card was matched on (`approvedState`), under a trace naming who asked and who approved, with ONE
  *     `tool.called` row (`recordApprovedToolCall`) naming the approval; the tool's own result
  *     (a remote server's re-check of policy and trust included) is what the model reads
@@ -62,12 +63,13 @@ import type {
   ChatApprovalStatus,
 } from '@rocketflare/kit-contracts/ai/chat'
 import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
-import { ConflictError, NotFoundError } from '@rocketflare/kit-core/http/errors'
+import { BadRequestError, ConflictError, NotFoundError } from '@rocketflare/kit-core/http/errors'
 import type { AuthContext } from '@rocketflare/kit-core/http/types'
 import type { Tracer } from '@rocketflare/kit-core/observability/internal/tracer'
 import { withAgentTrace } from '@rocketflare/kit-core/observability/internal/tracing'
 import type { Logger } from '@rocketflare/kit-core/observability/logger'
 import { assertCan, requireUuid } from '@rocketflare/kit-core/permissions/internal/assert-can'
+import type { Defer } from '@rocketflare/kit-core/platform/types'
 import { and, eq, gt, notExists } from 'drizzle-orm'
 import { recordApprovedToolCall, UNRECORDED_TOOL_CALL } from '../governance/audit'
 import type { AgentsDatabase } from '../internal/database'
@@ -90,6 +92,14 @@ export interface AnswerChatApprovalDeps extends ChatApprovalScope {
    * the approved call runs only a tool from this list, so every rule chat applies applies again.
    */
   buildTools: () => Promise<Tool[]>
+  /**
+   * Keeps the claimed call going once its client is gone (the route's `defer`, so `waitUntil`), for
+   * as long as the runtime allows: 30 seconds on Workers. Without it a disconnect may stop the call
+   * half way.
+   */
+  defer?: Defer
+  /** The request's: aborted before the claim, nothing runs. Fires only where the runtime says so. */
+  signal?: AbortSignal
 }
 
 /** `GET …/approvals/:approvalId`: `read Conversation`; one of the caller's asks, as its card shows it. */
@@ -110,7 +120,7 @@ export async function answerChatApproval(
   approvalId: string | undefined,
   answer: AnswerChatApprovalRequest
 ): Promise<ChatApproval> {
-  const { db, tenantId, auth } = deps
+  const { auth } = deps
   assertCan(auth.ability, 'update', 'Conversation')
   const row = await ownApproval(deps, conversationId, approvalId)
   const status = await effectiveStatus(deps, row)
@@ -168,7 +178,7 @@ export async function answerChatApproval(
   let now: MadeCard | null = null
   if (row.card || tool.approvalCard) {
     try {
-      now = await makeApprovalCard(tool, reparsed.data)
+      now = await makeApprovalCard(tool, reparsed.data, deps.signal && { signal: deps.signal })
     } catch (err) {
       deps.logger.warn(
         { err, tool: row.toolName },
@@ -185,6 +195,21 @@ export async function answerChatApproval(
     }
   }
 
+  if (deps.signal?.aborted) throw new BadRequestError('This was stopped before it ran.')
+  const run = runClaimed(deps, row, tool, now)
+  // From the claim on it goes to its end, whoever still waits: a reload would stop it half way.
+  deps.defer?.(() => run.catch(() => {}))
+  return run
+}
+
+/** Steps 7 to 9 for a call that may run: claimed, run once, its outcome kept. */
+async function runClaimed(
+  deps: AnswerChatApprovalDeps,
+  row: ChatToolApprovalRow,
+  tool: Tool,
+  card: MadeCard | null
+): Promise<ChatApproval> {
+  const { db, tenantId, auth } = deps
   const settled = await claim(deps, row)
   const outcome = await withAgentTrace(
     'chat',
@@ -218,7 +243,7 @@ export async function answerChatApproval(
           },
           () =>
             runApprovedToolCall(tool, row.input, row.toolCallId, {
-              ...(now?.state !== undefined && { approvedState: now.state }),
+              ...(card?.state !== undefined && { approvedState: card.state }),
             })
         )
       } catch (err) {

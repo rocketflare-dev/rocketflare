@@ -127,10 +127,12 @@ chatRouter.post(
   '/conversations/:id/approvals/:approvalId',
   validate('json', answerChatApprovalRequestSchema),
   async c => {
-    const { db, tenantId, auth, cfg, logger, tracer } = withAuthAndDb(c)
+    const { db, tenantId, auth, cfg, logger, tracer, defer } = withAuthAndDb(c)
+    const buildTools = () => chatToolsFor(c, db)
+    const { signal } = c.req.raw
     return c.json(
       await answerChatApproval(
-        { db, tenantId, auth, cfg, logger, tracer, buildTools: () => chatToolsFor(c, db) },
+        { db, tenantId, auth, cfg, logger, tracer, buildTools, defer, signal },
         c.req.param('id'),
         c.req.param('approvalId'),
         c.req.valid('json')

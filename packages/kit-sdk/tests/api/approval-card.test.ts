@@ -15,7 +15,11 @@ import {
 import { kit } from '@kit-app/kit'
 import { chatApprovalSchema, conversationSchema } from '@rocketflare/kit-contracts/ai/chat'
 import { rows } from '@rocketflare/kit-core/db/client'
-import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import {
+  createExecutionContext,
+  createTestEnv,
+  waitOnExecutionContext,
+} from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { FakeChatClient, scriptChatClient } from '@rocketflare/kit-testkit/fixtures/ai'
 import {
   createTestSession,
@@ -27,7 +31,7 @@ import {
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { and, eq, sql } from 'drizzle-orm'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import {
   defineTool,
@@ -203,6 +207,9 @@ async function turn(
     id,
     userId: user.id,
     tenantId: tenant.id,
+    env,
+    headers,
+    path,
     start,
     asks,
     shown: async () =>
@@ -267,6 +274,123 @@ describe.each(['enforce', 'off'] as const)('a card, row-level security %s', mode
     })
     expect(state.ran).toEqual([])
     expect((await t.shown()).status).toBe('expired')
+  })
+})
+
+describe('approving a call and going away', () => {
+  /** Approve as the runtime sees it: the answer, and what it was asked to keep alive. */
+  async function approving(signal?: AbortSignal) {
+    const t = await turn()
+    await t.start()
+    const { cardDigest } = await t.shown()
+    const path = await t.path()
+    const kept = createExecutionContext()
+    const answer = () =>
+      (app as { request: (...args: unknown[]) => Promise<Response> }).request(
+        path,
+        {
+          method: 'POST',
+          headers: { ...t.headers, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ status: 'resolved', ...(cardDigest && { cardDigest }) }),
+          ...(signal && { signal }),
+        },
+        t.env,
+        kept
+      )
+    return { t, kept, answer }
+  }
+  /** Whether all the runtime was asked to keep has settled: it may stop the rest then. */
+  const mayStop = (kept: Promise<unknown>[]) =>
+    Promise.race([
+      Promise.allSettled(kept).then(() => true),
+      new Promise<boolean>(resolve => setTimeout(() => resolve(false), 100)),
+    ])
+
+  const gate = () => {
+    let resolve = () => {}
+    const promise = new Promise<void>(done => {
+      resolve = done
+    })
+    return { promise, resolve }
+  }
+
+  it('keeps the call going until its outcome is stored, and runs it once', async () => {
+    const { t, kept, answer } = await approving()
+    const entered = gate()
+    const handler = gate()
+    state.late = async () => {
+      entered.resolve()
+      await handler.promise
+    }
+    // Nobody waits for this one: its client is gone.
+    const gone = answer()
+    await entered.promise
+    // What is registered by now is all a runtime would wait for once the client has gone.
+    const asked = [...kept.pending]
+    expect(await mayStop(asked)).toBe(false)
+
+    // The outcome's row, held by another: the handler is done and its outcome is not yet stored.
+    const row = (await t.asks())[0]?.id as string
+    await db.transaction(async tx => {
+      await tx.select().from(chatToolApprovals).where(eq(chatToolApprovals.id, row)).for('update')
+      handler.resolve()
+      await vi.waitFor(() => expect(state.ran).toHaveLength(1))
+      expect(await mayStop(asked)).toBe(false)
+    })
+    await Promise.allSettled(asked)
+    expect((await t.asks())[0]).toMatchObject({ status: 'resolved', failed: false })
+    expect(await t.modelRead()).toContain('and it ran')
+
+    expect((await t.answer()).status).toBe(409)
+    expect(state.ran).toHaveLength(1)
+    await gone
+    await waitOnExecutionContext(kept)
+  })
+
+  it('is kept from the claim on, so none is claimed and never run', async () => {
+    const { t, kept, answer } = await approving()
+    const row = (await t.asks())[0]?.id as string
+    let gone: Promise<Response> | undefined
+    await db.transaction(async tx => {
+      await tx.select().from(chatToolApprovals).where(eq(chatToolApprovals.id, row)).for('update')
+      gone = answer()
+      // The claim waits for the row: all that has settled by now is what the request did before it.
+      await vi.waitFor(async () => {
+        const waiting = sql`select 1 from pg_stat_activity where wait_event_type = 'Lock'
+          and query like 'update "chat_tool_approvals"%' and datname = current_database()`
+        expect(rows(await db.execute(waiting)).length).toBeGreaterThan(0)
+      })
+      expect(await mayStop([...kept.pending])).toBe(false)
+    })
+    expect((await gone)?.status).toBe(200)
+    await waitOnExecutionContext(kept)
+    expect(state.ran).toHaveLength(1)
+  })
+
+  it('runs nothing for a client that went away before the claim', async () => {
+    const client = new AbortController()
+    const { t, kept, answer } = await approving(client.signal)
+    state.card = async () => {
+      client.abort()
+      return { title: 'Never read', undo: false }
+    }
+    await answer().catch(() => {})
+    await waitOnExecutionContext(kept)
+    expect(state.ran).toEqual([])
+    expect((await t.asks())[0]).toMatchObject({ status: 'pending', failed: null })
+    // Still theirs to answer.
+    state.card = undefined
+    expect((await t.answer()).status).toBe(200)
+    expect(state.ran).toHaveLength(1)
+  })
+
+  it('nor of a call without a card', async () => {
+    state.card = null
+    const { t, kept, answer } = await approving(AbortSignal.abort())
+    await answer().catch(() => {})
+    await waitOnExecutionContext(kept)
+    expect(state.ran).toEqual([])
+    expect((await t.asks())[0]).toMatchObject({ status: 'pending' })
   })
 })
 
