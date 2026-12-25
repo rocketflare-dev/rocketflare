@@ -115,8 +115,11 @@ ctx.journal`.
   name or another plugin's. App tools are not checked for a clash: check by hand
 - Descriptions and titles name no brand, secret or internal id, and say only when to call it and what it
   returns. `promptHint` is one sentence, paid for on every turn that offers the tool
-- `label` words the call for a person in chat; a JSON result's `summary` words the finished row, and the
-  model reads it too
+- `label` words the call for a person in chat, from its own input where it is a function
+  (`({ page }) => `Reading ${page}``): no look-ups. A JSON result's `summary` words the finished row,
+  and the model reads it too
+- A handler and its card are built again for every call, so nothing in memory lasts to the next one. What
+  must last is a row of yours keyed by `call.thread`, which says what it is and where it is absent
 - `cards(result, input)` is a pure mapper, its card named `<unit id>.<name>`; register the component in
   `UiPlugin.chatCards`
 - **Results are bounded**: take a `limit`, page long text, say what was left out. MCP cuts an answer at

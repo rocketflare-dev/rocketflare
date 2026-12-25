@@ -501,7 +501,7 @@
     "kit-ui/./hooks/useChat#toolLabel": { "kind": "function", "tier": "public", "hash": "88e09c945565", "refs": [] },
     "kit-ui/./hooks/useChat#toolResultLabel": { "kind": "function", "tier": "public", "hash": "6496e167f548", "refs": [] },
     "kit-ui/./hooks/useChat#useCompactConversation": { "kind": "function", "tier": "public", "hash": "5a0673afe70f", "refs": [] },
-    "kit-ui/./hooks/useChat#useConversation": { "kind": "function", "tier": "public", "hash": "848526b22c95", "refs": ["AiProvider","ChatRole"] },
+    "kit-ui/./hooks/useChat#useConversation": { "kind": "function", "tier": "public", "hash": "ad1435679130", "refs": ["AiProvider","ChatRole"] },
     "kit-ui/./hooks/useChat#useConversationStats": { "kind": "function", "tier": "public", "hash": "dc7fa2638656", "refs": [] },
     "kit-ui/./hooks/useChat#useConversations": { "kind": "function", "tier": "public", "hash": "16df3c33d6f1", "refs": ["AiProvider","ConversationsFilters"] },
     "kit-ui/./hooks/useChat#useCreateConversation": { "kind": "function", "tier": "public", "hash": "bc1bdcb59797", "refs": ["AiProvider"] },

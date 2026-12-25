@@ -49,6 +49,7 @@ import {
   transcriptCalls,
   urlCredentialProblem,
 } from './internal/egress-guard'
+import { toolCallLabel } from './tool-label'
 
 // ---- Prompt caching ------------------------------------------------------------------------
 //
@@ -143,8 +144,14 @@ export interface Tool<Input = unknown> {
    * the wire name. Absent: the kit's own label for a kit tool, else a generic one from the name
    * (`crm_list_deals` → "Looking up deals", kit-ui's `toolLabel`). Once the call returns, a JSON
    * result's top-level `summary` string replaces it ("Found 3 deals"). Never sent to the model.
+   *
+   * A function words this call from its validated input (`({ page }) => \`Reading ${page}\``). It is
+   * the person's own call, so say what they asked for and look nothing up: it is given no context, a
+   * record's name may be one they cannot read, and a promise is no label. One line, cut at 120
+   * characters, anything hidden in it marked; wrap a name in `isolateName`. Where it throws, or the
+   * input does not parse, the kit's own words stand. Kept with the call, so an old one reads the same.
    */
-  label?: string
+  label?: string | { bivarianceHack(input: Input): string }['bivarianceHack']
   /**
    * One sentence for the model about when to use this tool, appended to the system prompt on the
    * turns this tool is offered (chat and agent runs) and on no other — so an app need not rewrite
@@ -268,13 +275,14 @@ export interface Tool<Input = unknown> {
    *   `ctx.env` its bindings, and `ctx.integrations` any request but GET and HEAD, and calling an
    *   MCP tool. The global `fetch` is the tool's own to leave alone.
    * - Nothing in it is redacted: never put a credential in it. The model never sees it.
-   * - `call.context` is what a chat on a page is about, as in the handler.
+   * - `call.context` is what a chat on a page is about, and `call.thread` the conversation, as in the
+   *   handler.
    *
    * Chat only: an agent run's ask shows `approvalMessage` and the input.
    */
   approvalCard?(
     input: Input,
-    call?: Pick<ToolCallInfo, 'context'>
+    call?: Pick<ToolCallInfo, 'context' | 'thread'>
   ): Promise<ToolApprovalCard> | ToolApprovalCard
   /** May the approver change the arguments before approving? The route re-validates the edit. */
   allowEdits?: boolean
@@ -394,6 +402,20 @@ export interface ToolCallInfo {
    * Absent in ordinary chat, in an agent run and over MCP.
    */
   context?: ChatContextRef
+  /**
+   * Which conversation or connection this call belongs to: the same for every call of one chat, its
+   * cards, an answered approval and a later reply included, and for every call of one connected app's
+   * connection. Never the same for two people, two conversations or two connections. Always the kit's,
+   * never the model's or the client's to set.
+   *
+   * For a tool that must remember between calls, since each call has its handler built again: keep it
+   * and compare it. It is opaque: its form may change, and it is not for looking a conversation up.
+   * **A connection may live for months**, so let what you keep for one age; a card, made twice, must
+   * not depend on that age.
+   *
+   * Absent in an agent run, in a unit's own chat (`streamChat`) and when a handler is run by hand.
+   */
+  thread?: string
 }
 
 /**
@@ -1992,6 +2014,8 @@ export interface StreamingToolCall {
   input: unknown
   result?: string
   isError?: boolean
+  /** The tool's own words for this call ({@link Tool.label}), when it has any. */
+  label?: string
 }
 
 const askedResult = (asked: string | { text: string; isError: boolean }) =>
@@ -2025,7 +2049,7 @@ export interface RunStreamingChatOptions extends ModelCallOptions {
   maxTokens?: number
   signal?: AbortSignal
   onDelta: (text: string) => void | Promise<void>
-  /** `label` is the tool's own {@link Tool.label}, when it declares one. */
+  /** `label` is the tool's own words for this call ({@link Tool.label}), when it has any. */
   onToolStart?: (call: {
     toolUseId: string
     name: string
@@ -2186,11 +2210,12 @@ export async function runStreamingChat(
       readerGone()
       if (await stop?.requested()) return stopped()
       const tool = byName.get(block.name)
+      const label = toolCallLabel(tool, block.input)
       await opts.onToolStart?.({
         toolUseId: block.id,
         name: block.name,
         input: block.input,
-        ...(tool?.label && { label: tool.label }),
+        ...(label && { label }),
       })
       const parsed = tool?.egressGuard ? tool.schema.safeParse(block.input) : null
       const verdict =
@@ -2219,7 +2244,14 @@ export async function runStreamingChat(
         outcome = await runHandler(tool, block.name, block.input, block.id, { surface: 'chat' })
       }
       const { text, isError } = outcome
-      toolCalls.push({ id: block.id, name: block.name, input: block.input, result: text, isError })
+      toolCalls.push({
+        id: block.id,
+        name: block.name,
+        input: block.input,
+        result: text,
+        isError,
+        ...(label && { label }),
+      })
       results.push({ type: 'tool_result', toolUseId: block.id, content: text, isError })
       await opts.onToolEnd?.({ toolUseId: block.id, name: block.name, result: text, isError, ran })
     }

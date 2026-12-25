@@ -53,6 +53,7 @@ export function availabilityTool(ctx: ToolCtx): Tool<AvailabilityInput> {
       'Say which of the given people are on approved leave on a day (default today). Call it ' +
       'before assigning work to someone or promising when they will reply.',
     schema: availabilityInputSchema,
+    label: 'Checking who is on leave',
     // Reads this organisation's own leave rows; nothing leaves. It returns user ids only, no text.
     egress: false,
     readsContent: false,

@@ -733,6 +733,10 @@ export const LAYOUT = Object.freeze({
         "a platform that only reads, kit-internal: kit-sdk's read-only person and an approval card",
       'tool-loop/internal/chat-person.ts':
         "a chat turn's person, resolved again before a call that acts, and its deferred work, kit-internal: the kit's chat and kit-sdk's `streamChat`",
+      'tool-loop/plain-text.ts':
+        "a tool's words made safe to draw, private: an approval card and a call's label",
+      'tool-loop/tool-label.ts':
+        'the words a person is shown for one call, made from its input, private',
       'tool-loop/internal/tool-person.ts':
         "the person a tool may call a unit's services as, kit-internal: chat and the MCP server attach them, kit-sdk's `ctx.asPerson()` reads them",
       'tool-loop/internal/untrusted.ts':

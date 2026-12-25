@@ -162,10 +162,11 @@ async function rateLimited(ctx: McpServerContext): Promise<CallResult | null> {
  * elsewhere is written to the audit record first, and does not run if that fails.
  */
 async function runTool(ctx: McpServerContext, tool: Tool, input: unknown): Promise<string> {
-  const run = async () => (await tool.handler?.(input, { surface: 'mcp' })) ?? ''
+  const { auth, grant } = ctx.caller
+  const call = { surface: 'mcp', thread: `mcp:${grant.id}` } as const
+  const run = async () => (await tool.handler?.(input, call)) ?? ''
   const withoutApproval = mcpWithoutApproval(tool)
   if (!withoutApproval) return run()
-  const { auth, grant } = ctx.caller
   return recordMcpToolCall(
     ctx.db as never,
     {

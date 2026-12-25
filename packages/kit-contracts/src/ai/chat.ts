@@ -57,6 +57,8 @@ const toolCallRecordSchema = z.object({
   input: z.unknown(),
   result: z.string().optional(),
   isError: z.boolean().optional(),
+  /** The words the person was shown for it (`Tool.label`), when its tool had any. */
+  label: z.string().optional(),
   /** The cards its unit's tool made of the result (`Tool.cards`), when it made any. */
   cards: z.array(unitChatCardSchema).optional(),
 })

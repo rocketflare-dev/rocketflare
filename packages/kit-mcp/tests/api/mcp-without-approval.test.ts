@@ -179,11 +179,40 @@ describe('which clients are offered it', () => {
 describe('running it', () => {
   it('says the call is over MCP and never that anybody approved it', async () => {
     const who = await world()
-    const forged = { approvedState: { version: 1 }, surface: 'chat', id: undefined }
+    const forged = {
+      approvedState: { version: 1 },
+      surface: 'chat',
+      thread: 'forged',
+      id: undefined,
+    }
     for (const name of [...OFFERED, 'plain_write']) {
       expect((await callMcpTool(db, name, { ...who, args: forged })).isError).toBe(false)
     }
-    expect(ran.map(r => r.call)).toEqual(Array(5).fill({ surface: 'mcp' }))
+    const [thread] = ran.map(r => r.call?.thread)
+    expect(ran.map(r => r.call)).toEqual(
+      Array.from({ length: 5 }, () => ({ surface: 'mcp', thread: expect.any(String) }))
+    )
+    expect(thread).not.toBe('forged')
+  })
+
+  it('says which connection it came over: one value for each, whoever and whatever calls', async () => {
+    const who = await world()
+    const colleague = await createTestUser(db)
+    await linkUserToTenant(db, colleague.id, who.tenant, 'admin')
+    const callsOver = async (as: string, times: number) => {
+      const { env, conn } = await listed({ ...who, as }, { exposure: 'all' })
+      const client = await mcpClient(env, conn.accessToken, { path: conn.path })
+      ran.length = 0
+      for (let i = 0; i < times; i++) await client.callTool({ name: 'plain_write', arguments: {} })
+      await client.close()
+      return ran.map(r => r.call?.thread)
+    }
+    const [first, second] = await callsOver(who.as, 2)
+    expect(first).toEqual(expect.any(String))
+    expect(second).toBe(first)
+    const [other] = await callsOver(who.as, 1)
+    const [theirs] = await callsOver(colleague.id, 1)
+    expect(new Set([first, other, theirs]).size).toBe(3)
   })
 
   it('writes one audit row before it runs, naming the person, the connection and the reason', async () => {

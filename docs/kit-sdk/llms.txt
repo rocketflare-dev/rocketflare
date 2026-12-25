@@ -76,29 +76,29 @@ sameApprovalState ai-2:347-356 function — Is `now`, worked out in the handler,
 SiftOptions ai-2:357-373 interface
 SiftResult ai-2:374-385 interface
 StopReason ai-2:386-393 type
-StreamingToolCall ai-2:394-407 interface
-StructuredCallOptions ai-2:408-428 interface — What `ctx.ai.structured` takes.
-StructuredOutputError ai-2:429-438 class
-Tool ai-2:439-472 interface — A tool the model may call.
-ToolApproval ai-2:473-490 interface — An answered gate, as the loop consumes it — keyed by `toolCallId` in RunToolLoopOptions.approvals, built by the runtime from the resolved rows.
-ToolApprovalCard ai-2:491-506 type — What Tool.approvalCard returns.
-ToolAuthorization ai-2:507-515 type — `true` / `{ allow: true }` runs the call; `false` / `{ allow: false, reason }` refuses it.
-ToolCallInfo ai-3:9-24 interface — What a handler is told about the call it is answering.
-ToolCallToAuthorize ai-3:25-39 interface — What RunToolLoopOptions.authorizeTool is asked about.
-toolCtx ai-3:40-49 function — Adapt the runtime's tool context.
-ToolCtx ai-3:50-78 interface — What `ServerPlugin.tools(ctx)` is handed, spelled as the plugin surface rather than as the runtime's internal shape.
-toolInputSchema ai-3:79-88 function — JSON Schema (draft-07, `$schema` stripped) for a tool input.
-ToolLoopCheckpoint ai-3:89-103 interface — Everything a later attempt needs to carry on where this one stopped.
-ToolLoopExhaustion ai-3:104-113 type — Why a loop under a AgentPolicy ran out of road.
-ToolLoopResult ai-3:114-130 interface
-ToolLoopStep ai-3:131-143 interface
-ToolMcpOptions ai-3:144-159 interface — A tool's MCP presentation; see Tool.mcp.
-ToolRequester ai-3:160-176 interface — Who is behind a tool call, as the caller already knows it.
-ToolSurface ai-3:177-184 type
-unitAi ai-3:185-194 function — `ctx.ai` for a context bound to one organisation (a route's, an event handler's).
-UnitAi ai-3:195-206 interface — `ctx.ai` on a route, an event handler and (with a `tenantId`) a job.
-UnitAiDeps ai-3:207-224 interface — What a context's `ai` is built from.
-UsageInput ai-3:225-242 interface
+StreamingToolCall ai-2:394-408 interface
+StructuredCallOptions ai-2:409-429 interface — What `ctx.ai.structured` takes.
+StructuredOutputError ai-2:430-439 class
+Tool ai-2:440-473 interface — A tool the model may call.
+ToolApproval ai-2:474-491 interface — An answered gate, as the loop consumes it — keyed by `toolCallId` in RunToolLoopOptions.approvals, built by the runtime from the resolved rows.
+ToolApprovalCard ai-2:492-507 type — What Tool.approvalCard returns.
+ToolAuthorization ai-2:508-516 type — `true` / `{ allow: true }` runs the call; `false` / `{ allow: false, reason }` refuses it.
+ToolCallInfo ai-3:9-25 interface — What a handler is told about the call it is answering.
+ToolCallToAuthorize ai-3:26-40 interface — What RunToolLoopOptions.authorizeTool is asked about.
+toolCtx ai-3:41-50 function — Adapt the runtime's tool context.
+ToolCtx ai-3:51-79 interface — What `ServerPlugin.tools(ctx)` is handed, spelled as the plugin surface rather than as the runtime's internal shape.
+toolInputSchema ai-3:80-89 function — JSON Schema (draft-07, `$schema` stripped) for a tool input.
+ToolLoopCheckpoint ai-3:90-104 interface — Everything a later attempt needs to carry on where this one stopped.
+ToolLoopExhaustion ai-3:105-114 type — Why a loop under a AgentPolicy ran out of road.
+ToolLoopResult ai-3:115-131 interface
+ToolLoopStep ai-3:132-144 interface
+ToolMcpOptions ai-3:145-160 interface — A tool's MCP presentation; see Tool.mcp.
+ToolRequester ai-3:161-177 interface — Who is behind a tool call, as the caller already knows it.
+ToolSurface ai-3:178-185 type
+unitAi ai-3:186-195 function — `ctx.ai` for a context bound to one organisation (a route's, an event handler's).
+UnitAi ai-3:196-207 interface — `ctx.ai` on a route, an event handler and (with a `tenantId`) a job.
+UnitAiDeps ai-3:208-225 interface — What a context's `ai` is built from.
+UsageInput ai-3:226-243 interface
 PluginPages assembly:11-27 interface — What a plugin's UI assembly attaches to its engine's UI half.
 PluginRoutes assembly:28-42 interface — What a plugin's server assembly attaches to its engine.
 withPages assembly:43-52 function — The UI half of a plugin as installed.

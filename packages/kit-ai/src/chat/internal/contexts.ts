@@ -186,12 +186,36 @@ function toldContext(tool: Tool, context: ChatContextRef): Tool {
       },
     }),
     ...(approvalCard && {
-      approvalCard: async (input: unknown) => {
+      approvalCard: async (input: unknown, call?: Pick<ToolCallInfo, 'thread'>) => {
         keepTo(input)
-        return approvalCard.call(tool, input, { context })
+        return approvalCard.call(tool, input, { ...call, context })
       },
     }),
   }
+}
+
+/**
+ * `tools`, each handler and card told which conversation this is (`ToolCallInfo.thread`). Put on
+ * where the list is built, so every way a chat's call or card is made says the same, and over
+ * whatever a caller handed in.
+ */
+export function threadTools(tools: Tool[], conversationId: string): Tool[] {
+  const thread = `chat:${conversationId}`
+  return tools.map(tool => {
+    const { handler, approvalCard } = tool
+    const told: Tool = {
+      ...tool,
+      ...(handler && {
+        handler: (input: unknown, call?: ToolCallInfo) =>
+          handler.call(tool, input, { ...call, thread }),
+      }),
+      ...(approvalCard && {
+        approvalCard: (input: unknown, call?: Pick<ToolCallInfo, 'context'>) =>
+          approvalCard.call(tool, input, { ...call, thread }),
+      }),
+    }
+    return ownTool(told, unitOfTool(tool))
+  })
 }
 
 /** Model turns one reply may take: what the kind asks for, else chat's own, within `configured`. */

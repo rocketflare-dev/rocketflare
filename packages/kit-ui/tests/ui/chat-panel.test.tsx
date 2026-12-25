@@ -327,6 +327,38 @@ describe('a chat about what the page shows', () => {
     expect(over).toEqual([{ outcome: 'stopped', settled: true }])
   })
 
+  it('names what a reply that ended early did as it was shown, one refused included', async () => {
+    const s = server(() => sseResponse(run()), { open: { conversation } })
+    s.messages.push(
+      message('assistant', 'Half way.', {
+        stopReason: 'max_turns',
+        toolCalls: [
+          { id: 'c1', name: 'deck_read', input: {}, result: 'x', label: 'Reading Launch deck' },
+          {
+            id: 'c2',
+            name: 'deck_note',
+            input: {},
+            result: 'Refused',
+            isError: true,
+            label: 'Noting',
+          },
+          {
+            id: 'c3',
+            name: 'deck_copy',
+            input: {},
+            result: '{"summary":"Copied"}',
+            label: 'Copying',
+          },
+        ],
+      })
+    )
+    mount()
+    for (const words of ['Reading Launch deck', 'Noting', 'Copied']) {
+      expect(await screen.findByText(words)).toBeInTheDocument()
+    }
+    expect(screen.queryByText('deck_read')).not.toBeInTheDocument()
+  })
+
   it('offers to go on when a reply took all the steps it may', async () => {
     const s = server(() => {
       s.messages.push(message('assistant', 'Half way.', { stopReason: 'max_turns' }))

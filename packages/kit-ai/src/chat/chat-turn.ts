@@ -133,6 +133,7 @@ import {
   type OpenedChatContext,
   offContext,
   openChatContext,
+  threadTools,
   withChatContext,
   withPageData,
 } from './internal/contexts'
@@ -563,8 +564,12 @@ export async function chatToolsFor(
    * request's, who is resolved again once a card is made, before what it was made for may run.
    */
   resolved?: AuthContext,
-  /** The conversation, for a thread about something: always hand it, an ordinary one is no narrower. */
-  about?: Pick<ConversationRow, 'contextKind' | 'contextRef' | 'contextHint'>,
+  /**
+   * The conversation: always hand it. Its tools are told which one it is (`ToolCallInfo.thread`), and
+   * a thread about something offers fewer.
+   */
+  about?: Pick<ConversationRow, 'contextKind' | 'contextRef' | 'contextHint'> &
+    Partial<Pick<ConversationRow, 'id'>>,
   /** It, already opened for this person just now. */
   opened?: OpenedChatContext
 ): Promise<Tool[]> {
@@ -581,7 +586,10 @@ export async function chatToolsFor(
       (await openChatContext(chatContextReader(c, { db, auth }), thing, about.contextHint, {
         stored: true,
       })))
-  const narrow = open ? (all: Tool[]) => contextTools(all, open) : undefined
+  const narrow = (all: Tool[]) => {
+    const within = open ? contextTools(all, open) : all
+    return about?.id ? threadTools(within, about.id) : within
+  }
   const tools = await toolsFor('chat', withToolPerson(ctx, { ...person, readOnly: false }), narrow)
   // A card is worked out by the same tools on a context that may only read (`Tool.approvalCard`).
   const reading = () =>

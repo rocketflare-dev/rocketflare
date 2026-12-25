@@ -32,7 +32,7 @@ interface InterruptRequest
 
 ## isolateName
 
-function. Declared in `packages/kit-ai/src/chat/internal/approval-card.ts`.
+function. Declared in `packages/kit-ai/src/tool-loop/plain-text.ts`.
 
 `name` for the middle of a sentence on a card (its title, a label, a warning, how to undo it).
 
@@ -404,6 +404,7 @@ interface StreamingToolCall
 - `input: unknown`
 - `result?: string`
 - `isError?: boolean`
+- `label?: string` — The tool's own words for this call (Tool.label), when it has any.
 
 ## StructuredCallOptions
 
@@ -448,7 +449,7 @@ interface Tool<Input = unknown>
 
 - `name: string`
 - `description: string`
-- `label?: string` — What the kit chat shows a person while this tool runs (`'Looking up a customer'`), in place of the wire name.
+- `label?: string | { bivarianceHack(input: Input): string }['bivarianceHack']` — What the kit chat shows a person while this tool runs (`'Looking up a customer'`), in place of the wire name.
 - `promptHint?: string` — One sentence for the model about when to use this tool, appended to the system prompt on the turns this tool is offered (chat and agent runs) and on no other — so an app need not rewrite the `chat` prompt to explain its tools.
 - `schema: ZodType<Input>` — zod schema for the input — validated before `handler` runs and rendered to JSON Schema for the model.
 - `handler?(input: Input, call?: ToolCallInfo): Promise<string>` — Method syntax on purpose.
@@ -462,7 +463,7 @@ interface Tool<Input = unknown>
 - `requiresApprovalWhen?(input: Input): boolean` — Gate only the calls that matter (`input => input.recipients.length > 10`), overriding Tool.requiresApproval.
 - `ownContextCheck?: string` — In a chat on a page (`defineChatContext`), the kit refuses a call that acts and names another record than the open one in a field the context's ref has too (`leadId`).
 - `approvalMessage?: string` — The question a person is asked.
-- `approvalCard?( input: Input, call?: Pick<ToolCallInfo, 'context'> ): Promise<ToolApprovalCard> | ToolApprovalCard` — **What the person reads before they approve this call in chat**, worked out here from the parsed input.
+- `approvalCard?( input: Input, call?: Pick<ToolCallInfo, 'context' | 'thread'> ): Promise<ToolApprovalCard> | ToolApprovalCard` — **What the person reads before they approve this call in chat**, worked out here from the parsed input.
 - `allowEdits?: boolean` — May the approver change the arguments before approving? The route re-validates the edit.
 - `onReject?: 'cancel_run' | 'tell_model'` — What a rejection does.
 - `surfaces?: readonly ToolSurface[]` — Where the tool is offered.

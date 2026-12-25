@@ -19,6 +19,7 @@ import type { AiDatabase } from '../../internal/database'
 import { redactForReader } from '../../models/internal/errors'
 import type { Tool } from '../../tool-loop/agent-loop'
 import { cutText } from '../../tool-loop/internal/untrusted'
+import { toolCallLabel } from '../../tool-loop/tool-label'
 import { messages } from '../tables/messages'
 import { type ChatToolApprovalRow, chatToolApprovals } from '../tables/tool-approvals'
 import { asStoredJson, jsonDigest, type MadeCard, plainText } from './approval-card'
@@ -31,8 +32,11 @@ export const approvalInputDigest = (input: unknown, about?: ChatContextRef | nul
   jsonDigest(about ? { input, about } : input)
 
 /** What the person is asked: the tool's own question, else its words for the call, else its name. */
-export function approvalMessageOf(tool: Pick<Tool, 'name' | 'approvalMessage' | 'label'>): string {
-  return tool.approvalMessage?.trim() || tool.label?.trim() || `Run ${tool.name}?`
+export function approvalMessageOf(
+  tool: Pick<Tool, 'name' | 'approvalMessage' | 'label' | 'schema'>,
+  input: unknown
+): string {
+  return tool.approvalMessage?.trim() || toolCallLabel(tool, input) || `Run ${tool.name}?`
 }
 
 /** The model's result for a call that is waiting on a person. */
@@ -83,7 +87,7 @@ export async function askChatApproval(
     toolName: ask.tool.name,
     unit: ask.unit,
     reason: aguiReasonFor('approval', ask.toolCallId),
-    message: approvalMessageOf(ask.tool),
+    message: approvalMessageOf(ask.tool, ask.input),
     input,
     inputDigest: await approvalInputDigest(input, ask.about),
     card: ask.card?.card ?? null,

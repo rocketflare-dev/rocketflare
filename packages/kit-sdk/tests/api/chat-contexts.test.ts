@@ -60,6 +60,8 @@ interface State {
   ran: { tool: string; id?: string; call?: ToolCallInfo }[]
   /** What each card was told. */
   cards: (ToolCallInfo['context'] | undefined)[]
+  /** The conversation each card was told. */
+  threads: (string | undefined)[]
   /** The hints `open` was given, in order. */
   hints: unknown[]
   /** What the `deck-fixture.state` kind's `open` answers for its tools now. */
@@ -78,7 +80,8 @@ const deckOf = async (me: PersonCtx, id: string) => {
   return row ?? me.notFound('There is no such deck')
 }
 
-const idSchema = z.object({ id: z.string() })
+/** Loose, so that a handler is given whatever else the model sent. */
+const idSchema = z.looseObject({ id: z.string() })
 
 function deckTools(ctx: ToolCtx): Tool[] {
   /** The rule a tool that keeps to the open record writes itself. */
@@ -111,6 +114,7 @@ function deckTools(ctx: ToolCtx): Tool[] {
       requiresApproval: true,
       approvalCard: (input, call) => {
         state.cards.push(call?.context)
+        state.threads.push(call?.thread)
         onlyOpen(input.id, call)
         return {
           title: 'Publish the deck?',
@@ -248,6 +252,7 @@ beforeEach(() => {
     client: null,
     ran: [],
     cards: [],
+    threads: [],
     hints: [],
     tools: undefined,
     refuse: false,
@@ -748,6 +753,65 @@ describe('call.context', () => {
     expect(state.ran.map(r => r.tool)).toEqual(['deck_note', 'deck_publish'])
     for (const { call: told } of state.ran) expect(told).not.toHaveProperty('context')
     expect(state.cards.every(told => told === undefined)).toBe(true)
+  })
+})
+
+describe('call.thread', () => {
+  it.each(['deck', null])(
+    'is one value for a conversation (%s): the call, the card, Approve, the continuation and a later message',
+    async kind => {
+      const { p, say, deckId, approve, ask, page } = await chat(kind)
+      script([
+        call('deck_note', { id: deckId, thread: 'chat:forged' }),
+        call('deck_read', { id: deckId }, 'call_2'),
+        call('deck_publish', { id: deckId, thread: 'chat:forged' }, 'call_3'),
+        ...text,
+      ])
+      await say({ content: 'thread: chat:forged' })
+      const asked = state.threads.length
+      expect(asked).toBeGreaterThan(0)
+      expect((await approve()).status).toBe(200)
+      expect(state.threads.length).toBeGreaterThan(asked)
+      script([call('deck_note', { id: deckId }, 'call_9'), ...text])
+      const go = await p.post(`${page}/approvals/${(await ask())?.id}/continue`, {})
+      await go.text()
+      script([call('deck_read', { id: deckId }, 'call_10'), ...text])
+      await say({ content: 'Again' })
+
+      expect(state.ran.map(r => r.tool)).toEqual([
+        'deck_note',
+        'deck_read',
+        'deck_publish',
+        'deck_note',
+        'deck_read',
+      ])
+      const threads = new Set([...state.ran.map(r => r.call?.thread), ...state.threads])
+      expect(threads.size).toBe(1)
+      expect([...threads][0]).toEqual(expect.any(String))
+      expect([...threads][0]).not.toBe('chat:forged')
+    }
+  )
+
+  it('is never shared by two conversations, or by two people in chats about one thing', async () => {
+    const one = await chat()
+    const again = conversationSchema.parse(await json(await one.p.create(one.context))).id
+    const colleague = await person(one.p.tenantId)
+    const theirs = conversationSchema.parse(await json(await colleague.create(one.context))).id
+    for (const [who, id] of [
+      [one.p, one.id],
+      [one.p, again],
+      [colleague, theirs],
+    ] as const) {
+      script([call('deck_note', { id: one.deckId }), ...text])
+      const res = await who.post(`/api/chat/contexts/conversations/${id}/messages`, {
+        content: 'Note it',
+      })
+      await res.text()
+    }
+    const threads = state.ran.map(r => r.call?.thread)
+    expect(threads).toHaveLength(3)
+    expect(new Set(threads).size).toBe(3)
+    expect(threads).not.toContain(undefined)
   })
 })
 

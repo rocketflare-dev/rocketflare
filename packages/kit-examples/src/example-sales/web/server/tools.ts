@@ -56,7 +56,7 @@ export function moveLeadTool(ctx: ToolCtx): Tool<MoveLeadInput> {
     surfaces: ['chat', 'mcp'],
     egress: false,
     sideEffects: true,
-    label: 'Moving the lead',
+    label: ({ stage }) => `Moving the lead to ${LEAD_STAGE_LABELS[stage]}`,
     mcp: { title: 'Move a sales lead', annotations: { openWorldHint: false } },
     async handler({ leadId, stage }, call) {
       const me = ctx.asPerson()
@@ -81,6 +81,7 @@ export function leadsTool(ctx: ToolCtx): Tool<LeadsInput> {
       'Read sales leads in this workspace: one by id, or the newest few, with their company, ' +
       'notes, pipeline stage (new, contacted, qualified, proposal, won or lost), score and owner.',
     schema: leadsInputSchema,
+    label: 'Looking up leads',
     // Reads this organisation's own leads; nothing leaves.
     egress: false,
     readsContent: true,

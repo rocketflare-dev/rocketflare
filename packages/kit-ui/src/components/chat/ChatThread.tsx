@@ -433,7 +433,7 @@ function Transcript({
                 notice: ENDED_EARLY[message.stopReason ?? ''],
                 toolSteps: (message.toolCalls ?? []).map(call => ({
                   id: call.id,
-                  label: toolResultLabel(call.result, toolLabel(call.name)),
+                  label: toolResultLabel(call.result, call.label || toolLabel(call.name)),
                   done: true,
                 })),
               })}
