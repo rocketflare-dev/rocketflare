@@ -476,7 +476,7 @@
     "kit-ui/./hooks/useAppInfo#useAppInfo": { "kind": "function", "tier": "public", "hash": "700de11a8992", "refs": ["LoginPanelArt"] },
     "kit-ui/./hooks/useArrivals#arrivedIds": { "kind": "function", "tier": "public", "hash": "d9231655ed1d", "refs": [] },
     "kit-ui/./hooks/useArrivals#useArrivals": { "kind": "function", "tier": "public", "hash": "82619b3e3d27", "refs": [] },
-    "kit-ui/./hooks/useAuth#AuthContextValue": { "kind": "interface", "tier": "public", "hash": "0082056e4638", "refs": ["AuthStatus","SessionResponse","SignupMode","TenancyMode","TenantSummary","User"] },
+    "kit-ui/./hooks/useAuth#AuthContextValue": { "kind": "interface", "tier": "public", "hash": "e13cec783c91", "refs": ["AuthStatus","SessionResponse","SignupMode","TenancyMode","TenantSummary","User"] },
     "kit-ui/./hooks/useAuth#AuthProvider": { "kind": "function", "tier": "public", "hash": "73e5c9a8a76a", "refs": [] },
     "kit-ui/./hooks/useAuth#AuthStatus": { "kind": "type", "tier": "public", "hash": "7830eec71043", "refs": [] },
     "kit-ui/./hooks/useAuth#noTenantRoute": { "kind": "function", "tier": "public", "hash": "c22b51bbaa57", "refs": ["SessionResponse"] },
