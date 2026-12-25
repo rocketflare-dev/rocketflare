@@ -544,4 +544,5 @@ interface PublicSitesDeclaration
 - `csp?: (host: string, config: AppConfig, pathname: string) => PublicSiteCsp` — CSP additions for a host.
 - `forms?: readonly PublicSiteFormPath[]`
 - `visitors?: true | PublicSiteVisitors` — Let external people (a role the app registered with `external: true`) sign in on these hosts.
+- `previews?: (pathname: string) => boolean` — Which paths show the site to its own staff and to nobody else, such as an unpublished page.
 - `` cache?: { generation: (env: RegisteredBindings, config: AppConfig) => Promise<string | null> /** A function receives the request's pathname, for a path that may live longer than a page. */ ttlSeconds: number | ((pathname: string) => number) /** * Stored separately for each value: a format negotiated from `Accept`, for example. Return * `null` for no variant. Keep the set of values small and fixed, … `` — Omitted = no caching.

@@ -305,6 +305,11 @@ site.get('/context', c => {
     headers: Object.fromEntries(c.req.raw.headers),
   })
 })
+site.get('/peek/*', c => {
+  const cookies = c.req.header('cookie') ?? 'none'
+  const said = `${publicCtx(c).visitor?.email ?? 'nobody'} ${new URL(c.req.url).search} ${cookies}`
+  return c.text(said, 200, { 'Cache-Control': 'max-age=60', 'Set-Cookie': 'peek=2' })
+})
 site.post('/form', c => c.json({ visitor: publicCtx(c).visitor?.userId ?? null }))
 site.post('/join', async c => {
   const { email, company } = await c.req.json()
@@ -365,6 +370,7 @@ const plugin = {
         .map(entry => entry.split('=')[0]),
     router: site,
     forms,
+    previews: (pathname: string) => pathname.startsWith('/peek/'),
     get visitors() {
       if (!state.visitors) return undefined
       return {
@@ -1471,6 +1477,26 @@ describe.each(MODES)('the caches: %s', (_name, inMode) => {
         expect(await stored.clone().text(), key).not.toMatch(/hello|theirs/)
         expect(stored.headers.has('set-cookie'), key).toBe(false)
       }
+    }))
+
+  it('asks a preview once, with its own cookies and nobody’s visit, and keeps no copy of it', () =>
+    inMode(async d => {
+      const v = await partner(d)
+      const cookie = `${v.headers.Cookie}; peek=1`
+      const asked = (path: string) => get(d, path, { Cookie: cookie })
+      for (const round of [1, 2]) {
+        const before = { renders: state.renders.length, stored: cache.store.size }
+        const res = await asked(`/peek/page?round=${round}`)
+        expect(await res.text()).toBe(`nobody ?round=${round} peek=1`)
+        expect(res.headers.get('cache-control')).toBe('private, no-store')
+        expect(res.headers.getSetCookie()).toEqual(['peek=2'])
+        expect(state.renders.length - before.renders).toBe(1)
+        expect(cache.store.size).toBe(before.stored)
+        // Nor do the kit's own forms post from it.
+        expect(res.headers.get('content-security-policy')).toContain("form-action 'none'")
+      }
+      const page = await asked('/everyone')
+      expect(page.headers.get('content-security-policy')).toContain('/__auth/logout')
     }))
 
   it.each(['/streamed', '/copied'])(
