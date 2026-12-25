@@ -791,6 +791,8 @@
             "readsContent": true,
             "approval": "none",
             "egressGuard": null,
+            "mcpWithoutApproval": null,
+            "mcpWithoutApprovalProblem": null,
             "egressAccepted": null,
             "surfaces": ["chat", "agents", "mcp"]
           },
@@ -801,6 +803,8 @@
             "readsContent": true,
             "approval": "none",
             "egressGuard": null,
+            "mcpWithoutApproval": null,
+            "mcpWithoutApprovalProblem": null,
             "egressAccepted": null,
             "surfaces": ["chat", "agents", "mcp"]
           },
@@ -811,6 +815,8 @@
             "readsContent": true,
             "approval": "none",
             "egressGuard": null,
+            "mcpWithoutApproval": null,
+            "mcpWithoutApprovalProblem": null,
             "egressAccepted": null,
             "surfaces": ["chat", "agents", "mcp"]
           },
@@ -821,6 +827,8 @@
             "readsContent": true,
             "approval": "none",
             "egressGuard": null,
+            "mcpWithoutApproval": null,
+            "mcpWithoutApprovalProblem": null,
             "egressAccepted": null,
             "surfaces": ["chat", "agents", "mcp"]
           }
@@ -861,6 +869,8 @@
             "readsContent": true,
             "approval": "none",
             "egressGuard": null,
+            "mcpWithoutApproval": null,
+            "mcpWithoutApprovalProblem": null,
             "egressAccepted": null,
             "surfaces": ["chat", "agents", "mcp"]
           }
@@ -910,6 +920,8 @@
             "readsContent": false,
             "approval": "none",
             "egressGuard": null,
+            "mcpWithoutApproval": null,
+            "mcpWithoutApprovalProblem": null,
             "egressAccepted": null,
             "surfaces": ["chat", "agents", "mcp"]
           },
@@ -920,6 +932,8 @@
             "readsContent": true,
             "approval": "none",
             "egressGuard": null,
+            "mcpWithoutApproval": null,
+            "mcpWithoutApprovalProblem": null,
             "egressAccepted": null,
             "surfaces": ["chat", "agents", "mcp"]
           }
@@ -965,6 +979,8 @@
             "readsContent": true,
             "approval": "none",
             "egressGuard": null,
+            "mcpWithoutApproval": null,
+            "mcpWithoutApprovalProblem": null,
             "egressAccepted": null,
             "surfaces": ["chat", "agents", "mcp"]
           }

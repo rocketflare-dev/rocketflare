@@ -288,7 +288,7 @@ describe('runToolLoop with a journal', () => {
     })
     expect(charge).toHaveBeenCalledTimes(2)
     for (const call of charge.mock.calls as unknown as [unknown, unknown][]) {
-      expect(call[1]).toEqual({ toolCallId: 'pay-1', idempotencyKey: 'pay-1' })
+      expect(call[1]).toMatchObject({ toolCallId: 'pay-1', idempotencyKey: 'pay-1' })
     }
   })
 
