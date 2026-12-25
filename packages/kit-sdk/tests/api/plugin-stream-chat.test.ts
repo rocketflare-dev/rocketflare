@@ -61,7 +61,8 @@ vi.mock('@kit-app/plugins/server', async importOriginal => {
           name: 'lookup_widget',
           description: 'Look a widget up',
           schema: z.object({ name: z.string() }),
-          handler: async input => {
+          handler: async (input, call) => {
+            handled.push(call)
             // The stream's own client: the request's is closed by the time this runs.
             const [row] = api.rows<{ one: number }>(await ctx.db.execute(sql`select 1 as one`))
             if (mode === 'tool-refused') await ctx.emit('elsewhere.progress', {})
@@ -95,6 +96,8 @@ vi.mock('@kit-app/plugins/server', async importOriginal => {
 })
 
 const db = setupTestDatabase()
+/** What the kit told each run of the tool. */
+const handled: unknown[] = []
 
 async function actor() {
   const { user, tenant } = await createTestTenantWithUser(db, 'member')
@@ -173,6 +176,10 @@ describe('streamChat — the stream', () => {
     const system = JSON.stringify(calls[0]?.messages[0])
     expect(system).toContain('You answer questions about widgets in')
     expect(system).toContain('The person is on the Settings screen.')
+
+    // The unit keeps its own conversation, if any: the kit knows of none to name.
+    expect(handled.at(-1)).toMatchObject({ surface: 'chat' })
+    expect(handled.at(-1)).not.toHaveProperty('thread')
 
     const custom = customEvents(events)
     expect(custom.map(e => e.name)).toEqual([

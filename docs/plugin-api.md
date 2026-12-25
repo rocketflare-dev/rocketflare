@@ -56,6 +56,7 @@ deprecated in a released ledger before it is removed) are the promise.
 | [`@rocketflare/kit-sdk/secrets`](kit-sdk/secrets.md) | `packages/kit-sdk/src/secrets.ts` | A tenant's credentials at rest, as a plugin stores them. |
 | [`@rocketflare/kit-sdk/types`](kit-sdk/types.md) | `packages/kit-sdk/src/types.ts` | The plugin context family — the base every execution context extends, and the handful of types a plugin must be able to NAME rather than receive. |
 | [`@rocketflare/kit-sdk/ui-kit`](kit-sdk/ui-kit.md) | `packages/kit-sdk/src/ui-kit.ts` | The COMPONENTS half of the UI kit — for a plugin's PAGES, never for its `ui/index.ts`. |
+| [`@rocketflare/kit-sdk/ui-chat`](kit-sdk/ui-chat.md) | `packages/kit-sdk/src/ui-chat.ts` | A chat about what a page shows, for a unit's or the app's own page. |
 | [`@rocketflare/kit-sdk/ui-runs`](kit-sdk/ui-runs.md) | `packages/kit-sdk/src/ui-runs.ts` | The RUN half of the UI kit — for a unit's page that shows one agent run live, the way the kit's own run page does. |
 | [`@rocketflare/kit-sdk/ui-wiring`](kit-sdk/ui-wiring.md) | `packages/kit-sdk/src/ui-wiring.ts` | The WIRING half of the UI kit — the only host module a plugin's `ui/index.ts` may import. |
 | [`@rocketflare/kit-sdk/units`](kit-sdk/units.md) | `packages/kit-sdk/src/units.ts` | `ctx.units` as a unit reads it. |

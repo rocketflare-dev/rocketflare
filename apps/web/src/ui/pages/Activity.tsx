@@ -52,7 +52,9 @@ export default function Activity() {
                       {event.actor ? (
                         <span title={event.actor.email}>{event.actor.name}</span>
                       ) : (
-                        <span className="text-muted">system</span>
+                        <span className="text-muted">
+                          {event.actorKind === 'person' ? 'someone' : 'system'}
+                        </span>
                       )}
                     </td>
                     <td className="text-secondary">

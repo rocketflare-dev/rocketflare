@@ -4,9 +4,11 @@
  * `runStreamingChat` deltas and tool rounds — all driven by `FakeChatClient`.
  */
 
+import type { TokenUsage } from '@rocketflare/kit-contracts/ai/chat'
 import { ADMIT_ALL, FakeChatClient } from '@rocketflare/kit-testkit/fixtures/ai'
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
+import type { ChatClient, ChatDelta } from '../../src/models/types'
 import {
   cachedSystem,
   callStructuredTool,
@@ -375,6 +377,35 @@ describe('runStreamingChat', () => {
     expect(client.calls[0]?.tools).toBeUndefined()
   })
 
+  it('tells what a reply used that broke half way, and nothing for one the provider refused', async () => {
+    const usage = async (deltas: ChatDelta[]) => {
+      const told: TokenUsage[] = []
+      const client: ChatClient = {
+        provider: 'anthropic',
+        complete: async () => Promise.reject(new Error('unused')),
+        async *stream() {
+          yield* deltas
+          throw new Error('broke')
+        },
+      }
+      const run = runStreamingChat(client, {
+        model: 'm',
+        system: 's',
+        messages: [{ role: 'user', content: 'hi' }],
+        onDelta: () => {},
+        onUsage: total => told.push(total),
+      })
+      await expect(run).rejects.toThrow('broke')
+      return told
+    }
+    const text = { type: 'text' as const, text: 'x'.repeat(40) }
+    const early = { type: 'usage' as const, usage: { inputTokens: 90, outputTokens: 1 } }
+    expect(await usage([early, text])).toEqual([{ inputTokens: 90, outputTokens: 10 }])
+    // A provider that says nothing until the end: the input is estimated too.
+    expect(await usage([text])).toEqual([{ inputTokens: expect.any(Number), outputTokens: 10 }])
+    expect(await usage([])).toEqual([])
+  })
+
   it('runs a read tool between turns and keeps the lead-in text', async () => {
     const lookup: Tool<{ id: string }> = {
       name: 'lookup',
@@ -409,5 +440,27 @@ describe('runStreamingChat', () => {
       { id: 'c1', name: 'lookup', input: { id: '9' }, result: 'record 9', isError: false },
     ])
     expect(result.usage).toEqual({ inputTokens: 20, outputTokens: 10 })
+  })
+
+  it('ends a stopped reply at the next words, though the client goes on', async () => {
+    const stop = new AbortController()
+    const seen: string[] = []
+    const client = new FakeChatClient([{ text: 'One two three four.' }])
+    client.stream = async function* () {
+      for (const text of ['One ', 'two ', 'three ']) yield { type: 'text' as const, text }
+      throw new Error('read past the stop')
+    }
+    const result = await runStreamingChat(client, {
+      model: 'm',
+      system: 's',
+      messages: [{ role: 'user', content: 'hi' }],
+      stop: { signal: stop.signal, requested: async () => stop.signal.aborted },
+      onDelta: t => {
+        seen.push(t)
+        if (seen.length === 2) stop.abort()
+      },
+    })
+    expect(seen).toEqual(['One ', 'two '])
+    expect(result).toMatchObject({ text: 'One two', stopReason: 'stopped' })
   })
 })

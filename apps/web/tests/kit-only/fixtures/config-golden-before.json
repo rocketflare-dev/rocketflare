@@ -38,6 +38,8 @@
     "EMAIL_SENDER",
     "EMBEDDINGS_API_KEY",
     "EVENTS_RETENTION_DAYS",
+    "EXTERNAL_INVITATION_EMAILS_PER_TENANT_PER_DAY",
+    "EXTERNAL_INVITATION_EMAILS_PER_USER_PER_DAY",
     "FEATURES_DISABLED",
     "FEATURES_ENABLED",
     "FILES_BUCKET_NAME",
@@ -97,9 +99,11 @@
     "OTEL_EXPORTER_OTLP_PROTOCOL",
     "PREVIEW_DATABASE_URL",
     "PUBLIC_BODY_MAX_BYTES",
+    "PUBLIC_SITE_ANY_EMAIL_HOSTS",
     "R2_ACCESS_KEY_ID",
     "R2_ACCOUNT_ID",
     "R2_SECRET_ACCESS_KEY",
+    "REGISTRATION_EMAILS_PER_TENANT_PER_DAY",
     "RELEASE_VERSION",
     "RERANK_CANDIDATES",
     "RERANK_MIN_SCORE",
@@ -137,6 +141,8 @@
     "EMAIL_FROM": "Rocketflare <noreply@example.com>",
     "EMAIL_SENDER": "resend",
     "EVENTS_RETENTION_DAYS": 7,
+    "EXTERNAL_INVITATION_EMAILS_PER_TENANT_PER_DAY": 200,
+    "EXTERNAL_INVITATION_EMAILS_PER_USER_PER_DAY": 20,
     "FEATURES_DISABLED": [],
     "FEATURES_ENABLED": [],
     "GOLDEN_DOMAIN_MODE": "a",
@@ -174,6 +180,8 @@
     "ORG_WORD": "organisation",
     "ORG_WORDS": "organisations",
     "PUBLIC_BODY_MAX_BYTES": 10485760,
+    "PUBLIC_SITE_ANY_EMAIL_HOSTS": [],
+    "REGISTRATION_EMAILS_PER_TENANT_PER_DAY": 200,
     "RELEASE_VERSION": "dev",
     "SIGNUP_MODE": "invite_only",
     "TENANCY_MODE": "multi",
@@ -318,6 +326,8 @@
       "EMAIL_SENDER": "cloudflare",
       "EMBEDDINGS_API_KEY": "emb",
       "EVENTS_RETENTION_DAYS": 3,
+      "EXTERNAL_INVITATION_EMAILS_PER_TENANT_PER_DAY": 15,
+      "EXTERNAL_INVITATION_EMAILS_PER_USER_PER_DAY": 10,
       "FEATURES_DISABLED": ["example-hr"],
       "FEATURES_ENABLED": ["mcp", "example-sales"],
       "FILES_BUCKET_NAME": "files-bucket",
@@ -380,9 +390,11 @@
       "OTEL_EXPORTER_OTLP_PROTOCOL": "http/protobuf",
       "PREVIEW_DATABASE_URL": "postgres://u:p@preview.example.org/app",
       "PUBLIC_BODY_MAX_BYTES": 20971520,
+      "PUBLIC_SITE_ANY_EMAIL_HOSTS": ["partners.acme.com", "docs.acme.com"],
       "R2_ACCESS_KEY_ID": "akid",
       "R2_ACCOUNT_ID": "acct",
       "R2_SECRET_ACCESS_KEY": "secret",
+      "REGISTRATION_EMAILS_PER_TENANT_PER_DAY": 30,
       "RELEASE_VERSION": "v1.2.3",
       "RERANK_CANDIDATES": 50,
       "RERANK_MIN_SCORE": 0.3,
@@ -441,6 +453,8 @@
         "EMAIL_FROM": "Rocketflare <noreply@rocketflare.dev>",
         "EMAIL_SENDER": "resend",
         "EVENTS_RETENTION_DAYS": 7,
+        "EXTERNAL_INVITATION_EMAILS_PER_TENANT_PER_DAY": 200,
+        "EXTERNAL_INVITATION_EMAILS_PER_USER_PER_DAY": 20,
         "FEATURES_DISABLED": [],
         "FEATURES_ENABLED": [],
         "FILES_BUCKET_NAME": "rocketflare-files",
@@ -480,9 +494,11 @@
         "ORG_WORD": "organisation",
         "ORG_WORDS": "organisations",
         "PUBLIC_BODY_MAX_BYTES": 10485760,
+        "PUBLIC_SITE_ANY_EMAIL_HOSTS": [],
         "R2_ACCOUNT_ID": {
           "$undefined": true
         },
+        "REGISTRATION_EMAILS_PER_TENANT_PER_DAY": 200,
         "RELEASE_VERSION": "dev",
         "SIGNUP_MODE": "invite_only",
         "TENANCY_MODE": "multi",
@@ -521,6 +537,8 @@
         "EMAIL_FROM": "Rocketflare <noreply@rocketflare.dev>",
         "EMAIL_SENDER": "resend",
         "EVENTS_RETENTION_DAYS": 7,
+        "EXTERNAL_INVITATION_EMAILS_PER_TENANT_PER_DAY": 200,
+        "EXTERNAL_INVITATION_EMAILS_PER_USER_PER_DAY": 20,
         "FEATURES_DISABLED": [],
         "FEATURES_ENABLED": [],
         "FILES_BUCKET_NAME": "rocketflare-files",
@@ -561,9 +579,11 @@
         "ORG_WORDS": "organisations",
         "PREVIEW_DATABASE_URL": "postgres://u:p@preview.example.org/app",
         "PUBLIC_BODY_MAX_BYTES": 10485760,
+        "PUBLIC_SITE_ANY_EMAIL_HOSTS": [],
         "R2_ACCOUNT_ID": {
           "$undefined": true
         },
+        "REGISTRATION_EMAILS_PER_TENANT_PER_DAY": 200,
         "RELEASE_VERSION": "dev",
         "SIGNUP_MODE": "invite_only",
         "TENANCY_MODE": "multi",
@@ -616,6 +636,8 @@
         "EMAIL_FROM": "Rocketflare <noreply@rocketflare.dev>",
         "EMAIL_SENDER": "resend",
         "EVENTS_RETENTION_DAYS": 7,
+        "EXTERNAL_INVITATION_EMAILS_PER_TENANT_PER_DAY": 200,
+        "EXTERNAL_INVITATION_EMAILS_PER_USER_PER_DAY": 20,
         "FEATURES_DISABLED": [],
         "FEATURES_ENABLED": [],
         "FILES_BUCKET_NAME": "rocketflare-files-staging",
@@ -655,9 +677,11 @@
         "ORG_WORD": "organisation",
         "ORG_WORDS": "organisations",
         "PUBLIC_BODY_MAX_BYTES": 10485760,
+        "PUBLIC_SITE_ANY_EMAIL_HOSTS": [],
         "R2_ACCOUNT_ID": {
           "$undefined": true
         },
+        "REGISTRATION_EMAILS_PER_TENANT_PER_DAY": 200,
         "RELEASE_VERSION": "dev",
         "SIGNUP_MODE": "invite_only",
         "TENANCY_MODE": "multi",
@@ -696,6 +720,8 @@
         "EMAIL_FROM": "Rocketflare <noreply@rocketflare.dev>",
         "EMAIL_SENDER": "resend",
         "EVENTS_RETENTION_DAYS": 7,
+        "EXTERNAL_INVITATION_EMAILS_PER_TENANT_PER_DAY": 200,
+        "EXTERNAL_INVITATION_EMAILS_PER_USER_PER_DAY": 20,
         "FEATURES_DISABLED": [],
         "FEATURES_ENABLED": [],
         "FILES_BUCKET_NAME": "rocketflare-files-staging",
@@ -736,9 +762,11 @@
         "ORG_WORDS": "organisations",
         "PREVIEW_DATABASE_URL": "postgres://u:p@preview.example.org/app",
         "PUBLIC_BODY_MAX_BYTES": 10485760,
+        "PUBLIC_SITE_ANY_EMAIL_HOSTS": [],
         "R2_ACCOUNT_ID": {
           "$undefined": true
         },
+        "REGISTRATION_EMAILS_PER_TENANT_PER_DAY": 200,
         "RELEASE_VERSION": "dev",
         "SIGNUP_MODE": "invite_only",
         "TENANCY_MODE": "multi",
@@ -775,6 +803,8 @@
       "EMAIL_FROM": "Rocketflare <noreply@example.com>",
       "EMAIL_SENDER": "resend",
       "EVENTS_RETENTION_DAYS": 7,
+      "EXTERNAL_INVITATION_EMAILS_PER_TENANT_PER_DAY": 200,
+      "EXTERNAL_INVITATION_EMAILS_PER_USER_PER_DAY": 20,
       "FEATURES_DISABLED": [],
       "FEATURES_ENABLED": [],
       "GOLDEN_DOMAIN_MODE": "a",
@@ -817,6 +847,8 @@
       "ORG_WORD": "organisation",
       "ORG_WORDS": "organisations",
       "PUBLIC_BODY_MAX_BYTES": 10485760,
+      "PUBLIC_SITE_ANY_EMAIL_HOSTS": [],
+      "REGISTRATION_EMAILS_PER_TENANT_PER_DAY": 200,
       "RELEASE_VERSION": "dev",
       "SIGNUP_MODE": "invite_only",
       "TENANCY_MODE": "multi",
@@ -1011,6 +1043,16 @@
     "EVENTS_RETENTION_DAYS": {
       "ok": {
         "EVENTS_RETENTION_DAYS": 3
+      }
+    },
+    "EXTERNAL_INVITATION_EMAILS_PER_TENANT_PER_DAY": {
+      "ok": {
+        "EXTERNAL_INVITATION_EMAILS_PER_TENANT_PER_DAY": 15
+      }
+    },
+    "EXTERNAL_INVITATION_EMAILS_PER_USER_PER_DAY": {
+      "ok": {
+        "EXTERNAL_INVITATION_EMAILS_PER_USER_PER_DAY": 10
       }
     },
     "FEATURES_DISABLED": {
@@ -1309,6 +1351,11 @@
         "PUBLIC_BODY_MAX_BYTES": 20971520
       }
     },
+    "PUBLIC_SITE_ANY_EMAIL_HOSTS": {
+      "ok": {
+        "PUBLIC_SITE_ANY_EMAIL_HOSTS": ["partners.acme.com", "docs.acme.com"]
+      }
+    },
     "R2_ACCESS_KEY_ID": {
       "ok": {
         "R2_ACCESS_KEY_ID": "akid"
@@ -1322,6 +1369,11 @@
     "R2_SECRET_ACCESS_KEY": {
       "ok": {
         "R2_SECRET_ACCESS_KEY": "secret"
+      }
+    },
+    "REGISTRATION_EMAILS_PER_TENANT_PER_DAY": {
+      "ok": {
+        "REGISTRATION_EMAILS_PER_TENANT_PER_DAY": 30
       }
     },
     "RELEASE_VERSION": {
@@ -1847,6 +1899,18 @@
       "ok": {}
     },
     "EVENTS_RETENTION_DAYS='  '": {
+      "ok": {}
+    },
+    "EXTERNAL_INVITATION_EMAILS_PER_TENANT_PER_DAY=''": {
+      "ok": {}
+    },
+    "EXTERNAL_INVITATION_EMAILS_PER_TENANT_PER_DAY='  '": {
+      "ok": {}
+    },
+    "EXTERNAL_INVITATION_EMAILS_PER_USER_PER_DAY=''": {
+      "ok": {}
+    },
+    "EXTERNAL_INVITATION_EMAILS_PER_USER_PER_DAY='  '": {
       "ok": {}
     },
     "FEATURES_DISABLED=''": {
@@ -2515,6 +2579,12 @@
     "PUBLIC_BODY_MAX_BYTES='  '": {
       "ok": {}
     },
+    "PUBLIC_SITE_ANY_EMAIL_HOSTS=''": {
+      "ok": {}
+    },
+    "PUBLIC_SITE_ANY_EMAIL_HOSTS='  '": {
+      "ok": {}
+    },
     "R2_ACCESS_KEY_ID=''": {
       "ok": {
         "R2_ACCESS_KEY_ID": {
@@ -2556,6 +2626,12 @@
           "$undefined": true
         }
       }
+    },
+    "REGISTRATION_EMAILS_PER_TENANT_PER_DAY=''": {
+      "ok": {}
+    },
+    "REGISTRATION_EMAILS_PER_TENANT_PER_DAY='  '": {
+      "ok": {}
     },
     "RELEASE_VERSION=''": {
       "error": {
@@ -2755,6 +2831,8 @@
         "EMAIL_FROM": "Rocketflare <noreply@example.com>",
         "EMAIL_SENDER": "resend",
         "EVENTS_RETENTION_DAYS": 7,
+        "EXTERNAL_INVITATION_EMAILS_PER_TENANT_PER_DAY": 200,
+        "EXTERNAL_INVITATION_EMAILS_PER_USER_PER_DAY": 20,
         "FEATURES_DISABLED": [],
         "FEATURES_ENABLED": [],
         "GOLDEN_DOMAIN_MODE": "a",
@@ -2792,6 +2870,8 @@
         "ORG_WORD": "organisation",
         "ORG_WORDS": "organisations",
         "PUBLIC_BODY_MAX_BYTES": 10485760,
+        "PUBLIC_SITE_ANY_EMAIL_HOSTS": [],
+        "REGISTRATION_EMAILS_PER_TENANT_PER_DAY": 200,
         "RELEASE_VERSION": "dev",
         "SIGNUP_MODE": "invite_only",
         "TENANCY_MODE": "multi",
@@ -2826,6 +2906,8 @@
         "EMAIL_FROM": "Rocketflare <noreply@example.com>",
         "EMAIL_SENDER": "resend",
         "EVENTS_RETENTION_DAYS": 7,
+        "EXTERNAL_INVITATION_EMAILS_PER_TENANT_PER_DAY": 200,
+        "EXTERNAL_INVITATION_EMAILS_PER_USER_PER_DAY": 20,
         "FEATURES_DISABLED": [],
         "FEATURES_ENABLED": [],
         "GOLDEN_DOMAIN_MODE": "a",
@@ -2863,6 +2945,8 @@
         "ORG_WORD": "organisation",
         "ORG_WORDS": "organisations",
         "PUBLIC_BODY_MAX_BYTES": 10485760,
+        "PUBLIC_SITE_ANY_EMAIL_HOSTS": [],
+        "REGISTRATION_EMAILS_PER_TENANT_PER_DAY": 200,
         "RELEASE_VERSION": "dev",
         "SIGNUP_MODE": "invite_only",
         "TENANCY_MODE": "multi",
@@ -3742,6 +3826,8 @@
         "EMAIL_FROM": "Rocketflare <noreply@example.com>",
         "EMAIL_SENDER": "resend",
         "EVENTS_RETENTION_DAYS": 7,
+        "EXTERNAL_INVITATION_EMAILS_PER_TENANT_PER_DAY": 200,
+        "EXTERNAL_INVITATION_EMAILS_PER_USER_PER_DAY": 20,
         "FEATURES_DISABLED": [],
         "FEATURES_ENABLED": [],
         "GOLDEN_DOMAIN_MODE": "a",
@@ -3779,6 +3865,8 @@
         "ORG_WORD": "organisation",
         "ORG_WORDS": "organisations",
         "PUBLIC_BODY_MAX_BYTES": 10485760,
+        "PUBLIC_SITE_ANY_EMAIL_HOSTS": [],
+        "REGISTRATION_EMAILS_PER_TENANT_PER_DAY": 200,
         "RELEASE_VERSION": "dev",
         "SIGNUP_MODE": "invite_only",
         "TENANCY_MODE": "multi",
@@ -3956,6 +4044,8 @@
         "EMAIL_FROM": "Rocketflare <noreply@example.com>",
         "EMAIL_SENDER": "resend",
         "EVENTS_RETENTION_DAYS": 7,
+        "EXTERNAL_INVITATION_EMAILS_PER_TENANT_PER_DAY": 200,
+        "EXTERNAL_INVITATION_EMAILS_PER_USER_PER_DAY": 20,
         "FEATURES_DISABLED": [],
         "FEATURES_ENABLED": [],
         "GOLDEN_DOMAIN_MODE": "a",
@@ -3993,6 +4083,8 @@
         "ORG_WORD": "organisation",
         "ORG_WORDS": "organisations",
         "PUBLIC_BODY_MAX_BYTES": 10485760,
+        "PUBLIC_SITE_ANY_EMAIL_HOSTS": [],
+        "REGISTRATION_EMAILS_PER_TENANT_PER_DAY": 200,
         "RELEASE_VERSION": "dev",
         "SIGNUP_MODE": "invite_only",
         "TENANCY_MODE": "multi",
@@ -4027,6 +4119,8 @@
         "EMAIL_FROM": "Rocketflare <noreply@example.com>",
         "EMAIL_SENDER": "resend",
         "EVENTS_RETENTION_DAYS": 7,
+        "EXTERNAL_INVITATION_EMAILS_PER_TENANT_PER_DAY": 200,
+        "EXTERNAL_INVITATION_EMAILS_PER_USER_PER_DAY": 20,
         "FEATURES_DISABLED": [],
         "FEATURES_ENABLED": [],
         "GOLDEN_DOMAIN_MODE": "a",
@@ -4064,6 +4158,8 @@
         "ORG_WORD": "organisation",
         "ORG_WORDS": "organisations",
         "PUBLIC_BODY_MAX_BYTES": 10485760,
+        "PUBLIC_SITE_ANY_EMAIL_HOSTS": [],
+        "REGISTRATION_EMAILS_PER_TENANT_PER_DAY": 200,
         "RELEASE_VERSION": "dev",
         "SIGNUP_MODE": "invite_only",
         "TENANCY_MODE": "multi",
@@ -4456,6 +4552,84 @@
         "issues": [
           {
             "path": ["EVENTS_RETENTION_DAYS"],
+            "code": "too_small",
+            "message": "Too small: expected number to be >0"
+          }
+        ]
+      }
+    },
+    "EXTERNAL_INVITATION_EMAILS_PER_TENANT_PER_DAY=<number 0>": {
+      "error": {
+        "name": "ConfigError",
+        "message": "Invalid environment configuration:\n  - EXTERNAL_INVITATION_EMAILS_PER_TENANT_PER_DAY: Too small: expected number to be >0",
+        "issues": [
+          {
+            "path": ["EXTERNAL_INVITATION_EMAILS_PER_TENANT_PER_DAY"],
+            "code": "too_small",
+            "message": "Too small: expected number to be >0"
+          }
+        ]
+      }
+    },
+    "EXTERNAL_INVITATION_EMAILS_PER_TENANT_PER_DAY=<object>": {
+      "error": {
+        "name": "ConfigError",
+        "message": "Invalid environment configuration:\n  - EXTERNAL_INVITATION_EMAILS_PER_TENANT_PER_DAY: Invalid input: expected number, received NaN",
+        "issues": [
+          {
+            "path": ["EXTERNAL_INVITATION_EMAILS_PER_TENANT_PER_DAY"],
+            "code": "invalid_type",
+            "message": "Invalid input: expected number, received NaN"
+          }
+        ]
+      }
+    },
+    "EXTERNAL_INVITATION_EMAILS_PER_TENANT_PER_DAY=\"0\"": {
+      "error": {
+        "name": "ConfigError",
+        "message": "Invalid environment configuration:\n  - EXTERNAL_INVITATION_EMAILS_PER_TENANT_PER_DAY: Too small: expected number to be >0",
+        "issues": [
+          {
+            "path": ["EXTERNAL_INVITATION_EMAILS_PER_TENANT_PER_DAY"],
+            "code": "too_small",
+            "message": "Too small: expected number to be >0"
+          }
+        ]
+      }
+    },
+    "EXTERNAL_INVITATION_EMAILS_PER_USER_PER_DAY=<number 0>": {
+      "error": {
+        "name": "ConfigError",
+        "message": "Invalid environment configuration:\n  - EXTERNAL_INVITATION_EMAILS_PER_USER_PER_DAY: Too small: expected number to be >0",
+        "issues": [
+          {
+            "path": ["EXTERNAL_INVITATION_EMAILS_PER_USER_PER_DAY"],
+            "code": "too_small",
+            "message": "Too small: expected number to be >0"
+          }
+        ]
+      }
+    },
+    "EXTERNAL_INVITATION_EMAILS_PER_USER_PER_DAY=<object>": {
+      "error": {
+        "name": "ConfigError",
+        "message": "Invalid environment configuration:\n  - EXTERNAL_INVITATION_EMAILS_PER_USER_PER_DAY: Invalid input: expected number, received NaN",
+        "issues": [
+          {
+            "path": ["EXTERNAL_INVITATION_EMAILS_PER_USER_PER_DAY"],
+            "code": "invalid_type",
+            "message": "Invalid input: expected number, received NaN"
+          }
+        ]
+      }
+    },
+    "EXTERNAL_INVITATION_EMAILS_PER_USER_PER_DAY=\"0\"": {
+      "error": {
+        "name": "ConfigError",
+        "message": "Invalid environment configuration:\n  - EXTERNAL_INVITATION_EMAILS_PER_USER_PER_DAY: Too small: expected number to be >0",
+        "issues": [
+          {
+            "path": ["EXTERNAL_INVITATION_EMAILS_PER_USER_PER_DAY"],
             "code": "too_small",
             "message": "Too small: expected number to be >0"
           }
@@ -5502,6 +5676,8 @@
         "EMAIL_FROM": "Rocketflare <noreply@example.com>",
         "EMAIL_SENDER": "resend",
         "EVENTS_RETENTION_DAYS": 7,
+        "EXTERNAL_INVITATION_EMAILS_PER_TENANT_PER_DAY": 200,
+        "EXTERNAL_INVITATION_EMAILS_PER_USER_PER_DAY": 20,
         "FEATURES_DISABLED": [],
         "FEATURES_ENABLED": [],
         "GOLDEN_DOMAIN_MODE": "a",
@@ -5539,6 +5715,8 @@
         "ORG_WORD": "organisation",
         "ORG_WORDS": "organisations",
         "PUBLIC_BODY_MAX_BYTES": 10485760,
+        "PUBLIC_SITE_ANY_EMAIL_HOSTS": [],
+        "REGISTRATION_EMAILS_PER_TENANT_PER_DAY": 200,
         "RELEASE_VERSION": "dev",
         "SIGNUP_MODE": "invite_only",
         "TENANCY_MODE": "multi",
@@ -5573,6 +5751,8 @@
         "EMAIL_FROM": "Rocketflare <noreply@example.com>",
         "EMAIL_SENDER": "resend",
         "EVENTS_RETENTION_DAYS": 7,
+        "EXTERNAL_INVITATION_EMAILS_PER_TENANT_PER_DAY": 200,
+        "EXTERNAL_INVITATION_EMAILS_PER_USER_PER_DAY": 20,
         "FEATURES_DISABLED": [],
         "FEATURES_ENABLED": [],
         "GOLDEN_DOMAIN_MODE": "a",
@@ -5610,6 +5790,8 @@
         "ORG_WORD": "organisation",
         "ORG_WORDS": "organisations",
         "PUBLIC_BODY_MAX_BYTES": 10485760,
+        "PUBLIC_SITE_ANY_EMAIL_HOSTS": [],
+        "REGISTRATION_EMAILS_PER_TENANT_PER_DAY": 200,
         "RELEASE_VERSION": "dev",
         "SIGNUP_MODE": "invite_only",
         "TENANCY_MODE": "multi",
@@ -5813,6 +5995,8 @@
         "EMAIL_FROM": "Rocketflare <noreply@example.com>",
         "EMAIL_SENDER": "resend",
         "EVENTS_RETENTION_DAYS": 7,
+        "EXTERNAL_INVITATION_EMAILS_PER_TENANT_PER_DAY": 200,
+        "EXTERNAL_INVITATION_EMAILS_PER_USER_PER_DAY": 20,
         "FEATURES_DISABLED": [],
         "FEATURES_ENABLED": [],
         "GOLDEN_DOMAIN_MODE": "a",
@@ -5850,6 +6034,8 @@
         "ORG_WORD": "organisation",
         "ORG_WORDS": "organisations",
         "PUBLIC_BODY_MAX_BYTES": 10485760,
+        "PUBLIC_SITE_ANY_EMAIL_HOSTS": [],
+        "REGISTRATION_EMAILS_PER_TENANT_PER_DAY": 200,
         "RELEASE_VERSION": "dev",
         "SIGNUP_MODE": "invite_only",
         "TENANCY_MODE": "multi",
@@ -5884,6 +6070,8 @@
         "EMAIL_FROM": "Rocketflare <noreply@example.com>",
         "EMAIL_SENDER": "resend",
         "EVENTS_RETENTION_DAYS": 7,
+        "EXTERNAL_INVITATION_EMAILS_PER_TENANT_PER_DAY": 200,
+        "EXTERNAL_INVITATION_EMAILS_PER_USER_PER_DAY": 20,
         "FEATURES_DISABLED": [],
         "FEATURES_ENABLED": [],
         "GOLDEN_DOMAIN_MODE": "a",
@@ -5921,6 +6109,8 @@
         "ORG_WORD": "organisation",
         "ORG_WORDS": "organisations",
         "PUBLIC_BODY_MAX_BYTES": 10485760,
+        "PUBLIC_SITE_ANY_EMAIL_HOSTS": [],
+        "REGISTRATION_EMAILS_PER_TENANT_PER_DAY": 200,
         "RELEASE_VERSION": "dev",
         "SIGNUP_MODE": "invite_only",
         "TENANCY_MODE": "multi",
@@ -5994,6 +6184,8 @@
         "EMAIL_FROM": "Rocketflare <noreply@example.com>",
         "EMAIL_SENDER": "resend",
         "EVENTS_RETENTION_DAYS": 7,
+        "EXTERNAL_INVITATION_EMAILS_PER_TENANT_PER_DAY": 200,
+        "EXTERNAL_INVITATION_EMAILS_PER_USER_PER_DAY": 20,
         "FEATURES_DISABLED": [],
         "FEATURES_ENABLED": [],
         "GOLDEN_DOMAIN_MODE": "a",
@@ -6031,6 +6223,8 @@
         "ORG_WORD": "organisation",
         "ORG_WORDS": "organisations",
         "PUBLIC_BODY_MAX_BYTES": 10485760,
+        "PUBLIC_SITE_ANY_EMAIL_HOSTS": [],
+        "REGISTRATION_EMAILS_PER_TENANT_PER_DAY": 200,
         "RELEASE_VERSION": "dev",
         "SIGNUP_MODE": "invite_only",
         "TENANCY_MODE": "multi",
@@ -6065,6 +6259,8 @@
         "EMAIL_FROM": "Rocketflare <noreply@example.com>",
         "EMAIL_SENDER": "resend",
         "EVENTS_RETENTION_DAYS": 7,
+        "EXTERNAL_INVITATION_EMAILS_PER_TENANT_PER_DAY": 200,
+        "EXTERNAL_INVITATION_EMAILS_PER_USER_PER_DAY": 20,
         "FEATURES_DISABLED": [],
         "FEATURES_ENABLED": [],
         "GOLDEN_DOMAIN_MODE": "a",
@@ -6102,6 +6298,8 @@
         "ORG_WORD": "organisation",
         "ORG_WORDS": "organisations",
         "PUBLIC_BODY_MAX_BYTES": 10485760,
+        "PUBLIC_SITE_ANY_EMAIL_HOSTS": [],
+        "REGISTRATION_EMAILS_PER_TENANT_PER_DAY": 200,
         "RELEASE_VERSION": "dev",
         "SIGNUP_MODE": "invite_only",
         "TENANCY_MODE": "multi",
@@ -6448,6 +6646,8 @@
         "EMAIL_FROM": "Rocketflare <noreply@example.com>",
         "EMAIL_SENDER": "resend",
         "EVENTS_RETENTION_DAYS": 7,
+        "EXTERNAL_INVITATION_EMAILS_PER_TENANT_PER_DAY": 200,
+        "EXTERNAL_INVITATION_EMAILS_PER_USER_PER_DAY": 20,
         "FEATURES_DISABLED": [],
         "FEATURES_ENABLED": [],
         "GOLDEN_DOMAIN_MODE": "a",
@@ -6485,6 +6685,8 @@
         "ORG_WORD": "organisation",
         "ORG_WORDS": "organisations",
         "PUBLIC_BODY_MAX_BYTES": 10485760,
+        "PUBLIC_SITE_ANY_EMAIL_HOSTS": [],
+        "REGISTRATION_EMAILS_PER_TENANT_PER_DAY": 200,
         "RELEASE_VERSION": "dev",
         "SIGNUP_MODE": "invite_only",
         "TENANCY_MODE": "multi",
@@ -6714,6 +6916,8 @@
         "EMAIL_FROM": "Rocketflare <noreply@example.com>",
         "EMAIL_SENDER": "resend",
         "EVENTS_RETENTION_DAYS": 7,
+        "EXTERNAL_INVITATION_EMAILS_PER_TENANT_PER_DAY": 200,
+        "EXTERNAL_INVITATION_EMAILS_PER_USER_PER_DAY": 20,
         "FEATURES_DISABLED": [],
         "FEATURES_ENABLED": [],
         "GOLDEN_DOMAIN_MODE": "a",
@@ -6751,6 +6955,8 @@
         "ORG_WORD": "organisation",
         "ORG_WORDS": "organisations",
         "PUBLIC_BODY_MAX_BYTES": 10485760,
+        "PUBLIC_SITE_ANY_EMAIL_HOSTS": [],
+        "REGISTRATION_EMAILS_PER_TENANT_PER_DAY": 200,
         "RELEASE_VERSION": "dev",
         "SIGNUP_MODE": "invite_only",
         "TENANCY_MODE": "multi",
@@ -6785,6 +6991,8 @@
         "EMAIL_FROM": "Rocketflare <noreply@example.com>",
         "EMAIL_SENDER": "resend",
         "EVENTS_RETENTION_DAYS": 7,
+        "EXTERNAL_INVITATION_EMAILS_PER_TENANT_PER_DAY": 200,
+        "EXTERNAL_INVITATION_EMAILS_PER_USER_PER_DAY": 20,
         "FEATURES_DISABLED": [],
         "FEATURES_ENABLED": [],
         "GOLDEN_DOMAIN_MODE": "a",
@@ -6822,6 +7030,8 @@
         "ORG_WORD": "organisation",
         "ORG_WORDS": "organisations",
         "PUBLIC_BODY_MAX_BYTES": 10485760,
+        "PUBLIC_SITE_ANY_EMAIL_HOSTS": [],
+        "REGISTRATION_EMAILS_PER_TENANT_PER_DAY": 200,
         "RELEASE_VERSION": "dev",
         "SIGNUP_MODE": "invite_only",
         "TENANCY_MODE": "multi",
@@ -7051,6 +7261,45 @@
         ]
       }
     },
+    "PUBLIC_SITE_ANY_EMAIL_HOSTS=<number 0>": {
+      "error": {
+        "name": "ConfigError",
+        "message": "Invalid environment configuration:\n  - PUBLIC_SITE_ANY_EMAIL_HOSTS: Invalid input: expected array, received number",
+        "issues": [
+          {
+            "path": ["PUBLIC_SITE_ANY_EMAIL_HOSTS"],
+            "code": "invalid_type",
+            "message": "Invalid input: expected array, received number"
+          }
+        ]
+      }
+    },
+    "PUBLIC_SITE_ANY_EMAIL_HOSTS=<object>": {
+      "error": {
+        "name": "ConfigError",
+        "message": "Invalid environment configuration:\n  - PUBLIC_SITE_ANY_EMAIL_HOSTS: Invalid input: expected array, received object",
+        "issues": [
+          {
+            "path": ["PUBLIC_SITE_ANY_EMAIL_HOSTS"],
+            "code": "invalid_type",
+            "message": "Invalid input: expected array, received object"
+          }
+        ]
+      }
+    },
+    "PUBLIC_SITE_ANY_EMAIL_HOSTS=\"https://partners.acme.com\"": {
+      "error": {
+        "name": "ConfigError",
+        "message": "Invalid environment configuration:\n  - PUBLIC_SITE_ANY_EMAIL_HOSTS.0: a domain name, such as acme.com",
+        "issues": [
+          {
+            "path": ["PUBLIC_SITE_ANY_EMAIL_HOSTS", 0],
+            "code": "invalid_format",
+            "message": "a domain name, such as acme.com"
+          }
+        ]
+      }
+    },
     "R2_ACCESS_KEY_ID=<number 0>": {
       "error": {
         "name": "ConfigError",
@@ -7125,6 +7374,45 @@
             "path": ["R2_SECRET_ACCESS_KEY"],
             "code": "invalid_type",
             "message": "Invalid input: expected string, received object"
+          }
+        ]
+      }
+    },
+    "REGISTRATION_EMAILS_PER_TENANT_PER_DAY=<number 0>": {
+      "error": {
+        "name": "ConfigError",
+        "message": "Invalid environment configuration:\n  - REGISTRATION_EMAILS_PER_TENANT_PER_DAY: Too small: expected number to be >0",
+        "issues": [
+          {
+            "path": ["REGISTRATION_EMAILS_PER_TENANT_PER_DAY"],
+            "code": "too_small",
+            "message": "Too small: expected number to be >0"
+          }
+        ]
+      }
+    },
+    "REGISTRATION_EMAILS_PER_TENANT_PER_DAY=<object>": {
+      "error": {
+        "name": "ConfigError",
+        "message": "Invalid environment configuration:\n  - REGISTRATION_EMAILS_PER_TENANT_PER_DAY: Invalid input: expected number, received NaN",
+        "issues": [
+          {
+            "path": ["REGISTRATION_EMAILS_PER_TENANT_PER_DAY"],
+            "code": "invalid_type",
+            "message": "Invalid input: expected number, received NaN"
+          }
+        ]
+      }
+    },
+    "REGISTRATION_EMAILS_PER_TENANT_PER_DAY=\"0\"": {
+      "error": {
+        "name": "ConfigError",
+        "message": "Invalid environment configuration:\n  - REGISTRATION_EMAILS_PER_TENANT_PER_DAY: Too small: expected number to be >0",
+        "issues": [
+          {
+            "path": ["REGISTRATION_EMAILS_PER_TENANT_PER_DAY"],
+            "code": "too_small",
+            "message": "Too small: expected number to be >0"
           }
         ]
       }
@@ -7246,6 +7534,8 @@
         "EMAIL_FROM": "Rocketflare <noreply@example.com>",
         "EMAIL_SENDER": "resend",
         "EVENTS_RETENTION_DAYS": 7,
+        "EXTERNAL_INVITATION_EMAILS_PER_TENANT_PER_DAY": 200,
+        "EXTERNAL_INVITATION_EMAILS_PER_USER_PER_DAY": 20,
         "FEATURES_DISABLED": [],
         "FEATURES_ENABLED": [],
         "GOLDEN_DOMAIN_MODE": "a",
@@ -7283,6 +7573,8 @@
         "ORG_WORD": "organisation",
         "ORG_WORDS": "organisations",
         "PUBLIC_BODY_MAX_BYTES": 10485760,
+        "PUBLIC_SITE_ANY_EMAIL_HOSTS": [],
+        "REGISTRATION_EMAILS_PER_TENANT_PER_DAY": 200,
         "RELEASE_VERSION": "dev",
         "RERANK_MIN_SCORE": 0,
         "SIGNUP_MODE": "invite_only",

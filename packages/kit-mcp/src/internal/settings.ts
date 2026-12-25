@@ -14,11 +14,17 @@ import {
 } from '@rocketflare/kit-ai/tool-loop/internal/surfaces'
 import type {
   McpConnectPolicy,
+  McpScope,
   McpSettings,
   UpdateMcpSettingsRequest,
 } from '@rocketflare/kit-contracts/mcp'
 import type { MembershipRole } from '@rocketflare/kit-contracts/org/tenants'
-import { type RoleMatrix, roleHolds, roleProperties } from '@rocketflare/kit-core/permissions/roles'
+import {
+  type RoleMatrix,
+  roleHolds,
+  roleProperties,
+  staffRoles,
+} from '@rocketflare/kit-core/permissions/roles'
 import { eq } from 'drizzle-orm'
 import type { McpSliceConfig } from '../config'
 import { type McpSettingsRow, mcpSettings } from '../schema'
@@ -100,8 +106,20 @@ export function isReadOnlyTool(tool: Tool): boolean {
 }
 
 /**
+ * May nothing be changed over this connection: its token lacks `mcp:write`, or the organisation
+ * exposes read-only tools alone. A tool says itself whether it reads; this holds what it does as the
+ * person to it (`ToolPerson.readOnly`), when it says so wrongly.
+ */
+export function isReadOnlyConnection(caller: {
+  scopes: readonly McpScope[]
+  settings: Pick<McpSettings, 'exposure'>
+}): boolean {
+  return !caller.scopes.includes('mcp:write') || caller.settings.exposure === 'read_only'
+}
+
+/**
  * Would a client see `tool` under `settings`? Never one that cannot reach MCP at all (not on the
- * surface, terminal, approval-gated); otherwise the exposure mode decides. A write tool that is
+ * surface, terminal, approval-gated with no `mcp.withoutApproval`); otherwise the exposure mode decides. A write tool that is
  * exposed is still listed to a read-only token — calling it answers 403 `insufficient_scope`,
  * which is how a client learns to ask for `mcp:write`.
  */
@@ -124,7 +142,8 @@ export function exposedOverMcp(
  * May a person with this role and these groups connect a client under `policy`? A role that sets
  * the policy (`manage McpSettings` in `roles`: owner and admin in the kit's matrix) always may; a
  * platform role (`support`) never — a visiting support role acts for the platform, and a client
- * acting as one would carry that reach out of the app.
+ * acting as one would carry that reach out of the app. Nor may an external role, or one the app no
+ * longer declares: "everyone" is everyone on the organisation's staff.
  */
 export function mayConnect(
   policy: { connectPolicy: McpConnectPolicy; connectGroupIds: readonly string[] },
@@ -132,7 +151,7 @@ export function mayConnect(
   groupIds: readonly string[],
   roles: RoleMatrix<string>
 ): boolean {
-  if (roleProperties(roles, role).platform) return false
+  if (roleProperties(roles, role).platform || !staffRoles(roles).includes(role)) return false
   if (roleHolds(roles, role, 'manage', 'McpSettings')) return true
   switch (policy.connectPolicy) {
     case 'everyone':

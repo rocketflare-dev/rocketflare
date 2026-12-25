@@ -48,9 +48,9 @@ The names units import and the guides name, by package and subpath (generated). 
 |root: docs/kit-sdk (@rocketflare/kit-sdk)
 |access:{sharedWithMyGroups}
 |agent-runs:{eventBinding,eventTrigger,settleAgentRun}
-|ai:{AgentContext,agentCtx,AgentCtx,AgentToolContext,ChatMessage,defineTool,PluginAgent,Tool,toolCtx,ToolCtx}
+|ai:{AgentContext,agentCtx,AgentCtx,AgentToolContext,ChatContextInput,ChatMessage,defineChatContext,defineTool,isolateName,PersonCtx,PluginAgent,sameApprovalState,Tool,toolCtx,ToolCtx}
 |assembly:{withPages,withRoutes}
-|auth:{AbilityCheck,definePublic,definePublicSql,DomainUnavailableError,hasFeature,isOwnerLevel,requireFeature,seesAllRows,User}
+|auth:{AbilityCheck,definePublic,definePublicSql,DomainUnavailableError,hasFeature,isExternalRole,isOwnerLevel,requireFeature,seesAllRows,staffOnly,User}
 |chat:{streamChat}
 |db:{affected,allTables,asDatabaseOwner,containsPattern,escapeLike,forgetForRequest,HookCtx,isUniqueViolation,pgErrorCode,prefixPattern,rememberForRequest,rows,SeedCtx,Tenant,tenantDatabase}
 |domain:{defineDomain,defineDomainUi}
@@ -58,16 +58,17 @@ The names units import and the guides name, by package and subpath (generated). 
 |emit:{DeliveredEvent,eventCtx,EventCtx,EventHandler,EventName}
 |errors:{ApiError,ForbiddenError}
 |events:{recordActivityAs}
-|http:{cookieJar,createRouter,rateLimit,requestCtx,RequestCtx,setFlowCookie,validate}
+|http:{cookieJar,createRouter,PersonCtx,rateLimit,requestCtx,RequestCtx,setFlowCookie,validate}
 |identity:{identityFor,IdpAppRole,provisionFor,resolveOwnerTenant,SsoRequirement}
 |integrations:{defineIntegration,integrationWebhookRouter,oauth2Auth,standardWebhooks}
 |jobs:{jobCtx,JobCtx,JobHandler,perTenantTask}
 |knowledge:{EntityTypeRegistration,ingestDocument,ingestDocumentFile,ingestPlatformDocument,knowledgeSearchTool,searchKnowledge}
 |plugin-types:{AnyServerDomain,AnyServerPlugin,AnyUiDomain,AnyUiPlugin,PluginRouteTier,ServerPlugin,ServerUnit,UiPlugin,UiUnit}
-|public:{memberCan,PUBLIC_MOUNT_ROOT,publicCtx,PublicCtx}
+|public:{memberCan,PUBLIC_MOUNT_ROOT,PUBLIC_SITE_BY_VISITOR_HEADER,publicCtx,PublicCtx,publicSiteHosts,resolvePublicSiteTenant}
 |schema-symbols:{activityEvents,agentRuns,documents,groups,integrationConnections,tenantIsolation,tenantRef,tenants,tenantUsers,timestamps,users}
 |secrets:{openSecret,sealSecret,signState,verifyState}
 |types:{Database,KitConfig,KitSchema,PluginConfig,PluginContext}
+|ui-chat:{ChatPanel,ChatPanelProps,useChatPanel}
 |ui-kit:{AccessBadge,AccessPicker,api,ApiError,Avatar,ChatCardProps,ConfirmModal,EmptyState,FieldError,fieldErrorFor,formatDateTime,Markdown,Modal,notifyUnauthorized,PageHeader,PaginationControls,Provenance,SearchInput,SectionPanel,SectionPanelSkeleton,showToast,SideNav,SkeletonRows,timeAgo,UnitSectionProps,UnitSections,UpdateBanner,useAuth,useCitationSources,useFeature,useNavigationEntries,usePermissions,useRoleLabel,useTenancyMode,useUiExtensions,VisibilityModal}
 |ui-runs:{runOwesAnswer,RunStatusBadge,RunTimeline,useAgentRun,useLiveRun}
 |ui-wiring:{AgentForm,AgentFormProps,AgentOutput,AgentOutputProps,defineDomainUi,NavGuard,UiPlugin,withPages}

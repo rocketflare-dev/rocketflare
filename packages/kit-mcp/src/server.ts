@@ -12,13 +12,18 @@
  * organisation, and every error is a plain sentence.
  */
 import { McpServer, type ScopeChallengeHandler } from '@modelcontextprotocol/server'
+import { recordMcpToolCall } from '@rocketflare/kit-agents/governance/audit'
+import { unitOfTool } from '@rocketflare/kit-ai/knowledge/tools'
 import type { Tool } from '@rocketflare/kit-ai/tool-loop/agent-loop'
-import { mcpToolProfile } from '@rocketflare/kit-ai/tool-loop/internal/surfaces'
+import { mcpToolProfile, mcpWithoutApproval } from '@rocketflare/kit-ai/tool-loop/internal/surfaces'
+import { ReadOnlyConnectionError } from '@rocketflare/kit-ai/tool-loop/internal/tool-person'
 import {
   capUntrusted,
   untrustedNotice as sourceNotice,
 } from '@rocketflare/kit-ai/tool-loop/internal/untrusted'
 import type { McpCallOutcome, McpPromptDef } from '@rocketflare/kit-contracts/mcp'
+import { pgErrorCode } from '@rocketflare/kit-core/db/client'
+import { READ_ONLY_VIOLATION } from '@rocketflare/kit-core/db/internal/read-only'
 import { isApiError } from '@rocketflare/kit-core/http/errors'
 import type { Defer } from '@rocketflare/kit-core/http/route-helpers'
 import type { Tracer } from '@rocketflare/kit-core/observability/internal/tracer'
@@ -35,7 +40,8 @@ export { MCP_GET_DOCUMENT_MAX_CHARS, MCP_RESULT_MAX_CHARS, MCP_TOOL_LIST_TTL_MS 
 
 export interface McpServerContext {
   caller: McpCaller
-  cfg: McpConfig
+  /** With kit-agents' own key, for the audit record of a call. */
+  cfg: McpConfig & { AGENT_AUDIT_FULL_ARGS?: boolean }
   db: McpDatabase
   /** `platform.rateLimiter`; `null` (no limiter bound) = no caps. */
   rateLimiter: RateLimiter | null
@@ -151,6 +157,35 @@ async function rateLimited(ctx: McpServerContext): Promise<CallResult | null> {
   return null
 }
 
+/**
+ * The handler, told the call is a connected app's. One offered without the approval it asks for
+ * elsewhere is written to the audit record first, and does not run if that fails.
+ */
+async function runTool(ctx: McpServerContext, tool: Tool, input: unknown): Promise<string> {
+  const { auth, grant } = ctx.caller
+  const call = { surface: 'mcp', thread: `mcp:${grant.id}` } as const
+  const run = async () => (await tool.handler?.(input, call)) ?? ''
+  const withoutApproval = mcpWithoutApproval(tool)
+  if (!withoutApproval) return run()
+  return recordMcpToolCall(
+    ctx.db as never,
+    {
+      tenantId: auth.tenantId,
+      tool,
+      input,
+      actorUserId: auth.user.id,
+      actor: auth.actor,
+      domain: unitOfTool(tool),
+      fullArgs: ctx.cfg.AGENT_AUDIT_FULL_ARGS === true,
+      grantId: grant.id,
+      clientId: grant.clientId,
+      withoutApproval,
+      failed: text => typeof parseObject(text)?.error === 'string',
+    },
+    run
+  )
+}
+
 /** Run one call: limits → handler → notice + cap (+ structured content) → log + span. */
 export async function runMcpToolCall(
   ctx: McpServerContext,
@@ -189,8 +224,10 @@ export async function runMcpToolCall(
     if (limited) return finish(limited, 'rate_limited', 'rate_limited')
     if (!tool.handler)
       return finish(errorResult('unknown_tool', 'No such tool.'), 'error', 'unknown_tool')
-    raw = await tool.handler(input)
-  } catch (err) {
+    raw = await runTool(ctx, tool, input)
+  } catch (thrown) {
+    // Postgres refused a write a read-only connection's tool made as the person.
+    const err = pgErrorCode(thrown) === READ_ONLY_VIOLATION ? new ReadOnlyConnectionError() : thrown
     if (isApiError(err)) {
       const code = err.code ?? 'tool_failed'
       return finish(

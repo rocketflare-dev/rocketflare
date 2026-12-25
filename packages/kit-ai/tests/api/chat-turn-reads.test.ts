@@ -134,8 +134,9 @@ describe('a chat turn before its stream', () => {
     expect(customEvent(frames, KIT_CUSTOM_EVENTS.chatIds)).toBeTruthy()
     const { statements, timeline } = requestClient()
     // The session; the caps, the thread, the replay, the prompt and the history together; the
-    // adopted conversation; the user turn.
-    expect(roundTrips(timeline, notTheHourlyTouch)).toBe(4)
+    // adopted conversation; the user turn. At most: the conversation is adopted as soon as the reads it
+    // needs are back, so a slow one of the others overlaps it and counts as the same wait.
+    expect(roundTrips(timeline, notTheHourlyTouch)).toBeLessThanOrEqual(4)
     expect(statementsOn(statements, 'ai_usage', 'from')).toBe(2)
     expect(statementsOn(statements, 'messages', 'from')).toBe(2)
     expect(statements.filter(s => /^insert into "messages"/.test(s))).toHaveLength(1)
@@ -171,7 +172,7 @@ describe('a chat turn before its stream', () => {
     const { statements, timeline } = requestClient()
     // The session; the conversation, the caps and the prompt; the history (it needs the row);
     // the user turn.
-    expect(roundTrips(timeline, notTheHourlyTouch)).toBe(4)
+    expect(roundTrips(timeline, notTheHourlyTouch)).toBeLessThanOrEqual(4)
     expect(statementsOn(statements, 'messages', 'from')).toBe(1)
   })
 

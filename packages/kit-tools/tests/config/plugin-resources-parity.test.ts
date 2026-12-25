@@ -7,7 +7,8 @@
  * the kit's as shipped (`fixtures/wrangler{,.staging}.toml`); what the app's checkout has installed, against its own tomls, is the app's
  * `packages/kit-testkit/checks/config/wrangler-parity.test.ts`. No database.
  */
-import fs from 'node:fs'
+import fs, { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import path from 'node:path'
 import TOML from '@iarna/toml'
 import {
@@ -20,6 +21,7 @@ import {
   PUBLIC_SITES_WORKER_FIRST as WRITTEN_WORKER_FIRST,
 } from '../../src/plugins/internal/plugin-lib.mjs'
 import {
+  domainSiteResources,
   pluginBindingBlocks,
   pluginMigrationBlocks,
   pluginParityIssues,
@@ -289,6 +291,37 @@ describe('wrangler parity: public sites', () => {
     ).toEqual([])
   })
 
+  it('a domain with public sites is held to the same, and its hosts are routed', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'domain-sites-'))
+    try {
+      const put = (file: string, text: string) => {
+        mkdirSync(path.dirname(path.join(root, file)), { recursive: true })
+        writeFileSync(path.join(root, file), text)
+      }
+      put('apps/web/src/app.ts', "import { hr } from './hr'\nexport const APP_DOMAINS = [hr]\n")
+      put(
+        'apps/web/src/hr/index.ts',
+        "export const hr = defineDomain({ id: 'hr', shared, publicSites: { hostsVar: 'PARITY_HOSTS', hosts, router } })\n"
+      )
+      const domains = domainSiteResources(root)
+      expect(pluginTomlVars(domains)).toEqual([])
+      expect(siteHostsFromToml(domains, 'PARITY_HOSTS = "hr.example.test"\n')).toEqual([
+        'hr.example.test',
+      ])
+      expect(
+        pluginParityIssues(app, domains, {
+          production: doc(narrow, ''),
+          staging: doc(wide, 'hr.example.test'),
+        })
+      ).toEqual([
+        expect.stringMatching(/^production: \[assets\] run_worker_first .*\(domain hr declares/),
+        expect.stringMatching(/^staging: "hr.example.test" .* has no route .*\(domain hr\)/),
+      ])
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
+
   it('a toml still on a prefix list fails, whether or not it is provisioned', () => {
     const issues = pluginParityIssues(app, [sites], {
       production: doc(narrow, ''),
@@ -350,6 +383,35 @@ describe('wrangler parity: public sites', () => {
     expect(() => siteHostsFromToml([sites], 'PARITY_HOSTS = "*.example.test"\n')).toThrow(
       /invalid host/
     )
+  })
+
+  it('refuses a host claimed twice, in one var or across plugins, and the app’s own host', () => {
+    const other = validatePluginManifest(
+      {
+        id: 'other-sites',
+        publicSites: { hostsVar: 'OTHER_HOSTS' },
+        vars: [{ key: 'OTHER_HOSTS' }],
+      },
+      'apps/web/src/plugins/other-sites/plugin.json'
+    )
+    const env = (hosts: string, others = '') => {
+      const base = doc(wide, hosts, ['www.example.test', 'docs.example.test', 'app.example.test'])
+      const vars = { ...base.vars, OTHER_HOSTS: others, APP_URL: 'https://app.example.test' }
+      return { ...base, vars }
+    }
+    const issues = (hosts: string, others?: string) =>
+      pluginParityIssues(app, [sites, other], { production: env(hosts, others), staging: env('') })
+    const tenant = '3f2b8c1e-5a4d-4e6f-9b7a-1c2d3e4f5a6b'
+    expect(issues(`www.example.test=${tenant}:www`, 'docs.example.test=docs')).toEqual([])
+    expect(issues('www.example.test=www,WWW.example.test=docs')).toEqual([
+      'production: PARITY_HOSTS claims "www.example.test", already in PARITY_HOSTS (plugin parity-sites)',
+    ])
+    expect(issues('www.example.test=www', `www.example.test=${tenant}`)).toEqual([
+      'production: OTHER_HOSTS claims "www.example.test", already in PARITY_HOSTS (plugin other-sites)',
+    ])
+    expect(issues('app.example.test=www')).toEqual([
+      `production: PARITY_HOSTS claims "app.example.test", the app's own host (plugin parity-sites)`,
+    ])
   })
 
   it('reads each environment from its own toml', () => {

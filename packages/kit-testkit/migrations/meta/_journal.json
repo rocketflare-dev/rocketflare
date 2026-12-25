@@ -141,6 +141,48 @@
       "when": 1798095117360,
       "tag": "0019_kit_app",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1798117281519,
+      "tag": "0020_kit_app",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1798120026613,
+      "tag": "0021_kit_app",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1798130644224,
+      "tag": "0022_kit_app",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1798131445674,
+      "tag": "0023_kit_app",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1798162114110,
+      "tag": "0024_kit_app",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1798175254795,
+      "tag": "0025_kit_app",
+      "breakpoints": true
     }
   ]
 }

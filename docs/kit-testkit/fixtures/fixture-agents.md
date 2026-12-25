@@ -72,6 +72,7 @@ interface FixtureServerPlugin
   - `readonly config?: ZodRawShape` — Extra `[vars]` / secrets, merged into the Worker's config schema (`apps/web/src/config.ts`).
   - `readonly realtimeRoots?: readonly string[]` — Query-key roots that `access.changed` should invalidate.
   - `readonly events?: Readonly<Record<string, ZodTypeAny>>` — Events this plugin EMITS, name → payload schema.
+  - `readonly roles?: AddedRoles` — Tenant roles this plugin OFFERS (`defineRoles`), keyed `<id>_<name>` (`portal_member`), and listed in `plugin.json`'s `roles`.
 - `readonly agents: Readonly<Record<string, AnyAgentDefinition>>`
 - `readonly prompts: Readonly<Record<string, PromptDefinition>>`
 

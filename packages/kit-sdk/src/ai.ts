@@ -68,7 +68,14 @@ import {
   ToolLoopAdmission,
   toolInputSchema,
 } from '@rocketflare/kit-ai/tool-loop/agent-loop'
+import type {
+  ChatContextAnswer,
+  ChatContextDefinition,
+  ChatContextTools,
+} from '@rocketflare/kit-ai/tool-loop/internal/context'
 import { noRequesterUrls } from '@rocketflare/kit-ai/tool-loop/internal/requester-urls'
+import { cardRecordsOf, toolPersonOf } from '@rocketflare/kit-ai/tool-loop/internal/tool-person'
+import { chatContextProblem } from '@rocketflare/kit-contracts/ai/chat'
 import type { AiProvider } from '@rocketflare/kit-contracts/ai/config'
 import type { PromptKey } from '@rocketflare/kit-contracts/ai/prompts'
 import type { MembershipRole } from '@rocketflare/kit-contracts/org/tenants'
@@ -103,10 +110,11 @@ import type { ToolRequester } from '@rocketflare/kit-core/permissions/internal/m
 import { kitRoles, roleProperties } from '@rocketflare/kit-core/permissions/roles'
 import type { ZodType, z } from 'zod'
 import type { AbilityCheck } from './auth'
-import { boundIntegrations } from './context-integrations'
+import { boundIntegrations, readOnlyIntegrations } from './context-integrations'
 import { tenantEmitter } from './emit'
 import type { ContextIntegrations } from './integrations'
 import type { PluginIngestResult, PluginIngestTextInput } from './knowledge'
+import { type PersonCtx, personCtx, readOnlyPersonCtx } from './person'
 import { filesStorage } from './storage'
 import type { Database, PluginBindings, PluginConfig, PluginContext, PluginPlatform } from './types'
 
@@ -149,12 +157,14 @@ export type { UsageInput } from '@rocketflare/kit-ai/spend/usage'
 // The types a tool's, a loop's or an agent's own signatures name: a plugin writing one names
 // them too (the call a handler is told about, a loop's steps, asks and limits, the authoriser).
 export type {
+  ApprovalCardState,
   InterruptRequest,
   McpToolAnnotations,
   McpToolScope,
   StreamingToolCall,
   Tool,
   ToolApproval,
+  ToolApprovalCard,
   ToolAuthorization,
   ToolCallInfo,
   ToolCallToAuthorize,
@@ -165,6 +175,7 @@ export type {
   ToolMcpOptions,
   ToolSurface,
 } from '@rocketflare/kit-ai/tool-loop/agent-loop'
+export type { ChatContextTools } from '@rocketflare/kit-ai/tool-loop/internal/context'
 export type { EgressGuard } from '@rocketflare/kit-ai/tool-loop/internal/egress-guard'
 /**
  * What a unit's `tools(ctx)` builder is handed: the runtime's tool context, as the plugin surface
@@ -172,7 +183,15 @@ export type { EgressGuard } from '@rocketflare/kit-ai/tool-loop/internal/egress-
  * builds one with `makeAgentToolContext` (`@testkit/unit`).
  */
 export type AgentToolContext = CoreAgentToolContext
+export { isolateName, sameApprovalState } from '@rocketflare/kit-ai/chat/internal/approval-card'
+/** The card a gated tool writes for the person (`Tool.approvalCard`), its rows and its limits. */
+export {
+  APPROVAL_CARD_LIMITS,
+  type ApprovalCard,
+  type ApprovalCardRow,
+} from '@rocketflare/kit-contracts/ai/internal/approval-card'
 export type { ToolRequester } from '@rocketflare/kit-core/permissions/internal/member-ability'
+export type { PersonCtx } from './person'
 /** One agent an event can start, as an agent picker lists it (`listBindableAgents`). */
 export type { BindableAgent }
 /** A tool whose input schema failed to convert is a tool the model cannot see — fail loudly. */
@@ -282,6 +301,27 @@ export interface ToolCtx {
    * and the span say so.
    */
   integrations: ContextIntegrations
+  /**
+   * The person who asked, as a route's service takes them: call the function your screen's route
+   * calls, and it checks, records and refuses exactly as it does there.
+   *
+   *     handler: async input => {
+   *       const me: PersonCtx = ctx.asPerson()
+   *       return JSON.stringify(await publishPageAs(me, input))
+   *     }
+   *
+   * Their roles, groups, flags and units are today's: resolved for this approval, this MCP call, and
+   * in chat for this message, then again before each call of a tool that writes or may send data out. **Call it in the handler**, never while building the list: in an agent run it
+   * throws 403 `tool_needs_person`, whoever started the run, so such a tool declares
+   * `surfaces: ['chat', 'mcp']`. A role confined to its own paths is 403 `role_confined`.
+   *
+   * Over an AI client that may only read, whatever the tool declares, the database, the store and
+   * every effect refuse a change with 403 `read_only_connection`. That covers what goes through this
+   * context, and a change `defer`red there is refused after the tool has answered, so only the log says
+   * it: `ToolCtx`'s own `db`, `env` and `storage()`, and a `fetch`, are the tool's to answer for
+   * with `sideEffects` and `egress`.
+   */
+  asPerson(): PersonCtx
 }
 
 /** One lazy read, shared by every call of the returned function. */
@@ -295,6 +335,25 @@ function once<T>(read: () => Promise<T>): () => Promise<T> {
 
 /** Adapt the runtime's tool context. The only place a plugin's tools name a core internal. */
 export function toolCtx(ctx: AgentToolContext): ToolCtx {
+  const records = cardRecordsOf(ctx)
+  const integrations = boundIntegrations(
+    {
+      db: records ?? ctx.db,
+      config: ctx.cfg,
+      units: ctx.units,
+      who: () => ({
+        actor: actorOrPublic(ctx.actor),
+        requesterUserId: ctx.requester?.userId ?? null,
+        ...(ctx.actAs && { actAs: ctx.actAs }),
+        runId: () => activeToolAudit()?.runId ?? null,
+      }),
+      features: tenantId =>
+        ctx.features
+          ? Promise.resolve(ctx.features)
+          : tenantFeatures(ctx.db, ctx.cfg, ctx, tenantId),
+    },
+    ctx.scope.tenantId
+  )
   return {
     db: ctx.db,
     config: ctx.cfg,
@@ -316,24 +375,21 @@ export function toolCtx(ctx: AgentToolContext): ToolCtx {
     // Set on every context the kit builds for tools that run; the public actor stands in for a
     // hand-built one that names nobody (`actorOrPublic`).
     actor: actorOrPublic(ctx.actor),
-    integrations: boundIntegrations(
-      {
+    integrations: records ? readOnlyIntegrations(integrations) : integrations,
+    asPerson: () => {
+      const { readOnly, records: _, ...person } = toolPersonOf(ctx)
+      const deps = {
+        ...person,
+        // The tool's own handle: the stream's in chat, and the organisation's under row-level security.
         db: ctx.db,
         config: ctx.cfg,
+        env: ctx.env as PluginBindings,
         units: ctx.units,
-        who: () => ({
-          actor: actorOrPublic(ctx.actor),
-          requesterUserId: ctx.requester?.userId ?? null,
-          ...(ctx.actAs && { actAs: ctx.actAs }),
-          runId: () => activeToolAudit()?.runId ?? null,
-        }),
-        features: tenantId =>
-          ctx.features
-            ? Promise.resolve(ctx.features)
-            : tenantFeatures(ctx.db, ctx.cfg, ctx, tenantId),
-      },
-      ctx.scope.tenantId
-    ),
+        contracts: ctx.contracts,
+        ...(ctx.unitId !== undefined && { unitId: ctx.unitId }),
+      }
+      return readOnly ? readOnlyPersonCtx(deps) : personCtx(deps)
+    },
   }
 }
 
@@ -375,7 +431,8 @@ export type DefinedTool<Input> = Tool<Input> & { egress: boolean }
  * stops when the model calls it.
  *
  * **Where it is offered**: `surfaces` (`'chat' | 'agents' | 'mcp'`, absent = all). On the MCP
- * server a tool needs a handler and no approval gate, and `mcp` shapes how a client sees it:
+ * server a tool needs a handler and no approval gate (or `mcp.withoutApproval`, its author's reason
+ * to run there without one), and `mcp` shapes how a client sees it:
  * `scope` (`mcp:read`, or `mcp:write` for a `sideEffects` tool), `annotations` (defaulted from
  * `sideEffects`/`durable`), `title`, `outputSchema`. Whether a tenant exposes it is the tenant's.
  *
@@ -386,6 +443,87 @@ export type DefinedTool<Input> = Tool<Input> & { egress: boolean }
  */
 export function defineTool<Input>(tool: DefinedTool<Input>): Tool<Input> {
   return tool
+}
+
+/** One kind of thing a chat may be about, as its unit writes it (`defineChatContext`). */
+export interface ChatContextInput<
+  Ref extends ZodType<Record<string, unknown>>,
+  Hint extends ZodType<Record<string, unknown>>,
+> {
+  /** `<unit id>.<name>`, lower-case: `example-sales.lead`. */
+  kind: string
+  /** What names the thing: its ids, never its text. A conversation keeps the ref it was opened with. */
+  ref: Ref
+  /**
+   * What the person is looking at in it (a selected row), sent with each message. It comes from the
+   * browser: use it to say what "this" is, never to decide what they may see or do.
+   */
+  hint?: Hint
+  /**
+   * What the chat is about now, for the person who asks. `me` is them, as a route's service has them,
+   * and may only read: make the read your screen's route makes, and refuse as it does (`me.guard`,
+   * `me.notFound()`). It runs before every message, so the assistant never works from an old copy, and
+   * again before each call that changes something. Answer a title, and a short text with the ids the
+   * tools take; the model gets it as data, beside the person's message. `tools` in the answer replaces
+   * the kind's own for this one as it is now (an archived record). It only narrows: name some of those
+   * the kind lists or, where it lists none, some of the unit's own.
+   */
+  open(
+    me: PersonCtx,
+    ref: z.output<Ref>,
+    hint: z.output<Hint> | undefined
+  ): Promise<ChatContextAnswer>
+  /** Who may use it, checked before `open`: 403 for anyone else. */
+  guard?: ChatContextDefinition['guard']
+  /** The feature flag it is behind: 404 in an organisation without it. */
+  feature?: string
+  /**
+   * The tools its assistant has: a list of names (the unit's own, the kit's, another unit's), or
+   * `'all'` the person has in ordinary chat. Absent: the unit's own tools and knowledge search
+   * (`search_knowledge`, `get_document`). It only narrows: rights, flags, approval and the
+   * organisation's limits hold as in ordinary chat, and a tool outside it is neither described to the
+   * model nor callable. The gate fails on a name no installed unit has.
+   *
+   * A list picks TOOLS. To keep one that acts to the open record, name the id in its input as `ref`
+   * does: the kit then refuses a call about another. A tool that takes it under another name compares
+   * the two itself, with `call.context`, and says so (`Tool.ownContextCheck`).
+   */
+  tools?: ChatContextTools
+  /** Only questions: no tool that changes anything, or may send data out, is offered. */
+  readOnly?: boolean
+  /** What the assistant is here for, in the unit's fixed words; never data. */
+  instructions?: string
+  /** Model turns one reply may take, 1 to 20 (chat's own is 6). */
+  maxTurns?: number
+}
+
+/**
+ * One kind of thing a chat on a page may be about, for `chatContexts` on a domain or a plugin. Any page
+ * then renders `<ChatPanel context={{ kind: 'example-sales.lead', ref: { leadId } }} />`
+ * (`@rocketflare/kit-sdk/ui-chat`):
+ *
+ *     defineChatContext({
+ *       kind: 'example-sales.lead',
+ *       ref: z.object({ leadId: z.string().uuid() }),
+ *       readOnly: true,
+ *       open: async (me, { leadId }) => {
+ *         const lead = await readLeadAs(me, leadId)
+ *         return { title: lead.name, text: `Stage: ${lead.stage}. Notes: ${lead.notes}` }
+ *       },
+ *     })
+ */
+export function defineChatContext<
+  Ref extends ZodType<Record<string, unknown>>,
+  Hint extends ZodType<Record<string, unknown>> = ZodType<Record<string, unknown>>,
+>(input: ChatContextInput<Ref, Hint>): ChatContextDefinition {
+  const problem = chatContextProblem(input.kind, input.maxTurns)
+  if (problem) throw new Error(`defineChatContext: ${problem}`)
+  const { open, ...definition } = input
+  return {
+    ...definition,
+    open: (ctx, ref, hint) =>
+      open(toolCtx(ctx).asPerson(), ref as z.output<Ref>, hint as z.output<Hint> | undefined),
+  }
 }
 
 /**

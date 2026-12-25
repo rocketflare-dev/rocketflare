@@ -78,6 +78,7 @@ function MembersPanel({ onInvite }: { onInvite?: () => void }) {
     assignableRoles,
     roleLocked,
     canRemove,
+    isExternal,
   } = useMemberAccess()
   const members = data?.items ?? []
   // The roster fields this role reads (the matrix's field rule; every field by default): a
@@ -207,7 +208,7 @@ function MembersPanel({ onInvite }: { onInvite?: () => void }) {
                   )}
                   {canManage && (
                     <td className="text-right whitespace-nowrap">
-                      {canManageGroups && (
+                      {canManageGroups && !isExternal(m) && (
                         <button
                           type="button"
                           className="btn btn-ghost btn-xs"

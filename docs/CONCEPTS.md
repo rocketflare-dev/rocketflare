@@ -11,8 +11,9 @@ This document is the kit's, and `kit:upgrade` replaces it. An app records its ow
 Every row of domain data belongs to a tenant, and the schema is the same for one tenant or many. `TENANCY_MODE` is
 `multi` (a person joins many organisations) or `single` (moving to `multi` needs no migration); `SIGNUP_MODE` is
 `invite_only`, `approval` or `open`. Under `single` and `open`, an account with no membership joins at sign-in unless
-it left or was removed (`tenant_departures`). Roles are `owner | admin | member`,
-`support` for a visiting global admin, and any the app declares; a role may be confined to named API prefixes. Groups
+it left or was removed (`tenant_departures`, which outlives the kit's own deletion of an external person's account). Roles are `owner | admin | member`,
+`support` for a visiting global admin, and any the app declares; a role may be confined to named API prefixes, or
+`external`, for an outside person who reaches nothing on the app's own host and whom only owners and admins see. A role the app no longer declares is treated the same way. Groups
 restrict reads of documents and other restrictable rows, and grant `member` or `admin` inside one unit. An admin opens
 a unit to chosen groups or turns it off for the organisation (Settings → Domains). `/admin` is the only cross-tenant
 surface. A suspended organisation is closed and runs nothing; a deleted one cascades, then its files are purged.
@@ -33,8 +34,12 @@ surface. A suspended organisation is closed and runs nothing; a deleted one casc
 - **Invocation cache**: a long invocation (a Workflow step, a chat stream) sees another's suspension, switch or flag
   change only at its next step or turn. A unit's key is not checked against the kit's
 - **Roles**: conditions exist on runs, documents and files only, and "only their own documents" cannot be expressed
-  for reads; a plugin cannot offer a role; built-in labels are fixed; there are no per-tenant roles; a published
-  plugin that compares built-in names ignores an added role
+  for reads; built-in labels are fixed; there are no per-tenant roles; a published plugin that compares built-in names
+  ignores an added role; a role without `read Document` still reads documents through the knowledge tools
+- **External roles**: a person is registered or invited into one by the plugin that offers it (`identityFor(c, id)`,
+  "Identity and SSO" in `.claude/skills/rf-plugin/reference.md`) and signs in only on a public site that declares
+  `visitors`; inviting an address as staff tells a role that may not see them that it is a member; the screen they
+  get after signing in on the app's host does not say why it is empty
 - **Units**: login methods, `ssoPolicy` and tenant hooks are not gated by the switch, because they run before an
   organisation is known; a public site may serve a cached page for about a minute after it is turned off; an
   organisation that never chose an access mode follows the unit's declared default when the code changes it
@@ -76,6 +81,12 @@ decision is in kit-core's `identity/`, so an app may rewrite a login route and k
   joined by hand
 - **Plugin sign-in**: the kit trusts the plugin for the subject, the email and the organisation, and nothing checks
   that the id given to `identityFor` is the caller's own. `deprovision` blocks the person only in `single` mode
+- **External people**: a public site signs in by emailed link only; the last link asked for does not end the earlier
+  ones; somebody mailed another person's link who presses Continue is signed in as that person; an external person who invites is not told that the invitation cannot work, and nor are staff when the reason is an
+  account elsewhere; what a form asked for reaches the plugin only when the link is opened in the same browser;
+  `kit.member.joined` and `kit.member.left` are sent for external people only; an account that owns a stored file is
+  never deleted, and with `OAUTH_ENCRYPTION_KEY` replaced outright an organisation that deleted one admits nobody by
+  registration
 - **SSO required**: sessions that already exist are not ended, API keys are untouched, and linking a provider to a
   signed-in account is not checked
 
@@ -198,9 +209,14 @@ tables rebuilt by cron. The kit owns `activity_events` only.
 `kit-ai` holds models, chat, knowledge and prompts; `kit-agents` holds agent runs, budgets and the audit record.
 `kit:ai`, `kit:chat` and `kit:knowledge` are separate units an app may leave out. One resolver picks every model: the
 prompt's, the organisation's, the platform key's, Workers AI, else 503. Chat streams AG-UI and calls tools, for at
-most six turns; a tool that asks first shows the person a card with every field the call runs with (its input as the
-tool's schema parsed it) and Approve and Cancel, and runs only on Approve, re-checked then (`chat_tool_approvals`); once answered, the card says what happened and the assistant goes on by itself,
-once, with no message of the person's. One tool list serves chat, agents and MCP, each tool declaring whether it can send data out; the
+most six turns (then it offers to continue); a tool that asks first shows the person a card with every field the call runs with (its input as the
+tool's schema parsed it), or the tool's own `approvalCard`, worked out on the server and again on Approve, and Approve and Cancel, and runs only on Approve, re-checked then (`chat_tool_approvals`); once answered, the card says what happened and the assistant goes on by itself,
+once, with no message of the person's. A page can carry a chat about what it shows: a unit registers a "Chat context"
+(`chatContexts`: what the record is, read as the person before every message; which tools; how many turns, up to 20)
+and the page renders `ChatPanel`. Its threads are the person's own, one per record until they start another, listed in
+the Chat page under the record's kind with the same tools there. A person who may no longer open the record can send
+nothing more, and still reads there what they were told while they could: a decision, since it is their own
+conversation, as an email would be. One tool list serves chat, agents and MCP, each tool declaring whether it can send data out; the
 "Autonomy tier" of a set is computed (the unit inventory, Settings → Domains, lists it), and "The trifecta" (a tool
 that reads content beside one that can send it out) is refused everywhere. An agent run is a row, then a durable
 Workflow instance that can ask a person, decide, spawn children and be replayed; a run whose requester was removed or
@@ -214,6 +230,7 @@ facts" are typed facts read from them. Every call writes usage, a span and, for 
 - Writing an agent, "Per-call model options", "Budgets", asking a person, decisions, children, versions:
   `.claude/rules/kit/agents.md`; the app's agent list, `apps/web/src/api/services/agents/KIT.md`
 - Writing a tool, "The trifecta", "Autonomy tier", "An organisation may tighten a tier": `.claude/rules/kit/tools.md`
+- A chat on a page: `.claude/rules/kit/tools.md`, "A chat on a page"
 - Planning a slice with AI in it: `.claude/skills/rf-how-do-i/ai-traps.md`
 - Changing the engines: `packages/kit-ai/README.md` and `packages/kit-agents/README.md`, which name their area guides.
   "Knowledge facts": `packages/kit-ai/src/knowledge/facts/README.md`
@@ -225,11 +242,12 @@ facts" are typed facts read from them. Every call writes usage, a span and, for 
 **Known gaps**
 - **Models**: what each model accepts is parsed from its id and kept by hand; Haiku 5.5's price above 100k tokens is
   not modelled; a decision on TypeSafe is unpriced
-- **Chat**: no images and no frontend tools; the history
+- **Chat**: no images and no frontend tools; a chat on a page has no model of its own and external people have none; Stop
+  is seen between model calls and text, so a tool already running ends first; the history
   budget counts characters; a reloaded thread's past tool calls are not relabelled; no prompt versioning
 - **Governance**: an agent's own tools are invisible to the gate and the inventory, so only the run refuses them; an
-  agent limit does not reach chat or MCP; chat's tool calls are not in the audit record (an approved one and an
-  integration's are), nor a handler an agent calls
+  agent limit does not reach chat or MCP; chat's and MCP's tool calls are not in the audit record (an approved one, an
+  integration's, and one MCP runs without its approval are), nor a handler an agent calls
   directly; the record is append-only by convention, not tamper-evident
 - **Budgets** are counted, not locked: a burst can overshoot the run cap, and a run overshoots by the calls in flight.
   An override reaches only runs that start after it, and a day is a UTC day
@@ -391,7 +409,9 @@ MCP prompts, upload targets, events, agents, sign-in, inbound email, hooks, cron
 - **Events**: code outside a unit can neither declare nor subscribe; an emit is not in the caller's transaction; no
   order between events; no log page, and no replay after `EVENTS_RETENTION_DAYS`
 - **Public surfaces**: the rate limit is approximate and keyed on the IP; under `TENANCY_MODE=multi` a public site
-  finds its owner by slug, which can be renamed and reused
+  whose hosts var names no tenant id finds its owner by slug, which can be renamed and reused (deprecated), and has
+  no visitors; a page that sends an anonymous visitor away is rendered twice for a signed-in one; a tenant
+  cannot add a host of its own; a suspended or deleted tenant's cached page may be served for about a minute more
 - **`streamChat`** stores no turn, takes no feedback, and has no daily cap but the unit's; `openChat` (a unit's own
   model loop) stops at a cap only before its next call
 - **UI**: `sections` and `chatCards` have no `load` form, so one slow chunk holds its neighbours; header items get no
@@ -469,7 +489,10 @@ open to the person adds its prompts (slash commands, `mcpPrompts`) and a line to
 - A call refused before the handler (bad arguments, an unknown tool) is not logged
 - ChatGPT cannot connect to a local dev server
 - A public host name pointing at a private address is stopped by the platform, not the document fetch
-- No resources, approval tools or agents
+- No resources or agents. The kit cannot ask for an approval here: a tool that needs one is offered only if its
+  author says why it may run without (`mcp.withoutApproval`), and then asking is up to the connected app
+- A read-only connection holds what a tool does through `ctx.asPerson()`. A tool that writes through its own `ctx.db`
+  or `ctx.env`, calls out with `fetch`, or ends the transaction in raw SQL is held only by what it declares
 
 An integration's tools (§17) are in that list too.
 

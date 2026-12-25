@@ -263,6 +263,8 @@ export interface PluginManifest {
   hostFiles?: HostFile[]
   /** D42: the events its shared entry declares, each `<id>.<name>` (never `kit.`). */
   events?: string[]
+  /** The roles its shared entry offers, each `<id>_<name>`; the app registers them in `APP_ROLES`. */
+  roles?: string[]
   requires?: PluginRequires
   dependencies?: Record<string, Record<string, string>>
   bindings?: Array<{
@@ -668,16 +670,21 @@ export function egressProblems(
 ): EgressProblem[]
 /** One finding of the value check's `governance` list (`inventory.ts`, `governanceFindings`). */
 export interface GovernanceFinding {
-  kind: 'trifecta' | 'autonomy'
+  kind: 'trifecta' | 'autonomy' | 'mcp_approval' | 'chat_context' | 'chat_context_tie'
+  /** The tool, for an `mcp_approval`, `chat_context` or `chat_context_tie` finding. */
+  tool?: string
   unit: string
   unitKind?: 'core' | 'plugin' | 'domain'
   agent?: string
   message: string
 }
 export interface GovernanceProblem {
-  /** `fail` for the trifecta, `warn` for an agent's ceiling. */
+  /** `fail` for the trifecta, `warn` for an agent's ceiling and an untied tool. */
   severity: 'warn' | 'fail'
-  /** `<unit>:trifecta` or `<unit>:autonomy:<agent>`. */
+  /**
+   * `<unit>:trifecta`, `<unit>:autonomy:<agent>`, `<unit>:chat-context:<tool or kind>` or
+   * `<unit>:chat-context-tie:<tool>`.
+   */
   id: string
   file: string
   problem: string
@@ -813,6 +820,11 @@ export function eventClashes(
   manifests?: readonly ({ id?: string; events?: unknown } | null | undefined)[]
 ): { event: string; id: string; others: string[] }[]
 export function undeclaredManifestEvents(events?: readonly unknown[], sharedSource?: string): string[]
+export const APP_ROLES_FILE: string
+export function offeredRoleProblem(pluginId: string, key: unknown): string | null
+export function undeclaredManifestRoles(roles?: readonly unknown[], sharedSource?: string): string[]
+export function unregisteredRoles(id: string, roles: unknown, source?: string): string[]
+export function roleRegistrationLines(id: string, specifier: string): string[]
 export function tableClashes(
   manifests?: ReadonlyArray<PluginManifest | null | undefined>
 ): TableClash[]

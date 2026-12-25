@@ -19,6 +19,7 @@
 import type { AnyAgentDefinition } from '@rocketflare/kit-agents/definition'
 import type { EntityTypeRegistration } from '@rocketflare/kit-ai/knowledge/facts/types'
 import type { Tool } from '@rocketflare/kit-ai/tool-loop/agent-loop'
+import type { ChatContextDefinition } from '@rocketflare/kit-ai/tool-loop/internal/context'
 import type { UnitPromptDefinition } from '@rocketflare/kit-contracts/ai/prompts'
 import type { UnitBudget } from '@rocketflare/kit-contracts/budgets'
 import type { McpPromptDef } from '@rocketflare/kit-contracts/mcp'
@@ -52,7 +53,9 @@ import type { AccessScope } from '@rocketflare/kit-core/permissions/internal/acc
 import type { Tenant } from '@rocketflare/kit-core/schema'
 import type {
   AfterCommitContext,
+  ExternalMemberAdmitted,
   MembershipEnded,
+  PersonAttributes,
   TenantDeletionRefusal,
   TenantSuspendedContext,
 } from '@rocketflare/kit-core/units/units'
@@ -89,6 +92,15 @@ export type {
   PublicSiteCsp,
   PublicSiteFormPath,
   PublicSitesDeclaration,
+  PublicSiteVisitors,
+  VisitorMail,
+  VisitorMailContent,
+  VisitorPage,
+  VisitorPageColors,
+  VisitorPageContent,
+  VisitorPageContext,
+  VisitorPageFont,
+  VisitorSiteContext,
 } from '@rocketflare/kit-core/http/middleware/internal/public-types'
 // An outside mount (`ServerPlugin.outsideMounts`) is kit-core's too: the host splits it into its
 // two mount tables (`@rocketflare/kit-core/http/outside-mounts`).
@@ -99,7 +111,10 @@ export type {
 } from '@rocketflare/kit-core/http/outside-mounts'
 export type {
   AfterCommitContext,
+  ExternalMemberAdmitted,
+  ExternalPerson,
   MembershipEnded,
+  PersonAttributes,
   TenantDeletionRefusal,
   TenantSuspendedContext,
 } from '@rocketflare/kit-core/units/units'
@@ -214,6 +229,18 @@ export interface ServerPlugin<S extends SharedPlugin = SharedPlugin> {
    */
   publicSites?: PublicSitesDeclaration
   /**
+   * What this plugin knows of an external person that pages and queries scope by (the outside
+   * organisation they belong to, say), by external role: each key is one of this plugin's own
+   * `shared.roles`. Asked once for each request a public site answers as that person, and never for
+   * staff, whoever's site it is; the answer is `publicCtx(c).visitor.attrs`. It reaches no ability.
+   *
+   * It costs every signed-in page view: keep it to one indexed query, on `ctx.db`, which is limited to
+   * `person.tenantId`; name that tenant all the same. Answer `{}` for somebody the plugin no longer
+   * lets in, and have pages treat a missing attribute as no access. A throw refuses the request
+   * (503): a page is never rendered with attributes nobody could read.
+   */
+  personAttributes?: Readonly<Record<string, PersonAttributes>>
+  /**
    * Sign-in methods for the login page, read per request by `GET /auth/methods` (so `cfg` may
    * decide: a dev-only method, one per configured connection). Each button navigates to its
    * `startPath`, which MUST be under this plugin's `/api/hooks/<id>/` (`packages/kit-testkit/checks/config/plugins.test.ts`;
@@ -297,6 +324,12 @@ export interface ServerPlugin<S extends SharedPlugin = SharedPlugin> {
    * an `MCP_TOOL_NAME_PATTERN` name, stops the app when it is built. Not offered to chat or agents.
    */
   mcpPrompts?: readonly McpPromptDef[]
+  /**
+   * What a chat on a page may be about (`defineChatContext`): a record, a document, a page being
+   * edited, with the tools its assistant has there. Any page then renders
+   * `<ChatPanel context={{ kind: '<id>.<name>', ref }} />` (`@rocketflare/kit-sdk/ui-chat`).
+   */
+  chatContexts?: readonly ChatContextDefinition[]
   /**
    * A sentence or two the kit's MCP server adds to its instructions (what a client's model reads
    * on connecting) while the unit is open to the caller: where to start, which tool to read first.
@@ -515,6 +548,19 @@ export interface ServerPlugin<S extends SharedPlugin = SharedPlugin> {
      */
     onMembershipEnded?: (tx: Database, event: MembershipEnded) => Promise<void>
     /**
+     * An external person this plugin registered or invited (`identityFor(c, id)`) used their link.
+     * Run INSIDE the transaction that uses the link and writes the membership, for this plugin
+     * alone: write what belongs with the membership (their profile, the organisation they joined)
+     * here, and there is never a member without it. A throw rolls everything back and the link still
+     * works. Writes on `tx` only: no network call, no queue; `kit.member.joined` follows the commit.
+     *
+     * `event.profile` is what `register` was given: UNTRUSTED, typed by whoever filled in the form.
+     * Parse it with a schema. `tx` is not limited to the organisation: put `event.tenantId` in every
+     * query. Not called for a plain sign-in. An invited person who was already a member arrives
+     * with `joined: false`.
+     */
+    onExternalMemberAdmitted?: (tx: Database, event: ExternalMemberAdmitted) => Promise<void>
+    /**
      * The same endings AFTER their transaction has committed: best-effort, called once per act
      * with every ending it made (a provider's sync may end several, never none), unit by unit in
      * list order, each in its own try/catch, a failure logged as a warning and swallowed, so the
@@ -686,19 +732,17 @@ export type { UnitKind } from '@rocketflare/kit-contracts/plugins/types'
  *
  * Left out on purpose: `requires` (a domain is not installed into anything); the identity slots
  * (`loginMethods`, `ssoPolicy`), which are capabilities another app would want, so a plugin's;
- * `apiPrefixes` and `publicSites`, which need a toml edit that `pnpm provision` makes from a plugin
- * manifest a domain does not have; and the deprecated `agentTools`, which is not offered to new
- * code.
+ * `apiPrefixes`, which needs a toml edit that `pnpm provision` makes from a plugin manifest a domain
+ * does not have; and the deprecated `agentTools`, which is not offered to new code.
+ *
+ * `publicSites`, its `visitors` included, and `personAttributes` are a domain's as well. With no
+ * manifest to read, `pnpm provision` takes `hostsVar` from `defineDomain`, so write it there as a
+ * literal; the app adds the var to both tomls itself. A domain answers `personAttributes` for the
+ * roles in its own `shared.roles`, as a plugin does.
  */
 export type DomainServerSlots<S extends SharedPlugin = SharedPlugin> = Omit<
   ServerPlugin<S>,
-  | 'shared'
-  | 'requires'
-  | 'loginMethods'
-  | 'ssoPolicy'
-  | 'publicSites'
-  | 'apiPrefixes'
-  | 'agentTools'
+  'shared' | 'requires' | 'loginMethods' | 'ssoPolicy' | 'apiPrefixes' | 'agentTools'
 >
 
 /** What `defineDomain` takes: the domain's id and contracts, its edges, and its slots. */

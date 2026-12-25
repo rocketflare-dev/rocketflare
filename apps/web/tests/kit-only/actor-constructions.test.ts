@@ -28,6 +28,8 @@ const ALLOWED_KEYS: Record<string, readonly string[]> = {
     'kit-core/jobs/internal/scheduled',
     'kit-core/email/internal/inbound',
     'kit-core/events/event-deliver',
+    // An external person's invitation mail: the kit's own job, whoever caused it.
+    'kit-core/identity/sign-in/internal/site-access',
     // An after-commit unit hook's platform, re-stamped for its unit (`afterCommitFor`).
     'kit-core/units/unit-hooks',
     'kit-agents/runs/run-actor',
@@ -39,6 +41,8 @@ const ALLOWED_KEYS: Record<string, readonly string[]> = {
     'kit-core/permissions/internal/index',
     'kit-core/http/middleware/auth',
     'kit-core/permissions/internal/member-ability',
+    // A visitor of a public site, only as who invites or leaves (`identityFor`): no ability.
+    'kit-core/http/middleware/internal/public-site-visitor',
   ],
   PUBLIC_ACTOR: [
     'kit-core/permissions/internal/actor',

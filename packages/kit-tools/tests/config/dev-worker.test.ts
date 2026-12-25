@@ -20,6 +20,7 @@ import {
   pluginBuildDirs,
   pluginBuildFile,
   serveHostPublic,
+  servePluginBuilds,
   stripBuiltDevVars,
   WORKER_ENVIRONMENT,
   workerBuildOptions,
@@ -263,6 +264,43 @@ describe('the host public folder, apps/web/public/', () => {
     expect(pluginBuildDirs(['assets', 'guide', 'site-assets'], ['robots.txt', 'guide'])).toEqual([
       'site-assets',
     ])
+  })
+})
+
+describe('site-assets, which a plugin’s build and the app’s own folders share', () => {
+  /** What dev answers: the host's folder first, then the plugins' builds, as vite.config.ts lists them. */
+  function answer(dir: string, url: string) {
+    type Handler = (req: object, res: object, next: () => void) => void
+    const handlers: Handler[] = []
+    const server = { middlewares: { use: (h: Handler) => handlers.push(h) } }
+    for (const p of [serveHostPublic({ webDir: dir }), servePluginBuilds({ webDir: dir })]) {
+      ;(p as unknown as { configureServer: (s: object) => void }).configureServer(server)
+    }
+    for (const handler of handlers) {
+      let body: string | undefined
+      let next = false
+      const res = { setHeader: () => {}, end: (b?: Buffer) => (body = b?.toString()) }
+      handler({ method: 'GET', url }, res, () => (next = true))
+      if (!next) return body
+    }
+    return 'vite'
+  }
+  function put(dir: string, file: string, text: string) {
+    mkdirSync(path.dirname(path.join(dir, file)), { recursive: true })
+    writeFileSync(path.join(dir, file), text)
+  }
+
+  it('serves both in dev, and the app’s source over a built copy of it', () => {
+    const dir = web()
+    put(dir, 'dist/ui/site-assets/site.js', 'built')
+    put(dir, 'public/site-assets/fonts/brand.woff2', 'font')
+    put(dir, 'dist/ui/site-assets/fonts/brand.woff2', 'stale')
+    put(dir, 'src/ui/public/site-assets/mark.svg', 'mark')
+    put(dir, 'dist/ui/site-assets/mark.svg', 'stale')
+    expect(answer(dir, '/site-assets/site.js')).toBe('built')
+    expect(answer(dir, '/site-assets/fonts/brand.woff2')).toBe('font')
+    expect(answer(dir, '/site-assets/mark.svg')).toBe('vite')
+    expect(answer(dir, '/site-assets/none.js')).toBe('vite')
   })
 })
 

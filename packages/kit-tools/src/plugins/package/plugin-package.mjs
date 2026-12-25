@@ -95,6 +95,7 @@ import {
 import { writeEntry } from '../../upgrade/upgrade-run.mjs'
 import { packageSurfacePaths } from '../convert/places.mjs'
 import {
+  APP_ROLES_FILE,
   addBarrelLine,
   BARREL_KINDS,
   BARRELS,
@@ -109,6 +110,7 @@ import {
   kitRangeOf,
   kitRangeProblem,
   normaliseBarrel,
+  offeredRoleProblem,
   PACKAGE_BARREL_SUBPATHS,
   PLUGIN_MANIFEST_FILE,
   parseClaudeHookCommand,
@@ -118,14 +120,22 @@ import {
   pluginIdProblem,
   pluginSkillDirs,
   removeBarrelLine,
+  roleRegistrationLines,
   SKILLS_ROOT,
   setClaudeHooks,
   skillDirProblem,
   skillTarget,
+  undeclaredManifestRoles,
+  unregisteredRoles,
 } from '../internal/plugin-lib.mjs'
 import { importSpecifiers, usesOfSources } from '../internal/surface.mjs'
 import { sourceFilesUnder } from '../internal/units.mjs'
-import { pluginDevWarnings, RETIRED_DEV_FIELDS } from '../plugin-dev.mjs'
+import {
+  browserPluginModule,
+  missingBrowserPlugins,
+  pluginDevWarnings,
+  RETIRED_DEV_FIELDS,
+} from '../plugin-dev.mjs'
 import { assemblyOf } from '../plugin-sort.mjs'
 
 /** A plugin package's own manifest, at the package root. */
@@ -427,6 +437,12 @@ export function unsupportedManifestProblems(pluginJson, files = null) {
     )
   if (m.hashes !== undefined || m.hashesFrom !== undefined)
     out.push('records "hashes", which no kit since 1.0 reads: `pnpm plugin export` drops them')
+  if (m.roles !== undefined && !Array.isArray(m.roles))
+    out.push('declares "roles" that is not a list')
+  for (const key of Array.isArray(m.roles) ? m.roles : []) {
+    const bad = offeredRoleProblem(m.id, key)
+    if (bad) out.push(`offers the role ${bad}`)
+  }
   const assembly = m.scaffold?.assembly
   if (assembly != null && (typeof assembly !== 'object' || Array.isArray(assembly)))
     out.push('declares "scaffold.assembly" that is not an object of files')
@@ -664,6 +680,7 @@ function newPlan(command, id) {
     packageDependencies: [],
     records: [],
     tables: [],
+    roles: null,
     declarations: [],
     commands: [],
   }
@@ -1187,6 +1204,7 @@ export function planPackageAdd(input) {
   else texts.set(recordsFile, recordText)
   plan.records.push({ path: recordsFile, what: `surface '${id}'` })
   plan.tables = pluginJson.schema?.tables ?? []
+  plan.roles = rolesToRegister(root, pluginJson, packageJson)
   plan.declarations = declarationsOf(pluginJson)
   finishWrites(plan, { root, format, texts, records, sidecar: input.sidecar ?? null })
   if (plan.status === 'refused') return plan
@@ -1280,6 +1298,33 @@ function declarationsOf(m) {
     ),
     ...(m?.vars ?? []).map(v => `var ${typeof v === 'string' ? v : (v.name ?? v.key ?? '?')}`),
   ]
+}
+
+function appRolesSource(root) {
+  const file = path.join(root, APP_ROLES_FILE)
+  return existsSync(file) ? readFileSync(file, 'utf8') : ''
+}
+
+/** What `add` and `upgrade` print for the roles a plugin offers and the app has yet to register. */
+function rolesToRegister(root, pluginJson, packageJson) {
+  const offered = unregisteredRoles(pluginJson.id, pluginJson.roles, appRolesSource(root))
+  if (offered.length === 0) return null
+  const lines = roleRegistrationLines(pluginJson.id, `${packageJson.name}/contracts`)
+  return { offered, file: APP_ROLES_FILE, lines }
+}
+
+/** The text of the package's `./contracts` entry and what sits under `src/contracts/`. */
+function contractsSource(dir) {
+  const under = path.join(dir, 'src/contracts')
+  const files = existsSync(under)
+    ? readdirSync(under, { recursive: true })
+        .filter(f => /\.ts$/.test(String(f)))
+        .map(f => path.join(under, String(f)))
+    : []
+  return [path.join(dir, 'src/contracts.ts'), ...files]
+    .filter(f => existsSync(f))
+    .map(f => readFileSync(f, 'utf8'))
+    .join('\n')
 }
 
 /**
@@ -1654,6 +1699,7 @@ export function planPackageUpgrade(input) {
   plan.records.push({ path: recordsFile, what: `surface '${id}'` })
   const records = new Map()
   plan.tables = target.pluginJson.schema?.tables ?? []
+  plan.roles = rolesToRegister(root, target.pluginJson, target.packageJson)
   plan.declarations = declarationsOf(target.pluginJson)
   finishWrites(plan, { root, format, texts, records, sidecar: null })
   if (plan.status === 'refused') return plan
@@ -1830,6 +1876,11 @@ export function planPackageRemove(input) {
     plan.records.push({ path: sidecar, what: `surface '${id}' dropped` })
   }
   plan.tables = pluginJson.schema?.tables ?? []
+  const offered = Array.isArray(pluginJson.roles) ? pluginJson.roles : []
+  if (offered.length > 0 && unregisteredRoles(id, offered, appRolesSource(root)).length === 0)
+    plan.warnings.push(
+      `${APP_ROLES_FILE} registers its roles (${offered.join(', ')}): end those people's memberships first, then take them out of APP_ROLES. A membership whose role the app no longer declares reaches nothing in the app until an owner or an admin gives the person another role`
+    )
   plan.declarations = declarationsOf(pluginJson)
   finishWrites(plan, { root, format, texts, records, sidecar: input.sidecar ?? null })
   if (plan.status === 'refused') return plan
@@ -2001,6 +2052,11 @@ export function renderPackagePlan(plan, { label = 'this app', source = null } = 
     'Records',
     plan.records.map(r => `${r.path}: ${r.what}`)
   )
+  if (plan.roles)
+    section(
+      `Roles it offers, by hand (nobody can hold one until ${plan.roles.file} registers it, beside the roles you have)`,
+      [`offers  ${plan.roles.offered.join(', ')}`, ...plan.roles.lines]
+    )
   if (plan.declarations.length > 0)
     section(
       plan.command === 'remove'
@@ -2368,6 +2424,25 @@ export function packageFindings(root, id, { appOwned = false } = {}) {
       'is not private',
       'set "private": true: a plugin package is never published to a registry'
     )
+  const roles = Array.isArray(pluginJson.roles) ? pluginJson.roles : []
+  const undeclared = undeclaredManifestRoles(roles, contractsSource(path.join(root, into)))
+  if (undeclared.length > 0)
+    f(
+      'fail',
+      'role-undeclared',
+      `${into}/plugin.json`,
+      `lists the roles ${undeclared.join(', ')}, which its contracts never declare`,
+      'declare each in the shared entry\'s `roles`, or drop it from "roles"'
+    )
+  const missing = rolesToRegister(root, { id, roles }, packageJson)
+  if (missing)
+    f(
+      'warn',
+      'role-unregistered',
+      `${into}/plugin.json`,
+      `offers the roles ${missing.offered.join(', ')}, which ${missing.file} does not register, so nobody can hold one`,
+      `add to APP_ROLES there: ${missing.lines.join('  ')}`
+    )
   let ownImports = null
   for (const [sub, target] of Object.entries(packageJson.exports ?? {})) {
     const file = typeof target === 'string' ? target : (target?.default ?? target?.types ?? '')
@@ -2375,7 +2450,8 @@ export function packageFindings(root, id, { appOwned = false } = {}) {
     // entry its scaffold loads at startup instead of a heavier one). Otherwise it is a later kit's
     // (or a mistake): nothing imports it, so a warning, and a release that adds one still checks
     // in an app on this kit.
-    if (!PLUGIN_PACKAGE_EXPORTS.includes(sub)) {
+    const wired = sub === './build' && pluginJson.dev?.browserPlugins !== undefined
+    if (!PLUGIN_PACKAGE_EXPORTS.includes(sub) && !wired) {
       ownImports ??= ownSubpathImports(root, id, packageJson.name)
       if (!ownImports.has(sub)) {
         f(
@@ -2403,6 +2479,19 @@ export function packageFindings(root, id, { appOwned = false } = {}) {
         `${into}/package.json`,
         `exports ${sub} from ${file}, which does not exist`,
         'point it at the file, or drop the export'
+      )
+  }
+  const browser = pluginJson.dev?.browserPlugins
+  if (Array.isArray(browser) && browser.length > 0) {
+    const { file, problem } = browserPluginModule(path.join(root, into))
+    const missing = file ? missingBrowserPlugins(readFileSync(file, 'utf8'), browser) : []
+    if (problem || missing.length > 0)
+      f(
+        'fail',
+        'browser-plugins',
+        `${into}/plugin.json`,
+        `declares "dev"."browserPlugins", but ${problem ?? `its "./build" exports no ${missing.join(', ')}`}`,
+        'export each name from src/build.ts, as a function that returns a Vite plugin'
       )
   }
   // A plugin package another one depends on (a provider's `connectors`) is a plugin it requires:

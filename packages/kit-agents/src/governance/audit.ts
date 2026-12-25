@@ -33,7 +33,7 @@ import {
 import { unseenActors } from '@rocketflare/kit-core/activity/internal/activity-writer'
 import { hashToken } from '@rocketflare/kit-core/crypto/internal/hash'
 import { stableStringify } from '@rocketflare/kit-core/crypto/internal/stable-stringify'
-import { ForbiddenError } from '@rocketflare/kit-core/http/errors'
+import { ForbiddenError, isApiError } from '@rocketflare/kit-core/http/errors'
 import { holdsIn, type RoleView } from '@rocketflare/kit-core/http/middleware/internal/permissions'
 import type { Logger } from '@rocketflare/kit-core/observability/logger'
 import {
@@ -310,77 +310,133 @@ export async function recordToolCall(
   }
 }
 
+interface RecordedCall {
+  tenantId: string
+  tool: Pick<Tool, 'name' | 'egress' | 'sideEffects'>
+  toolCallId: string | null
+  input: unknown
+  actorUserId: string
+  actor: Actor | null | undefined
+  domain: string | null
+  fullArgs: boolean
+}
+
 /**
- * A chat tool call a person approved (`answerChatApproval`): ONE `tool.called` row, `runId` null,
- * written before the handler runs (a call whose row cannot be written does not run), naming the
- * person it ran as (`actorUserId`, `actor`) and the approval (`approval.approvalId`,
- * `approval.approvedByUserId`, `approval.surface: 'chat'`). The handler runs inside a tool-audit
- * scope, so a tool that says whom it acted as (an integration's) adds that to this row instead of
- * writing its own. Settled with the outcome, the result digest and the duration.
+ * ONE `tool.called` row around `run`, `runId` null: written before it (a call whose row cannot be
+ * written does not run, and {@link UNRECORDED_TOOL_CALL} says so), settled with the outcome, the
+ * result digest and the duration. `run` is inside a tool-audit scope, so a tool that says whom it
+ * acted as (an integration's) adds that to this row instead of writing its own.
  */
-export async function recordApprovedToolCall(
+async function recordedCall<T>(
   db: AgentsDatabase,
-  input: {
-    tenantId: string
-    tool: Pick<Tool, 'name' | 'egress' | 'sideEffects'>
+  input: RecordedCall,
+  data: AuditEventData,
+  run: () => Promise<T>,
+  read: (result: T) => { text: string; isError: boolean }
+): Promise<T> {
+  let id: string
+  try {
+    const [row] = await db
+      .insert(auditEvents)
+      .values(
+        toRow({
+          tenantId: input.tenantId,
+          type: 'tool.called',
+          actorUserId: input.actorUserId,
+          actor: input.actor,
+          runId: null,
+          domain: input.domain,
+          data: {
+            tool: input.tool.name,
+            toolCallId: input.toolCallId,
+            ...(await recordedArgs(input.input, input.fullArgs)),
+            egress: input.tool.egress ?? null,
+            sideEffects: input.tool.sideEffects === true,
+            ...data,
+            outcome: 'started',
+          },
+        })
+      )
+      .returning({ id: auditEvents.id })
+    if (!row) throw new Error('no row returned')
+    id = row.id
+  } catch (err) {
+    throw new Error(UNRECORDED_TOOL_CALL, { cause: err })
+  }
+  const notes: ToolNotes = {}
+  const startedAt = Date.now()
+  const settle = async (outcome: AuditEventData) =>
+    db
+      .update(auditEvents)
+      .set({
+        data: sql`${auditEvents.data} || ${JSON.stringify({
+          ...notes,
+          ...outcome,
+          durationMs: Date.now() - startedAt,
+        })}::jsonb`,
+      })
+      .where(and(eq(auditEvents.id, id), eq(auditEvents.tenantId, input.tenantId)))
+      .catch(() => {})
+  const scope = {
+    runId: null,
+    toolCallId: input.toolCallId ?? undefined,
+    note(more: ToolNotes) {
+      Object.assign(notes, more)
+    },
+  }
+  let result: T
+  try {
+    result = await withToolAudit(scope, run)
+  } catch (err) {
+    await settle({ outcome: 'error', ...(isApiError(err) && err.code && { code: err.code }) })
+    throw err
+  }
+  const { text, isError } = read(result)
+  await settle({ outcome: isError ? 'error' : 'ok', resultDigest: await auditDigest(text) })
+  return result
+}
+
+/**
+ * A chat tool call a person approved (`answerChatApproval`): the {@link recordedCall} row, naming
+ * the person it ran as (`actorUserId`, `actor`) and the approval (`approval.approvalId`,
+ * `approval.approvedByUserId`, `approval.surface: 'chat'`).
+ */
+export function recordApprovedToolCall(
+  db: AgentsDatabase,
+  input: RecordedCall & {
     toolCallId: string
-    input: unknown
-    actorUserId: string
-    actor: Actor | null | undefined
-    domain: string | null
-    fullArgs: boolean
     approval: { approvalId: string; approvedByUserId: string }
   },
   run: () => Promise<{ text: string; isError: boolean }>
 ): Promise<{ text: string; isError: boolean }> {
-  const [row] = await db
-    .insert(auditEvents)
-    .values(
-      toRow({
-        tenantId: input.tenantId,
-        type: 'tool.called',
-        actorUserId: input.actorUserId,
-        actor: input.actor,
-        runId: null,
-        domain: input.domain,
-        data: {
-          tool: input.tool.name,
-          toolCallId: input.toolCallId,
-          ...(await recordedArgs(input.input, input.fullArgs)),
-          egress: input.tool.egress ?? null,
-          sideEffects: input.tool.sideEffects === true,
-          approval: { ...input.approval, surface: 'chat' },
-          outcome: 'started',
-        },
-      })
-    )
-    .returning({ id: auditEvents.id })
-  if (!row) throw new Error('no row returned')
-  const notes: ToolNotes = {}
-  const startedAt = Date.now()
-  const outcome = await withToolAudit(
-    {
-      runId: null,
-      toolCallId: input.toolCallId,
-      note(more: ToolNotes) {
-        Object.assign(notes, more)
-      },
-    },
-    run
+  const approval = { ...input.approval, surface: 'chat' }
+  return recordedCall(db, input, { approval }, run, result => result)
+}
+
+/**
+ * A connected app's call of a tool offered on MCP without the approval it asks for elsewhere
+ * (`mcp.withoutApproval`): the {@link recordedCall} row, saying `surface: 'mcp'`, the connection
+ * (`grantId`, `clientId`) and the author's reason, and `approval: null`, for nobody here approved it.
+ */
+export function recordMcpToolCall(
+  db: AgentsDatabase,
+  input: Omit<RecordedCall, 'toolCallId'> & {
+    grantId: string
+    clientId: string
+    withoutApproval: string
+    /** Is this answer the tool's own dead end (`{ error }`)? */
+    failed: (text: string) => boolean
+  },
+  run: () => Promise<string>
+): Promise<string> {
+  const { grantId, clientId, withoutApproval } = input
+  return recordedCall(
+    db,
+    { ...input, toolCallId: null },
+    { approval: null, surface: 'mcp', grantId, clientId, withoutApproval },
+    run,
+    text => ({ text, isError: input.failed(text) })
   )
-  await db
-    .update(auditEvents)
-    .set({
-      data: sql`${auditEvents.data} || ${JSON.stringify({
-        ...notes,
-        outcome: outcome.isError ? 'error' : 'ok',
-        resultDigest: await auditDigest(outcome.text),
-        durationMs: Date.now() - startedAt,
-      })}::jsonb`,
-    })
-    .where(and(eq(auditEvents.id, row.id), eq(auditEvents.tenantId, input.tenantId)))
-    .catch(() => {})
-  return outcome
 }
 
 // ---- Runs, decisions, approvals --------------------------------------------------------------------

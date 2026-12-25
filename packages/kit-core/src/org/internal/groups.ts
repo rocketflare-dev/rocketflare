@@ -17,7 +17,10 @@ import type {
 import { and, asc, count, eq, inArray, sql } from 'drizzle-orm'
 import type { KitDatabase } from '../../db/client'
 import { BadRequestError, ConflictError, isUniqueViolation, NotFoundError } from '../../http/errors'
+import type { AuthContext } from '../../http/types'
+import type { RoleMatrix } from '../../permissions/roles'
 import { groupMembers, groups, groupTypes, tenantUsers, users } from '../../schema'
+import { staffMembers, visibleGroupMembers } from '../external-members'
 
 // ---- Group types -----------------------------------------------------------------------------
 
@@ -93,9 +96,16 @@ export async function updateGroupType(
   return { ...row, groupCount: n?.n ?? 0 }
 }
 
+/**
+ * Whom a group's members and count are read for: a reader without `read ExternalMember` is told of
+ * no external user left in it. Absent, everybody in it (who to nudge, what a delete affects).
+ */
+type GroupReader = Pick<AuthContext, 'ability'> | undefined
+
 // ---- Groups ----------------------------------------------------------------------------------
 
-const groupSelect = {
+/** The columns of a {@link Group}, its count over the members `reader` may know of. */
+const groupSelect = (reader: GroupReader) => ({
   id: groups.id,
   tenantId: groups.tenantId,
   groupTypeId: groups.groupTypeId,
@@ -104,8 +114,8 @@ const groupSelect = {
   description: groups.description,
   createdAt: groups.createdAt,
   updatedAt: groups.updatedAt,
-  memberCount: sql<number>`(select count(*) from "group_members" gm where gm.group_id = ${groups.id})`,
-}
+  memberCount: sql<number>`(select count(*) from "group_members" gm where gm.group_id = ${groups.id} and ${visibleGroupMembers(reader, sql`gm`)})`,
+})
 
 const toGroup = (row: Record<string, unknown>): Group =>
   ({ ...row, memberCount: Number(row.memberCount) }) as Group
@@ -113,10 +123,11 @@ const toGroup = (row: Record<string, unknown>): Group =>
 export async function listGroups(
   db: KitDatabase,
   tenantId: string,
-  filter: { typeId?: string } = {}
+  filter: { typeId?: string } = {},
+  reader?: GroupReader
 ): Promise<Group[]> {
   const rows = await db
-    .select(groupSelect)
+    .select(groupSelect(reader))
     .from(groups)
     .innerJoin(groupTypes, eq(groupTypes.id, groups.groupTypeId))
     .where(
@@ -132,22 +143,24 @@ export async function listGroups(
 export async function getGroup(
   db: KitDatabase,
   tenantId: string,
-  id: string
+  id: string,
+  reader?: GroupReader
 ): Promise<GroupDetail> {
   const [row] = await db
-    .select(groupSelect)
+    .select(groupSelect(reader))
     .from(groups)
     .innerJoin(groupTypes, eq(groupTypes.id, groups.groupTypeId))
     .where(and(eq(groups.id, id), eq(groups.tenantId, tenantId)))
     .limit(1)
   if (!row) throw new NotFoundError('Group not found')
-  return { ...toGroup(row), members: await listGroupMembers(db, tenantId, id) }
+  return { ...toGroup(row), members: await listGroupMembers(db, tenantId, id, reader) }
 }
 
 export async function listGroupMembers(
   db: KitDatabase,
   tenantId: string,
-  groupId: string
+  groupId: string,
+  reader?: GroupReader
 ): Promise<GroupMember[]> {
   return db
     .select({
@@ -159,7 +172,13 @@ export async function listGroupMembers(
     })
     .from(groupMembers)
     .innerJoin(users, eq(users.id, groupMembers.userId))
-    .where(and(eq(groupMembers.tenantId, tenantId), eq(groupMembers.groupId, groupId)))
+    .where(
+      and(
+        eq(groupMembers.tenantId, tenantId),
+        eq(groupMembers.groupId, groupId),
+        visibleGroupMembers(reader, sql`${groupMembers}`)
+      )
+    )
     .orderBy(asc(users.name))
 }
 
@@ -198,7 +217,8 @@ export async function updateGroup(
   db: KitDatabase,
   tenantId: string,
   id: string,
-  patch: { name?: string; description?: string | null }
+  patch: { name?: string; description?: string | null },
+  reader?: GroupReader
 ): Promise<Group> {
   const [row] = await db
     .update(groups)
@@ -218,7 +238,7 @@ export async function updateGroup(
       throw err
     })
   if (!row) throw new NotFoundError('Group not found')
-  return getGroup(db, tenantId, id)
+  return getGroup(db, tenantId, id, reader)
 }
 
 // ---- Deleting, and what it costs --------------------------------------------------------------
@@ -287,18 +307,28 @@ export async function assertGroupsInTenant(
   return rows.map(r => r.id)
 }
 
-/** Every user id must be a member of THIS tenant; otherwise 400. */
+/**
+ * Every user id must be one of THIS tenant's own people; otherwise 400. An external user (`matrix`'s
+ * external roles) is not: a group shares the organisation's rows and units with its members.
+ */
 export async function assertTenantMembers(
   db: KitDatabase,
   tenantId: string,
-  userIds: readonly string[]
+  userIds: readonly string[],
+  matrix: RoleMatrix<string>
 ): Promise<string[]> {
   const unique = [...new Set(userIds)]
   if (unique.length === 0) return []
   const rows = await db
     .select({ userId: tenantUsers.userId })
     .from(tenantUsers)
-    .where(and(eq(tenantUsers.tenantId, tenantId), inArray(tenantUsers.userId, unique)))
+    .where(
+      and(
+        eq(tenantUsers.tenantId, tenantId),
+        inArray(tenantUsers.userId, unique),
+        staffMembers(matrix)
+      )
+    )
   if (rows.length !== unique.length) {
     const found = new Set(rows.map(r => r.userId))
     throw new BadRequestError(

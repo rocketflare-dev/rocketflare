@@ -162,6 +162,8 @@ export const LAYOUT = Object.freeze({
     },
     single: {},
     added: {
+      'ai/internal/approval-card.ts':
+        'the card a gated tool writes for the person, and its bounds, kit-internal: kit-ai makes it, kit-sdk/ai publishes its types',
       'app-build.ts':
         "the build a deployment runs on the wire (`X-App-Build`, the dev id), public: kit-core's header middleware and kit-ui's version check read it",
       'checks.ts':
@@ -196,7 +198,7 @@ export const LAYOUT = Object.freeze({
       'http/middleware': 'every middleware, one file each, mounted in the order api/index.ts gives',
       identity: 'who a person is and how they prove it: admission, profile, users',
       'identity/sign-in':
-        'the sign-in flows: magic link, OAuth/OIDC, dev and CLI login, SSO policy',
+        "the sign-in flows: magic link, OAuth/OIDC, dev and CLI login, SSO policy, an external person's link to a public site",
       'identity/sessions': 'cookie sessions and the session actions',
       'identity/api-keys': 'tenant API keys: verification and administration',
       'identity/providers': 'the OAuth/OIDC provider registry and linked provider identities',
@@ -452,6 +454,50 @@ export const LAYOUT = Object.freeze({
         'the build the Worker runs on every API answer (`X-App-Build`) and its reader, public: the app mounts it on `/api/*` and its health route answers the build',
       'http/validation-message.ts':
         "the words of a 400 validation_failed message in the app's chosen wording (`VALIDATION_MESSAGES`), private beside `validate`, which is its only caller",
+      'http/internal/public-site-hosts.ts':
+        "the one parser of a public site's hosts var, kit-internal: the public-sites middleware, provisioning and kit-sdk (for plugins) read it",
+      'http/middleware/internal/public-site-binding.ts':
+        "the binding of the public host a request arrived on, kit-internal: the public-sites middleware records it, kit-sdk's `publicCtx` reads it",
+      'http/middleware/internal/public-site-visitor.ts':
+        "the signed-in visitor one nested dispatch answers, kit-internal: the public-sites middleware records them, kit-sdk's `publicCtx` and `identityFor` read them",
+      'http/middleware/public-site-visits.ts':
+        "who a visitor's cookie names, asked again on every request that depends on it, private: loaded by the public-sites middleware on first use",
+      'http/middleware/public-site-auth.ts':
+        'the `/__auth/*` routes of a public site host, private: loaded by the public-sites middleware on first use',
+      'http/middleware/public-site-page.ts':
+        'the document of a page under `/__auth/` and the check of the look a site gives it, private: `public-site-auth.ts` writes every page with it',
+      'http/middleware/internal/public-site-paths.ts':
+        'the paths the kit keeps for itself on a public site host, kit-internal: the middleware and the plugin check read them without loading the routes',
+      'identity/sessions/internal/site-sessions.ts':
+        "an external person's session on one public site host, kit-internal: the sign-in there mints it and kit-testkit's `visitorAs` does",
+      'org/internal/public-site-tenant.ts':
+        'the organisation a public host is bound to, kit-internal: kit-sdk re-exports it for plugins',
+      'http/middleware/public-site-look.ts':
+        'what a site says of itself, asked by its sign-in pages and by the mail that leads to them',
+      'http/middleware/public-site-claims.ts':
+        'which unit serves which public host, private: the public-sites middleware and an invitation read the same answer',
+      'identity/sign-in/site-links.ts':
+        "an external person's emailed link, private: the token engine under site-access and site-redemption",
+      'identity/sign-in/site-mail.ts':
+        "the mail that carries an external person's link, private beside its one sender",
+      'identity/sign-in/invitation-description.ts':
+        "what an external person's invitation says it is for, private: cleaned once, printed by the mail and the link's page",
+      'identity/sign-in/internal/site-access.ts':
+        'who gets an external link and by which door, kit-internal: kit-sdk hands it to plugins as `identityFor`',
+      'identity/sign-in/site-redemption.ts':
+        "using an external person's link, private: the sign-in on a public site host calls it",
+      'identity/internal/former-external.ts':
+        'deleting the account of an external person who has left, kit-internal: kit-sdk hands it to plugins as `deleteFormerExternal`',
+      'org/tables/erased-departures.ts':
+        "the departures of deleted accounts, by a keyed hash of the address, and each organisation's sealed key, public through the schema slice",
+      'identity/erased-departures.ts':
+        'writing and reading those departures and re-sealing the keys, private: `org/departures.ts` asks them beside its own',
+      'org/end-membership.ts':
+        "the one step that ends a membership, private: under `removeMember` and a plugin's `endMembership`",
+      'email/invitation-limits.ts':
+        "an invitation's lifetime, cooldown and daily counters, private: the organisation's invitations and an external person's share them",
+      'events/member-events.ts':
+        '`kit.member.joined` and `kit.member.left`, private: emitted after the commit that joined or ended',
       'http/lazy-router.ts':
         'a mount whose router is a loader, loaded on its first request and dispatched in the same context, public: the app mounts with it (worker-startup plan §2.4)',
       'http/outside-mounts.ts':
@@ -466,8 +512,14 @@ export const LAYOUT = Object.freeze({
         'the SQL supplement declaration, public: every unit declares its own with it and the migrator reads them from the composed schema',
       'db/internal/request-memo.ts':
         "facts remembered for one request on its own database client (#462), kit-internal: the database middleware begins it, the kill switch reads through it, and kit-sdk's `db` publishes remember and forget",
+      'db/internal/ended-transactions.ts':
+        'a transaction refuses once its callback has settled, kit-internal: every opener of the database client fences its handles with it',
+      'db/internal/read-only.ts':
+        'a handle Postgres holds read only, kit-internal: what a tool does for a person over an AI client that may only read (`ctx.asPerson()` in kit-sdk)',
       'db/internal/in-order.ts':
         "reads started together and judged in their gates' order, kit-internal: the chat turn, the agent step, MCP and `ctx.ai.structured` start their independent reads with it",
+      'org/external-members.ts':
+        "the organisation's external users as a predicate over `tenant_users`, private: the roster and the groups leave them out with it",
       'org/internal/tenant-status.ts':
         "an organisation's status and name read once per invocation through the invocation memo, kit-internal: the job consumer, the agent runs and the member grant read it",
       'http/middleware/response-headers.ts':
@@ -476,6 +528,8 @@ export const LAYOUT = Object.freeze({
         "the app's own telemetry beside the kit's, public: `kit.platform` adds a span sink and a log transmit as `platform.telemetry`",
       'observability/log-error.ts':
         "the logger's error serializer, private: `observability/logger.ts` serialises `err` and `error` with it, named fields only and a failed query's values scrubbed",
+      'identity/external-only.ts':
+        'whether an account came from a public site and was never staff, private: admission reads it, and every write of a staff membership clears it',
       'identity/email-domains.ts':
         'the `ALLOWED_EMAIL_DOMAINS` fence, a leaf so invitations and admission both import it without a cycle; published through `identity/admission`',
       'email/internal/layout.ts':
@@ -660,6 +714,11 @@ export const LAYOUT = Object.freeze({
       'chat/relations.ts': "the chat unit's relation part",
       'chat/tables/tool-approvals.ts':
         'new in 1.x: a tool call chat asked a person to approve, until they answer',
+      'chat/tables/runs.ts':
+        'new in 1.x: a chat reply being written, so a Stop reaches the Worker that writes it',
+      'chat/chat-runs.ts': 'new in 1.x: a chat reply being written: started, asked to stop, ended',
+      'chat/internal/contexts.ts':
+        "new in 1.x: what a chat on a page is about, opened for the person, and the tools it narrows to, kit-internal: the turn and kit-agents' answer",
       'chat/internal/approvals.ts':
         "new in 1.x: chat's half of asking a person about a tool call: the ask, its card and what the person is shown",
       'knowledge/unit.ts':
@@ -670,6 +729,18 @@ export const LAYOUT = Object.freeze({
       'models/relations.ts': "the AI base unit's relation part",
       'models/internal/images.ts':
         'image content blocks: the checks every chat client makes before a call that carries one, and what a trace keeps of one',
+      'chat/internal/approval-card.ts':
+        "the card a gated tool writes, made, bounded and compared, kit-internal: the chat turn and kit-agents' answer",
+      'tool-loop/internal/read-only-platform.ts':
+        "a platform that only reads, kit-internal: kit-sdk's read-only person and an approval card",
+      'tool-loop/internal/chat-person.ts':
+        "a chat turn's person, resolved again before a call that acts, and its deferred work, kit-internal: the kit's chat and kit-sdk's `streamChat`",
+      'tool-loop/plain-text.ts':
+        "a tool's words made safe to draw, private: an approval card and a call's label",
+      'tool-loop/tool-label.ts':
+        'the words a person is shown for one call, made from its input, private',
+      'tool-loop/internal/tool-person.ts':
+        "the person a tool may call a unit's services as, kit-internal: chat and the MCP server attach them, kit-sdk's `ctx.asPerson()` reads them",
       'tool-loop/internal/untrusted.ts':
         'the untrusted-data notice and size cap, shared by the MCP server and the remote MCP tools',
     },
@@ -1110,8 +1181,21 @@ export const LAYOUT = Object.freeze({
         'the output view a unit registers for its agent (`agentOutputs`): the twin of `forms/`, named as it is',
     },
     added: {
+      'hooks/useChatPanel.ts':
+        'which chat panel is open, and what a page’s own button asks of it: light, so a page imports it without the chat',
+      'components/chat/ChatThread.tsx':
+        'one conversation, live: what the app’s chat page held, shared with every chat on a page',
+      'components/chat/ChatComposer.tsx': 'the message box of `ChatThread`, private',
+      'components/chat/ChatNotConfigured.tsx':
+        'what a chat says with no provider: the chat page’s and the panel’s alike',
+      'components/chat/ChatPanel.tsx':
+        'a chat about what a page shows, inline or at the side: the light half, which loads the rest',
+      'components/chat/ChatPanelBody.tsx':
+        'what `ChatPanel` loads when it is first shown, private: it carries the markdown renderer',
       'hooks/useChatApproval.ts':
         'a chat approval card’s read and answer: a new route, so no 0.x path places it',
+      'components/chat/ToolApprovalCard.tsx':
+        'the card a gated tool writes for its own approval, private: drawn by the approval card',
       'components/chat/ApproveToolCallCard.tsx':
         'the card a gated tool call shows in chat: what it will send, Approve and Cancel, then the outcome',
       'hooks/useIntegrations.ts':
@@ -1221,8 +1305,12 @@ export const LAYOUT = Object.freeze({
         "putting a plugin together, public: `withRoutes` and `withPages`, which a plugin's scaffold calls to attach its routes and pages to its engine, so the engine never imports them",
       'units.ts':
         '`ctx.units` as a unit reads it, public: `extensions(ctx, key)` and `extensionSources(ctx, key)`, the forms of the app-written `@/plugins/api/peers` members a sealed plugin cannot import',
+      'ui-chat.ts':
+        'a chat about what a page shows, public: `ChatPanel` and `useChatPanel`, light, so any page may import it',
       'ui-runs.ts':
         "one agent run shown live on a unit's page, public: `useAgentRun`, `useLiveRun`, `RunTimeline` and `RunStatusBadge`, apart from `ui-kit` because the timeline carries the markdown renderer",
+      'person.ts':
+        'the context of a signed-in person, private: `RequestCtx` in `http` and `ctx.asPerson()` in `ai` are built by its one function',
       'context-integrations.ts':
         'how the contexts get `ctx.integrations`: the kit’s client code loads on first use, as the context’s own actor',
       'integrations.ts':
@@ -1466,6 +1554,8 @@ export const LAYOUT = Object.freeze({
         'the driver seam scanner: raw results, error codes and session state read only in driver-agnostic ways; the `driver-results` kit check reads it',
       'checks/unscoped.ts':
         'the unscoped-query scanner and the kit’s allow-list: no tenant-table query in a function that never names a tenant; the `unscoped-allowlist` kit check reads it',
+      'checks/staff-queries.ts':
+        'the member-query scanner: the app’s functions that read `tenant_users` and never say whether outside people count; the `staff-queries` kit check reads it',
       'checks/shared-imports.ts':
         'the contracts-imports scanner: what `packages/shared` and the kit’s contracts package import and reach, one factory over a checkout; the `shared-imports` kit check and the kit-only rules test read it',
       'checks/instance-checks.ts':
@@ -1493,6 +1583,9 @@ export const LAYOUT = Object.freeze({
       'plugins/package/plugin-package.mjs':
         '`plugin add|upgrade|remove|export|check` for a plugin that is a package: the release fetched and checked against its own release.json, every write planned before the first, the scaffold by the kit’s rule',
       'plugins/package/plugin-package.d.mts': 'with its module',
+      'setup/outside-email.mjs':
+        'what preflight says when `ALLOWED_EMAIL_DOMAINS` keeps outside people off a public site’s host',
+      'setup/outside-email.d.mts': 'with its module',
       'setup/dev-worker.mjs':
         'the `@cloudflare/vite-plugin` options `apps/web/vite.config.ts` runs the Worker in, in dev and in the build, and the dev middleware serving a plugin’s own build; public: the app’s vite config imports it',
       'setup/dev-worker.d.mts': 'with its module',
@@ -1573,6 +1666,9 @@ export const LAYOUT = Object.freeze({
       'upgrade/tree-lock.mjs':
         'the one lock every command that writes the tree takes (`plugin add|upgrade|remove|convert`, `kit:upgrade` with `--apply`, the rename): a second refuses naming the first, a stale one is taken over',
       'upgrade/tree-lock.d.mts': 'with its module',
+      'upgrade/base-check.mjs':
+        'whether the commit `kit:upgrade --base` names is the kit the app holds: the app’s package files that are neither its nor the release’s, and those that are another kit commit’s',
+      'upgrade/base-check.d.mts': 'with its module',
       'upgrade/legacy-lock.mjs':
         'the retired `.rocketflare.lock.json` of a 1.0–1.5 app, read once by the upgrade that deletes it: its held files (merged from their recorded release) and its plugin rows',
       'upgrade/legacy-lock.d.mts': 'with its module',
@@ -1688,6 +1784,8 @@ export const LAYOUT = Object.freeze({
         'the units the app under test composes, read from the list it hands the test kit: what an app test and a conformance suite ask before asserting over a unit',
       'fixtures/sse.ts':
         'the fake event-stream answers the chat tests read, the app’s and kit-ui’s alike: a fixture, where it was an app test helper',
+      'fixtures/visitors.ts':
+        'a signed-in visitor of a public site and the requests their browser sends, public beside the other sign-in fixtures: `integration` offers it',
       'fixtures/statements.ts':
         'every statement a database handle sends, as text: how a test counts what one invocation reads, out of the database conformance suite',
       'fixtures/upload-routes.ts':

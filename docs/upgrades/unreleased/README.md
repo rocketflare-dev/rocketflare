@@ -90,9 +90,13 @@ the upgrader evaluates against the app before it lists the step
 | `edited <path>` | a file the BASE RELEASE shipped the app differs in the app: changed (a kit package file byte for byte, any other rendered into the app's names), or deleted by the app; `<path>/` is a folder, any such file in it. A file the base release did not ship (the app's own, a later release's) never counts, nor one gone because the app removed the example or feature owning it (`pnpm examples remove`: the base's surface whose anchor the app lacks) |
 | `exists <path>` | the app has the file or folder |
 | `grep <glob> <regex>` | the app WROTE a match of `<regex>` under `<glob>`: in a file the base release did not ship, or in one it shipped, a match the base release's file (rendered) does not have as often. Untouched kit scaffold never counts (JavaScript, `m` flag; everything after the glob, so it may hold spaces but no `;` and no `-->`: write `\x3b`) |
+| `present <glob> <regex>` | a file the app has under `<glob>` matches `<regex>`, whoever wrote it: a decision about a line the kit shipped, which `grep` leaves out |
 | `absent <glob> <regex>` | no file the app has under `<glob>` matches `<regex>`, whoever wrote it (also true when it has no file there): a step for an app that lacks something, e.g. `absent apps/web/vite.config.ts uiBuildReport\(` |
 
-`grep` and `absent` read what git lists in the app's tree (tracked, and new files it does not
+A `<glob>` reads `*` and `**` only. One with neither that names a folder covers every file in it (since 1.17; before,
+it matched nothing), and one with a wildcard is read as written: `apps/*` is the files directly in `apps/`.
+
+`grep`, `present` and `absent` read what git lists in the app's tree (tracked, and new files it does not
 ignore) less `node_modules`, `.upgrade/`, `docs/upgrades/`, the lockfile, build output, generated
 files and the migrations' `meta/` snapshots (`NOT_OWN_CODE` in `upgrade-plan.mjs`); an installed plugin's files
 are the app's. One condition per step: two cases are two steps. A step whose condition is false
@@ -132,7 +136,8 @@ step's text as the item, so write it as what to carry back:
 
 The release keeps the comments when it folds the fragments. `release-check --unreleased` refuses
 a comment the upgrader cannot read (an unknown condition, a glob in a path, a regex that does not
-compile, `take-kit` without `edited` of a file, a comment not at the end of its step); a released
+compile, `take-kit` without `edited` of a file, a comment not at the end of its step) and one no app can meet
+(`packages/*/src`, a path the upgrader never reads, `edited` of a file the kit does not ship); a released
 note's malformed comment shows its step to every app, with a warning.
 
 To see what the pending fragments ask of an app, `node scripts/note-gates.mjs [--from <tag>]

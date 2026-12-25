@@ -300,10 +300,16 @@ describe('misuse stays closed', () => {
   it('still names a platform admin who acted without being a member', async () => {
     const [admin] = await fixtures
       .insert(users)
-      .values({ email: `${crypto.randomUUID()}@example.test`, name: 'Pat Platform' })
+      .values({
+        email: `${crypto.randomUUID()}@example.test`,
+        name: 'Pat Platform',
+        isGlobalAdmin: true,
+      })
       .returning()
     const seen = await unseenActors(scoped(), [admin?.id ?? null, null])
-    expect([...seen.values()]).toEqual([{ name: 'Pat Platform', email: admin?.email }])
+    expect([...seen.values()]).toEqual([
+      { name: 'Pat Platform', email: admin?.email, isGlobalAdmin: true },
+    ])
   })
 })
 

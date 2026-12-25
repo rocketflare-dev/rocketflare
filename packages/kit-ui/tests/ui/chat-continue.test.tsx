@@ -121,6 +121,8 @@ describe('the chat continues after an approval', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Go on' }))
     fireEvent.click(screen.getByRole('button', { name: 'Go on' }))
     expect(posts(fetchMock).map(p => p.path)).toEqual([SEND])
+    for (const event of run('First reply').slice(run('First reply', true).length))
+      hanging.push(event)
     hanging.close()
     await waitFor(() =>
       expect(screen.getByText('Then I went on.', { selector: 'li' })).toBeInTheDocument()

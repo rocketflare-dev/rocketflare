@@ -97,6 +97,9 @@ export async function runAgentsInventory(ctx: CommandContext): Promise<void> {
           t.readsContent ? 'reads content' : null,
           t.approval !== 'none' ? `approval: ${t.approval}` : null,
           t.egressGuard ? `urls from: ${t.egressGuard.urlFrom.join(', ')}` : null,
+          t.mcpWithoutApproval && t.surfaces.includes('mcp')
+            ? `no approval over MCP: ${t.mcpWithoutApproval}`
+            : null,
           t.egressAccepted ? `egress accepted: ${t.egressAccepted}` : null,
           t.surfaces.join('/'),
         ]

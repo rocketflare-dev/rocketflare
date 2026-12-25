@@ -9,6 +9,7 @@ import type { Tool } from '../../src/tool-loop/agent-loop'
 import {
   mcpToolProfile,
   mcpUnavailableReason,
+  mcpWithoutApprovalProblem,
   offeredOn,
   toolSurfaces,
 } from '../../src/tool-loop/internal/surfaces'
@@ -108,5 +109,66 @@ describe('mcpToolProfile', () => {
 
   it('a read tool can ask for mcp:write', () => {
     expect(mcpToolProfile(tool({ mcp: { scope: 'mcp:write' } })).scope).toBe('mcp:write')
+  })
+})
+
+describe('mcp.withoutApproval', () => {
+  const withoutApproval = 'Connected apps ask before each change.'
+  const gated = (extra: Partial<Tool> = {}, mcp: Tool['mcp'] = {}) =>
+    tool({ requiresApproval: true, ...extra, mcp: { withoutApproval, ...mcp } })
+
+  it('offers a gated tool on mcp, and changes nothing about the other surfaces', () => {
+    for (const t of [
+      gated(),
+      gated({ requiresApproval: undefined, requiresApprovalWhen: () => true }),
+      gated({ sideEffects: true, egress: true }, { annotations: { destructiveHint: false } }),
+    ]) {
+      expect(mcpWithoutApprovalProblem(t)).toBeNull()
+      for (const s of ['chat', 'agents', 'mcp'] as const) expect(offeredOn(t, s)).toBe(true)
+    }
+  })
+
+  const guard = { urlInput: 'url', urlFrom: ['user'] } as Tool['egressGuard']
+  it.each<[string, Tool]>([
+    ['a blank reason', gated({}, { withoutApproval: ' ' })],
+    ['readOnlyHint', gated({}, { annotations: { readOnlyHint: true } })],
+    ['a read scope', gated({}, { scope: 'mcp:read' })],
+    ['egress it denies', gated({ egress: true }, { annotations: { openWorldHint: false } })],
+    [
+      'egress never declared',
+      { ...gated({}, { annotations: { openWorldHint: false } }), egress: undefined as never },
+    ],
+    ['a url guard', gated({ egress: true, egressGuard: guard })],
+    ['no handler', gated({ handler: undefined })],
+    ['a tool kept to chat', gated({ surfaces: ['chat'] })],
+  ])('is refused, and the tool stays off mcp, with %s', (_, t) => {
+    expect(mcpWithoutApprovalProblem(t)).toEqual(expect.any(String))
+    expect(offeredOn(t, 'mcp')).toBe(false)
+    expect(offeredOn(t, 'chat')).toBe(true)
+  })
+
+  it('is refused on a tool that asks nobody, which mcp offers as ever', () => {
+    const t = tool({ mcp: { withoutApproval } })
+    expect(mcpWithoutApprovalProblem(t)).toEqual(expect.any(String))
+    expect(mcpUnavailableReason(t)).toBeNull()
+  })
+
+  it('lists as a write that may destroy, whatever the tool says of itself', () => {
+    const asks = { readOnlyHint: false, destructiveHint: true, idempotentHint: false }
+    expect(mcpToolProfile(gated())).toMatchObject({
+      scope: 'mcp:write',
+      annotations: { ...asks, openWorldHint: false },
+    })
+    expect(mcpToolProfile(gated({ egress: true })).annotations.openWorldHint).toBe(true)
+    const undeclared = { ...gated(), egress: undefined as never }
+    expect(mcpToolProfile(undeclared).annotations.openWorldHint).toBe(true)
+    const lying = gated({}, { scope: 'mcp:read', annotations: { readOnlyHint: true } })
+    expect(mcpToolProfile(lying)).toMatchObject({
+      scope: 'mcp:write',
+      annotations: { readOnlyHint: false },
+    })
+    // It asks a person here, so it may not tell a connected app that nothing is at stake.
+    const harmless = gated({}, { annotations: { destructiveHint: false } })
+    expect(mcpToolProfile(harmless).annotations.destructiveHint).toBe(true)
   })
 })

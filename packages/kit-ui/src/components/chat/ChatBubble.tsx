@@ -24,6 +24,8 @@ export interface ChatBubbleProps {
   time?: Date
   usage?: TokenUsage | null
   model?: string
+  /** In a narrow panel: the bubble may take the whole width. */
+  wide?: boolean
   /** Reply still arriving. */
   streaming?: boolean
   /** Tool-call one-liners for this turn (the built-in chat runs zero tools; kept for apps). */
@@ -73,6 +75,7 @@ function ChatBubbleImpl({
   time,
   usage,
   model,
+  wide = false,
   streaming = false,
   toolSteps,
   notice,
@@ -99,7 +102,9 @@ function ChatBubbleImpl({
           </time>
         )}
       </div>
-      <div className={`chat-bubble ${mine ? 'chat-bubble-primary' : ''} max-w-[80%]`}>
+      <div
+        className={`chat-bubble min-w-0 [overflow-wrap:anywhere] ${mine ? 'chat-bubble-primary' : ''} ${wide ? 'max-w-full' : 'max-w-[80%]'}`}
+      >
         {toolSteps && toolSteps.length > 0 && (
           <ul className="mb-1 space-y-0.5 text-xs text-muted">
             {toolSteps.map(step => (
@@ -116,7 +121,7 @@ function ChatBubbleImpl({
         )}
         {notice && <p className="mb-1 text-xs text-muted italic">{notice}</p>}
         {mine ? (
-          <span className="whitespace-pre-wrap break-words">{content}</span>
+          <span className="whitespace-pre-wrap">{content}</span>
         ) : content ? (
           <Markdown content={content} />
         ) : streaming ? (

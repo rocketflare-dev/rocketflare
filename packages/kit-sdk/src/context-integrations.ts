@@ -4,6 +4,7 @@
  * actor it passes down is the CONTEXT's own, never one the plugin names.
  */
 
+import { ReadOnlyConnectionError } from '@rocketflare/kit-ai/tool-loop/internal/tool-person'
 import type { Tracer } from '@rocketflare/kit-core/observability/internal/tracer'
 import type {
   BackgroundIntegrations,
@@ -82,6 +83,39 @@ export function boundIntegrations(
         const { contextIntegrations, deps } = await ready()
         return contextIntegrations(deps, tenantId).mcp(target).callTool(name, args)
       },
+    }),
+  }
+}
+
+/**
+ * `integrations` while a card is made: a request that reads. GET and HEAD go out, anything else and
+ * any MCP tool refuse. What the kit itself records on the way (a refreshed token) is not the tool's.
+ */
+export function readOnlyIntegrations(integrations: ContextIntegrations): ContextIntegrations {
+  const refuse = async (): Promise<never> => {
+    throw new ReadOnlyConnectionError()
+  }
+  return {
+    client: async target => {
+      const client = await integrations.client(target)
+      const read = async (input: string | URL, init?: RequestInit): Promise<Response> => {
+        const asked = init?.method ?? (input as unknown as Partial<Request>).method ?? 'GET'
+        return /^(get|head)$/i.test(asked) ? client.fetch(input, init) : refuse()
+      }
+      return {
+        fetch: read,
+        credentials: () => client.credentials(),
+        sdk: factory =>
+          client.sdk(hooks => factory({ ...hooks, fetch: read as typeof hooks.fetch })),
+        connection: client.connection,
+        actingAs: client.actingAs,
+        baseUrl: client.baseUrl,
+      }
+    },
+    resolveConnection: target => integrations.resolveConnection(target),
+    mcp: target => ({
+      listTools: () => integrations.mcp(target).listTools(),
+      callTool: refuse,
     }),
   }
 }

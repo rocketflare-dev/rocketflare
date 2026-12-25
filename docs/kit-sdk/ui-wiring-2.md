@@ -6,6 +6,22 @@ The WIRING half of the UI kit — the only host module a plugin's `ui/index.ts` 
 
 The contents are in [`@rocketflare/kit-sdk/ui-wiring`](ui-wiring.md).
 
+## UserMenuLink
+
+interface. Declared in `packages/kit-ui/src/components/plugins/plugin-slots.ts`.
+
+A link in the header's account menu (`UiPlugin.userMenu`, `createKitUi({ userMenu })`).
+
+```ts
+interface UserMenuLink
+```
+
+- `to: string`
+- `label: string`
+- `icon: ComponentType<{ className?: string }>`
+- `guard?: NavGuard`
+- `badge?: ComponentType` — A count or mark shown at the end of the link, read when the menu is opened; renders nothing to hide.
+
 ## withPages
 
 function. Declared in `packages/kit-sdk/src/assembly.ts`.

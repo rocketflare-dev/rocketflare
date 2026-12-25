@@ -55,6 +55,8 @@ import { drizzle as drizzleNeonPool } from 'drizzle-orm/neon-serverless'
 import { PgDatabase, type PgQueryResultHKT, type PgTransactionConfig } from 'drizzle-orm/pg-core'
 import { drizzle as drizzlePostgres } from 'drizzle-orm/postgres-js'
 import postgres from 'postgres'
+import { fenceTransactions } from './internal/ended-transactions'
+import { readOnlyAs, readOnlySource, readOnlyStatements } from './internal/read-only'
 import { shareRequestMemo } from './internal/request-memo'
 import { APP_ROLE } from './internal/rls'
 
@@ -283,7 +285,7 @@ export function createDatabase<S extends DatabaseSchema>(
   // client sends inside, so nothing a hook does can part a statement from its scope.
   const raw = { reserve: client.reserve.bind(client), begin: client.begin.bind(client) }
   instrument?.(client, url)
-  const db = drizzlePostgres(client, { schema }) as unknown as SchemaDatabase<S>
+  const db = fenceTransactions(drizzlePostgres(client, { schema }) as unknown as SchemaDatabase<S>)
   // After drizzle, which installs its own transparent parsers for the date types on the same map.
   Object.assign(client.options.parsers, ARRAY_PARSERS)
   const PRELUDED = true
@@ -293,7 +295,7 @@ export function createDatabase<S extends DatabaseSchema>(
     tenantId => {
       const scoped = scopedPostgres(client, raw, tenantId, pipeline ? MAX_SHARED : 1)
       instrument?.(scoped, url)
-      return drizzlePostgres(scoped, { schema })
+      return fenceTransactions(drizzlePostgres(scoped, { schema }))
     },
     PRELUDED
   )
@@ -386,7 +388,7 @@ export function createNeonDatabase<S extends DatabaseSchema>(
     if (!poolDb) {
       pool = createNeonPool(url, options.max ?? 1)
       options.instrument?.neonPool?.(pool, url)
-      poolDb = drizzleNeonPool(pool, { schema }) as unknown as Db
+      poolDb = fenceTransactions(drizzleNeonPool(pool, { schema }) as unknown as Db)
     }
     return poolDb
   }
@@ -398,7 +400,7 @@ export function createNeonDatabase<S extends DatabaseSchema>(
   if (options.poolOnly) {
     const db = transactional()
     registerOwner(db, options.tenantScope, tenantId =>
-      drizzleNeonPool(scopedNeonPool(pool as NeonPool, tenantId), { schema })
+      fenceTransactions(drizzleNeonPool(scopedNeonPool(pool as NeonPool, tenantId), { schema }))
     )
     return { db, close }
   }
@@ -413,10 +415,19 @@ export function createNeonDatabase<S extends DatabaseSchema>(
   // neon-http's own `transaction` throws; the pool's is a real interactive transaction.
   db.transaction = ((...args: Parameters<Db['transaction']>) =>
     transactional().transaction(...args)) as Db['transaction']
+  const preluded = (prelude: () => string, params: string[]) => {
+    const query = preludedNeonHttp(raw, prelude, params)
+    options.instrument?.neonHttp?.(query, url)
+    return drizzleNeonHttp(query, { schema })
+  }
+  // A read-only handle's single statements stay on HTTP, so they never wait for the pool's one
+  // connection while a transaction holds it.
+  readOnlyStatements(db, settings => preluded(() => `select ${settings()}`, []))
   registerOwner(db, options.tenantScope, tenantId => {
-    const scopedHttp = scopedNeonHttp(raw, tenantId)
-    options.instrument?.neonHttp?.(scopedHttp, url)
-    const scoped = drizzleNeonHttp(scopedHttp, { schema })
+    const scoped = preluded(() => SCOPE_PRELUDE, [tenantId])
+    readOnlyStatements(scoped, settings =>
+      preluded(() => `${SCOPE_PRELUDE}, ${settings()}`, [tenantId])
+    )
     scoped.transaction = db.transaction as unknown as typeof scoped.transaction
     return scoped
   })
@@ -498,13 +509,16 @@ function markOwnerTransactions(db: AnyDatabase, mode: TenantScopeMode): void {
     begin(async tx => {
       ownerTransactions.set(tx, mode)
       markOwnerTransactions(tx as unknown as AnyDatabase, mode)
+      // A savepoint opened while its transaction is one organisation's ({@link asTenant}) is too.
+      const within = scopes.get(db)
+      if (within && !within.owner) markScoped(tx as unknown as AnyDatabase, within.tenantId)
       return fn(tx)
     }, config)) as AnyDatabase['transaction']
 }
 
 /** The tenant `db` is scoped to; undefined for the owner's handle. */
 export function scopedTenantOf(db: object): string | undefined {
-  return scopes.get(db)?.tenantId
+  return scopes.get(readOnlySource(db) ?? db)?.tenantId
 }
 
 /**
@@ -521,6 +535,8 @@ export function tenantDatabase<D extends object>(
   tenantId: string,
   mode?: TenantScopeMode
 ): D {
+  const source = readOnlySource(db)
+  if (source) return readOnlyAs(db, tenantDatabase(source, tenantId, mode))
   const outer = scopes.get(db)
   if (outer) {
     if (outer.tenantId !== tenantId) throw new TenantScopeConflictError(outer.tenantId, tenantId)
@@ -583,6 +599,8 @@ function markScoped(tx: AnyDatabase, tenantId: string): void {
  * scoped transaction there is no other handle to give, so it throws: use {@link asDatabaseOwner}.
  */
 export function ownerDatabase<D extends object>(db: D): D {
+  const source = readOnlySource(db)
+  if (source) return readOnlyAs(db, ownerDatabase(source))
   const scope = scopes.get(db)
   if (!scope) return db
   if (!scope.owner) throw new Error('ownerDatabase: inside a transaction, use asDatabaseOwner')
@@ -602,6 +620,8 @@ export async function asDatabaseOwner<D extends object, T>(
   db: D,
   fn: (db: D) => Promise<T>
 ): Promise<T> {
+  const source = readOnlySource(db)
+  if (source) return asDatabaseOwner(source, owner => fn(readOnlyAs(db, owner)))
   const tx = db as unknown as AnyDatabase
   const already = stepped.get(db)
   const scope = scopes.get(db)
@@ -632,6 +652,47 @@ export async function asDatabaseOwner<D extends object, T>(
     throw err
   }
   await stepDown()
+  return result
+}
+
+/**
+ * The other way: run `fn` for one organisation in the middle of the OWNER's transaction, for work
+ * that crosses organisations and then hands a unit's own code a handle. `fn` gets the SAME
+ * transaction, stepped down to the app role and `tenantId` until it ends, so the work stays atomic;
+ * then, a throw included, the transaction is the owner's again. As with {@link asDatabaseOwner},
+ * await everything `fn` starts, and start nothing beside it.
+ *
+ * On anything but an owner's transaction it is {@link tenantDatabase}. Under `off`, the handle as it
+ * is: no policy answers there, so what `fn` runs must name the organisation itself.
+ */
+export async function asTenant<D extends object, T>(
+  db: D,
+  tenantId: string,
+  fn: (db: D) => Promise<T>,
+  mode?: TenantScopeMode
+): Promise<T> {
+  const begun = ownerTransactions.get(db)
+  if (begun === undefined || scopes.has(db)) return fn(tenantDatabase(db, tenantId, mode))
+  if ((mode ?? begun) === 'off') return fn(db)
+  assertTenantId(tenantId)
+  const tx = db as unknown as AnyDatabase
+  const become = (role: string, tenant: string) =>
+    tx.execute(
+      sql`select set_config('role', ${role}, true), set_config('app.tenant_id', ${tenant}, true)`
+    )
+  await become(APP_ROLE, tenantId)
+  scopes.set(db, { tenantId })
+  let result: T
+  try {
+    result = await fn(db)
+  } catch (err) {
+    scopes.delete(db)
+    // Refused only when the transaction is already aborted, which runs nothing more.
+    await become('none', '').catch(() => {})
+    throw err
+  }
+  scopes.delete(db)
+  await become('none', '')
   return result
 }
 
@@ -750,13 +811,15 @@ function scopedPostgres(
 }
 
 /** neon-http: the prelude and the statement in one non-interactive transaction, one HTTP request. */
-function scopedNeonHttp(
+function preludedNeonHttp(
   http: Pick<NeonQueryFunction<false, false>, 'query' | 'transaction'>,
-  tenantId: string
+  /** Asked for each statement: a read-only handle's names the time it has left. */
+  prelude: () => string,
+  preludeParams: string[]
 ): NeonQueryFunction<false, false> {
   const query = async (text: string, params?: unknown[], options?: object) => {
     const results = await http.transaction(
-      [http.query(SCOPE_PRELUDE, [tenantId]), http.query(text, params)],
+      [http.query(prelude(), preludeParams), http.query(text, params)],
       options
     )
     return results[1]

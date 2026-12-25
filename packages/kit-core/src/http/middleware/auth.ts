@@ -22,6 +22,7 @@ import type { KitContractsSlice } from '@rocketflare/kit-contracts/registry/cont
 import type { FeatureFlagEvaluationBase } from '@rocketflare/kit-contracts/registry/features'
 import {
   CONFINED_ROLE_SESSION_PATHS,
+  roleIn,
   runsAheadOfRolloutIn,
 } from '@rocketflare/kit-contracts/registry/roles'
 import { createMiddleware } from 'hono/factory'
@@ -66,7 +67,6 @@ import {
   roleMatrixIfAny,
   roleMatrixOf,
   type StoredDomainSetting,
-  unknownRoleOf,
 } from '../../permissions/internal'
 import type { User } from '../../schema'
 import type { CoreUnit } from '../../units/units'
@@ -190,28 +190,36 @@ async function resolveCookie(
     : resolved.flagRows
   const host = hostOf(c)
   const { units } = host
+  if (membership && touch) {
+    reportUnknownRole(c, units, { ...membership, user })
+  }
   // Shut by default: a confined role's session resolves only on its own paths and the plumbing.
-  refuseConfinedRole(
-    units,
-    membership?.role ?? null,
-    user.isGlobalAdmin,
-    new URL(c.req.url).pathname
-  )
-  const features = await resolveFeatures(c.get('config'), host, flagRows, {
-    tenantId: membership?.tenantId ?? null,
-    userId: user.id,
-    aheadOfRollout: runsAheadOfRolloutIn(
-      roleContractsOf(roleMatrixIfAny(units)),
-      membership?.role ?? null
-    ),
-  })
+  const { pathname } = new URL(c.req.url)
+  if (!UPLOAD_CONFIRM_RE.test(pathname)) {
+    refuseConfinedRole(units, membership?.role ?? null, user.isGlobalAdmin, pathname)
+  }
+  // A role with no path of its own can use no feature and open no unit here, so it is told of none.
+  const shut =
+    membership !== null &&
+    !user.isGlobalAdmin &&
+    confinementOf(units, membership.role)?.length === 0
+  const features = shut
+    ? []
+    : await resolveFeatures(c.get('config'), host, flagRows, {
+        tenantId: membership?.tenantId ?? null,
+        userId: user.id,
+        aheadOfRollout: runsAheadOfRolloutIn(
+          roleContractsOf(roleMatrixIfAny(units)),
+          membership?.role ?? null
+        ),
+      })
   const domainRoles = resolveDomainRoles(
     membership?.role ?? null,
     membership?.domainGrants ?? [],
     roleContractsOf(roleMatrixIfAny(units))
   )
   const open = openDomainsFor(units, {
-    tenantRole: declaredRole(roleMatrixIfAny(units), membership?.role),
+    tenantRole: shut ? null : declaredRole(roleMatrixIfAny(units), membership?.role),
     bypass: seesAllRows({
       isGlobalAdmin: user.isGlobalAdmin,
       tenantUser: membership ? { role: membership.role } : null,
@@ -291,6 +299,11 @@ async function resolveBearerAuth(
       fireAndForget(c, () => touchTenantAccess(db, result.tenant.id), 'touch tenant access')
     }
     primeTenantStatus(db, result.tenant.id, result.tenant)
+    reportUnknownRole(c, hostOf(c).units, {
+      tenantId: result.tenant.id,
+      role: result.role,
+      user: result.user,
+    })
   }
   // The cookie path gets both of these out of `resolveSession`'s one query; a Bearer request has no
   // session row to join onto, so it pays two small reads — run together rather than in sequence.
@@ -429,7 +442,6 @@ function bearerToken(c: AppContext): string | undefined {
  */
 function setAuth(c: AppContext, auth: AuthContext): void {
   c.set('auth', auth)
-  reportUnknownRole(c, auth)
   const platform = c.get('platform')
   if (platform && auth.actor) c.set('platform', platformActingAs(platform, auth.actor))
 }
@@ -439,33 +451,36 @@ const reportedUnknownRoles = new Set<string>()
 
 /**
  * A membership whose stored role the app does not declare (a role it removed, or a hand-edited
- * row) was given an EMPTY ability: it may do nothing in the organisation, so it fails closed. Say
- * so once per isolate and member: a warning in the log, and a `member.role_unknown` row in the
- * activity log, where an owner sees it — and repairs it in People, which offers the row a role.
+ * row) is about to be refused by {@link refuseConfinedRole}. Say so first, once per isolate and
+ * member: a warning in the log, and a `member.role_unknown` row in the activity log, where an owner
+ * sees it — and repairs it in People, which offers the row a role.
  */
-function reportUnknownRole(c: AppContext, auth: AuthContext): void {
-  const role = unknownRoleOf(auth.ability)
-  if (!role || !auth.tenantId) return
-  const key = `${auth.tenantId}:${auth.user.id}:${role}`
+function reportUnknownRole(
+  c: AppContext,
+  units: readonly CoreUnit[],
+  held: { tenantId: string; role: string; user: Pick<User, 'id' | 'isGlobalAdmin'> }
+): void {
+  const { tenantId, role, user } = held
+  if (user.isGlobalAdmin || declaredRole(roleMatrixIfAny(units), role)) return
+  const key = `${tenantId}:${user.id}:${role}`
   if (reportedUnknownRoles.has(key)) return
   if (reportedUnknownRoles.size >= 1000) reportedUnknownRoles.clear()
   reportedUnknownRoles.add(key)
-  const tenantId = auth.tenantId
   c.get('logger').warn(
-    { tenantId, userId: auth.user.id, role },
+    { tenantId, userId: user.id, role },
     'auth: the membership holds a role the app does not declare; it grants nothing'
   )
   fireAndForget(
     c,
     () =>
       recordActivityAs(
-        c.get('db'),
+        tenantDatabase(c.get('db'), tenantId),
         {
           tenantId,
-          userId: auth.user.id,
+          userId: user.id,
           type: 'member.role_unknown',
           subjectType: 'user',
-          subjectId: auth.user.id,
+          subjectId: user.id,
           metadata: { role },
         },
         // Nobody acted: the kit noticed a stored role it cannot honour.
@@ -476,7 +491,23 @@ function reportUnknownRole(c: AppContext, auth: AuthContext): void {
 }
 
 /**
- * 403 `role_confined` for a confined role (`AddedRole.confinedTo`) — outside its own paths and
+ * `POST /api/uploads/:id/confirm` lets a confined session through to `confirmUpload`, which refuses
+ * it itself: a person moved into such a role after they sent a file leaves no stored bytes behind.
+ */
+const UPLOAD_CONFIRM_RE = /^\/api\/uploads\/[^/]+\/confirm\/?$/
+
+/**
+ * The paths `role` is confined to, or null for one that is not. A role the app does not declare is
+ * confined to none: nothing says what it may do, and it may have been an outside person's.
+ */
+function confinementOf(units: readonly CoreUnit[], role: string): readonly string[] | null {
+  const contract = roleIn(roleContractsOf(roleMatrixIfAny(units)), role)
+  return contract ? contract.confinedTo : []
+}
+
+/**
+ * 403 `role_confined` for a confined role (`AddedRole.confinedTo`), or one the app no longer
+ * declares — outside its own paths and
  * `CONFINED_ROLE_SESSION_PATHS` when a `pathname` is given; always when none is (an API key, an MCP
  * token, the WebSocket of the organisation it is confined in). A global admin is never confined:
  * their authority is the platform flag. Every door that turns a credential into an `AuthContext`
@@ -489,8 +520,7 @@ export function refuseConfinedRole(
   pathname?: string
 ): void {
   if (!role || isGlobalAdmin) return
-  const { definitions } = roleContractsOf(roleMatrixIfAny(units))
-  const confinedTo = Object.hasOwn(definitions, role) ? definitions[role]?.confinedTo : null
+  const confinedTo = confinementOf(units, role)
   if (!confinedTo) return
   const allowed = [...confinedTo, ...CONFINED_ROLE_SESSION_PATHS]
   if (pathname !== undefined && allowed.some(prefix => isUnderPrefix(pathname, prefix))) return

@@ -16,6 +16,7 @@ import { unitEntityProblem } from '@rocketflare/kit-contracts/registry/realtime'
 import { UPLOAD_TARGET_PATTERN } from '@rocketflare/kit-contracts/uploads'
 import type { AppConfig } from '@rocketflare/kit-core/config/registry'
 import { MAX_PUBLIC_MOUNT_BODY_BYTES } from '@rocketflare/kit-core/http/middleware/body-limit'
+import { SITE_AUTH_PREFIX } from '@rocketflare/kit-core/http/middleware/internal/public-site-paths'
 import { PUBLIC_SITE_HOST } from '@rocketflare/kit-core/http/middleware/public-sites'
 import {
   isForbiddenCspSource,
@@ -39,6 +40,7 @@ import {
   staticImports,
 } from '@rocketflare/kit-tools/plugins/internal/surface'
 import {
+  domainSiteResources,
   type EnvName,
   type PluginResources,
   pluginParityIssues,
@@ -396,7 +398,7 @@ export interface PublicSiteClaim {
   csp?: readonly PublicSiteCsp[]
 }
 
-/** The claims of every installed plugin that declares `publicSites`. */
+/** The claims of every plugin and domain that declares `publicSites`. */
 export function publicSiteClaims(
   plugins: readonly AnyServerPlugin[],
   config: AppConfig
@@ -419,7 +421,8 @@ export function publicSiteClaims(
 
 /**
  * What a plugin's public hosts must obey. A host is lowercase DNS with no port, claimed by one
- * plugin only and never the app's own. A form path is exact and absolute, with the same guards as
+ * plugin only and never the app's own. A form path is exact and absolute, outside the kit's own
+ * `/__auth/`, with the same guards as
  * a public mount (under `ceiling`, the app's `PUBLIC_BODY_MAX_BYTES`). A CSP source may not reopen
  * what the public policy closes (`isForbiddenCspSource`).
  */
@@ -443,6 +446,11 @@ export function publicSiteIssues(
     for (const form of forms ?? []) {
       if (!/^\/(?!\/)[^?#*:\s]*$/.test(form.path)) {
         issues.push(`${id}: public site form path '${form.path}' must be an exact absolute path`)
+      }
+      if (form.path.startsWith(SITE_AUTH_PREFIX)) {
+        issues.push(
+          `${id}: public site form path '${form.path}' is under ${SITE_AUTH_PREFIX}, the kit's own`
+        )
       }
       issues.push(
         ...publicMountOptionIssues(
@@ -563,7 +571,7 @@ export function installedPluginTomlIssues(
   const staging = read('wrangler.staging.toml')
   return pluginParityIssues(
     String(production.name),
-    installedPlugins(repoRoot),
+    [...installedPlugins(repoRoot), ...domainSiteResources(repoRoot)],
     { production, staging },
     options
   )

@@ -16,7 +16,7 @@ import path from 'node:path'
 import { type AnyAgentDefinition, createAgentDirectory } from '@rocketflare/kit-agents/definition'
 import { agentDirectoryOf } from '@rocketflare/kit-agents/unit'
 import { integrationEventName } from '@rocketflare/kit-contracts/integrations'
-import { isPluginId } from '@rocketflare/kit-contracts/plugins/types'
+import { isPluginId, offeredRoleProblem } from '@rocketflare/kit-contracts/plugins/types'
 import type { AppConfig } from '@rocketflare/kit-core/config/registry'
 import { outsideMountProblems } from '@rocketflare/kit-core/http/outside-mounts'
 import type { CoreUnit } from '@rocketflare/kit-core/units/units'
@@ -207,7 +207,7 @@ describe('installed plugins', () => {
     const cfg = config(createTestEnv())
     expect(
       publicSiteIssues(
-        publicSiteClaims(serverPlugins() as never, cfg),
+        publicSiteClaims(serverUnits() as never, cfg),
         new URL(cfg.APP_URL).hostname,
         cfg.PUBLIC_BODY_MAX_BYTES
       )
@@ -282,6 +282,25 @@ describe('installed plugins', () => {
       expect([...(manifest.events ?? [])].sort(), plugin.shared.id).toEqual(
         Object.keys(plugin.shared.events ?? {}).sort()
       )
+    }
+  })
+
+  it('lists in plugin.json "roles" exactly the roles its shared entry offers, under its id', () => {
+    const anchors = installedPluginAnchors(REPO_ROOT)
+    for (const { shared } of serverPlugins()) {
+      const anchor = path.join(REPO_ROOT, anchors.get(shared.id) as string)
+      const manifest = JSON.parse(readFileSync(anchor, 'utf8')) as { roles?: string[] }
+      const offered = Object.keys(shared.roles ?? {})
+      expect([...(manifest.roles ?? [])].sort(), shared.id).toEqual(offered.sort())
+      expect(offered.map(key => offeredRoleProblem(shared.id, key)).filter(Boolean)).toEqual([])
+    }
+  })
+
+  it('answers personAttributes for roles it offers itself, and no other', () => {
+    for (const { shared, personAttributes } of serverUnits()) {
+      const offered = Object.keys(shared.roles ?? {})
+      const foreign = Object.keys(personAttributes ?? {}).filter(role => !offered.includes(role))
+      expect(foreign, shared.id).toEqual([])
     }
   })
 

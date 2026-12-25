@@ -8,11 +8,13 @@
 
 import type Anthropic from '@anthropic-ai/sdk'
 import {
+  type ChatContextRef,
   type TokenUsage,
   tokenUsageSchema,
   type UnitChatCard,
 } from '@rocketflare/kit-contracts/ai/chat'
 import { aiProviderSchema } from '@rocketflare/kit-contracts/ai/config'
+import type { ApprovalCard } from '@rocketflare/kit-contracts/ai/internal/approval-card'
 import type { AgentInterruptSpec, JsonSchema } from '@rocketflare/kit-contracts/ai/interrupts'
 import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
 import type { AgentPolicy } from '@rocketflare/kit-contracts/registry/agents'
@@ -35,6 +37,7 @@ import {
   toolUsesOf,
   ZERO_USAGE,
 } from '../models/types'
+import { estimateTokens } from '../spend/tokens'
 import {
   type EgressGuard,
   type EgressProvenance,
@@ -46,6 +49,7 @@ import {
   transcriptCalls,
   urlCredentialProblem,
 } from './internal/egress-guard'
+import { toolCallLabel } from './tool-label'
 
 // ---- Prompt caching ------------------------------------------------------------------------
 //
@@ -110,6 +114,27 @@ export function withRollingCacheBreakpoints(
 /** JSON as the database stores it, with keys in a fixed order: what makes two inputs comparable. */
 const canonicalJson = (value: unknown) => stableStringify(JSON.parse(JSON.stringify(value ?? null)))
 
+/** Plain JSON, and dates. */
+export type ApprovalCardState =
+  | string
+  | number
+  | boolean
+  | null
+  | Date
+  | readonly ApprovalCardState[]
+  | { readonly [key: string]: ApprovalCardState | undefined }
+
+/** What {@link Tool.approvalCard} returns: the card, and what it was made from. */
+export type ToolApprovalCard = ApprovalCard & {
+  /**
+   * What the card does not print and the approval depends on: a version, the ids affected. Plain
+   * JSON or dates: a `Set`, a `Map`, an instance, `NaN` or `undefined` in a list is refused, for
+   * two of those would compare equal. Only its digest is kept, to be compared on Approve; nobody
+   * is shown it.
+   */
+  state?: ApprovalCardState
+}
+
 /** A tool the model may call. `handler` runs it; a tool WITHOUT a handler is terminal (its input is the answer). */
 export interface Tool<Input = unknown> {
   name: string
@@ -119,8 +144,14 @@ export interface Tool<Input = unknown> {
    * the wire name. Absent: the kit's own label for a kit tool, else a generic one from the name
    * (`crm_list_deals` → "Looking up deals", kit-ui's `toolLabel`). Once the call returns, a JSON
    * result's top-level `summary` string replaces it ("Found 3 deals"). Never sent to the model.
+   *
+   * A function words this call from its validated input (`({ page }) => \`Reading ${page}\``). It is
+   * the person's own call, so say what they asked for and look nothing up: it is given no context, a
+   * record's name may be one they cannot read, and a promise is no label. One line, cut at 120
+   * characters, anything hidden in it marked; wrap a name in `isolateName`. Where it throws, or the
+   * input does not parse, the kit's own words stand. Kept with the call, so an old one reads the same.
    */
-  label?: string
+  label?: string | { bivarianceHack(input: NoInfer<Input>): string }['bivarianceHack']
   /**
    * One sentence for the model about when to use this tool, appended to the system prompt on the
    * turns this tool is offered (chat and agent runs) and on no other — so an app need not rewrite
@@ -199,7 +230,8 @@ export interface Tool<Input = unknown> {
    * `resolved` answer. Enforced by {@link runToolLoop}, never by the handler — a handler that
    * checks for itself is a handler that has already run. In the kit's chat the call is stored and
    * the person shown a card ({@link RunStreamingChatOptions.askApproval}); the handler runs only
-   * when they approve it. Never offered on MCP, which has nobody to ask.
+   * when they approve it. Kept off MCP, where the kit has nobody to ask, unless the tool's author
+   * answers for that ({@link ToolMcpOptions.withoutApproval}).
    */
   requiresApproval?: boolean
   /**
@@ -214,10 +246,44 @@ export interface Tool<Input = unknown> {
    */
   requiresApprovalWhen?(input: Input): boolean
   /**
+   * In a chat on a page (`defineChatContext`), the kit refuses a call that acts and names another record
+   * than the open one in a field the context's ref has too (`leadId`). A tool that answers for that
+   * itself says here how, in words: it compares {@link ToolCallInfo.context} under another name, or it
+   * is meant for other records as well (`'moves a slide between decks the person may edit'`). The kit
+   * then refuses nothing, and the gate no longer warns that nothing ties the tool to the open record.
+   */
+  ownContextCheck?: string
+  /**
    * The question a person is asked. Defaults to a sentence naming the tool; it does not need to
    * repeat the arguments, because the ask carries them (`spec.tool.input`) and the panel shows them.
    */
   approvalMessage?: string
+  /**
+   * **What the person reads before they approve this call in chat**, worked out here from the parsed
+   * input: the names behind its ids, what is there now and what will be, who is affected, how to undo
+   * it. Data the kit renders as plain text (`ApprovalCard`), in place of `approvalMessage` and the
+   * raw input. Needs {@link Tool.requiresApproval} or {@link Tool.requiresApprovalWhen}: a tool with
+   * a card and no gate is left out.
+   *
+   * - Called when the model makes the call. If it throws, nobody is asked. The model reads the
+   *   message of an `ApiError` (`me.badRequest('…')`); of any other error only that it failed.
+   * - It has 10 seconds, and one reply may ask about 10 calls.
+   * - Called again on Approve, for the person as they are then. Any difference, in a word of the card
+   *   or in `state`, is 409 `approval_unavailable` (`card_changed`), nothing runs and the ask is over.
+   *   So it depends on the input and what it reads, never on the clock, a random value or a model.
+   * - It may only read: `ctx.db`, `ctx.storage()` and `ctx.asPerson()` refuse a change in it,
+   *   `ctx.env` its bindings, and `ctx.integrations` any request but GET and HEAD, and calling an
+   *   MCP tool. The global `fetch` is the tool's own to leave alone.
+   * - Nothing in it is redacted: never put a credential in it. The model never sees it.
+   * - `call.context` is what a chat on a page is about, and `call.thread` the conversation, as in the
+   *   handler.
+   *
+   * Chat only: an agent run's ask shows `approvalMessage` and the input.
+   */
+  approvalCard?(
+    input: Input,
+    call?: Pick<ToolCallInfo, 'context' | 'thread'>
+  ): Promise<ToolApprovalCard> | ToolApprovalCard
   /** May the approver change the arguments before approving? The route re-validates the edit. */
   allowEdits?: boolean
   /** What a rejection does. Defaults to `INTERRUPT_REJECTION.approval` (`cancel_run`). */
@@ -246,8 +312,8 @@ export interface Tool<Input = unknown> {
   /**
    * How the tool reads to an MCP client. Everything is optional and defaults from the tool
    * itself (`mcpToolProfile`): the scope and annotations from {@link Tool.sideEffects}. A tool
-   * with no handler, or with an approval gate, is never offered on `mcp` whatever this says — an
-   * MCP client has no way to ask a person.
+   * with no handler is never offered on `mcp`; one with an approval gate only with
+   * {@link ToolMcpOptions.withoutApproval}.
    */
   mcp?: ToolMcpOptions
   /**
@@ -284,10 +350,32 @@ export interface ToolMcpOptions {
   outputSchema?: ZodType<unknown>
   /** Overrides the scope derived from `sideEffects`. */
   scope?: McpToolScope
+  /**
+   * **Offers a tool with an approval gate on MCP, where the kit asks nobody**: why it may run there
+   * on the connected app's own question to its person (`'Claude asks before each change; an undo is
+   * one click'`). Absent, such a tool never reaches MCP. The gate stays in chat and in agent runs.
+   *
+   * It is then a write whatever else it says: only a connection with `mcp:write`, in an organisation
+   * that exposes writes, reaches it, and it lists as not read-only, destructive whatever
+   * `annotations` says, and reaching outside where {@link Tool.egress} is true. The gate
+   * refuses one that says it only reads. An organisation's autonomy limit on the unit still refuses
+   * it. If it sends data out, the reason must say to whom: it answers for that on MCP alone, never
+   * for chat or an agent. An admin reads the reason in Settings → MCP server.
+   *
+   * No card is made for such a call, so its handler has no `approvedState`: see
+   * {@link ToolCallInfo.surface}.
+   */
+  withoutApproval?: string
 }
 
 /** What a handler is told about the call it is answering. */
 export interface ToolCallInfo {
+  /**
+   * Where the call came from, always the kit's own word: `chat` (a call a person approved
+   * included), `agents` (a run) or `mcp` (a connected app). On `mcp` nobody approved it in this app
+   * and {@link approvedState} is absent. Absent only when a handler is run outside the kit.
+   */
+  surface?: ToolSurface
   /** The model's id for this call; absent only when a handler is run outside a loop. */
   toolCallId?: string
   /**
@@ -295,6 +383,39 @@ export interface ToolCallInfo {
    * key. The model's call id today (the journal is what keeps it stable across a retry).
    */
   idempotencyKey?: string
+  /**
+   * The `state` of the card the person approved this call by ({@link Tool.approvalCard}), as JSON (a
+   * date is its ISO string). The kit made it again for this answer and matched it with what they were
+   * shown. Compare it with what is there now, under the lock the change is made with
+   * (`sameApprovalState`): something can still change between the kit's check and the handler.
+   *
+   * Absent: nobody approved a card with a state for this call (no card, a call the gate let through,
+   * an agent run, a connected app's call, a handler run by hand). It is never the model's or the client's to set.
+   */
+  approvedState?: ApprovalCardState
+  /**
+   * What the chat this call was made in is about, for a chat on a page (`defineChatContext`): its kind
+   * and ref, from the thread's own row, never the model's or the client's to set. The same when an
+   * approval is answered later. The kit has already refused a call that acts and names another in a
+   * field of the ref's name ({@link Tool.ownContextCheck}); a tool that takes its id under another name
+   * compares the two here.
+   * Absent in ordinary chat, in an agent run and over MCP.
+   */
+  context?: ChatContextRef
+  /**
+   * Which conversation or connection this call belongs to: the same for every call of one chat, its
+   * cards, an answered approval and a later reply included, and for every call of one connected app's
+   * connection. Never the same for two people, two conversations or two connections. Always the kit's,
+   * never the model's or the client's to set.
+   *
+   * For a tool that must remember between calls, since each call has its handler built again: keep it
+   * and compare it. It is opaque: its form may change, and it is not for looking a conversation up.
+   * **A connection may live for months**, so let what you keep for one age; a card, made twice, must
+   * not depend on that age.
+   *
+   * Absent in an agent run, in a unit's own chat (`streamChat`) and when a handler is run by hand.
+   */
+  thread?: string
 }
 
 /**
@@ -1066,10 +1187,15 @@ function runHandler(
   tool: Tool | undefined,
   name: string,
   input: unknown,
-  toolUseId?: string
+  toolUseId: string | undefined,
+  from: Pick<ToolCallInfo, 'surface' | 'approvedState'>
 ): Promise<{ text: string; isError: boolean }> {
   return traceToolCall(name, toolUseId, input, () =>
-    executeHandler(tool, name, input, { toolCallId: toolUseId, idempotencyKey: toolUseId })
+    executeHandler(tool, name, input, {
+      toolCallId: toolUseId,
+      idempotencyKey: toolUseId,
+      ...from,
+    })
   )
 }
 
@@ -1108,9 +1234,11 @@ async function executeHandler(
 export function runApprovedToolCall(
   tool: Tool,
   input: unknown,
-  toolCallId: string
+  toolCallId: string,
+  /** The state of the card it was approved by, where it had one ({@link ToolCallInfo.approvedState}). */
+  approved?: Pick<ToolCallInfo, 'approvedState'>
 ): Promise<{ text: string; isError: boolean }> {
-  return runHandler(tool, tool.name, input, toolCallId)
+  return runHandler(tool, tool.name, input, toolCallId, { ...approved, surface: 'chat' })
 }
 
 /**
@@ -1535,13 +1663,13 @@ export async function runToolLoop(
             }
           }
         }
-        return runHandler(tool, block.name, input, block.id)
+        return runHandler(tool, block.name, input, block.id, { surface: 'agents' })
       }
       return opts.runApproved
         ? await opts.runApproved(`tool:${approval.interruptId}`, run)
         : await run()
     }
-    return await runHandler(tool, block.name, block.input, block.id)
+    return await runHandler(tool, block.name, block.input, block.id, { surface: 'agents' })
   }
 
   /**
@@ -1886,7 +2014,12 @@ export interface StreamingToolCall {
   input: unknown
   result?: string
   isError?: boolean
+  /** The tool's own words for this call ({@link Tool.label}), when it has any. */
+  label?: string
 }
+
+const askedResult = (asked: string | { text: string; isError: boolean }) =>
+  typeof asked === 'string' ? { text: asked, isError: false } : asked
 
 /** A gated call chat stops at, for {@link RunStreamingChatOptions.askApproval}. */
 export interface ChatApprovalAsk {
@@ -1907,16 +2040,16 @@ export interface RunStreamingChatOptions extends ModelCallOptions {
   tools?: Tool[]
   /**
    * Ask the person about a gated call instead of running it: store it, show them a card, and
-   * return what the model reads (that it is waiting). With it, a tool with an approval gate is
+   * return what the model reads (that it is waiting, or as an error why nobody was asked). With it, a tool with an approval gate is
    * offered and its handler never runs here; the person's answer runs it later. Without it (a
    * plugin's `streamChat`), a gated tool is withheld: not offered, and refused if named.
    */
-  askApproval?: (ask: ChatApprovalAsk) => Promise<string>
+  askApproval?: (ask: ChatApprovalAsk) => Promise<string | { text: string; isError: boolean }>
   maxTurns?: number
   maxTokens?: number
   signal?: AbortSignal
   onDelta: (text: string) => void | Promise<void>
-  /** `label` is the tool's own {@link Tool.label}, when it declares one. */
+  /** `label` is the tool's own words for this call ({@link Tool.label}), when it has any. */
   onToolStart?: (call: {
     toolUseId: string
     name: string
@@ -1928,6 +2061,8 @@ export interface RunStreamingChatOptions extends ModelCallOptions {
     name: string
     result: string
     isError: boolean
+    /** Its handler was called: not refused by its source rule, nor waiting for the person. */
+    ran: boolean
   }) => void | Promise<void>
   /**
    * Where URLs came from before this turn's transcript: the person's own words and the earlier
@@ -1936,6 +2071,19 @@ export interface RunStreamingChatOptions extends ModelCallOptions {
    * this turn's results count.
    */
   egress?: EgressProvenance
+  /**
+   * The person's Stop. `requested` is asked before each model turn after the first and before each
+   * tool call, so nothing starts once it says yes; `signal` ends a model turn under way. The reply
+   * then ends with what it has (`stopReason: 'stopped'`). Not `signal` above: that is the reader
+   * having gone, which throws.
+   */
+  stop?: { signal: AbortSignal; requested: () => Promise<boolean> }
+  /**
+   * What the reply has used so far, told after each model turn, one that was cut off included: its input
+   * as the provider said at the start (else an estimate) and its output estimated from what came. A
+   * caller whose reply throws has this to record.
+   */
+  onUsage?: (total: TokenUsage) => void
 }
 
 interface StreamingChatResult {
@@ -1943,7 +2091,7 @@ interface StreamingChatResult {
   text: string
   toolCalls: StreamingToolCall[]
   usage: TokenUsage
-  stopReason: StopReason | 'max_turns'
+  stopReason: StopReason | 'max_turns' | 'stopped'
 }
 
 /**
@@ -1971,31 +2119,71 @@ export async function runStreamingChat(
   const toolCalls: StreamingToolCall[] = []
   let usage = ZERO_USAGE
   let carried = ''
+  const { stop } = opts
+  const signals = [opts.signal, stop?.signal].filter(s => s !== undefined)
+  const signal = signals.length > 1 ? AbortSignal.any(signals) : signals[0]
+  const stopped = (unfinished = ''): StreamingChatResult => ({
+    text: (carried + unfinished).trimEnd(),
+    toolCalls,
+    usage,
+    stopReason: 'stopped',
+  })
+  const readerGone = () => {
+    if (opts.signal?.aborted) throw new AiError('unavailable', client.provider, 'Chat cancelled')
+  }
 
   for (let turn = 0; turn < maxTurns; turn++) {
-    if (opts.signal?.aborted) throw new AiError('unavailable', client.provider, 'Chat cancelled')
+    readerGone()
+    if (turn > 0 && (await stop?.requested())) return stopped()
     let turnText = ''
     let result: Awaited<ReturnType<ChatClient['complete']>> | undefined
-    for await (const delta of client.stream({
-      model: opts.model,
-      maxTokens: opts.maxTokens ?? 4096,
-      system,
-      messages,
-      tools: definitions.length > 0 ? definitions : undefined,
-      toolChoice: definitions.length > 0 ? { type: 'auto' } : undefined,
-      signal: opts.signal,
-      ...modelCallParams(opts),
-    })) {
-      if (delta.type === 'text') {
-        turnText += delta.text
-        await opts.onDelta(delta.text)
-      } else if (delta.type === 'end') {
-        result = delta.result
+    let early: TokenUsage | undefined
+    // A turn that was cut off is paid for all the same, and no provider says how much.
+    const cutOff = () => {
+      const sent = () => estimateTokens(JSON.stringify([system, messages, definitions]))
+      usage = addUsage(usage, {
+        ...(early ?? { inputTokens: sent() }),
+        outputTokens: Math.max(early?.outputTokens ?? 0, estimateTokens(turnText)),
+      })
+      opts.onUsage?.(usage)
+    }
+    try {
+      for await (const delta of client.stream({
+        model: opts.model,
+        maxTokens: opts.maxTokens ?? 4096,
+        system,
+        messages,
+        tools: definitions.length > 0 ? definitions : undefined,
+        toolChoice: definitions.length > 0 ? { type: 'auto' } : undefined,
+        signal,
+        ...modelCallParams(opts),
+      })) {
+        // A client that is slow to act on its signal does not hold a stopped reply open.
+        if (stop?.signal.aborted && delta.type !== 'end') break
+        if (delta.type === 'text') {
+          turnText += delta.text
+          await opts.onDelta(delta.text)
+        } else if (delta.type === 'usage') {
+          early = delta.usage
+        } else if (delta.type === 'end') {
+          result = delta.result
+        }
       }
+    } catch (err) {
+      // A request the provider refused outright cost nothing.
+      if (!result && (signal?.aborted || early || turnText)) cutOff()
+      if (!stop?.signal.aborted || opts.signal?.aborted) throw err
+      if (!result) return stopped(turnText)
+    }
+    if (!result && stop?.signal.aborted) {
+      cutOff()
+      readerGone()
+      return stopped(turnText)
     }
     if (!result)
       throw new AiError('unavailable', client.provider, 'The stream ended without a result')
     usage = addUsage(usage, result.usage)
+    opts.onUsage?.(usage)
     const toolUses = toolUsesOf(result.content)
 
     if (toolUses.length === 0) {
@@ -2018,12 +2206,16 @@ export async function runStreamingChat(
     // `InterruptRequested` in a chat is a BUG, and `runHandler` turning it into an `isError` result
     // is what we want to see: a visible wrong answer rather than a stream that never terminates.
     for (const block of toolUses) {
+      // A reader who left, or a person who stopped the reply, starts no further call.
+      readerGone()
+      if (await stop?.requested()) return stopped()
       const tool = byName.get(block.name)
+      const label = toolCallLabel(tool, block.input)
       await opts.onToolStart?.({
         toolUseId: block.id,
         name: block.name,
         input: block.input,
-        ...(tool?.label && { label: tool.label }),
+        ...(label && { label }),
       })
       const parsed = tool?.egressGuard ? tool.schema.safeParse(block.input) : null
       const verdict =
@@ -2041,18 +2233,27 @@ export async function runStreamingChat(
           : null
       // Refused by the source rule: a typed result the model reads, the handler never run. A gated
       // call that passes it asks the person, the handler never run either.
-      const { text, isError } =
-        tool && verdict && !verdict.ok
-          ? { text: egressRefusalResult(tool, verdict), isError: false }
-          : tool && askApproval && gated?.success
-            ? {
-                text: await askApproval({ tool, toolUseId: block.id, input: gated.data }),
-                isError: false,
-              }
-            : await runHandler(tool, block.name, block.input, block.id)
-      toolCalls.push({ id: block.id, name: block.name, input: block.input, result: text, isError })
+      let ran = false
+      let outcome: { text: string; isError: boolean }
+      if (tool && verdict && !verdict.ok) {
+        outcome = { text: egressRefusalResult(tool, verdict), isError: false }
+      } else if (tool && askApproval && gated?.success) {
+        outcome = askedResult(await askApproval({ tool, toolUseId: block.id, input: gated.data }))
+      } else {
+        ran = true
+        outcome = await runHandler(tool, block.name, block.input, block.id, { surface: 'chat' })
+      }
+      const { text, isError } = outcome
+      toolCalls.push({
+        id: block.id,
+        name: block.name,
+        input: block.input,
+        result: text,
+        isError,
+        ...(label && { label }),
+      })
       results.push({ type: 'tool_result', toolUseId: block.id, content: text, isError })
-      await opts.onToolEnd?.({ toolUseId: block.id, name: block.name, result: text, isError })
+      await opts.onToolEnd?.({ toolUseId: block.id, name: block.name, result: text, isError, ran })
     }
     messages.push({ role: 'user', content: results })
   }

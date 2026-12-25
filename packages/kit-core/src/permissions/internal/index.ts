@@ -26,6 +26,8 @@ export {
   checkMatrix,
   compileRole,
   declaredRole,
+  EXTERNAL_ROLE_CELLS,
+  externalRoles,
   isCheckedMatrix,
   KIT_ROLE_CONTRACTS,
   kitRoles,

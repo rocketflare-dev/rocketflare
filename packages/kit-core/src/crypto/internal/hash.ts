@@ -17,6 +17,11 @@ export async function hashToken(token: string): Promise<string> {
   return toHex(await crypto.subtle.digest('SHA-256', encoder.encode(token)))
 }
 
+/** HMAC-SHA-256 of `text`, lower-case hex: what nobody without the key can try a guess against. */
+export async function keyedHash(key: CryptoKey, text: string): Promise<string> {
+  return toHex(await crypto.subtle.sign('HMAC', key, encoder.encode(text)))
+}
+
 /** Constant-time string equality for comparing two hashes (defensive; hashes are equal-length). */
 export function safeEqual(a: string, b: string): boolean {
   if (a.length !== b.length) return false

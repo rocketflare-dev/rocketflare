@@ -8,6 +8,7 @@ import { z } from 'zod'
 import { rowVisibilitySchema } from '../org/domain-grants'
 import { paginationQuerySchema } from '../pagination'
 import { aiProviderSchema } from './config'
+import { shownApprovalCardSchema } from './internal/approval-card'
 
 const chatRoleSchema = z.enum(['user', 'assistant', 'system', 'tool'])
 export type ChatRole = z.infer<typeof chatRoleSchema>
@@ -56,6 +57,8 @@ const toolCallRecordSchema = z.object({
   input: z.unknown(),
   result: z.string().optional(),
   isError: z.boolean().optional(),
+  /** The words the person was shown for it (`Tool.label`), when its tool had any. */
+  label: z.string().optional(),
   /** The cards its unit's tool made of the result (`Tool.cards`), when it made any. */
   cards: z.array(unitChatCardSchema).optional(),
 })
@@ -67,6 +70,40 @@ export function unitChatCardsFromToolCalls(
 ): UnitChatCard[] {
   return (toolCalls ?? []).flatMap(call => call.cards ?? [])
 }
+
+// ---- A chat about what a page shows ------------------------------------------------------------
+
+/** `<unit id>.<name>`: a kind of thing a chat may be about, as its unit registers it (`chatContexts`). */
+export const CHAT_CONTEXT_KIND_RE = /^[a-z][a-z0-9-]*\.[a-z0-9][a-z0-9-]*$/
+
+/** Longest ref or hint accepted, in characters of its JSON: it names a thing, it never carries one. */
+export const CHAT_CONTEXT_REF_MAX_CHARS = 2_000
+
+const smallObject = z
+  .record(z.string(), z.json())
+  .refine(value => JSON.stringify(value).length <= CHAT_CONTEXT_REF_MAX_CHARS, {
+    message: `At most ${CHAT_CONTEXT_REF_MAX_CHARS} characters`,
+  })
+  // Postgres stores neither in `jsonb`.
+  .refine(value => !/\\u0000|\\ud[89a-f]/.test(JSON.stringify(value).replaceAll('\\\\', '')), {
+    message: 'It holds a character that cannot be stored',
+  })
+
+/**
+ * What a chat on a page is about: its kind and the ref that names the thing (its ids). A thread is
+ * opened about it and keeps it for good; no later message, model or tool can change it.
+ */
+export const chatContextRefSchema = z
+  .object({ kind: z.string().max(120).regex(CHAT_CONTEXT_KIND_RE), ref: smallObject })
+  .strict()
+export type ChatContextRef = z.infer<typeof chatContextRefSchema>
+
+/**
+ * What the person is looking at in it as they write (a selected row). It comes from the browser: the
+ * unit's schema checks it, the model reads what the unit makes of it as data, and it grants nothing.
+ */
+export const chatContextHintSchema = smallObject
+export type ChatContextHint = z.infer<typeof chatContextHintSchema>
 
 export const conversationSchema = z.object({
   id: z.string().uuid(),
@@ -89,6 +126,8 @@ export const conversationSchema = z.object({
    * `tenant`.
    */
   visibility: rowVisibilitySchema.optional(),
+  /** The kind of thing the thread is about (`<unit id>.<name>`); null for an ordinary chat. */
+  contextKind: z.string().nullish(),
 })
 export type Conversation = z.infer<typeof conversationSchema>
 
@@ -102,6 +141,11 @@ const messageSchema = z.object({
   /** What answered this turn. Null on a user row, and on assistant rows written before 0.2. */
   provider: aiProviderSchema.nullable().optional(),
   model: z.string().nullable().optional(),
+  /**
+   * Set on a reply that ended before the assistant was done: `max_turns` (it reached the most steps
+   * one reply may take) or `stopped` (the person stopped it). Null on any other.
+   */
+  stopReason: z.string().nullish(),
   createdAt: z.coerce.date(),
 })
 export type Message = z.infer<typeof messageSchema>
@@ -114,6 +158,8 @@ export type ConversationWithMessages = z.infer<typeof conversationWithMessagesSc
 /** `POST /api/chat/conversations` — title is optional; the first user message titles it otherwise. */
 export const createConversationRequestSchema = z.object({
   title: z.string().trim().min(1).max(200).optional(),
+  /** Opens the thread about this, for good: every turn is told what it is, and has its tools alone. */
+  context: chatContextRefSchema.optional(),
 })
 export type CreateConversationRequest = z.infer<typeof createConversationRequestSchema>
 
@@ -123,6 +169,38 @@ export const MAX_MESSAGE_LENGTH = 32_000
 export const sendMessageRequestSchema = z.object({
   content: z.string().trim().min(1).max(MAX_MESSAGE_LENGTH),
 })
+export type SendMessageRequest = z.infer<typeof sendMessageRequestSchema>
+
+/** A message on a thread about a thing (`contextKind`), with what the person is looking at in it now. */
+export const sendPageChatMessageRequestSchema = sendMessageRequestSchema.extend({
+  hint: chatContextHintSchema.optional(),
+})
+export type SendPageChatMessageRequest = z.infer<typeof sendPageChatMessageRequestSchema>
+
+/** `POST /api/chat/contexts/open`: what is this chat about, and is there a thread about it already. */
+export const openChatContextRequestSchema = z.object({ context: chatContextRefSchema }).strict()
+export type OpenChatContextRequest = z.infer<typeof openChatContextRequestSchema>
+
+export const openChatContextResponseSchema = z.object({
+  /** What it is about, in the unit's words ("Acme Ltd"). */
+  title: z.string(),
+  /** The caller's latest thread about it; null when they have none yet. */
+  conversation: conversationSchema.nullable(),
+  /** False when chat's tools are switched off here (`CHAT_KNOWLEDGE_TOOLS`): it can only talk. */
+  tools: z.boolean(),
+})
+export type OpenChatContextResponse = z.infer<typeof openChatContextResponseSchema>
+
+/** `POST /api/chat/conversations/:id/stop`: the reply to stop, by its `assistantMessageId`. */
+export const stopChatReplyRequestSchema = z.object({ messageId: z.string().uuid() }).strict()
+export type StopChatReplyRequest = z.infer<typeof stopChatReplyRequestSchema>
+
+/**
+ * `ended`: the reply is over, and no tool call of it can still run. False when the server could not
+ * tell in time (a call is still under way, or what ran it died).
+ */
+export const stopChatReplyResponseSchema = z.object({ ended: z.boolean() })
+export type StopChatReplyResponse = z.infer<typeof stopChatReplyResponseSchema>
 
 export const conversationListQuerySchema = paginationQuerySchema
 export type ConversationListQuery = z.infer<typeof conversationListQuerySchema>
@@ -136,6 +214,21 @@ export const CONVERSATION_TITLE_LENGTH = 60
  * and shares the Worker's CPU and subrequest budget with the request that opened it.
  */
 export const CHAT_MAX_TOOL_TURNS = 6
+
+/** The most model turns a unit's chat context may ask for (`defineChatContext`'s `maxTurns`). */
+export const CHAT_CONTEXT_MAX_TOOL_TURNS = 20
+
+/** Why a chat context cannot be used, or null: `defineChatContext` throws it. */
+export function chatContextProblem(kind: string, maxTurns: number | undefined): string | null {
+  if (kind.length > 120 || !CHAT_CONTEXT_KIND_RE.test(kind))
+    return `'${kind}' must be '<unit id>.<name>' in lower-case letters, digits and '-'`
+  if (
+    maxTurns !== undefined &&
+    !(Number.isInteger(maxTurns) && maxTurns >= 1 && maxTurns <= CHAT_CONTEXT_MAX_TOOL_TURNS)
+  )
+    return `'${kind}' asks for ${maxTurns} turns: a whole number from 1 to ${CHAT_CONTEXT_MAX_TOOL_TURNS}`
+  return null
+}
 
 /**
  * Hard backstop on how many stored messages a turn may replay. The REAL budget is a character one
@@ -317,6 +410,16 @@ export const chatApprovalSchema = z.object({
   fields: z.array(chatApprovalFieldSchema),
   /** Fields left out of `fields`: always 0, since every field is listed. Kept so a reader still parses. */
   moreFields: z.number().int().nonnegative(),
+  /**
+   * The card the tool wrote (`Tool.approvalCard`): shown instead of `message` and `fields`. Null when
+   * it writes none.
+   */
+  card: shownApprovalCardSchema.nullish(),
+  /**
+   * Names `card` as it stands here. Approving sends it back, as proof that the card was shown. Null
+   * when there is no card.
+   */
+  cardDigest: z.string().nullish(),
   /** `expired` once `expiresAt` passed or the person wrote again, though the row still says `pending`. */
   status: chatApprovalStatusSchema,
   /** Set once approved: did the call it ran answer an error. */
@@ -338,6 +441,13 @@ export type ChatApproval = z.infer<typeof chatApprovalSchema>
  * the input that runs is the one stored with the ask, never one sent here.
  */
 export const answerChatApprovalRequestSchema = z
-  .object({ status: z.enum(['resolved', 'cancelled']) })
+  .object({
+    status: z.enum(['resolved', 'cancelled']),
+    /**
+     * The `cardDigest` read with the card the person was shown. Approving an ask that has a card
+     * without it, or with another, is 409 `approval_unavailable` (`card_not_shown`).
+     */
+    cardDigest: z.string().max(200).optional(),
+  })
   .strict()
 export type AnswerChatApprovalRequest = z.infer<typeof answerChatApprovalRequestSchema>

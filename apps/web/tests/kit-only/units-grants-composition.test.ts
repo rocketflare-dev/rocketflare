@@ -172,15 +172,15 @@ describe('the kit composition across grants, features, Home and upload targets',
       }
       expected[key] = now
     }
-    // The integration subjects are newer than the record: their cells are pinned by
+    // The integration subjects and `ExternalMember` are newer than the record: their cells are pinned by
     // `default-matrix.test.ts`, the roles table and the conformance suite.
-    const withoutIntegrations = Object.fromEntries(
+    const withoutNewer = Object.fromEntries(
       Object.entries(canonical(grants)).map(([key, atoms]) => [
         key,
-        atoms.filter(atom => !/ Integration(Connection)?( |$)/.test(atom)),
+        atoms.filter(atom => !/ (Integration(Connection)?|ExternalMember)( |$)/.test(atom)),
       ])
     )
-    expect(withoutIntegrations).toEqual(expected)
+    expect(withoutNewer).toEqual(expected)
     for (const [key, packed] of Object.entries(grants) as [string, PackedRules][]) {
       // `[actions, subjects, conditions?, inverted?, fields?]`: a condition on the member's own
       // records only, never an inverted or a field rule.

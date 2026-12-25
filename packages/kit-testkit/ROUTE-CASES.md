@@ -111,6 +111,8 @@ A case id is a public name: a renamed case keeps its old key working for one rel
 | `route:chat C6` | behaviour | with a reason | chat.conversations.delete: 204 |
 | `route:chat C8` | permission | with a reason and the app’s replacement test | chat.approvals: an ask that is not the caller’s is 404, to read, to answer and to continue |
 | `route:chat C9` | behaviour | with a reason | chat.approvals: the caller reads, declines and continues their own ask |
+| `route:chat C10` | permission | with a reason and the app’s replacement test | chat.contexts.open: a kind nobody registers is 404, and never an ordinary chat |
+| `route:chat C11` | permission | with a reason and the app’s replacement test | chat.conversations.stop: a finished reply has ended; another member’s thread is 404 |
 
 ## route:documents
 

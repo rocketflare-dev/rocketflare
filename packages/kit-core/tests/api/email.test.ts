@@ -157,6 +157,38 @@ describe('sendEmail', () => {
     expect(binding.sent[0]?.subject).toBe(sent)
   })
 
+  it('a confidential message is in no log, whatever a provider says of it, except in development', async () => {
+    const secret = { to: 'who@example.test', subject: 'Sign in to Acme', html: 'h', text: 't' }
+    const link = 'https://portal.example/__auth/callback?token=abc'
+    const message = { ...secret, link, confidential: true }
+    const quoting = async () => {
+      throw new Error('who@example.test bounced: Sign in to Acme')
+    }
+    const said = async (vars: object, mailer?: unknown) => {
+      const log = { info: vi.fn(), warn: vi.fn(), error: vi.fn() }
+      const cfg = loadConfig(createTestEnv(vars as never))
+      const result = await sendEmail(cfg, log, message, mailer as never)
+      const calls = [log.info, log.warn, log.error].flatMap(fn => fn.mock.calls)
+      const text = calls.flat().map(a => (a?.err ? String(a.err) : JSON.stringify(a)))
+      return `${text.join()} ${JSON.stringify(result)}`
+    }
+    vi.spyOn(globalThis, 'fetch').mockImplementation(
+      async () => new Response('who@example.test is suppressed', { status: 422 })
+    )
+    const ways = [
+      {},
+      { RESEND_API_KEY: 're_test_123' },
+      { EMAIL_SENDER: 'cloudflare', mailer: { send: quoting } },
+    ]
+    for (const APP_ENV of ['staging', 'production', 'development']) {
+      for (const { mailer, ...vars } of ways as { mailer?: unknown }[]) {
+        const log = await said({ APP_ENV, APP_URL: 'https://app.example', ...vars }, mailer)
+        const quoted = ['who@example.test', 'Acme', 'token='].some(s => log.includes(s))
+        expect(quoted, `${APP_ENV} ${JSON.stringify(vars)}`).toBe(APP_ENV === 'development')
+      }
+    }
+  })
+
   it('an undelivered message is logged with its subject on one line', async () => {
     const log = logger()
     const cfg = loadConfig(createTestEnv({ RESEND_API_KEY: '' }))

@@ -6,6 +6,50 @@ The Worker half of a plugin.
 
 The contents are in [`@rocketflare/kit-sdk/plugin-types`](plugin-types.md).
 
+## PublicSiteVisitors
+
+interface. Declared in `packages/kit-core/src/http/middleware/internal/public-types.ts`.
+
+What PublicSitesDeclaration.visitors may say beside `true`.
+
+```ts
+interface PublicSiteVisitors
+```
+
+- `verify?: ( request: { form: Readonly<Record<string, string>>; ip: string }, site: VisitorSiteContext ) => boolean | Promise<boolean>` — Is a person, not a program, asking for a link? Run on `POST /__auth/request` before the address is read.
+- `mail?: ( content: VisitorMailContent, site: VisitorSiteContext ) => VisitorMail | Promise<VisitorMail>` — The layout and words of the mail that carries a link.
+- `page?: ( content: VisitorPageContent, site: VisitorPageContext ) => VisitorPage | Promise<VisitorPage>` — The look of the kit's pages under `/__auth/`.
+
+## RouterLoader
+
+type. Declared in `packages/kit-core/src/http/lazy-router.ts`.
+
+A router loaded on first use.
+
+```ts
+type RouterLoader = () => Promise<Hono<AppEnv>>
+```
+
+## ServerDomain
+
+interface.
+
+A domain as the registries see it.
+
+```ts
+interface ServerDomain<S extends SharedPlugin = SharedPlugin> extends ServerPlugin<S>
+```
+
+- `readonly id: string`
+- `readonly kind: 'domain'`
+- `readonly dependsOn: readonly string[]`
+- `readonly access?: DomainAccess`
+- `readonly budget?: UnitBudget`
+  - `dailyCostUsd?: number` — What the unit's (or the agent's) runs may spend per UTC day, in USD, per tenant.
+  - `maxActiveRuns?: number` — Runs queued, running or waiting at once, per tenant.
+
+Inherited from [`ServerPlugin`](#serverplugin).
+
 ## ServerPlugin
 
 interface.
@@ -22,6 +66,7 @@ interface ServerPlugin<S extends SharedPlugin = SharedPlugin>
 - `publicMounts?: readonly PluginPublicMount[]` — Routes a third party calls with no session or key — an admin-consent callback, a webhook.
 - `outsideMounts?: readonly UnitOutsideMount[]` — Routes at an exact path below `/api` OUTSIDE the unit's own `/api/<id>` and `/api/hooks/<id>`, each declared with a `reason`.
 - `publicSites?: PublicSitesDeclaration` — Whole websites on hostnames of their own.
+- `personAttributes?: Readonly<Record<string, PersonAttributes>>` — What this plugin knows of an external person that pages and queries scope by (the outside organisation they belong to, say), by external role.
 - `loginMethods?: (cfg: AppConfig) => readonly PluginLoginMethodDeclaration[]` — Sign-in methods for the login page, read per request by `GET /auth/methods` (so `cfg` may decide: a dev-only method, one per configured connection).
 - `ssoPolicy?: SsoPolicy` — "SSO required" for the emails one of this plugin's connections claims (a DNS-verified domain).
 - `apiPrefixes?: readonly string[]` — Extra path prefixes the Worker owns, unioned into `API_PREFIXES` — so an unmatched path under one is a JSON 404 rather than `index.html`.
@@ -33,6 +78,7 @@ interface ServerPlugin<S extends SharedPlugin = SharedPlugin>
 - `knowledgeSources?: (scope: AccessScope) => readonly string[] | Promise<readonly string[]>` — PLATFORM knowledge sources (`<id>:<kind>`, written with `ingestPlatformDocument`) the kit's `search_knowledge` tool also searches for this reader — chat and every agent run.
 - `knowledgeDescription?: string` — One sentence saying what this unit's records in the knowledge base are and which questions they answer.
 - `mcpPrompts?: readonly McpPromptDef[]` — MCP prompts the kit's MCP server serves (`prompts/list`, `prompts/get`).
+- `chatContexts?: readonly ChatContextDefinition[]` — What a chat on a page may be about (`defineChatContext`).
 - `mcpInstructions?: string` — A sentence or two the kit's MCP server adds to its instructions (what a client's model reads on connecting) while the unit is open to the caller.
 - `knowledgeEntityTypes?: readonly EntityTypeRegistration[]` — Knowledge entity types whose rows extraction may attach facts to — composed with every other unit's by `knowledgeEntityTypes()`.
 - `integrations?: readonly IntegrationDefinition[]` — The outside services this unit connects the app to (`defineIntegration`, from `@rocketflare/kit-sdk/integrations`).
@@ -231,3 +277,125 @@ interface UserMenuLink
 - `icon: ComponentType<{ className?: string }>`
 - `guard?: NavGuard`
 - `badge?: ComponentType` — A count or mark shown at the end of the link, read when the menu is opened; renders nothing to hide.
+
+## VisitorMail
+
+interface. Declared in `packages/kit-core/src/http/middleware/internal/public-types.ts`.
+
+One rendered mail.
+
+```ts
+interface VisitorMail
+```
+
+- `subject: string` — One line; a line break becomes a space.
+- `html: string`
+- `text: string`
+- `fromName?: string` — The sender's display name; default the site's (`VisitorMailContent.siteName`).
+
+## VisitorMailContent
+
+interface. Declared in `packages/kit-core/src/http/middleware/internal/public-types.ts`.
+
+What a public site's mail to an external person says, for the site to lay out and word.
+
+```ts
+interface VisitorMailContent
+```
+
+- `kind: 'sign_in' | 'register' | 'invite'`
+- `url: string` — The link the person must reach.
+- `expiresIn: string` — "15 minutes", "7 days".
+- `inviter?: string` — Who sent an invitation.
+- `description?: string` — What an invitation says it is for, when the plugin that sent it said.
+- `org: string` — The organisation whose site it is.
+- `siteName: string` — What the site calls itself (`VisitorPage.siteName`), else the organisation's name.
+
+## VisitorPage
+
+interface. Declared in `packages/kit-core/src/http/middleware/internal/public-types.ts`.
+
+How a site's sign-in pages look.
+
+```ts
+interface VisitorPage
+```
+
+- `siteName?: string` — What the site calls itself, at most 80 characters; default the organisation's name.
+- `logo?: string` — A `data:image/…;base64,` URL (PNG, JPEG, WebP, GIF or SVG), at most 64 KiB; shown 40px high.
+- `colors?: { light: VisitorPageColors; dark?: VisitorPageColors }` — Without `dark` the page is light for everybody.
+- `layout?: 'card' | 'plain'` — `card`, the default.
+- `align?: 'start' | 'center'`
+- `corners?: 'square' | 'soft' | 'round'`
+- `font?: 'sans' | 'serif' | 'mono'`
+- `fontFiles?: readonly VisitorPageFont[]` — The site's own typeface, at most four files, shown in place of `font` once loaded.
+
+## VisitorPageColors
+
+interface. Declared in `packages/kit-core/src/http/middleware/internal/public-types.ts`.
+
+Each `#rrggbb`.
+
+```ts
+interface VisitorPageColors
+```
+
+- `background: string`
+- `surface: string` — Behind the text, in the `card` layout.
+- `text: string`
+- `accent: string` — The button.
+
+## VisitorPageContent
+
+interface. Declared in `packages/kit-core/src/http/middleware/internal/public-types.ts`.
+
+Which of the kit's pages under `/__auth/` a site is asked to give its look to.
+
+```ts
+interface VisitorPageContent
+```
+
+- `kind: 'sign_in' | 'invite' | 'sent' | 'refused'` — `sign_in` and `invite`.
+- `org: string` — The organisation whose site it is.
+
+## VisitorPageContext
+
+interface. Declared in `packages/kit-core/src/http/middleware/internal/public-types.ts`.
+
+Where a page's look is asked for.
+
+```ts
+interface VisitorPageContext extends VisitorSiteContext
+```
+
+- `tenantId: string`
+- `db: Database` — Limited to the organisation where row-level security is on; name the tenant anyway.
+
+Inherited from [`VisitorSiteContext`](#visitorsitecontext).
+
+## VisitorPageFont
+
+interface. Declared in `packages/kit-core/src/http/middleware/internal/public-types.ts`.
+
+One font file of a site's typeface.
+
+```ts
+interface VisitorPageFont
+```
+
+- `src: string` — `/site-assets/fonts/brand.woff2`.
+- `weight?: number | readonly [number, number]` — A weight, or a variable font's range (`[100, 900]`); default 400.
+
+## VisitorSiteContext
+
+interface. Declared in `packages/kit-core/src/http/middleware/internal/public-types.ts`.
+
+Where a mail renderer or a check is running.
+
+```ts
+interface VisitorSiteContext
+```
+
+- `host: string`
+- `siteKey?: string` — The site the hosts var names for the host (`PublicSiteBinding.siteKey`).
+- `config: AppConfig`

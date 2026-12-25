@@ -36,6 +36,23 @@ describe.each([
   ['with a runtime', true],
   ['without one', false],
 ])('trackDeferred, %s', (_label, withRuntime) => {
+  it('closes after its limit when something never settles, and at once when all has', async () => {
+    const rt = runtime()
+    const never = trackDeferred(withRuntime ? rt.ctx : null)
+    never.waitUntil(new Promise(() => {}))
+    const close = vi.fn(async () => {})
+    const closing = never.closeWhenSettled(close, 20)
+    await tick()
+    expect(close).not.toHaveBeenCalled()
+    await vi.waitFor(() => expect(close).toHaveBeenCalledTimes(1))
+    await closing
+
+    const quick = trackDeferred(null)
+    quick.waitUntil(tick())
+    await quick.closeWhenSettled(close, 60_000)
+    expect(close).toHaveBeenCalledTimes(2)
+  })
+
   it('closes only after a deferred promise still pending when the handler returned', async () => {
     const rt = runtime()
     const deferred = trackDeferred(withRuntime ? rt.ctx : null)

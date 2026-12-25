@@ -91,6 +91,7 @@ import {
   sectionOf,
   stripKitOnlyHooks,
   stripKitOnlyWiring,
+  underGlob,
 } from './internal/upgrade-lib.mjs'
 import { jsonConflictText, keyPath, mergeJsonByKey } from './json-merge.mjs'
 import { LEGACY_LOCK_FILE, readLegacyLock } from './legacy-lock.mjs'
@@ -2265,7 +2266,7 @@ export function ownCodeFiles(root) {
  * `grep <glob> <regex>` reads the app's own code (`ownCodeFiles`) and counts only what the app
  * wrote: every match in a file the base release did not ship, and in one it shipped, a match the
  * base release's file (rendered as above) does not have as often. Untouched kit scaffold never
- * makes a `grep` true. `absent <glob> <regex>` is true when no file under `<glob>` that the app
+ * makes a `grep` true. `present <glob> <regex>` counts that scaffold too. `absent <glob> <regex>` is true when no file under `<glob>` that the app
  * has (the same list, its whole text, kit scaffold included) matches.
  */
 function gateNotes({ root, base, target, format }) {
@@ -2347,7 +2348,7 @@ function gateNotes({ root, base, target, format }) {
     editedFile.set(rel, edited)
   }
 
-  // `grep` and `absent`: the app's text of each file under the glob, read once.
+  // `grep`, `present` and `absent`: the app's text of each file under the glob, read once.
   let own = null
   const appText = new Map()
   const textOf = rel => {
@@ -2367,7 +2368,7 @@ function gateNotes({ root, base, target, format }) {
     own ??= ownCodeFiles(root)
     const re = new RegExp(regex, 'm')
     return own.filter(rel => {
-      if (!matchesAny(rel, [glob])) return false
+      if (!underGlob(rel, glob)) return false
       const text = textOf(rel)
       return text !== null && re.test(text)
     })
@@ -2401,6 +2402,7 @@ function gateNotes({ root, base, target, format }) {
       if (c.kind === 'always' || c.kind === 'info') v = true
       else if (c.kind === 'exists') v = existsSync(path.join(root, c.path.replace(/\/+$/, '')))
       else if (c.kind === 'edited') v = filesOf(c.path).some(f => editedFile.get(f) === true)
+      else if (c.kind === 'present') v = matchesIn(c.glob, c.regex).length > 0
       else if (c.kind === 'absent') v = matchesIn(c.glob, c.regex).length === 0
       else v = (grepHits.get(c.source) ?? []).some(rel => appWroteMatch(rel, c.regex))
       answers.set(c.source, v)
@@ -2457,7 +2459,7 @@ function gateNotes({ root, base, target, format }) {
         const candidates = new Set([...own, ...after.keys()])
         let hit = false
         for (const rel of candidates) {
-          if (!matchesAny(rel, [glob]) || matchesAny(rel, NOT_OWN_CODE)) continue
+          if (!underGlob(rel, glob) || matchesAny(rel, NOT_OWN_CODE)) continue
           const text = after.has(rel) ? after.get(rel) : textOf(rel)
           if (text !== null && re.test(text)) {
             hit = { how: howOf(rel) }

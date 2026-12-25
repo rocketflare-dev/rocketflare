@@ -223,6 +223,13 @@ export const ERROR_CODES = {
    * WebSocket, or with an API key or an MCP token. Never 401: signing in again changes nothing.
    */
   roleConfined: 'role_confined',
+  /**
+   * 403: a tool asked to act as the person behind it (`ToolCtx.asPerson`) where there is none to act
+   * as: an agent run, whoever started it.
+   */
+  toolNeedsPerson: 'tool_needs_person',
+  /** 403: a tool called over an AI client that may only read tried to change something. */
+  readOnlyConnection: 'read_only_connection',
   /** 400 on `POST /api/uploads`: no core target and no installed plugin's has that id. */
   unknownUploadTarget: 'unknown_upload_target',
   /** 410 on confirm (or the local `PUT`): the upload's URL expired; the object, if any, is gone. */

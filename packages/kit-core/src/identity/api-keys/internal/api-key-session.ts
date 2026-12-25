@@ -14,8 +14,8 @@ export function isApiKeySession(auth: Pick<AuthContext, 'session'>): boolean {
 }
 
 /**
- * The id of the API key behind this request, or `null` for a cookie session (or any other
- * credential). Only the id: the secret is never on the auth context to begin with.
+ * The id of the API key behind this request, or `null` for any other credential: a cookie
+ * session, an MCP token. Only the id: the secret is never on the auth context to begin with.
  */
 export function apiKeyIdOf(auth: Pick<AuthContext, 'session'>): string | null {
   return isApiKeySession(auth) ? auth.session.id.slice(API_KEY_SESSION_PREFIX.length) : null

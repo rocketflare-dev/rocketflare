@@ -25,6 +25,7 @@
 
 import type { AgentToolContext } from '@rocketflare/kit-ai/knowledge/tools'
 import { requesterUrlsFromTexts } from '@rocketflare/kit-ai/tool-loop/internal/requester-urls'
+import { type ToolPerson, withToolPerson } from '@rocketflare/kit-ai/tool-loop/internal/tool-person'
 import { isEmbeddableImageMimeType, isEmbeddableMimeType } from '@rocketflare/kit-contracts/files'
 import type { GroupRef } from '@rocketflare/kit-contracts/org/groups'
 import type { PaginationQuery } from '@rocketflare/kit-contracts/pagination'
@@ -47,7 +48,8 @@ import {
   seesAllRows,
 } from '@rocketflare/kit-core/http/middleware/internal/permissions'
 import { paginated } from '@rocketflare/kit-core/http/pagination'
-import type { Tracer } from '@rocketflare/kit-core/observability/internal/tracer'
+import type { AuthContext } from '@rocketflare/kit-core/http/types'
+import { noopTracer, type Tracer } from '@rocketflare/kit-core/observability/internal/tracer'
 import { createLogger, type Logger } from '@rocketflare/kit-core/observability/logger'
 import {
   type Actor,
@@ -57,6 +59,7 @@ import {
   personActor,
   unitRoleOf,
 } from '@rocketflare/kit-core/permissions/internal'
+import { authRequester } from '@rocketflare/kit-core/permissions/internal/member-ability'
 import { systemActor } from '@rocketflare/kit-core/permissions/internal/system-actor'
 import type { Step } from '@rocketflare/kit-core/platform/types'
 import type { User } from '@rocketflare/kit-core/schema'
@@ -798,6 +801,13 @@ export interface ToolCtxOptions extends BaseOptions, UnitOption {
    * way the kit normalises them. Omitted = none.
    */
   requesterUrls?: readonly string[]
+  /**
+   * Give `ctx.asPerson()` somebody: the person `userId` and `role` describe, as chat and the MCP
+   * server do. `'read-only'` is an AI client that may only read. Omitted, it refuses, as in an agent
+   * run. What the service defers starts at once; to prove a tool over the real surfaces, call it
+   * through `callMcpTool` or a chat turn.
+   */
+  asPerson?: boolean | 'read-only'
 }
 
 export interface AgentToolContextOptions extends ToolCtxOptions {
@@ -846,7 +856,7 @@ function agentToolContextOf(options: AgentToolContextOptions, builder: string): 
     (options.role !== undefined
       ? abilityCan(abilityFor({ role: options.role, isGlobalAdmin: false, features: [], actor }))
       : undefined)
-  return {
+  const ctx: AgentToolContext = {
     db,
     cfg: config,
     env,
@@ -865,7 +875,50 @@ function agentToolContextOf(options: AgentToolContextOptions, builder: string): 
       requesterUrls: requesterUrlsFromTexts(options.requesterUrls),
     }),
     actor,
+    ...(options.unit !== undefined && { unitId: options.unit }),
     ...options.overrides,
+  }
+  return options.asPerson ? withToolPerson(ctx, toolPerson(options, builder, ctx)) : ctx
+}
+
+/** The person of `asPerson`, and what a chat turn attaches for them. */
+function toolPerson(options: ToolCtxOptions, builder: string, ctx: AgentToolContext): ToolPerson {
+  const { userId, role, tenantId } = options
+  if (!userId || !role) throw new Error(`${builder}: asPerson needs a userId and a role`)
+  const actor = personActor('session', {
+    userId,
+    tenantId,
+    role,
+    groupIds: options.groupIds ?? [],
+  })
+  const features = [...(ctx.features ?? [])]
+  const auth: AuthContext = {
+    user: fakeUser(userId, false),
+    tenantId,
+    tenantUser: { role },
+    tenant: { id: tenantId, name: 'Test Org', slug: 'test-org' },
+    session: { id: crypto.randomUUID() },
+    accessRequestStatus: null,
+    ability: abilityFor({ role, isGlobalAdmin: false, features, actor }),
+    actor,
+    isGlobalAdmin: false,
+    features,
+    groups: (options.groupIds ?? []).map(id => ({ id, name: id, typeName: 'Group' })),
+    domainRoles: {},
+    domains: ctx.units.map(unit => unit.id),
+    grantedDomains: [],
+  }
+  ctx.requester ??= authRequester(auth, ctx.units)
+  const { logger } = baseParts(options, builder)
+  return {
+    auth,
+    platform: testHost.platform(ctx.env as TestEnv, ctx.cfg),
+    logger,
+    tracer: noopTracer,
+    defer: fn => {
+      void (async () => fn())().catch(err => logger.warn({ err }, 'Deferred side effect failed'))
+    },
+    readOnly: options.asPerson === 'read-only',
   }
 }
 

@@ -43,4 +43,14 @@ describe('the roles table', () => {
     expect(row('TenantMember')?.split(' | ')[4]).toBe('read (fields: userId, name, role)')
     expect(row('Invitation')?.split(' | ')[4]).toBe('—')
   })
+  it('marks external roles, in an app that has one, and is unchanged in every other', () => {
+    expect(rolesTable(kitRoles)).not.toContain('External |')
+    const roles = buildRoleContracts({
+      fixturePartner: { label: 'Partner', rank: 50, like: 'member', external: true },
+    })
+    const table = rolesTable(withAppRoles(kitRoles, roles))
+    expect(table).toContain('| Unit grants as | External |')
+    expect(table).toContain('| `fixturePartner` | Partner | 50 | — | — | — | none | yes |')
+    expect(table).toContain('| `member` | Member | 100 | — | — | yes | itself | — |')
+  })
 })

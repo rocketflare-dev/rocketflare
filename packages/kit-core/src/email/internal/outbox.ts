@@ -15,6 +15,9 @@ import type { ValidatedJobs } from '../../platform/types'
 import type { EmailMessage } from '../outbound'
 import { emailOutbox } from '../tables/email-outbox'
 
+/** The `reason` of an external person's invitation, which no log may name (`EmailMessage.confidential`). */
+export const SITE_INVITATION = 'site_invitation'
+
 /** One email to queue: the rendered message, why it is sent, and the organisation it is for. */
 export interface OutboxEmail extends EmailMessage {
   /** `invitation`, `access_request_decided`, … — kept on the row after the send. */
@@ -41,6 +44,7 @@ export async function writeOutboxEmail(db: KitDatabase, email: OutboxEmail): Pro
       html: email.html,
       text: email.text,
       link: email.link ?? null,
+      fromName: email.fromName ?? null,
     })
     .returning({ id: emailOutbox.id })
   if (!row) throw new Error('writeOutboxEmail: insert returned no row')
@@ -91,6 +95,7 @@ export const CLEARED_CONTENT = {
   html: null,
   text: null,
   link: null,
+  fromName: null,
 } as const
 
 /**

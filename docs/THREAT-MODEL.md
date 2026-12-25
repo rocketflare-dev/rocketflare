@@ -40,6 +40,7 @@ counts as deployed.
 | Member | Use what the CASL matrix grants in their tenant; see documents visible to them | Reach another tenant; read a restricted document; raise their own role |
 | Admin | Manage their tenant within the matrix | Create or remove an owner; extract a stored credential |
 | Owner | Everything in their tenant | Reach another tenant |
+| Outside person (a role marked `external`, or one the app no longer declares) | On the app's host: sign in, switch organisation, sign out. On a public site that declares `visitors`: what its router shows them. Elsewhere, what a plugin's grants name for the role | Reach any other route over a session, key, CLI or MCP token; use a site's session on another host or on the app's; see a page made for somebody else; be raised by a group's grant; appear to staff without `read ExternalMember`; become staff through an identity provider |
 | API key | Act as its tenant and role, within its stated scopes and expiry; read its creator's profile, and with a write scope edit it (`PATCH /api/me`, which the CLI uses) | Exceed either; create another key; reach `/api/admin/*`; list or act in its creator's other organisations, invitations or access requests |
 | Support, global admin | Cross-tenant work through `/api/admin/*` and the audited entry path | Keep elevated access after losing the role |
 | Document author (including a colleague or an uploaded file's source) | Supply text that the model reads | Steer another user's model turn into disclosure or an action |
@@ -53,8 +54,15 @@ counts as deployed.
 Every role boundary is a security boundary: the app's matrix (`kit.roles` in `apps/web/src/kit.ts`,
 `.claude/skills/rf-how-do-i/roles.md`) and the rules that read it (`packages/kit-core/src/permissions/`). `TENANCY_MODE`,
 `SIGNUP_MODE`, `OIDC_MANAGED_TENANCY` and `AUTH_OIDC_ONLY` each change who may be admitted, and each
-is a promise to check in every path that admits someone. A removal or a departure is one too: every path that ends a
-membership records it (`tenant_departures`), and sign-in's single-tenant join never undoes it.
+is a promise to check in every path that admits someone. `SIGNUP_MODE` does not govern an external person's
+registration or invitation: a plugin that offers the role and a host bound to the organisation do. An
+account made that way (`users.external_only`) is no admission to the app: `SIGNUP_MODE` treats its owner as a stranger until
+something makes them staff. A removal or a departure is one too: every path that ends a
+membership records it (`tenant_departures`), and sign-in's single-tenant join never undoes it. Nor does a registration
+on a public site; an invitation sent after the departure does. Deleting an external person's account
+(`packages/kit-core/src/identity/internal/former-external.ts`) keeps each departure as an HMAC of the address, under a key of the
+organisation's own sealed with `OAUTH_ENCRYPTION_KEY`, and every check of a departure asks both. It fails shut when that key cannot be opened. A `users`
+row deleted in any other way takes its departures with it.
 
 ## Trust boundaries and untrusted input
 
@@ -98,6 +106,11 @@ What `/mcp` and `/oauth/*` hold (`docs/CONCEPTS.md` §19). Each is a finding if 
 - A token is accepted only on the URL its grant was made for (`/mcp` or `/mcp/t/<slug>`).
 - Visibility (groups) and CASL are identical to the HTTP routes'; an unexposed tool cannot be
   called; a write tool needs `mcp:write` as well as the person's own permission.
+- A tool that asks a person elsewhere is unknown to MCP unless its author wrote why it may run there
+  (`mcp.withoutApproval`). The kit asks nobody then, by design: the connected app decides whether to ask. Such a tool
+  is always a write, never lists as read-only, is refused under either autonomy limit on its unit, is told the call is
+  over MCP and never that it was approved, and does not run unless its audit row is written first. The gate fails a
+  reason that is blank or contradicts the tool.
 - Rate limits (per connection, per person and per organisation) and the organisation's cost caps hold over MCP.
 - Nothing a client or person sees names the product: `APP_NAME` and the organisation only.
 
@@ -128,10 +141,14 @@ Trust notes:
   whose retrieval reached past its requester's own visibility is one.
 - **Documented as ungated** (not findings unless the code does less):
   - a public mount's door, before its handler proves a tenant
-  - a public site's cache hit, between a switch and its propagation
+  - a public site's cache hit, between a switch, a suspension or a deletion and its propagation
   - a plugin's login method and start route under `multi`
   - a `signIn` or `ssoPolicy` claim that names no tenant
   - `onTenantCreated` and `onTenantDeleted`
+  - the 409 `already_member` on an invitation, which tells a role without `read ExternalMember` that the
+    address is a member
+  - a global admin holding an external role: the platform flag outranks it
+  - the knowledge tools for a role without `read Document`: they follow each document's visibility
   - a direct read of another unit's tables, which is a warning
 - A unit's knowledge collection (`documents.domain`) and a unit's prompts follow its access mode,
   grants and kill switch. A document or prompt of a unit the reader may not open is a finding wherever
@@ -186,6 +203,20 @@ the model's text or another tool. A finding if:
 - a plugin's handler can widen the sources, or an acceptance passes with no reason
 - the chat renderer loads a remote resource the model chose: model-written images render as links
 - a kit tool's `egress` answer is wrong (a `fetch`, an email, a webhook or a publish answered `false`)
+
+**A chat on a page** (`chatContexts`) is opened for the person by its unit before every message, before each call
+that acts, on Approve and on the continuation. It narrows ordinary chat's tools and adds none. A finding if:
+
+- a message, a hint, a model or a tool input changes which record a thread is about, or reaches the prompt as an
+  instruction; what the unit wrote of the record appears outside the random-coded lines around it, or in the system
+  prompt
+- a tool that acts runs on another record than the open one, where its input names it as the ref does and it declares
+  no `ownContextCheck`
+- a tool outside the context's set is described to the model, or runs, on any of those paths
+- a refusal, an unknown kind or a closed unit falls back to ordinary chat
+- an approval given in one record's chat runs for another
+
+Not a finding: a person reading their own past thread after they lost access to its record (`docs/CONCEPTS.md`, §9).
 
 **The audit record** (`audit_events`, kept 190 days by default) holds run settles, decisions, tool calls,
 approvals, and admin changes to grants, access, the kill switch, budgets and autonomy limits. A tool call is
@@ -249,6 +280,30 @@ and the tests are the control.
 - Public mounts are confined to `/api/hooks/<id>`, rate-limited per IP and body-capped before the
   router runs. A public site gets the strict public CSP, and a cacheable request reaches its
   router without `Cookie` or `Authorization`.
+- **A signed-in visitor of a public site** (`publicSites.visitors`, `publicCtx(c).visitor`) is decided by the kit on
+  each request that needs them: a session made for this host and its organisation, a membership there, an external
+  role, and a plugin offering it that is on. A staff or global admin session is anonymous there. The render a cache
+  keeps never has a visitor, shares no database client or remembered value with the visitor's, and an answer made for one
+  is never stored. A gated page and a missing one both answer a `no-store` 404; making their bodies alike is the plugin's. The visitor is no `c.get('auth')` and has no
+  ability: **what a page shows them is the plugin's to decide, by its own queries**. A form posted from another origin
+  arrives with none.
+- `/__auth/*` on such a site takes posts from its own origin only, and opening an emailed link uses nothing. The
+  Continue button binds the sign-in to the browser that opened the link, not to the person it was mailed to: whoever
+  talks somebody into pressing it on the attacker's own link signs them in as the attacker. The link's token is in
+  the query of one `no-store`, `no-referrer` page. The kit logs only the path, and both tomls keep query strings out of
+  Cloudflare's logs and traces (`redact_query_string`).
+- A public site host's organisation (`publicCtx(c).site`) is the deployment's config read by the kit, never
+  the request's or the plugin's. `tenant.by` says whether the config named it by id.
+- An external person's link (`identityFor(c, id).register` and `.invite`,
+  `packages/kit-core/src/identity/sign-in/`) works once, on the host and for the organisation
+  it was sent for, and gives only an external role the calling plugin offers. It is never redeemable at the app's own
+  sign-in, nor an ordinary link on a site host. Using it changes no existing membership and no platform right. A
+  registering visitor is told nothing about an address, whatever it is; staff who invite are told of members here alone;
+  an external person who invites is told of none. What the visitor typed (`event.profile`) reaches the plugin
+  unproved, and only from the browser that typed it. An invitation's `description` may hold a name an outsider chose: the
+  kit makes it one line with no hidden character, link or address in it, and prints it only as a quotation, and only for a
+  link that works. The plugin's hook runs limited to the organisation. Who may invite, revoke
+  and remove is the plugin's to check.
 - `sealSecret` / `openSecret` are AES-GCM under the deployment's key, and `signState` /
   `verifyState` are HMAC with a purpose and an expiry.
 - `pnpm plugin check` and the host's `packages/kit-testkit/checks/config/plugins.test.ts` refuse an id that names the

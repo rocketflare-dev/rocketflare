@@ -11,24 +11,24 @@ For looking things up mid-run. Known gaps: `docs/CONCEPTS.md` §16; the seam,
 
 ## What you want to do
 
-The one name to import for each job. A dotted name is a member of a context type (`RequestCtx.guard` is
-`ctx.guard(…)`). For a signature, read the entry file.
+The one name to import for each job. A dotted name is a member of a context type (`PersonCtx.guard` is
+`ctx.guard(…)`); a route's `RequestCtx` has every `PersonCtx` member. For a signature, read the entry file.
 
 | To… | Use | From |
 |---|---|---|
 | Handle a request | `requestCtx` | `@rocketflare/kit-sdk/http` |
 | Build a router, validate a body | `createRouter` | `@rocketflare/kit-sdk/http` |
-| Check what a role may do | `RequestCtx.guard` | `@rocketflare/kit-sdk/http` |
-| Check what a row-level reader may see | `RequestCtx.scope` | `@rocketflare/kit-sdk/http` |
+| Check what a role may do | `PersonCtx.guard` | `@rocketflare/kit-sdk/http` |
+| Check what a row-level reader may see | `PersonCtx.scope` | `@rocketflare/kit-sdk/http` |
 | Check whether this deployment ships a surface | `hasFeature` | `@rocketflare/kit-sdk/auth` |
 | Gate a whole mount on a feature flag | `requireFeature` | `@rocketflare/kit-sdk/auth` |
 | Attach the scaffold's routes to the engine | `withRoutes` | `@rocketflare/kit-sdk/assembly` |
 | Attach the scaffold's pages and nav to the engine's UI half | `withPages` | `@rocketflare/kit-sdk/assembly` |
 | Read a `:id` parameter safely | `RequestCtx.uuid` | `@rocketflare/kit-sdk/http` |
-| Answer a paginated list | `RequestCtx.page` | `@rocketflare/kit-sdk/http` |
-| Fail with the shared error envelope | `RequestCtx.notFound` | `@rocketflare/kit-sdk/http` |
-| Run a side effect after the response | `RequestCtx.defer` | `@rocketflare/kit-sdk/http` |
-| Enqueue a job | `RequestCtx.enqueue` | `@rocketflare/kit-sdk/http` |
+| Answer a paginated list | `PersonCtx.page` | `@rocketflare/kit-sdk/http` |
+| Fail with the shared error envelope | `PersonCtx.notFound` | `@rocketflare/kit-sdk/http` |
+| Run a side effect after the response | `PersonCtx.defer` | `@rocketflare/kit-sdk/http` |
+| Enqueue a job | `PersonCtx.enqueue` | `@rocketflare/kit-sdk/http` |
 | Handle a job | `jobCtx` | `@rocketflare/kit-sdk/jobs` |
 | Run a scheduled task (once per organisation; `allTenants: true` is the one opt-out) | `perTenantTask` | `@rocketflare/kit-sdk/jobs` |
 | Publish a function to other units | `definePublic` | `@rocketflare/kit-sdk/auth` |
@@ -36,12 +36,12 @@ The one name to import for each job. A dotted name is a member of a context type
 | Keep knowledge to the people who may open your unit | `ingestDocument` with `domain: '<your id>'` (the source's namespace; never `knowledgeSources` keyed on `scope.bypass`) | `@rocketflare/kit-sdk/knowledge` |
 | Run a durable multi-step workflow | `workflowCtxOn` | `@rocketflare/kit-sdk/workflow` |
 | Park a run until somebody answers | `WorkflowCtx.waitForEvent` | `@rocketflare/kit-sdk/workflow` |
-| Tell open tabs a family of rows moved | `RequestCtx.nudge` | `@rocketflare/kit-sdk/http` |
+| Tell open tabs a family of rows moved | `PersonCtx.nudge` | `@rocketflare/kit-sdk/http` |
 | Notify one person | `notify` | `@rocketflare/kit-sdk/events` |
 | Write to the audit log, as who acted | `recordActivityAs` | `@rocketflare/kit-sdk/events` |
 | Know who a call acts for (to pass it on) | `PluginContext.actor` (on every context, `ToolCtx` included) | `@rocketflare/kit-sdk/types` |
 | Reach a per-tenant Durable Object | `durableObject` | `@rocketflare/kit-sdk/events` |
-| Store or read a file | `RequestCtx.storage` | `@rocketflare/kit-sdk/http` |
+| Store or read a file | `PersonCtx.storage` | `@rocketflare/kit-sdk/http` |
 | Reach the runtime from any context (queue, store, hub, models) | `PluginContext.platform` | `@rocketflare/kit-sdk/types` |
 | Write several rows as one transaction | `transaction` | `@rocketflare/kit-sdk/db` |
 | Seed a new organisation | `HookCtx` | `@rocketflare/kit-sdk/db` |
@@ -51,6 +51,12 @@ The one name to import for each job. A dotted name is a member of a context type
 | Call an MCP server's tool from code, with no approval | `ContextIntegrations` (`ctx.integrations.mcp`) | `@rocketflare/kit-sdk/integrations` |
 | Give every agent run a tool | `defineTool` | `@rocketflare/kit-sdk/ai` |
 | Read what the run’s requester may read | `ToolCtx` | `@rocketflare/kit-sdk/ai` |
+| Call a route's service from a tool, as the person asking | `ToolCtx.asPerson` | `@rocketflare/kit-sdk/ai` |
+| Say what a gated tool will do, on the card the person approves in chat | `Tool.approvalCard`, `ToolApprovalCard` | `@rocketflare/kit-sdk/ai` |
+| Offer a tool that asks for approval to MCP clients, whose app does the asking | `ToolMcpOptions.withoutApproval`, `ToolCallInfo.surface` | `@rocketflare/kit-sdk/ai` |
+| Say what a chat on your page is about, and which tools it has | `defineChatContext` | `@rocketflare/kit-sdk/ai` |
+| Put that chat on the page | `ChatPanel` | `@rocketflare/kit-sdk/ui-chat` |
+| Write a service a route and a tool both call | `PersonCtx` | `@rocketflare/kit-sdk/http` |
 | Write an agent | `AgentCtx` | `@rocketflare/kit-sdk/ai` |
 | Make a side effect happen once per run | `AgentCtx.once` | `@rocketflare/kit-sdk/ai` |
 | Tell open tabs a record an agent changed | `AgentCtx.nudge` | `@rocketflare/kit-sdk/ai` |
@@ -59,8 +65,8 @@ The one name to import for each job. A dotted name is a member of a context type
 | Ledger a model call | `recordUsage` | `@rocketflare/kit-sdk/ai` |
 | Trace a model call | `withAgentTrace` | `@rocketflare/kit-sdk/observability` |
 | Restrict a row to groups | `sharedWithMyGroups` | `@rocketflare/kit-sdk/access` |
-| Read or write who may see a row | `RequestCtx.visibility` | `@rocketflare/kit-sdk/http` |
-| Read the reader’s groups and their types | `RequestCtx.groups` | `@rocketflare/kit-sdk/http` |
+| Read or write who may see a row | `PersonCtx.visibility` | `@rocketflare/kit-sdk/http` |
+| Read the reader’s groups and their types | `PersonCtx.groups` | `@rocketflare/kit-sdk/http` |
 | Escape a handler with a snapshot | `RequestCtx.detached` | `@rocketflare/kit-sdk/http` |
 | Read what other plugins contributed (`extensions(ctx, key)`) | `extensions` | `@rocketflare/kit-sdk/units` |
 | Hand a library the whole schema (`allTables(ctx.db)`) | `allTables` | `@rocketflare/kit-sdk/db` |
@@ -120,14 +126,74 @@ example is `packages/plugin-example-feature/plugin.json`. Namespacing by id:
 | `requires` | `surfaces` and `plugins` (with `minVersion`) |
 | `bindings[]` | `{ type, binding, name?, consumer?, className?, storage? }`; `type` is `kv`, `queue`, `r2`, `workflow`, `durable_object` or `images` |
 | `crons`, `apiPrefixes`, `events` | written into both tomls, or checked, from here |
+| `roles` | the keys of the shared entry's `roles` (`defineRoles`), each `<id>_<name>`. Offered only: the app registers them in `APP_ROLES` |
 | `vars[]` | `{ key, example?, secret? }`. `secret: true` is a Worker secret, never a `[vars]` key |
 | `publicSites` | `{ "hostsVar": "SITES_HOSTS" }`, for a plugin that fills that slot. The var must be in `vars[]` and not secret: provisioning reads the hosts from it |
 | `workerExports` | the Durable Object and Workflow classes its worker entry re-exports |
-| `dev` | `aliases` and `processes`, its dev server and build wiring |
+| `dev` | `aliases` and `processes`, its dev server and build wiring; `browserPlugins`, [below](#a-vite-plugin-for-the-browsers-files) |
 | `skills`, `claudeHooks`, `hostFiles` | `apps/web/src/plugins/KIT.md`, "What a plugin owns" |
 | `schema.tables` | every table. One missing is checked by nothing, and gets no migration step |
 | `schema.rlsExcluded` | a table with no `tenant_id`, with the reason |
 | `migrations[]` | descriptions, never files: the app generates its own |
+
+### A Vite plugin for the browser's files
+
+`dev.browserPlugins` names functions the package exports from `./build` (`build.ts` in its `src/`), for a plugin that must change its
+own files on their way to the browser. Each gets `{ webDir }` and returns one Vite plugin. The kit runs it in `pnpm dev` and
+`pnpm build`, for the browser only: it refuses a hook that would reach the Worker's build (`config`, `configureServer`…), and
+names the ones it takes. `./build` runs in Node: no UI or Worker entry imports it. `plugin check` fails on a name that is not
+exported; the build stops on one that returns no plugin.
+
+### Public site hosts
+
+`publicSites.hostsVar` in the server entry names the same var as the manifest. It is a comma-separated list, which
+`publicSiteHosts(config, '<VAR>')` reads:
+
+| Entry | `TENANCY_MODE=single` | `multi` |
+|---|---|---|
+| `host`, `host=<siteKey>` | the one tenant | no tenant the kit knows (`tenant.by` is `unit`): the plugin finds its owner itself |
+| `host=<tenantId>`, `host=<tenantId>:<siteKey>` | refused | that tenant |
+
+- Only a UUID is read as a tenant id. A mistyped one is a site key, which binds the host to no tenant.
+- One bad entry (a host listed twice, the app's own host, a port, a tenant id under `single`) makes the plugin
+  dormant: its hosts answer 503, the app runs and the log names each problem.
+- A host bound by id answers 404 once its tenant is suspended or deleted, before the plugin's router runs.
+
+**Signed-in visitors**: `publicSites.visitors: true`, or `{ verify, mail, page }`. It needs an external role in the app and,
+under `multi`, a host bound by id; without them the site stays anonymous.
+
+| Path, the kit's on that host | Takes |
+|---|---|
+| `POST /__auth/request` | `email`, `redirectTo`, `sentTo` (the page to show next), and what `verify` reads. JSON gets `202 { ok: true }`, whatever the address |
+| `GET /__auth/callback`, `POST /__auth/confirm` | the emailed link, and its Continue button |
+| `POST /__auth/logout` | `redirectTo` |
+
+- `verify({ form, ip }, site)` is your human check (Turnstile), run before anything else: anything but `true` refuses.
+  `mail(content, site)` answers `{ subject, html, text, fromName? }`. Call the site `content.siteName`: an outside person
+  may not know the organisation's name. **Escape everything you put in the HTML**: names are typed by people.
+- `page({ kind, org }, { host, siteKey, config, tenantId, db })` answers how the `/__auth/` pages look: `{ siteName, logo,
+  colors: { light, dark }, layout, align, corners, font, fontFiles }`, each optional. They are values, never markup: the
+  words, the warnings and the form are the kit's. The kit's mail takes its name for the site from `siteName` too. `fontFiles`
+  are `.woff2` files under `/site-assets/`, which the app keeps in `apps/web/public/site-assets/`. A throw, text too pale to read or a logo that is not a `data:` image shows the
+  kit's own page and logs why.
+- `publicCtx(c).visitor` is `{ userId, tenantId, email, name, role, attrs }` or null, and `c.get('db')` is then limited to
+  the organisation. Filter by it as well: RLS may be off.
+- `previews: pathname => boolean` names the paths where staff look at the site. The router gets those with their
+  query string and cookies, for nobody, and decides itself who may see them; nothing of them is stored.
+- **The router is asked as an anonymous visitor first.** Set `PUBLIC_SITE_BY_VISITOR_HEADER` to `1` on an answer that
+  would differ for somebody signed in. Only then, or after a `no-store`, is it asked again as the visitor: an answer
+  with neither is everybody's.
+- **A 404 never says whether the page is there**: answer a gated page and a missing one alike, body included, and send
+  `no-store` on every 404. On these sites the kit makes each one `no-store`.
+- A copy you store yourself (R2) keeps the header. While there is a visitor, neither read nor write one, in deferred
+  work included.
+- A `rememberForRequest` key, or any cache of yours, names the visitor whenever the value depends on who is asking.
+- An attribute that is missing or not what you expect means no access, never all of it.
+- `personAttributes: { '<role>': async ({ db, config, logger }, person) => ({ … }) }` in the server entry fills
+  `visitor.attrs`. It runs on each request with a visitor. A throw answers 503; return `{}` for somebody with nothing.
+- Test with `visitorAs(db, { role, tenantId, host })` from the test kit.
+
+### Notes on the fields
 
 - `workflow` and `durable_object` need `className`. **A `durable_object` also needs `storage` (`"sqlite"`
   or `"none"`), which can never be changed afterwards**, and takes no `name`.
@@ -183,11 +249,44 @@ mints the session and answers the redirect, refusals included. Namespace `subjec
 | `domain_unavailable` | the plugin is turned off there |
 | always refused | linking by email to a `BOOTSTRAP_ADMIN_EMAILS` address |
 
+**`identityFor(c, '<id>')` for outside people**, under an external role the shared entry offers in `roles`:
+
+| Call | From | Organisation |
+|---|---|---|
+| `register({ email, role, redirectTo, profile? })` | a declared form of the plugin's public site | the host's |
+| `invite({ email, role, host, redirectTo, description? })`, `revokeInvitation({ invitationId })`, `endMembership({ userId })` | a page the caller is signed in on, the visitor's public site included | the caller's |
+| `signOutEverywhere()` | a declared form of a public site, for the visitor it answers | the host's |
+
+- `register` answers the same for every address, and on a site with `visitors` the kit sets the cookie its
+  `profileNonce` is for. Check Turnstile first, call it last, show one message.
+- Nobody is written until the link is used. `hooks.onExternalMemberAdmitted(tx, event)` then runs in the transaction
+  that writes the membership. `event.profile` is what the form sent (4 KB of JSON at most), untrusted, and absent when the link was opened in another browser.
+- `kit.member.joined` and `kit.member.left` follow the commit, best effort, for external people only.
+- Staff who invite are told only about members here. External inviters have daily limits of their own
+  (`EXTERNAL_INVITATION_EMAILS_PER_USER_PER_DAY` and `…_PER_TENANT_…`), and `invite` may answer an earlier invitation's id again.
+- `description` says what an invitation is for ("Acme Ltd, as an administrator"): one line of at most 160 characters. The
+  mail and the link's page quote it. A `mail` of the plugin's own must quote it too, and escape it: a visitor may
+  have chosen the name in it.
+- `redirectTo` is the page of the site an accepted invitation or registration opens; without it, `/`.
+- `signOutEverywhere` ends the visitor's sessions on every site of the organisation, this one too, and none on the app's
+  own host. 401 when nobody is signed in.
+- A person who left or was removed cannot register again. An invitation sent afterwards brings them back.
+- An invitation ends with its sender's membership or a block. Revoke it yourself when the sender only loses your
+  plugin's right to invite.
+- Under `TENANCY_MODE=multi` the host must be bound by tenant id ("Public site hosts"), else 403 `site_not_bound`.
+- Codes, limits and what staff are told that an outside inviter is not: the doc comments in `packages/kit-sdk/src/identity.ts`.
+
 **`provisionFor(ctx, '<id>')`** is the half without a cookie, for SCIM or a sync job: `findUser`,
-`upsertUser`, `setMembership`, `removeMembership`, `deprovision`, `listMembers`. A suspended tenant answers
-403 `tenant_suspended`.
+`upsertUser`, `setMembership`, `removeMembership`, `deprovision`, `listMembers`, `endExternalMembership`,
+`deleteFormerExternal`. A suspended tenant answers 403 `tenant_suspended`.
 
 - `removeMembership` drops the `idp` row and unpins sessions.
+- `endExternalMembership({ tenantId, userId })` is `endMembership` for a job, which has no signed-in person: only a
+  holder of a role your plugin offers, else `false`.
+- `deleteFormerExternal({ tenantId, userId })` deletes the account of an outside person who left, when nothing in the
+  deployment needs it. Call it from your `kit.member.left` handler. Rows of yours that refer to them follow your `onDelete`:
+  `set null` for what the organisation keeps. In activity rows, name a person by id, never by address. They still cannot
+  register again. `false`: the account stays, and the log says why.
 - `deprovision` is a **leaver** (SCIM `active: false`): the same, and it deletes the sessions pinned to that
   tenant. Under `TENANCY_MODE=multi` it is never a block and never touches another tenant.
 - Under `TENANCY_MODE=single` every method takes only the one tenant's id, and `deprovision` **blocks** the

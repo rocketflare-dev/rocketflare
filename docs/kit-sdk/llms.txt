@@ -18,76 +18,87 @@ settleAgentRun agent-runs:55-64 function — Settle one of this organisation's r
 StartAgentRun agent-runs:65-72 type
 StartAgentRunInput agent-runs:73-88 interface
 StartedAgentRun agent-runs:89-99 interface
-AgentContext ai:15-66 interface — What `run()` receives.
-agentCtx ai:67-76 function — Adapt the runtime's `AgentContext`.
-AgentCtx ai:77-115 interface — What a plugin's `run(ctx)` is handed.
-AgentDecide ai:116-129 interface — `ctx.decide` — callable, with the two shapes as properties.
-AgentEvent ai:130-142 interface — Emitted by the run into `agent_run_events` (and nudged to viewers).
-AgentInterruptAnswer ai:143-157 interface — The answer.
-AgentInterruptAsk ai:158-171 interface — What an agent asks a person through AgentContext.interrupt.
-AgentSummary ai:172-185 interface — One registered agent, as a catalogue lists it.
-AgentToolContext ai:186-214 type — What a unit's `tools(ctx)` builder is handed.
-AiError ai:215-224 class
-AiErrorCode ai:225-232 type
-AiNotConfiguredError ai:233-244 class — 503 `ai_not_configured`.
-anyTermTsquery ai:245-254 function — The lexical half's query.
-BindableAgent ai:255-262 type
-candidatePoolSize ai:263-272 function — "Retrieve wide, fuse narrow".
-ChatMessage ai:273-283 interface
-chatModelAvailable ai:284-293 function — Would a chat model resolve for this prompt key and tenant? Answers the same question `resolveChat` will, without building a client, so a plugin's route or UI can say "no model" up front instead of failing inside a run.
-ChatModelContext ai:294-305 type — What `chatModelAvailable` reads of its context.
-Decision ai:306-322 interface — What `ctx.decide(...)` resolves to.
-DefinedTool ai:323-338 type — A tool as defineTool takes it.
-defineTool ai:339-348 function — Declare a tool.
-describeAiError ai:349-358 function — The actionable sentence for a person, derived from the code — never the vendor body.
-EgressGuard ai:359-371 interface — A source rule on an egress tool that requests a URL.
-fuseByRank ai:372-381 function — Reciprocal Rank Fusion of two ordered candidate lists (best first).
-FusedItem ai:382-395 interface
-ImageBlock ai:396-405 type — An image a person's turn carries, for a model that reads images.
-ImageMediaType ai:406-415 type — The image types every adapter accepts (`IMAGE_MEDIA_TYPES`); anything else is refused.
-InterruptRequest ai:416-429 interface — One question the loop needs answered before it can go on.
-isRetryableAiError ai:430-439 function — A provider failure that a later attempt may not meet.
-jobAi ai:440-449 function — `ctx.ai` for a job.
-JobAi ai:450-461 interface — `ctx.ai` in a job.
-listAgents ai:462-471 function — Every agent of the app — the kit's and every installed unit's — as `{ key, title, description }`, the same catalogue `GET /api/agents` serves, read from the context's units.
-listBindableAgents ai:472-481 function — The agents that opt in (`bindable`) to being started by `event` — what an editor's agent picker lists — read from the context's units.
-MapOptions ai:482-492 interface
-McpToolAnnotations ai:493-507 interface — MCP's tool annotations — hints a client shows its person; never a security boundary.
-McpToolScope ai:508-517 type — The OAuth scope an MCP call needs.
-ModelCallOptions ai:518-531 interface — Per-call model options, accepted by the tool loop, a structured call, `ctx.decide`, an agent's `meta.modelCall` and a unit's `ctx.ai.structured`.
-ModelPrivacy ai-2:9-18 type — How private one model call is.
-OnceOptions ai-2:19-31 interface — How a replay treats one `ctx.once` — see AgentContext.once.
-PickOptions ai-2:32-48 interface
-PickResult ai-2:49-61 interface
-PluginAgent ai-2:62-99 type — A plugin's agent, as `ServerPlugin.agents` takes it.
-PluginStructuredOptions ai-2:100-124 type — `callStructuredTool` minus what the runtime supplies.
-PluginToolLoopOptions ai-2:125-158 type — `runToolLoop` minus what the runtime supplies.
-recordUsage ai-2:159-168 function — Returns the cost it froze onto the row (null when the model has no price).
-SiftOptions ai-2:169-185 interface
-SiftResult ai-2:186-197 interface
-StopReason ai-2:198-205 type
-StreamingToolCall ai-2:206-219 interface
-StructuredCallOptions ai-2:220-240 interface — What `ctx.ai.structured` takes.
-StructuredOutputError ai-2:241-250 class
-Tool ai-2:251-282 interface — A tool the model may call.
-ToolApproval ai-2:283-300 interface — An answered gate, as the loop consumes it — keyed by `toolCallId` in RunToolLoopOptions.approvals, built by the runtime from the resolved rows.
-ToolAuthorization ai-2:301-310 type — `true` / `{ allow: true }` runs the call; `false` / `{ allow: false, reason }` refuses it.
-ToolCallInfo ai-2:311-323 interface — What a handler is told about the call it is answering.
-ToolCallToAuthorize ai-2:324-338 interface — What RunToolLoopOptions.authorizeTool is asked about.
-toolCtx ai-2:339-348 function — Adapt the runtime's tool context.
-ToolCtx ai-2:349-376 interface — What `ServerPlugin.tools(ctx)` is handed, spelled as the plugin surface rather than as the runtime's internal shape.
-toolInputSchema ai-2:377-386 function — JSON Schema (draft-07, `$schema` stripped) for a tool input.
-ToolLoopCheckpoint ai-2:387-401 interface — Everything a later attempt needs to carry on where this one stopped.
-ToolLoopExhaustion ai-2:402-411 type — Why a loop under a AgentPolicy ran out of road.
-ToolLoopResult ai-2:412-428 interface
-ToolLoopStep ai-2:429-441 interface
-ToolMcpOptions ai-2:442-456 interface — A tool's MCP presentation; see Tool.mcp.
-ToolRequester ai-2:457-473 interface — Who is behind a tool call, as the caller already knows it.
-ToolSurface ai-2:474-481 type
-unitAi ai-2:482-491 function — `ctx.ai` for a context bound to one organisation (a route's, an event handler's).
-UnitAi ai-2:492-503 interface — `ctx.ai` on a route, an event handler and (with a `tenantId`) a job.
-UnitAiDeps ai-2:504-521 interface — What a context's `ai` is built from.
-UsageInput ai-2:522-539 interface
+AgentContext ai:17-68 interface — What `run()` receives.
+agentCtx ai:69-78 function — Adapt the runtime's `AgentContext`.
+AgentCtx ai:79-117 interface — What a plugin's `run(ctx)` is handed.
+AgentDecide ai:118-131 interface — `ctx.decide` — callable, with the two shapes as properties.
+AgentEvent ai:132-144 interface — Emitted by the run into `agent_run_events` (and nudged to viewers).
+AgentInterruptAnswer ai:145-159 interface — The answer.
+AgentInterruptAsk ai:160-173 interface — What an agent asks a person through AgentContext.interrupt.
+AgentSummary ai:174-187 interface — One registered agent, as a catalogue lists it.
+AgentToolContext ai:188-216 type — What a unit's `tools(ctx)` builder is handed.
+AiError ai:217-226 class
+AiErrorCode ai:227-234 type
+AiNotConfiguredError ai:235-246 class — 503 `ai_not_configured`.
+anyTermTsquery ai:247-256 function — The lexical half's query.
+APPROVAL_CARD_LIMITS ai:257-266 const — What one card may hold, in characters unless it says otherwise.
+ApprovalCard ai:267-274 type
+ApprovalCardRow ai:275-282 type
+ApprovalCardState ai:283-292 type — Plain JSON, and dates.
+BindableAgent ai:293-300 type
+candidatePoolSize ai:301-310 function — "Retrieve wide, fuse narrow".
+ChatContextInput ai:311-331 interface — One kind of thing a chat may be about, as its unit writes it (`defineChatContext`).
+ChatContextTools ai:332-341 type — The tools a chat about something offers.
+ChatMessage ai:342-352 interface
+chatModelAvailable ai:353-362 function — Would a chat model resolve for this prompt key and tenant? Answers the same question `resolveChat` will, without building a client, so a plugin's route or UI can say "no model" up front instead of failing inside a run.
+ChatModelContext ai:363-374 type — What `chatModelAvailable` reads of its context.
+Decision ai:375-391 interface — What `ctx.decide(...)` resolves to.
+defineChatContext ai:392-401 function — One kind of thing a chat on a page may be about, for `chatContexts` on a domain or a plugin.
+DefinedTool ai:402-417 type — A tool as defineTool takes it.
+defineTool ai:418-427 function — Declare a tool.
+describeAiError ai:428-437 function — The actionable sentence for a person, derived from the code — never the vendor body.
+EgressGuard ai:438-450 interface — A source rule on an egress tool that requests a URL.
+fuseByRank ai:451-460 function — Reciprocal Rank Fusion of two ordered candidate lists (best first).
+FusedItem ai:461-474 interface
+ImageBlock ai:475-483 type — An image a person's turn carries, for a model that reads images.
+ImageMediaType ai-2:9-18 type — The image types every adapter accepts (`IMAGE_MEDIA_TYPES`); anything else is refused.
+InterruptRequest ai-2:19-32 interface — One question the loop needs answered before it can go on.
+isolateName ai-2:33-42 function — `name` for the middle of a sentence on a card (its title, a label, a warning, how to undo it).
+isRetryableAiError ai-2:43-52 function — A provider failure that a later attempt may not meet.
+jobAi ai-2:53-62 function — `ctx.ai` for a job.
+JobAi ai-2:63-74 interface — `ctx.ai` in a job.
+listAgents ai-2:75-84 function — Every agent of the app — the kit's and every installed unit's — as `{ key, title, description }`, the same catalogue `GET /api/agents` serves, read from the context's units.
+listBindableAgents ai-2:85-94 function — The agents that opt in (`bindable`) to being started by `event` — what an editor's agent picker lists — read from the context's units.
+MapOptions ai-2:95-105 interface
+McpToolAnnotations ai-2:106-120 interface — MCP's tool annotations — hints a client shows its person; never a security boundary.
+McpToolScope ai-2:121-130 type — The OAuth scope an MCP call needs.
+ModelCallOptions ai-2:131-145 interface — Per-call model options, accepted by the tool loop, a structured call, `ctx.decide`, an agent's `meta.modelCall` and a unit's `ctx.ai.structured`.
+ModelPrivacy ai-2:146-155 type — How private one model call is.
+OnceOptions ai-2:156-168 interface — How a replay treats one `ctx.once` — see AgentContext.once.
+PersonCtx ai-2:169-209 interface — The signed-in person, their organisation, and what a service does for them.
+PickOptions ai-2:210-226 interface
+PickResult ai-2:227-239 interface
+PluginAgent ai-2:240-277 type — A plugin's agent, as `ServerPlugin.agents` takes it.
+PluginStructuredOptions ai-2:278-302 type — `callStructuredTool` minus what the runtime supplies.
+PluginToolLoopOptions ai-2:303-336 type — `runToolLoop` minus what the runtime supplies.
+recordUsage ai-2:337-346 function — Returns the cost it froze onto the row (null when the model has no price).
+sameApprovalState ai-2:347-356 function — Is `now`, worked out in the handler, the state the person approved (`ToolCallInfo.approvedState`)? As JSON, whatever the order of its keys, a date being its ISO string.
+SiftOptions ai-2:357-373 interface
+SiftResult ai-2:374-385 interface
+StopReason ai-2:386-393 type
+StreamingToolCall ai-2:394-408 interface
+StructuredCallOptions ai-2:409-429 interface — What `ctx.ai.structured` takes.
+StructuredOutputError ai-2:430-439 class
+Tool ai-2:440-473 interface — A tool the model may call.
+ToolApproval ai-2:474-491 interface — An answered gate, as the loop consumes it — keyed by `toolCallId` in RunToolLoopOptions.approvals, built by the runtime from the resolved rows.
+ToolApprovalCard ai-2:492-507 type — What Tool.approvalCard returns.
+ToolAuthorization ai-2:508-516 type — `true` / `{ allow: true }` runs the call; `false` / `{ allow: false, reason }` refuses it.
+ToolCallInfo ai-3:9-25 interface — What a handler is told about the call it is answering.
+ToolCallToAuthorize ai-3:26-40 interface — What RunToolLoopOptions.authorizeTool is asked about.
+toolCtx ai-3:41-50 function — Adapt the runtime's tool context.
+ToolCtx ai-3:51-79 interface — What `ServerPlugin.tools(ctx)` is handed, spelled as the plugin surface rather than as the runtime's internal shape.
+toolInputSchema ai-3:80-89 function — JSON Schema (draft-07, `$schema` stripped) for a tool input.
+ToolLoopCheckpoint ai-3:90-104 interface — Everything a later attempt needs to carry on where this one stopped.
+ToolLoopExhaustion ai-3:105-114 type — Why a loop under a AgentPolicy ran out of road.
+ToolLoopResult ai-3:115-131 interface
+ToolLoopStep ai-3:132-144 interface
+ToolMcpOptions ai-3:145-160 interface — A tool's MCP presentation; see Tool.mcp.
+ToolRequester ai-3:161-177 interface — Who is behind a tool call, as the caller already knows it.
+ToolSurface ai-3:178-185 type
+unitAi ai-3:186-195 function — `ctx.ai` for a context bound to one organisation (a route's, an event handler's).
+UnitAi ai-3:196-207 interface — `ctx.ai` on a route, an event handler and (with a `tenantId`) a job.
+UnitAiDeps ai-3:208-225 interface — What a context's `ai` is built from.
+UsageInput ai-3:226-243 interface
 PluginPages assembly:11-27 interface — What a plugin's UI assembly attaches to its engine's UI half.
 PluginRoutes assembly:28-42 interface — What a plugin's server assembly attaches to its engine.
 withPages assembly:43-52 function — The UI half of a plugin as installed.
@@ -98,16 +109,19 @@ definePublic auth:33-42 function — Wrap a function a unit publishes to other u
 definePublicSql auth:43-52 function — Tag a pure SQL builder a unit publishes to other units (`(…) => SQL`: a fragment over the unit's own tables that the caller puts in a query it runs).
 DomainUnavailableError auth:53-64 class — 404 `domain_unavailable` — the one answer for "not yours" and "off", so neither is told apart.
 hasFeature auth:65-74 function — `true` when this deployment ships the surface AND this organisation has it yet.
-isGlobalAdmin auth:75-84 function — `users.isGlobalAdmin` — the platform flag, independent of any tenant role.
-isOwnerLevel auth:85-94 function — Irreversible tenant actions.
-MembershipRole auth:95-104 type — A role a membership row holds.
-PluginAuth auth:105-126 interface — Who is asking, flattened — the half of the auth context a plugin has any business reading.
-PublicCaller auth:127-139 interface — What a public function's first argument must carry.
-requireFeature auth:140-147 function
-requireUnitOn auth:148-157 function — Refuse unless `unitId` is on for the caller's organisation.
-seesAllRows auth:158-167 function — Row visibility does not narrow this person (in `unit`, else the tenant).
-Subjects auth:168-177 type — The app's subjects; the core subjects and `Feature:*` only when nothing is registered.
-User auth:178-184 type
+isExternalRole auth:75-84 function — Whether `role` (a membership's, as stored) is an outside person's (`external: true` in the app's `APP_ROLES`) rather than staff's.
+isGlobalAdmin auth:85-94 function — `users.isGlobalAdmin` — the platform flag, independent of any tenant role.
+isOwnerLevel auth:95-104 function — Irreversible tenant actions.
+MembershipRole auth:105-114 type — A role a membership row holds.
+PluginAuth auth:115-136 interface — Who is asking, flattened — the half of the auth context a plugin has any business reading.
+PublicCaller auth:137-149 interface — What a public function's first argument must carry.
+requireFeature auth:150-157 function
+requireUnitOn auth:158-167 function — Refuse unless `unitId` is on for the caller's organisation.
+RoleSource auth:168-177 type — Where the app's roles are read from.
+seesAllRows auth:178-187 function — Row visibility does not narrow this person (in `unit`, else the tenant).
+staffOnly auth:188-197 function — The same question as a predicate over `tenant_users`, for a query that lists the organisation's own people.
+Subjects auth:198-207 type — The app's subjects; the core subjects and `Feature:*` only when nothing is registered.
+User auth:208-214 type
 ChatClient chat:15-27 interface
 ChatDelta chat:28-37 type — What `stream()` yields.
 ChatParams chat:38-58 interface
@@ -209,33 +223,38 @@ CookieJar http:41-54 interface — Read the request's cookies, write the respons
 createRouter http:55-62 function
 DetachedCtx http:63-84 interface — What survives the handler.
 pageWindow http:85-92 function
-PluginMount http:93-102 type — One entry of the mount table in `api/index.ts`.
-PluginPublicMount http:103-112 type — One UNAUTHENTICATED mount.
-PluginPublicMountOptions http:113-125 interface — How the host guards one public mount before its router runs.
-PublicSiteCsp http:126-141 interface — Developer-declared additions to the strict public CSP.
-PublicSiteFormPath http:142-153 interface
-PublicSitesDeclaration http:154-169 interface — A public website answered from the Worker on its own hostnames (`http/middleware/public-sites.ts`).
-rateLimit http:170-179 function — Rate-limit one of a unit's routes.
-readFlowCookie http:180-189 function — Read a unit's own flow cookie (`setFlowCookie` says which names).
-requestCtx http:190-199 function — Build a plugin's request context from the core one.
-RequestCtx http:200-244 interface — What a route handler is handed.
-RequestVisibility http:245-258 interface — Reading and writing who may see one of a plugin's own rows.
-setFlowCookie http:259-268 function — A unit's own in-flight auth flow (an OAuth connect's state, PKCE verifier, return path), held in a short-lived cookie the kit's own sign-in uses too.
-UnitCookieJar http:269-282 interface — A unit's own cookies, as cookieJar hands them out.
-UnitRateLimitOptions http:283-297 interface — A unit route's own rate limit.
-validate http:298-304 function
-identityFor identity:13-22 function — Both halves, bound to this request and this plugin's namespace.
-IdpAppRole identity:23-32 type — An app role an issuer role may map to.
-PluginDeprovisionResult identity:33-47 interface — What `provision.deprovision` did in the tenant.
-PluginIdentity identity:48-60 interface — `identityFor(c, pluginId)`.
-PluginIdentityUser identity:61-76 interface — A person as this module answers them.
-PluginLoginMethodDeclaration identity:77-92 interface — What a plugin declares; the host namespaces `id` as `<plugin id>:<id>` on the wire.
-PluginMember identity:93-110 interface — One row of `listMembers`.
-PluginProvision identity:111-127 interface — Tenant-explicit user and membership writes with no session.
-PluginSignInInput identity:128-148 interface — What a plugin's IdP proved about the person, handed to `signIn`.
-provisionFor identity:149-158 function — The cookie-free half.
-resolveOwnerTenant identity:159-168 function — The tenant that owns a public surface.
-SsoRequirement identity:169-183 interface — What a plugin's `ssoPolicy` answers for an email whose domain one of its connections claims.
+PersonCtx http:93-133 interface — The signed-in person, their organisation, and what a service does for them.
+PluginMount http:134-143 type — One entry of the mount table in `api/index.ts`.
+PluginPublicMount http:144-153 type — One UNAUTHENTICATED mount.
+PluginPublicMountOptions http:154-166 interface — How the host guards one public mount before its router runs.
+PublicSiteCsp http:167-182 interface — Developer-declared additions to the strict public CSP.
+PublicSiteFormPath http:183-194 interface
+PublicSitesDeclaration http:195-213 interface — A public website answered from the Worker on its own hostnames (`http/middleware/public-sites.ts`).
+rateLimit http:214-223 function — Rate-limit one of a unit's routes.
+readFlowCookie http:224-233 function — Read a unit's own flow cookie (`setFlowCookie` says which names).
+requestCtx http:234-243 function — Build a plugin's request context from the core one.
+RequestCtx http:244-260 interface — What a route handler is handed.
+RequestVisibility http:261-274 interface — Reading and writing who may see one of a plugin's own rows.
+setFlowCookie http:275-284 function — A unit's own in-flight auth flow (an OAuth connect's state, PKCE verifier, return path), held in a short-lived cookie the kit's own sign-in uses too.
+UnitCookieJar http:285-298 interface — A unit's own cookies, as cookieJar hands them out.
+UnitRateLimitOptions http:299-313 interface — A unit route's own rate limit.
+validate http:314-320 function
+ExternalInvitation identity:13-23 interface
+ExternalRegistration identity:24-35 interface — What `register` answers, the same whoever has the address.
+identityFor identity:36-45 function — Both halves, bound to this request and this plugin's namespace.
+IdpAppRole identity:46-55 type — An app role an issuer role may map to.
+InviteExternalInput identity:56-71 interface — `identityFor(c, id).invite(…)`.
+PluginDeprovisionResult identity:72-86 interface — What `provision.deprovision` did in the tenant.
+PluginIdentity identity:87-104 interface — `identityFor(c, pluginId)`.
+PluginIdentityUser identity:105-120 interface — A person as this module answers them.
+PluginLoginMethodDeclaration identity:121-136 interface — What a plugin declares; the host namespaces `id` as `<plugin id>:<id>` on the wire.
+PluginMember identity:137-154 interface — One row of `listMembers`.
+PluginProvision identity:155-173 interface — Tenant-explicit user and membership writes with no session.
+PluginSignInInput identity:174-194 interface — What a plugin's IdP proved about the person, handed to `signIn`.
+provisionFor identity:195-204 function — The cookie-free half.
+RegisterExternalInput identity:205-219 interface — `identityFor(c, id).register(…)`.
+resolveOwnerTenant identity:220-230 function — The tenant that owns a public surface.
+SsoRequirement identity:231-245 interface — What a plugin's `ssoPolicy` answers for an email whose domain one of its connections claims.
 apiKeyAuth integrations:17-26 function — `apiKeyAuth({ fields, place })`.
 ApiKeyAuth integrations:27-42 interface — An API-key credential.
 ApiKeyPlacement integrations:43-52 type — Where an API key goes on a request.
@@ -348,54 +367,74 @@ AnyServerPlugin plugin-types:49-60 type — The element type of the barrels — 
 AnyUiDomain plugin-types:61-70 type
 AnyUiPlugin plugin-types:71-80 type
 AuthedOutsideMount plugin-types:81-99 interface — Behind the kit's auth, the unit's door and kill switch, and its optional `gate`.
-ChatCardContext plugin-types:100-113 interface — Where a chat card sits, for a card that acts (confirm a proposal).
-ChatCardProps plugin-types:114-128 interface — What a unit's chat card is handed.
-ChatCards plugin-types:129-138 type — A unit's chat cards (`UiPlugin.chatCards`), by card name.
-DomainDefinition plugin-types:139-160 interface — What `defineDomain` takes.
-DomainServerSlots plugin-types:161-172 type — The `ServerPlugin` slots an app domain may fill.
-DomainUiDefinition plugin-types:173-186 interface — The UI half of a domain.
-McpPromptDef plugin-types:187-203 interface — One MCP prompt a unit serves (`ServerPlugin.mcpPrompts`).
-MembershipEnded plugin-types:204-218 interface — A person's membership ended (`tenantId`), or they were blocked everywhere (no `tenantId`).
-MountedRouter plugin-types:219-228 type — What a mount slot takes.
-NavBadgeSource plugin-types:229-243 interface — A live count a unit or the app puts on a nav item of its own (`UiPlugin.navBadges`, `createKitUi({ navBadges })`), keyed by the `badgeKey` the item names.
-NotificationLinkFn plugin-types:244-253 type — One unit notification type's deep link.
-NotificationLinks plugin-types:254-263 type — A unit's `notificationLinks`.
-PluginHeaderItem plugin-types:264-280 type — One item in the app's top bar — a search box, a help button.
-PluginHeaderPlacement plugin-types:281-290 type — Where in the top bar a plugin header item sits.
-PluginHomeCard plugin-types:291-306 type — One card in Home's "what needs doing" section (`UiPlugin.homeCards`).
-PluginMount plugin-types:307-316 type — One entry of the mount table in `api/index.ts`.
-PluginNavGroup plugin-types:317-331 interface — A nav group, placed after a core item (`after`) or before a named core group (`before`, "Organisation" by default).
-PluginPublicMount plugin-types:332-341 type — One UNAUTHENTICATED mount.
-PluginPublicMountOptions plugin-types:342-354 interface — How the host guards one public mount before its router runs.
-PluginRequires plugin-types:355-368 interface — What `pnpm plugin check` verifies before an install, mirrored from the plugin's manifest.
-PluginRoute plugin-types:369-380 type — One page of a unit.
-PluginRouteFields plugin-types:381-394 interface — What a route says beside its code (`PluginRoute`).
-PluginRouteTier plugin-types:395-402 type
-PluginSeedContext plugin-types:403-419 interface — Everything a plugin's `seed` (`pnpm seed`) and `seedDemo` (`pnpm seed --demo`) hooks are given.
-PluginSettingsTab plugin-types:420-434 interface — One unit settings tab.
-PublicOutsideMount plugin-types:435-454 interface — No session, no key.
-PublicSiteCsp plugin-types:455-470 interface — Developer-declared additions to the strict public CSP.
-PublicSiteFormPath plugin-types:471-482 interface
-PublicSitesDeclaration plugin-types:483-498 interface — A public website answered from the Worker on its own hostnames (`http/middleware/public-sites.ts`).
-RouterLoader plugin-types:499-508 type — A router loaded on first use.
-ServerDomain plugin-types:509-527 interface — A domain as the registries see it.
-ServerPlugin plugin-types-2:9-50 interface
-ServerUnit plugin-types-2:51-72 type — One entry of the unit list every server registry iterates (`apps/web/src/units/server.ts`).
-TenantDeletionRefusal plugin-types-2:73-84 interface — A unit's deliberate "this organisation is not deleted", returned from `onTenantDeleting`.
-TenantSuspendedContext plugin-types-2:85-113 interface — What a unit's `onTenantSuspended` is handed besides the database and the tenant.
-UiDomain plugin-types-2:114-127 interface
-UiPlugin plugin-types-2:128-152 interface
-UiUnit plugin-types-2:153-170 type — The UI twin of `ServerUnit` (`apps/web/src/units/ui.ts`; gated by `createKitUi`).
-UnitKind plugin-types-2:171-180 type — What a unit is.
-UnitOutsideMount plugin-types-2:181-188 type
-UnitSection plugin-types-2:189-204 interface — A section one unit puts on another's page (`UiPlugin.sections`), or on its own.
-UnitSectionProps plugin-types-2:205-218 interface — What a host page hands a section it renders in one of its slots (`UnitSections`).
-UserMenuLink plugin-types-2:219-233 interface — A link in the header's account menu (`UiPlugin.userMenu`, `createKitUi({ userMenu })`).
-memberCan public:13-22 function — Does this person hold this grant in this tenant RIGHT NOW? For a public callback completing something a signed state started — an OAuth connection, a consent — where the state only proves who minted it, and when.
-PUBLIC_MOUNT_ROOT public:23-32 const — The prefix every public mount lives under; the plugin's id is the next segment.
-PUBLIC_SITE_PAGE_CSP_HEADER public:33-42 const — A router's per-page additions to the public CSP (JSON, `PublicSiteCsp` shape).
-publicCtx public:43-52 function — Build a public handler's context.
-PublicCtx public:53-72 interface
+ChatCardContext plugin-types:100-116 interface — Where a chat card sits, for a card that acts (confirm a proposal).
+ChatCardProps plugin-types:117-131 interface — What a unit's chat card is handed.
+ChatCards plugin-types:132-141 type — A unit's chat cards (`UiPlugin.chatCards`), by card name.
+DomainDefinition plugin-types:142-163 interface — What `defineDomain` takes.
+DomainServerSlots plugin-types:164-175 type — The `ServerPlugin` slots an app domain may fill.
+DomainUiDefinition plugin-types:176-189 interface — The UI half of a domain.
+ExternalMemberAdmitted plugin-types:190-209 interface — An external person used the link this unit had the kit send them (`identityFor`).
+ExternalPerson plugin-types:210-224 interface — Whose attributes a unit is asked for.
+McpPromptDef plugin-types:225-241 interface — One MCP prompt a unit serves (`ServerPlugin.mcpPrompts`).
+MembershipEnded plugin-types:242-256 interface — A person's membership ended (`tenantId`), or they were blocked everywhere (no `tenantId`).
+MountedRouter plugin-types:257-266 type — What a mount slot takes.
+NavBadgeSource plugin-types:267-281 interface — A live count a unit or the app puts on a nav item of its own (`UiPlugin.navBadges`, `createKitUi({ navBadges })`), keyed by the `badgeKey` the item names.
+NotificationLinkFn plugin-types:282-291 type — One unit notification type's deep link.
+NotificationLinks plugin-types:292-301 type — A unit's `notificationLinks`.
+PersonAttributes plugin-types:302-311 type — What a plugin knows of an external person that its pages and queries scope by.
+PluginHeaderItem plugin-types:312-328 type — One item in the app's top bar — a search box, a help button.
+PluginHeaderPlacement plugin-types:329-338 type — Where in the top bar a plugin header item sits.
+PluginHomeCard plugin-types:339-354 type — One card in Home's "what needs doing" section (`UiPlugin.homeCards`).
+PluginMount plugin-types:355-364 type — One entry of the mount table in `api/index.ts`.
+PluginNavGroup plugin-types:365-379 interface — A nav group, placed after a core item (`after`) or before a named core group (`before`, "Organisation" by default).
+PluginPublicMount plugin-types:380-389 type — One UNAUTHENTICATED mount.
+PluginPublicMountOptions plugin-types:390-402 interface — How the host guards one public mount before its router runs.
+PluginRequires plugin-types:403-416 interface — What `pnpm plugin check` verifies before an install, mirrored from the plugin's manifest.
+PluginRoute plugin-types:417-428 type — One page of a unit.
+PluginRouteFields plugin-types:429-442 interface — What a route says beside its code (`PluginRoute`).
+PluginRouteTier plugin-types:443-450 type
+PluginSeedContext plugin-types:451-467 interface — Everything a plugin's `seed` (`pnpm seed`) and `seedDemo` (`pnpm seed --demo`) hooks are given.
+PluginSettingsTab plugin-types:468-482 interface — One unit settings tab.
+PublicOutsideMount plugin-types:483-502 interface — No session, no key.
+PublicSiteCsp plugin-types:503-518 interface — Developer-declared additions to the strict public CSP.
+PublicSiteFormPath plugin-types:519-530 interface
+PublicSitesDeclaration plugin-types:531-548 interface — A public website answered from the Worker on its own hostnames (`http/middleware/public-sites.ts`).
+PublicSiteVisitors plugin-types-2:9-22 interface — What PublicSitesDeclaration.visitors may say beside `true`.
+RouterLoader plugin-types-2:23-32 type — A router loaded on first use.
+ServerDomain plugin-types-2:33-52 interface — A domain as the registries see it.
+ServerPlugin plugin-types-2:53-96 interface
+ServerUnit plugin-types-2:97-118 type — One entry of the unit list every server registry iterates (`apps/web/src/units/server.ts`).
+TenantDeletionRefusal plugin-types-2:119-130 interface — A unit's deliberate "this organisation is not deleted", returned from `onTenantDeleting`.
+TenantSuspendedContext plugin-types-2:131-159 interface — What a unit's `onTenantSuspended` is handed besides the database and the tenant.
+UiDomain plugin-types-2:160-173 interface
+UiPlugin plugin-types-2:174-198 interface
+UiUnit plugin-types-2:199-216 type — The UI twin of `ServerUnit` (`apps/web/src/units/ui.ts`; gated by `createKitUi`).
+UnitKind plugin-types-2:217-226 type — What a unit is.
+UnitOutsideMount plugin-types-2:227-234 type
+UnitSection plugin-types-2:235-250 interface — A section one unit puts on another's page (`UiPlugin.sections`), or on its own.
+UnitSectionProps plugin-types-2:251-264 interface — What a host page hands a section it renders in one of its slots (`UnitSections`).
+UserMenuLink plugin-types-2:265-280 interface — A link in the header's account menu (`UiPlugin.userMenu`, `createKitUi({ userMenu })`).
+VisitorMail plugin-types-2:281-295 interface — One rendered mail.
+VisitorMailContent plugin-types-2:296-313 interface — What a public site's mail to an external person says, for the site to lay out and word.
+VisitorPage plugin-types-2:314-332 interface — How a site's sign-in pages look.
+VisitorPageColors plugin-types-2:333-347 interface — Each `#rrggbb`.
+VisitorPageContent plugin-types-2:348-360 interface — Which of the kit's pages under `/__auth/` a site is asked to give its look to.
+VisitorPageContext plugin-types-2:361-375 interface — Where a page's look is asked for.
+VisitorPageFont plugin-types-2:376-388 interface — One font file of a site's typeface.
+VisitorSiteContext plugin-types-2:389-401 interface — Where a mail renderer or a check is running.
+memberCan public:15-24 function — Does this person hold this grant in this tenant RIGHT NOW? For a public callback completing something a signed state started — an OAuth connection, a consent — where the state only proves who minted it, and when.
+PUBLIC_MOUNT_ROOT public:25-34 const — The prefix every public mount lives under; the plugin's id is the next segment.
+PUBLIC_SITE_BY_VISITOR_HEADER public:35-44 const — Set by a router (to `1`) on an answer that would differ for a signed-in visitor.
+PUBLIC_SITE_PAGE_CSP_HEADER public:45-54 const — A router's per-page additions to the public CSP (JSON, `PublicSiteCsp` shape).
+publicCtx public:55-64 function — Build a public handler's context.
+PublicCtx public:65-87 interface
+PublicSiteBinding public:88-101 interface — One public host and what the deployment's config says about it.
+PublicSiteHostProblem public:102-112 interface
+publicSiteHosts public:113-122 function — What the deployment's `hostsVar` says.
+PublicSiteHostsResult public:123-132 type — Every host the var binds, or everything wrong with it.
+PublicSiteTenant public:133-142 type — Whose organisation a host is.
+PublicSiteVisitor public:143-157 interface
+resolvePublicSiteTenant public:158-166 function — The tenant `binding` names, or null when it is deleted or not `active`.
 stepRealtime realtime-step:11-20 function — A collecting `Realtime` over a hub (`null`: every nudge a no-op).
 StepRealtime realtime-step:21-34 interface
 activityEvents schema-symbols:11-18 const
@@ -439,6 +478,13 @@ PluginUnits types:148-157 type — What `ctx.units` is, named for the same reaso
 StorageService types:158-174 interface
 StoredObject types:175-186 interface
 StoredObjectMeta types:187-200 interface
+ChatPanel ui-chat:13-20 function
+ChatPanelAsk ui-chat:21-34 interface — What a page's button asks for as it opens the chat.
+ChatPanelProps ui-chat:35-52 interface
+ChatState ui-chat:53-62 type — `idle` before anything was sent; `running` while the assistant works, `stopping` once Stop was pressed; `waiting` for the person to answer an approval card; then how the last reply ended.
+ChatToolFinished ui-chat:63-79 interface — A tool call of a reply that ended (or one the person approved on its card).
+ChatTurnFinished ui-chat:80-93 interface — How a message or a continuation ended, told once for each, one that never went out included.
+useChatPanel ui-chat:94-102 function — The chat panel about `kind`, for the page it is on.
 AccessBadge ui-kit:17-26 function — The read-only counterpart.
 AccessPicker ui-kit:27-34 function
 AccessPickerProps ui-kit:35-50 interface
@@ -452,53 +498,53 @@ AvatarStack ui-kit:127-134 function
 AvatarStackProps ui-kit:135-147 interface
 Breadcrumb ui-kit:148-158 interface
 Breadcrumbs ui-kit:159-168 function — The trail above a page title, on its own for a surface with no `PageHeader` (an editor toolbar).
-ChatCardContext ui-kit:169-182 interface — Where a chat card sits, for a card that acts (confirm a proposal).
-ChatCardProps ui-kit:183-197 interface — What a unit's chat card is handed.
-Citation ui-kit:198-210 interface — A citation as an agent output stores it — any agent's, not one example's.
-ConfirmModal ui-kit:211-220 function — Two-button confirmation on the `<dialog>` Modal.
-DocumentCard ui-kit:221-228 function
-DocumentCardProps ui-kit:229-241 interface
-DocumentLink ui-kit:242-249 function
-documentLinkProps ui-kit:250-259 function — A `DocumentCard` as a one-liner.
-DocumentLinkProps ui-kit:260-274 interface
-EmptyState ui-kit:275-284 function — "Nothing here yet" for lists and panels.
-EmptyStateCard ui-kit:285-294 function — Panel-wrapped empty state for grid layouts.
-FieldError ui-kit:295-304 function — Inline field error.
-fieldErrorFor ui-kit:305-314 function — Pick the first zod issue for a field path out of a `safeParse` failure.
-formatBytes ui-kit:315-324 function — "1.4 MB" — binary units, one decimal past KB, for file sizes on cards and detail rows.
-formatDate ui-kit:325-332 function
-formatDateTime ui-kit:333-340 function
-formatDuration ui-kit:341-350 function — `840ms`, `12s`, `1m 12s`, `18h 2m`, `3d 4h` — how long something took, for run headers, steps and tool calls.
-initials ui-kit:351-360 function — "Olive Owner" → "OO"; falls back to the first letter of the email.
-LoadingIndicator ui-kit:361-370 function — DaisyUI spinner in the primary colour.
-LogoMark ui-kit:371-380 function — The app's logo.
-Markdown ui-kit:381-388 const
-MarkdownImageLink ui-kit:389-396 function
-Modal ui-kit:397-406 function — `<dialog>`-based modal.
-ModalProps ui-kit:407-426 interface
-NavGuard ui-kit:427-436 type — Coarse role flags for routing (`AdminRoute` / `GlobalAdminRoute` semantics), a CASL `{ action, subject }` pair for per-page checks, a feature flag, a list meaning AND, or `{ any }` meaning OR.
-NavigationChecks ui-kit:437-447 interface
-NavigationEntry ui-kit:448-463 interface
-NavigationSources ui-kit:464-480 interface — Where the list's kit entries come from.
-notifyUnauthorized ui-kit:481-490 function — Invoke the 401 handler.
-PageHeader ui-kit:491-500 function — Page title row.
-PaginationControls ui-kit:501-510 function — "Showing X to Y of Z" + Previous/Next.
-passagesLabel ui-kit:511-518 function
-Provenance ui-kit:519-526 function
-ProvenanceLink ui-kit:527-536 function — One source on one line.
-ProvenanceProps ui-kit:537-551 interface
-ProvenanceQuote ui-kit:552-561 function — A cited passage, verbatim, in an inset well, with "Show in document" when it can be located.
-ProvenanceSource ui-kit:562-578 interface
-ProvenanceWork ui-kit:579-592 interface — How the work was done — the run, its steps — on one line.
-SearchInput ui-kit:593-602 function — Debounced search box with a clear button, for server-side search on index pages.
-SectionPanel ui-kit:603-612 function — The default content container.
-SectionPanelSkeleton ui-kit:613-622 function — Loading placeholder shaped like `SectionPanel`, so content does not jump on resolve.
-SettingInput ui-kit:623-632 function — Single-line input variant.
-SettingRow ui-kit:633-642 function — "Label + description on the left, control on the right" — the settings-page row.
-SettingToggle ui-kit:643-652 function — Toggle variant.
-setUnauthorizedHandler ui-kit:653-662 function — Register the global 401 handler.
-showToast ui-kit:663-672 function — Show a toast from anywhere, inside or outside React — optionally carrying an action.
-SideNav ui-kit:673-679 function
+ChatCardContext ui-kit:169-185 interface — Where a chat card sits, for a card that acts (confirm a proposal).
+ChatCardProps ui-kit:186-200 interface — What a unit's chat card is handed.
+Citation ui-kit:201-213 interface — A citation as an agent output stores it — any agent's, not one example's.
+ConfirmModal ui-kit:214-223 function — Two-button confirmation on the `<dialog>` Modal.
+DocumentCard ui-kit:224-231 function
+DocumentCardProps ui-kit:232-244 interface
+DocumentLink ui-kit:245-252 function
+documentLinkProps ui-kit:253-262 function — A `DocumentCard` as a one-liner.
+DocumentLinkProps ui-kit:263-277 interface
+EmptyState ui-kit:278-287 function — "Nothing here yet" for lists and panels.
+EmptyStateCard ui-kit:288-297 function — Panel-wrapped empty state for grid layouts.
+FieldError ui-kit:298-307 function — Inline field error.
+fieldErrorFor ui-kit:308-317 function — Pick the first zod issue for a field path out of a `safeParse` failure.
+formatBytes ui-kit:318-327 function — "1.4 MB" — binary units, one decimal past KB, for file sizes on cards and detail rows.
+formatDate ui-kit:328-335 function
+formatDateTime ui-kit:336-343 function
+formatDuration ui-kit:344-353 function — `840ms`, `12s`, `1m 12s`, `18h 2m`, `3d 4h` — how long something took, for run headers, steps and tool calls.
+initials ui-kit:354-363 function — "Olive Owner" → "OO"; falls back to the first letter of the email.
+LoadingIndicator ui-kit:364-373 function — DaisyUI spinner in the primary colour.
+LogoMark ui-kit:374-383 function — The app's logo.
+Markdown ui-kit:384-391 const
+MarkdownImageLink ui-kit:392-399 function
+Modal ui-kit:400-409 function — `<dialog>`-based modal.
+ModalProps ui-kit:410-429 interface
+NavGuard ui-kit:430-439 type — Coarse role flags for routing (`AdminRoute` / `GlobalAdminRoute` semantics), a CASL `{ action, subject }` pair for per-page checks, a feature flag, a list meaning AND, or `{ any }` meaning OR.
+NavigationChecks ui-kit:440-450 interface
+NavigationEntry ui-kit:451-466 interface
+NavigationSources ui-kit:467-483 interface — Where the list's kit entries come from.
+notifyUnauthorized ui-kit:484-493 function — Invoke the 401 handler.
+PageHeader ui-kit:494-503 function — Page title row.
+PaginationControls ui-kit:504-513 function — "Showing X to Y of Z" + Previous/Next.
+passagesLabel ui-kit:514-521 function
+Provenance ui-kit:522-529 function
+ProvenanceLink ui-kit:530-539 function — One source on one line.
+ProvenanceProps ui-kit:540-554 interface
+ProvenanceQuote ui-kit:555-564 function — A cited passage, verbatim, in an inset well, with "Show in document" when it can be located.
+ProvenanceSource ui-kit:565-581 interface
+ProvenanceWork ui-kit:582-595 interface — How the work was done — the run, its steps — on one line.
+SearchInput ui-kit:596-605 function — Debounced search box with a clear button, for server-side search on index pages.
+SectionPanel ui-kit:606-615 function — The default content container.
+SectionPanelSkeleton ui-kit:616-625 function — Loading placeholder shaped like `SectionPanel`, so content does not jump on resolve.
+SettingInput ui-kit:626-635 function — Single-line input variant.
+SettingRow ui-kit:636-645 function — "Label + description on the left, control on the right" — the settings-page row.
+SettingToggle ui-kit:646-655 function — Toggle variant.
+setUnauthorizedHandler ui-kit:656-665 function — Register the global 401 handler.
+showToast ui-kit:666-675 function — Show a toast from anywhere, inside or outside React — optionally carrying an action.
+SideNav ui-kit:676-682 function
 SkeletonRows ui-kit-2:9-18 function — Placeholder lines on their own, for panels that stay mounted while loading.
 sourceFromCard ui-kit-2:19-28 function — A document card (chat stream, tool result, search) as a source.
 sourceFromCitation ui-kit-2:29-38 function — A citation an agent returned (`{ documentId, title }`) as a source.
@@ -547,44 +593,44 @@ AgentOutput ui-wiring:40-51 interface
 AgentOutputProps ui-wiring:52-62 interface
 AnyUiDomain ui-wiring:63-72 type
 AnyUiPlugin ui-wiring:73-82 type
-ChatCardContext ui-wiring:83-96 interface — Where a chat card sits, for a card that acts (confirm a proposal).
-ChatCardProps ui-wiring:97-111 interface — What a unit's chat card is handed.
-ChatCards ui-wiring:112-121 type — A unit's chat cards (`UiPlugin.chatCards`), by card name.
-defineDomainUi ui-wiring:122-131 function — The UI half.
-DomainUiDefinition ui-wiring:132-145 interface — The UI half of a domain.
-featureGuard ui-wiring:146-155 const — `featureGuard(MY_FEATURE, { action: 'read', subject: 'Thing' })` → the flag AND the permission.
-isGuardList ui-wiring:156-165 const — `Array.isArray` widens a `readonly T[]` to `any[]` rather than narrowing the union, so this.
-NavBadgeSource ui-wiring:166-180 interface — A live count a unit or the app puts on a nav item of its own (`UiPlugin.navBadges`, `createKitUi({ navBadges })`), keyed by the `badgeKey` the item names.
-NavBadgeTone ui-wiring:181-190 type — How a count stands out.
-NavConfig ui-wiring:191-198 type
-NavDrillItem ui-wiring:199-224 interface — An area with a nav of its own.
-NavGroup ui-wiring:225-238 interface
-NavGroupAction ui-wiring:239-254 type — A group's action (`New project`).
-NavGuard ui-wiring:255-264 type — Coarse role flags for routing (`AdminRoute` / `GlobalAdminRoute` semantics), a CASL `{ action, subject }` pair for per-page checks, a feature flag, a list meaning AND, or `{ any }` meaning OR.
-NavItem ui-wiring:265-272 type
-NavLinkItem ui-wiring:273-298 interface — An item without children.
-NavNestedItem ui-wiring:299-324 interface — An item with a few sibling pages under it, rendered indented below it and expanded or collapsed in place by its chevron.
-NavRow ui-wiring:325-338 interface — One row a group's `rows` source produced.
-NavRowsDrill ui-wiring:339-350 interface — The panel each row of a source drills into (`NavRowsSource.drill`), as a template.
-NavRowsSource ui-wiring:351-370 type — Rows that come from data.
-PluginHeaderItem ui-wiring:371-387 type — One item in the app's top bar — a search box, a help button.
-PluginHeaderPlacement ui-wiring:388-397 type — Where in the top bar a plugin header item sits.
-PluginHomeCard ui-wiring:398-413 type — One card in Home's "what needs doing" section (`UiPlugin.homeCards`).
-PluginNavGroup ui-wiring:414-428 interface — A nav group, placed after a core item (`after`) or before a named core group (`before`, "Organisation" by default).
-PluginPages ui-wiring:429-445 interface — What a plugin's UI assembly attaches to its engine's UI half.
-PluginRoute ui-wiring:446-457 type — One page of a unit.
-PluginRouteTier ui-wiring:458-465 type
-PluginSettingsTab ui-wiring:466-480 interface — One unit settings tab.
-QuickLink ui-wiring:481-496 interface — A Home quick link (`UiPlugin.homeLinks`, and the app's own core links in `pages/home-links.ts`).
-TabConfig ui-wiring:497-510 interface
-UiDomain ui-wiring:511-524 interface
-UiPlugin ui-wiring:525-549 interface
-UiUnit ui-wiring:550-567 type — The UI twin of `ServerUnit` (`apps/web/src/units/ui.ts`; gated by `createKitUi`).
-UnitSection ui-wiring:568-583 interface — A section one unit puts on another's page (`UiPlugin.sections`), or on its own.
-UnitSectionProps ui-wiring:584-597 interface — What a host page hands a section it renders in one of its slots (`UnitSections`).
-useNavGuard ui-wiring:598-605 function
-UserMenuLink ui-wiring:606-620 interface — A link in the header's account menu (`UiPlugin.userMenu`, `createKitUi({ userMenu })`).
-withPages ui-wiring-2:9-17 function — The UI half of a plugin as installed.
+ChatCardContext ui-wiring:83-99 interface — Where a chat card sits, for a card that acts (confirm a proposal).
+ChatCardProps ui-wiring:100-114 interface — What a unit's chat card is handed.
+ChatCards ui-wiring:115-124 type — A unit's chat cards (`UiPlugin.chatCards`), by card name.
+defineDomainUi ui-wiring:125-134 function — The UI half.
+DomainUiDefinition ui-wiring:135-148 interface — The UI half of a domain.
+featureGuard ui-wiring:149-158 const — `featureGuard(MY_FEATURE, { action: 'read', subject: 'Thing' })` → the flag AND the permission.
+isGuardList ui-wiring:159-168 const — `Array.isArray` widens a `readonly T[]` to `any[]` rather than narrowing the union, so this.
+NavBadgeSource ui-wiring:169-183 interface — A live count a unit or the app puts on a nav item of its own (`UiPlugin.navBadges`, `createKitUi({ navBadges })`), keyed by the `badgeKey` the item names.
+NavBadgeTone ui-wiring:184-193 type — How a count stands out.
+NavConfig ui-wiring:194-201 type
+NavDrillItem ui-wiring:202-227 interface — An area with a nav of its own.
+NavGroup ui-wiring:228-241 interface
+NavGroupAction ui-wiring:242-257 type — A group's action (`New project`).
+NavGuard ui-wiring:258-267 type — Coarse role flags for routing (`AdminRoute` / `GlobalAdminRoute` semantics), a CASL `{ action, subject }` pair for per-page checks, a feature flag, a list meaning AND, or `{ any }` meaning OR.
+NavItem ui-wiring:268-275 type
+NavLinkItem ui-wiring:276-301 interface — An item without children.
+NavNestedItem ui-wiring:302-327 interface — An item with a few sibling pages under it, rendered indented below it and expanded or collapsed in place by its chevron.
+NavRow ui-wiring:328-341 interface — One row a group's `rows` source produced.
+NavRowsDrill ui-wiring:342-353 interface — The panel each row of a source drills into (`NavRowsSource.drill`), as a template.
+NavRowsSource ui-wiring:354-373 type — Rows that come from data.
+PluginHeaderItem ui-wiring:374-390 type — One item in the app's top bar — a search box, a help button.
+PluginHeaderPlacement ui-wiring:391-400 type — Where in the top bar a plugin header item sits.
+PluginHomeCard ui-wiring:401-416 type — One card in Home's "what needs doing" section (`UiPlugin.homeCards`).
+PluginNavGroup ui-wiring:417-431 interface — A nav group, placed after a core item (`after`) or before a named core group (`before`, "Organisation" by default).
+PluginPages ui-wiring:432-448 interface — What a plugin's UI assembly attaches to its engine's UI half.
+PluginRoute ui-wiring:449-460 type — One page of a unit.
+PluginRouteTier ui-wiring:461-468 type
+PluginSettingsTab ui-wiring:469-483 interface — One unit settings tab.
+QuickLink ui-wiring:484-499 interface — A Home quick link (`UiPlugin.homeLinks`, and the app's own core links in `pages/home-links.ts`).
+TabConfig ui-wiring:500-513 interface
+UiDomain ui-wiring:514-527 interface
+UiPlugin ui-wiring:528-552 interface
+UiUnit ui-wiring:553-570 type — The UI twin of `ServerUnit` (`apps/web/src/units/ui.ts`; gated by `createKitUi`).
+UnitSection ui-wiring:571-586 interface — A section one unit puts on another's page (`UiPlugin.sections`), or on its own.
+UnitSectionProps ui-wiring:587-600 interface — What a host page hands a section it renders in one of its slots (`UnitSections`).
+useNavGuard ui-wiring:601-607 function
+UserMenuLink ui-wiring-2:9-24 interface — A link in the header's account menu (`UiPlugin.userMenu`, `createKitUi({ userMenu })`).
+withPages ui-wiring-2:25-33 function — The UI half of a plugin as installed.
 AsyncExportName units:11-20 type — The names of `M`'s exports that are functions returning a promise.
 extensions units:21-30 function — Everything every unit contributed under one `extensions` key, in unit order.
 extensionSources units:31-40 function — Which units contributed under a key.

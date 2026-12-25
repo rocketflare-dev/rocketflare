@@ -10,7 +10,7 @@
  * schemas (`memberSchema`, `invitationSchema`…) are those functions over the kit's four.
  */
 import { z } from 'zod'
-import { paginationMetaSchema } from '../pagination'
+import { paginationMetaSchema, paginationQuerySchema } from '../pagination'
 import type { RegisteredRole } from '../registry/registry'
 import { heldRoleSchema } from '../registry/roles'
 import { groupRefSchema } from './groups'
@@ -158,6 +158,16 @@ export const memberSchema = z.object({
   groups: z.array(groupRefSchema).optional(),
 })
 export type Member = z.infer<typeof memberSchema>
+
+/**
+ * `GET /api/members`' query. `kind=staff` leaves the organisation's external users out whoever asks:
+ * what a picker of people to assign, group or notify sends. Without it, a reader holding
+ * `read ExternalMember` (owner and admin) gets them too.
+ */
+export const memberListQuerySchema = paginationQuerySchema.extend({
+  kind: z.enum(['staff']).optional(),
+})
+export type MemberListQuery = z.infer<typeof memberListQuerySchema>
 
 /**
  * An invitation's body over `role` (the app's: `contracts.roles.assignableRoleSchema`); `member`

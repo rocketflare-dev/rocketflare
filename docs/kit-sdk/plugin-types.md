@@ -4,9 +4,9 @@
 
 The Worker half of a plugin.
 
-**Interfaces:** [`AfterCommitContext`](#aftercommitcontext) · [`AuthedOutsideMount`](#authedoutsidemount) · [`ChatCardContext`](#chatcardcontext) · [`ChatCardProps`](#chatcardprops) · [`DomainDefinition`](#domaindefinition) · [`DomainUiDefinition`](#domainuidefinition) · [`McpPromptDef`](#mcppromptdef) · [`MembershipEnded`](#membershipended) · [`NavBadgeSource`](#navbadgesource) · [`PluginNavGroup`](#pluginnavgroup) · [`PluginPublicMountOptions`](#pluginpublicmountoptions) · [`PluginRequires`](#pluginrequires) · [`PluginRouteFields`](#pluginroutefields) · [`PluginSeedContext`](#pluginseedcontext) · [`PluginSettingsTab`](#pluginsettingstab) · [`PublicOutsideMount`](#publicoutsidemount) · [`PublicSiteCsp`](#publicsitecsp) · [`PublicSiteFormPath`](#publicsiteformpath) · [`PublicSitesDeclaration`](#publicsitesdeclaration) · [`ServerDomain`](#serverdomain) · [`ServerPlugin`](plugin-types-2.md#serverplugin) · [`TenantDeletionRefusal`](plugin-types-2.md#tenantdeletionrefusal) · [`TenantSuspendedContext`](plugin-types-2.md#tenantsuspendedcontext) · [`UiDomain`](plugin-types-2.md#uidomain) · [`UiPlugin`](plugin-types-2.md#uiplugin) · [`UnitSection`](plugin-types-2.md#unitsection) · [`UnitSectionProps`](plugin-types-2.md#unitsectionprops) · [`UserMenuLink`](plugin-types-2.md#usermenulink)
+**Interfaces:** [`AfterCommitContext`](#aftercommitcontext) · [`AuthedOutsideMount`](#authedoutsidemount) · [`ChatCardContext`](#chatcardcontext) · [`ChatCardProps`](#chatcardprops) · [`DomainDefinition`](#domaindefinition) · [`DomainUiDefinition`](#domainuidefinition) · [`ExternalMemberAdmitted`](#externalmemberadmitted) · [`ExternalPerson`](#externalperson) · [`McpPromptDef`](#mcppromptdef) · [`MembershipEnded`](#membershipended) · [`NavBadgeSource`](#navbadgesource) · [`PluginNavGroup`](#pluginnavgroup) · [`PluginPublicMountOptions`](#pluginpublicmountoptions) · [`PluginRequires`](#pluginrequires) · [`PluginRouteFields`](#pluginroutefields) · [`PluginSeedContext`](#pluginseedcontext) · [`PluginSettingsTab`](#pluginsettingstab) · [`PublicOutsideMount`](#publicoutsidemount) · [`PublicSiteCsp`](#publicsitecsp) · [`PublicSiteFormPath`](#publicsiteformpath) · [`PublicSitesDeclaration`](#publicsitesdeclaration) · [`PublicSiteVisitors`](plugin-types-2.md#publicsitevisitors) · [`ServerDomain`](plugin-types-2.md#serverdomain) · [`ServerPlugin`](plugin-types-2.md#serverplugin) · [`TenantDeletionRefusal`](plugin-types-2.md#tenantdeletionrefusal) · [`TenantSuspendedContext`](plugin-types-2.md#tenantsuspendedcontext) · [`UiDomain`](plugin-types-2.md#uidomain) · [`UiPlugin`](plugin-types-2.md#uiplugin) · [`UnitSection`](plugin-types-2.md#unitsection) · [`UnitSectionProps`](plugin-types-2.md#unitsectionprops) · [`UserMenuLink`](plugin-types-2.md#usermenulink) · [`VisitorMail`](plugin-types-2.md#visitormail) · [`VisitorMailContent`](plugin-types-2.md#visitormailcontent) · [`VisitorPage`](plugin-types-2.md#visitorpage) · [`VisitorPageColors`](plugin-types-2.md#visitorpagecolors) · [`VisitorPageContent`](plugin-types-2.md#visitorpagecontent) · [`VisitorPageContext`](plugin-types-2.md#visitorpagecontext) · [`VisitorPageFont`](plugin-types-2.md#visitorpagefont) · [`VisitorSiteContext`](plugin-types-2.md#visitorsitecontext)
 
-**Types:** [`AnyServerDomain`](#anyserverdomain) · [`AnyServerPlugin`](#anyserverplugin) · [`AnyUiDomain`](#anyuidomain) · [`AnyUiPlugin`](#anyuiplugin) · [`ChatCards`](#chatcards) · [`DomainServerSlots`](#domainserverslots) · [`MountedRouter`](#mountedrouter) · [`NotificationLinkFn`](#notificationlinkfn) · [`NotificationLinks`](#notificationlinks) · [`PluginHeaderItem`](#pluginheaderitem) · [`PluginHeaderPlacement`](#pluginheaderplacement) · [`PluginHomeCard`](#pluginhomecard) · [`PluginMount`](#pluginmount) · [`PluginPublicMount`](#pluginpublicmount) · [`PluginRoute`](#pluginroute) · [`PluginRouteTier`](#pluginroutetier) · [`RouterLoader`](#routerloader) · [`ServerUnit`](plugin-types-2.md#serverunit) · [`UiUnit`](plugin-types-2.md#uiunit) · [`UnitKind`](plugin-types-2.md#unitkind) · [`UnitOutsideMount`](plugin-types-2.md#unitoutsidemount)
+**Types:** [`AnyServerDomain`](#anyserverdomain) · [`AnyServerPlugin`](#anyserverplugin) · [`AnyUiDomain`](#anyuidomain) · [`AnyUiPlugin`](#anyuiplugin) · [`ChatCards`](#chatcards) · [`DomainServerSlots`](#domainserverslots) · [`MountedRouter`](#mountedrouter) · [`NotificationLinkFn`](#notificationlinkfn) · [`NotificationLinks`](#notificationlinks) · [`PersonAttributes`](#personattributes) · [`PluginHeaderItem`](#pluginheaderitem) · [`PluginHeaderPlacement`](#pluginheaderplacement) · [`PluginHomeCard`](#pluginhomecard) · [`PluginMount`](#pluginmount) · [`PluginPublicMount`](#pluginpublicmount) · [`PluginRoute`](#pluginroute) · [`PluginRouteTier`](#pluginroutetier) · [`RouterLoader`](plugin-types-2.md#routerloader) · [`ServerUnit`](plugin-types-2.md#serverunit) · [`UiUnit`](plugin-types-2.md#uiunit) · [`UnitKind`](plugin-types-2.md#unitkind) · [`UnitOutsideMount`](plugin-types-2.md#unitoutsidemount)
 
 ## AfterCommitContext
 
@@ -44,7 +44,7 @@ type.
 type AnyServerDomain = ServerDomain<SharedPlugin>
 ```
 
-Members of [`ServerDomain`](#serverdomain).
+Members of [`ServerDomain`](plugin-types-2.md#serverdomain).
 
 ## AnyServerPlugin
 
@@ -110,6 +110,9 @@ interface ChatCardContext
 - `readonly conversationId?: string`
 - `readonly current?: boolean`
 - `readonly continueAfterApproval?: (approvalId: string) => void` — The person answered a chat approval card (`<unit id>.approve-tool-call`).
+- `readonly approvals?: ApprovalAnswers` — The chat's own answers to its approval cards.
+  - `answer: (approvalId: string, body: AnswerChatApprovalRequest) => void`
+  - `of: (approvalId: string) => ApprovalAnswerState | undefined`
 
 ## ChatCardProps
 
@@ -165,10 +168,10 @@ type.
 The `ServerPlugin` slots an app domain may fill.
 
 ```ts
-type DomainServerSlots<S extends SharedPlugin = SharedPlugin> = Omit< ServerPlugin<S>, | 'shared' | 'requires' | 'loginMethods' | 'ssoPolicy' | 'publicSites' | 'apiPrefixes' | 'agentTools' >
+type DomainServerSlots<S extends SharedPlugin = SharedPlugin> = Omit< ServerPlugin<S>, 'shared' | 'requires' | 'loginMethods' | 'ssoPolicy' | 'apiPrefixes' | 'agentTools' >
 ```
 
-Members of [`ServerPlugin`](plugin-types-2.md#serverplugin), without `shared`, `requires`, `loginMethods`, `ssoPolicy`, `publicSites`, `apiPrefixes`, `agentTools`.
+Members of [`ServerPlugin`](plugin-types-2.md#serverplugin), without `shared`, `requires`, `loginMethods`, `ssoPolicy`, `apiPrefixes`, `agentTools`.
 
 ## DomainUiDefinition
 
@@ -183,6 +186,41 @@ interface DomainUiDefinition<S extends SharedPlugin = SharedPlugin> extends Omit
 - `id: S['id']`
 - `shared: S`
 - `dependsOn?: readonly string[]` — The units whose page slots this domain's `sections` fill.
+
+## ExternalMemberAdmitted
+
+interface. Declared in `packages/kit-core/src/units/units.ts`.
+
+An external person used the link this unit had the kit send them (`identityFor`).
+
+```ts
+interface ExternalMemberAdmitted
+```
+
+- `readonly tenantId: string`
+- `readonly userId: string`
+- `readonly email: string` — Lower case, and proved.
+- `readonly role: string` — The role they hold now.
+- `readonly via: 'registration' | 'invitation'`
+- `readonly joined: boolean` — False when an invited person was already a member.
+- `readonly invitationId?: string` — What `invite` answered, and who called it.
+- `readonly invitedByUserId?: string`
+- `readonly profile?: Readonly<Record<string, unknown>>` — What was passed to `register`, when the browser that registered is the one that used the link; absent otherwise.
+
+## ExternalPerson
+
+interface. Declared in `packages/kit-core/src/units/units.ts`.
+
+Whose attributes a unit is asked for.
+
+```ts
+interface ExternalPerson
+```
+
+- `readonly tenantId: string`
+- `readonly userId: string`
+- `readonly email: string`
+- `readonly role: string` — The external role the unit offers and they hold.
 
 ## McpPromptDef
 
@@ -259,6 +297,16 @@ A unit's `notificationLinks`.
 
 ```ts
 type NotificationLinks = Readonly<Record<string, NotificationLinkFn>>
+```
+
+## PersonAttributes
+
+type. Declared in `packages/kit-core/src/units/units.ts`.
+
+What a plugin knows of an external person that its pages and queries scope by.
+
+```ts
+type PersonAttributes = ( /** `db` is limited to the organisation where row-level security is on; name the tenant anyway. */ ctx: { readonly db: Database; readonly config: AppConfig; readonly logger: Pick<Logger, 'warn'> }, person: ExternalPerson ) => Promise<Readonly<Record<string, unknown>>>
 ```
 
 ## PluginHeaderItem
@@ -490,38 +538,11 @@ A public website answered from the Worker on its own hostnames (`http/middleware
 interface PublicSitesDeclaration
 ```
 
+- `hostsVar?: string` — The config key that lists the hosts and binds each to a tenant (`SITES_HOSTS`), read by the kit itself (`publicSiteHosts`, `@rocketflare/kit-sdk/public`, documents the entries).
 - `hosts: (config: AppConfig) => readonly string[] | null` — Hosts this plugin answers (lowercase, no port).
 - `router: MountedRouter` — Answers everything on a matching host, so `/api/*`, `/auth/*` and `/ws` never reach core there.
 - `csp?: (host: string, config: AppConfig, pathname: string) => PublicSiteCsp` — CSP additions for a host.
 - `forms?: readonly PublicSiteFormPath[]`
+- `visitors?: true | PublicSiteVisitors` — Let external people (a role the app registered with `external: true`) sign in on these hosts.
+- `previews?: (pathname: string) => boolean` — Which paths show the site to its own staff and to nobody else, such as an unpublished page.
 - `` cache?: { generation: (env: RegisteredBindings, config: AppConfig) => Promise<string | null> /** A function receives the request's pathname, for a path that may live longer than a page. */ ttlSeconds: number | ((pathname: string) => number) /** * Stored separately for each value: a format negotiated from `Accept`, for example. Return * `null` for no variant. Keep the set of values small and fixed, … `` — Omitted = no caching.
-
-## RouterLoader
-
-type. Declared in `packages/kit-core/src/http/lazy-router.ts`.
-
-A router loaded on first use.
-
-```ts
-type RouterLoader = () => Promise<Hono<AppEnv>>
-```
-
-## ServerDomain
-
-interface.
-
-A domain as the registries see it.
-
-```ts
-interface ServerDomain<S extends SharedPlugin = SharedPlugin> extends ServerPlugin<S>
-```
-
-- `readonly id: string`
-- `readonly kind: 'domain'`
-- `readonly dependsOn: readonly string[]`
-- `readonly access?: DomainAccess`
-- `readonly budget?: UnitBudget`
-  - `dailyCostUsd?: number` — What the unit's (or the agent's) runs may spend per UTC day, in USD, per tenant.
-  - `maxActiveRuns?: number` — Runs queued, running or waiting at once, per tenant.
-
-Inherited from [`ServerPlugin`](plugin-types-2.md#serverplugin).

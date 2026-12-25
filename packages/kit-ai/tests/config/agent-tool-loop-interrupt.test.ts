@@ -235,7 +235,10 @@ describe('runToolLoop: answering a gate', () => {
     })
     const result = await run
     // The handler is told which call it answers; the id doubles as its idempotency key.
-    expect(send).toHaveBeenCalledWith({ to: 'a@b.c' }, { toolCallId: 'c1', idempotencyKey: 'c1' })
+    expect(send).toHaveBeenCalledWith(
+      { to: 'a@b.c' },
+      { toolCallId: 'c1', idempotencyKey: 'c1', surface: 'agents' }
+    )
     expect(result.terminalInput).toEqual({ answer: 'ok' })
     // The first request of the resumed attempt already carries the tool_result turn.
     const first = sent[0]?.at(-1)
@@ -255,7 +258,7 @@ describe('runToolLoop: answering a gate', () => {
     await run
     expect(send).toHaveBeenCalledWith(
       { to: 'corrected@example.test' },
-      { toolCallId: 'c1', idempotencyKey: 'c1' }
+      { toolCallId: 'c1', idempotencyKey: 'c1', surface: 'agents' }
     )
   })
 

@@ -16,6 +16,10 @@ export function parseArgs(
       gate: boolean
       fetch: boolean
       repo: string | null
+      /** The kit commit to merge from, for an app that holds an unreleased kit. */
+      base: string | null
+      /** With `base`: the package files that are the app's own on purpose. */
+      own: string[]
       /** Arguments this upgrader does not read, handed over to the target release's. */
       passThrough: string[]
     }
@@ -60,6 +64,12 @@ export function runUpgrade(options: {
 export function summaryLines(plan: UpgradePlan): string[]
 export const UNSIGNED: string
 export function runsCodeOutput(plan: UpgradePlan, rootRel: string): string[]
+/** The package files listed as the app's own edits under `--base`. */
+export function ownFilesOutput(
+  check: { own: { path: string; missing: boolean }[] },
+  base: string,
+  target: string
+): string[]
 export function conflictsOutput(plan: UpgradePlan, rootRel: string): string[]
 export function itemsLine(plan: UpgradePlan, options: { applied: boolean }): string
 /** A reader of a package file at an earlier release: the base of a file the retired lock held. */

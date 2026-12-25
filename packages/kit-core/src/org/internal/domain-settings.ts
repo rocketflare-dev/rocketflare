@@ -26,9 +26,11 @@ import type {
 import { CORE_UNIT_ID } from '@rocketflare/kit-contracts/org/domain-grants'
 import type { MembershipRole } from '@rocketflare/kit-contracts/org/tenants'
 import type { RegisteredBindings } from '@rocketflare/kit-contracts/registry/registry'
+import { isExternalRoleIn } from '@rocketflare/kit-contracts/registry/roles'
 import type { KitDatabase } from '../../db/client'
 import { asAppDatabase } from '../../db/client'
 import type { Logger } from '../../observability/logger'
+import { roleMatrixIfAny } from '../../permissions/internal/abilities'
 import {
   accessModeOf,
   type HeldDomainGrant,
@@ -37,6 +39,7 @@ import {
   type StoredDomainSetting,
   type UnitAccessDefault,
 } from '../../permissions/internal/domains'
+import { roleContractsOf } from '../../permissions/roles'
 import type { Platform } from '../../platform/types'
 import { domainSettings } from '../../schema'
 import { type CoreUnit, isGovernedUnit } from '../../units/units'
@@ -83,7 +86,13 @@ export function openDomainsFor(
     settings: readonly StoredDomainSetting[]
   }
 ): OpenDomains {
-  return resolveOpenDomains({ units: unitAccessDefaults(units), ...input })
+  // An external role is raised by no group's grant (`resolveDomainRoles`), nor let into a unit by one.
+  const external = isExternalRoleIn(roleContractsOf(roleMatrixIfAny(units)), input.tenantRole)
+  return resolveOpenDomains({
+    units: unitAccessDefaults(units),
+    ...input,
+    ...(external && { grants: [] }),
+  })
 }
 
 /**

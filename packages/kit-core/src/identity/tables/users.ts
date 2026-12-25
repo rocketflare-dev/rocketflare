@@ -50,6 +50,12 @@ export const users = pgTable(
      * column, the seed) is treated as `manual`: never lifted by an identity provider.
      */
     blockedSource: text('blocked_source').$type<BlockedSource>(),
+    /**
+     * The account was made by a public site's link (`identity/sign-in/site-redemption.ts`), and
+     * nothing has made the person staff since (`identity/external-only.ts`). Having such an account is
+     * not having been let in: `SIGNUP_MODE` treats them as somebody new.
+     */
+    externalOnly: boolean('external_only').notNull().default(false),
     ...timestamps(),
   },
   table => [

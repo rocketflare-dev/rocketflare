@@ -54,6 +54,8 @@ import { createTenantForUser, uniqueSlug } from '../../../org/internal/tenant-cr
 import { forgetTenantStatus } from '../../../org/internal/tenant-status'
 import { revokeInvitationsIssuedBy } from '../../../org/invitations'
 import { endSupportMemberships, runBeforeSupportEnded } from '../../../org/members'
+import { roleMatrixIfAny } from '../../../permissions/internal/abilities'
+import { externalRoles, staffRoles } from '../../../permissions/roles'
 import type { HostSlice } from '../../../platform/host'
 import { closeUserSockets, type Realtime } from '../../../realtime/internal/realtime'
 import {
@@ -74,12 +76,15 @@ import {
 } from '../../../units/unit-hooks'
 import type { AfterCommitContext, CoreUnit } from '../../../units/units'
 import { findUserByEmail } from '../../admission'
+import { isStaffRole, markLetIn } from '../../external-only'
 import { findProviderLink } from '../../providers/oauth-providers'
 import {
   deleteUserSessions,
   deleteUserSessionsInTenant,
   userTenantIds,
 } from '../../sessions/internal/sessions'
+import { deleteSiteSessionsOf } from '../../sessions/internal/site-sessions'
+import { endSiteLinksOf } from '../../sign-in/site-links'
 
 export type IdpLogger = Pick<Logger, 'info' | 'warn'>
 
@@ -214,6 +219,8 @@ export async function reconcileIdpClaims(
       userId: user.id,
       role: org.appRole,
       syncedAt: at,
+      units: host.units,
+      logger,
     })
     tenantIds.push(tenant.id)
   }
@@ -352,10 +359,26 @@ async function findOrgTenant(db: KitDatabase, externalOrgId: string): Promise<Te
 }
 
 /**
- * Insert or update the `idp` row; an `owner` or `support` row is the app's and stays as is. Each
- * write applies only to the row as read and never over a stamp newer than `syncedAt` (default:
- * now), so an owner promotion or an identity event in between wins; a row removed in between is
- * inserted again, since the caller grants it.
+ * Whether a membership is an external user's, or may have been: no identity provider makes staff
+ * of one, though an admin may by hand. A role the app no longer declares counts, unless the row is
+ * the provider's own (`idp`): no provider can grant an external role, so that person was staff, and
+ * its next word is what moves them to a role that exists.
+ */
+function heldOutsideStaff(
+  units: readonly CoreUnit[],
+  row: { role: string; source: MembershipSource }
+): boolean {
+  const matrix = roleMatrixIfAny(units)
+  if (!matrix || staffRoles(matrix).includes(row.role)) return false
+  return row.source !== 'idp' || externalRoles(matrix).includes(row.role)
+}
+
+/**
+ * Insert or update the `idp` row; an `owner` or `support` row is the app's and stays as is, and so
+ * does the row of a person who is not staff ({@link heldOutsideStaff}). Each write applies only to
+ * the row as read and never over a stamp newer than `syncedAt` (default: now), so an owner promotion
+ * or an identity event in between wins; a row removed in between is inserted again, since the caller
+ * grants it.
  *
  * Tenant-explicit and trusting: the CALLER has proved the issuer's right to name this tenant (the
  * OIDC reconcile from verified claims, a plugin from its own connection —
@@ -363,7 +386,15 @@ async function findOrgTenant(db: KitDatabase, externalOrgId: string): Promise<Te
  */
 export async function upsertIdpMembership(
   db: KitDatabase,
-  input: { tenantId: string; userId: string; role: IdpAppRole; syncedAt?: Date }
+  input: {
+    tenantId: string
+    userId: string
+    role: IdpAppRole
+    syncedAt?: Date
+    /** The app's units: whose role matrix says which roles are staff's. */
+    units: readonly CoreUnit[]
+    logger: IdpLogger
+  }
 ): Promise<void> {
   const { tenantId, userId, role } = input
   const at = input.syncedAt ?? new Date()
@@ -377,6 +408,7 @@ export async function upsertIdpMembership(
         .onConflictDoNothing()
         .returning({ userId: tenantUsers.userId })
       if (!inserted) continue
+      await markLetIn(db, userId)
       await recordActivityAs(
         db,
         {
@@ -392,6 +424,13 @@ export async function upsertIdpMembership(
       return
     }
     if (current.role === 'owner' || current.role === 'support') return
+    if (heldOutsideStaff(input.units, current)) {
+      input.logger.warn(
+        { tenantId, userId, role: current.role, granted: role },
+        'IdP membership not written: the person holds a role that is not staff here'
+      )
+      return
+    }
     const [updated] = await db
       .update(tenantUsers)
       .set({ role, source: 'idp', idpSyncedAt: at })
@@ -405,6 +444,7 @@ export async function upsertIdpMembership(
       )
       .returning({ userId: tenantUsers.userId })
     if (updated) {
+      await markLetIn(db, userId)
       if (current.role !== role) {
         await recordActivityAs(
           db,
@@ -578,7 +618,11 @@ async function removeIdpMemberships(
   realtime?: Realtime
 ): Promise<string[]> {
   const stale = await db
-    .select({ tenantId: tenantUsers.tenantId, userId: tenantUsers.userId })
+    .select({
+      tenantId: tenantUsers.tenantId,
+      userId: tenantUsers.userId,
+      role: tenantUsers.role,
+    })
     .from(tenantUsers)
     .where(
       and(
@@ -601,9 +645,11 @@ async function removeIdpMemberships(
       { after, units }
     )
   }
-  const removed: typeof stale = []
+  const removed: { tenantId: string; userId: string }[] = []
   await db.transaction(async tx => {
-    for (const { tenantId, userId } of stale) {
+    for (const { tenantId, userId, role } of stale) {
+      // Before the membership is locked, which is the order a visitor's link takes the two in.
+      if (isStaffRole(units, role)) await markLetIn(tx, userId)
       const row = and(eq(tenantUsers.tenantId, tenantId), eq(tenantUsers.userId, userId))
       // The staleness check again: a sign-in or event that stamped the row since the read wins.
       const [gone] = await tx
@@ -618,12 +664,14 @@ async function removeIdpMemberships(
         .where(
           and(eq(tenantUserSettings.tenantId, tenantId), eq(tenantUserSettings.userId, userId))
         )
+      await deleteSiteSessionsOf(tx, { tenantId, userId })
       // A session pinned to a tenant the person just lost falls back to another membership.
       await tx
         .update(userSessions)
         .set({ selectedTenantId: null })
         .where(and(eq(userSessions.userId, userId), eq(userSessions.selectedTenantId, tenantId)))
       await revokeInvitationsIssuedBy(tx, { tenantId, userId })
+      await endSiteLinksOf(tx, { tenantId, userId })
       await runMembershipEndedHooks(tx, units, {
         userId,
         tenantId,
@@ -664,9 +712,10 @@ async function reconcileGlobalAdmin(
   realtime?: Realtime
 ): Promise<User> {
   const { globalAdmin } = wanted
-  let patch: Partial<Pick<User, 'isGlobalAdmin' | 'globalAdminSource'>> | null = null
+  let patch: Partial<Pick<User, 'isGlobalAdmin' | 'globalAdminSource' | 'externalOnly'>> | null =
+    null
   if (globalAdmin && !user.isGlobalAdmin) {
-    patch = { isGlobalAdmin: true, globalAdminSource: 'idp' }
+    patch = { isGlobalAdmin: true, globalAdminSource: 'idp', externalOnly: false }
     logger.warn({ userId: user.id }, 'IdP-managed tenancy: the global-admin claim → GLOBAL ADMIN')
   } else if (!globalAdmin && user.isGlobalAdmin && user.globalAdminSource === 'idp') {
     logger.warn(
@@ -705,7 +754,7 @@ async function clearIdpGlobalAdmin(
   const { updated, endedTenantIds } = await db.transaction(async tx => {
     const [row] = await tx
       .update(users)
-      .set({ isGlobalAdmin: false, globalAdminSource: null })
+      .set({ isGlobalAdmin: false, globalAdminSource: null, externalOnly: false })
       .where(
         and(eq(users.id, userId), eq(users.isGlobalAdmin, true), eq(users.globalAdminSource, 'idp'))
       )
@@ -850,7 +899,7 @@ export async function applyIdentityEvent(
       }
       // Changes a membership that exists; the sign-in that grants the org creates it.
       const [before] = await db
-        .select({ role: tenantUsers.role })
+        .select({ role: tenantUsers.role, source: tenantUsers.source })
         .from(tenantUsers)
         .where(
           and(
@@ -860,7 +909,7 @@ export async function applyIdentityEvent(
             staleBefore(at)
           )
         )
-      if (!before) return 'stale'
+      if (!before || heldOutsideStaff(units, before)) return 'stale'
       await db
         .update(tenantUsers)
         .set({ role, idpSyncedAt: at })
@@ -872,6 +921,7 @@ export async function applyIdentityEvent(
             staleBefore(at)
           )
         )
+      await markLetIn(db, user.id)
       if (before.role !== role) {
         await recordActivityAs(
           db,

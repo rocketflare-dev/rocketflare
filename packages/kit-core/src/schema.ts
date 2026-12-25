@@ -131,6 +131,7 @@ export {
 } from './org/internal/tables/tenant-users'
 export { type DomainGrantRow, domainGrants } from './org/tables/domain-grants'
 export { type DomainSettingsRow, domainSettings } from './org/tables/domain-settings'
+export { tenantDepartureKeys, tenantErasedDepartures } from './org/tables/erased-departures'
 export { invitationSendCounters } from './org/tables/invitation-send-counters'
 export {
   type InvitationRole,

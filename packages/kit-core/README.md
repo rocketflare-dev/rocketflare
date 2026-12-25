@@ -29,7 +29,7 @@ Imports: `@rocketflare/kit-contracts`.
 | `http/` | the HTTP layer: router, route helpers, validation, pagination, typed errors, the Hono types |
 | `http/middleware/` | every middleware, one file each, mounted in the order api/index.ts gives |
 | `identity/` | who a person is and how they prove it: admission, profile, users |
-| `identity/sign-in/` | the sign-in flows: magic link, OAuth/OIDC, dev and CLI login, SSO policy |
+| `identity/sign-in/` | the sign-in flows: magic link, OAuth/OIDC, dev and CLI login, SSO policy, an external person's link to a public site |
 | `identity/sessions/` | cookie sessions and the session actions |
 | `identity/api-keys/` | tenant API keys: verification and administration |
 | `identity/providers/` | the OAuth/OIDC provider registry and linked provider identities |
@@ -66,7 +66,7 @@ Area guides, loaded with their files:
 - **The unit list and the contracts travel as one value**, `HostSlice<K>`, `K` naming the contract parts read:
   two parameters could come from two compositions. A route passes `hostOf(c)`; a job, cron or plugin context
   already is one. A function that needs one list takes `unitsOf(c)` or `contractsOf(c)`
-- A unit hook that is part of an operation (`onTenantSuspended`, `onMembershipEnded`, `beforeMembershipEnded`) runs
+- A unit hook that is part of an operation (`onTenantSuspended`, `onMembershipEnded`, `onExternalMemberAdmitted`, `beforeMembershipEnded`) runs
   with no try/catch; `beforeMembershipEnded` runs before the transaction, on `db`, because it makes
   network calls and no transaction stays open across one. Every other hook is best-effort. A hook that runs after the commit is handed
   `afterCommitFor(unit, after)`, so its jobs carry the unit's stamp and not the acting person's

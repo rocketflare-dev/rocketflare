@@ -33,6 +33,7 @@ import {
   resolveSpecifier,
   suggestionFor,
 } from './surface.mjs'
+import { appFolderFix, appOwnedPartOf, domainIdOfPath, mayImportDomain } from './units.mjs'
 
 const require = createRequire(import.meta.url)
 /** @type {import('typescript6') | null} */
@@ -2435,7 +2436,8 @@ export function hostDirIdOf(repoPath) {
 /**
  * The host module a plugin file's import reaches past the declared entries — `{ target, message }`
  * — or null when the import is allowed: a third-party package, the plugin's own files, another
- * plugin (that is the inter-plugin rule's), its OWN `@/host/<id>/` directory, or a declared entry.
+ * plugin (that is the inter-plugin rule's), its OWN `@/host/<id>/` directory, a declared entry, or
+ * a domain's entry from the plugin's `app/` folder (`mayImportDomain`, `./units.mjs`).
  */
 export function pluginImportCrossing(importer, specifier, line) {
   if (!isPluginFile(importer)) return null
@@ -2460,6 +2462,16 @@ export function pluginImportCrossing(importer, specifier, line) {
     }
   }
   if (isDeclaredForPlugins(normalised)) return null
+  // The plugin's `app/` folder is the app's own code: a domain's entries are open to it, and only
+  // those. Whether `domain` is one of this app's is the units check's to say, which reads the app.
+  const domain = domainIdOfPath(normalised)
+  if (domain !== null && appOwnedPartOf(importer)) {
+    if (mayImportDomain(importer, normalised, domain)) return null
+    return {
+      target: normalised,
+      message: `${where} imports '${specifier}' — ${appFolderFix(domain)}`,
+    }
+  }
   if (
     !PLUGIN_HOST_ROOTS.some(
       root => `${normalised}/`.startsWith(root) || normalised.startsWith(root)
@@ -3085,6 +3097,38 @@ export function governanceProblems(report, declarations = []) {
           '`egress: false` where the handler really returns no organisation text / sends ' +
           'nothing out (.claude/rules/kit/tools.md)',
       })
+    } else if (f.kind === 'mcp_approval') {
+      out.push({
+        severity: 'fail',
+        id: `${f.unit}:mcp-approval:${f.tool}`,
+        file: fileOf(f),
+        problem: f.message,
+        fix:
+          'write why a connected app may run it without this approval, on a gated tool that lists ' +
+          'as the write it is, or leave `mcp.withoutApproval` out: the tool then stays off MCP ' +
+          '(.claude/rules/kit/tools.md)',
+      })
+    } else if (f.kind === 'chat_context') {
+      // A builder the stub context could not call: its tools are known by their declarations.
+      if (declarations.some(d => d.tools.some(t => t.name === f.tool))) continue
+      out.push({
+        severity: 'fail',
+        id: `${f.unit}:chat-context:${f.tool}`,
+        file: fileOf(f),
+        problem: f.message,
+        fix: "correct the name in the chat context's `tools`, or its `kind` (.claude/rules/kit/tools.md)",
+      })
+    } else if (f.kind === 'chat_context_tie') {
+      out.push({
+        severity: 'warn',
+        id: `${f.unit}:chat-context-tie:${f.tool}`,
+        file: fileOf(f),
+        problem: f.message,
+        fix:
+          "name the id in the tool's input as the context's `ref` does (the kit then refuses any " +
+          'other), or compare the two in the tool (`call.context`) and say so in its ' +
+          '`ownContextCheck` (.claude/rules/kit/tools.md)',
+      })
     } else if (f.kind === 'autonomy') {
       out.push({
         severity: 'warn',
@@ -3588,6 +3632,50 @@ export function undeclaredManifestEvents(events = [], sharedSource = '') {
       !code.includes(`"${name}"`) &&
       !code.includes(`\`${name}\``)
   )
+}
+
+// ---- Roles a plugin offers (plugin.json `roles`) ----
+
+/** Where an app declares its roles (`APP_ROLES`), and the name it gives them. */
+export const APP_ROLES_FILE = 'packages/shared/src/units.ts'
+
+/** `null` when `pluginId` may offer a role keyed `key`. Mirrors `offeredRoleProblem` (kit-contracts). */
+export function offeredRoleProblem(pluginId, key) {
+  return typeof key === 'string' &&
+    key.startsWith(`${pluginId}_`) &&
+    key.length > pluginId.length + 1 &&
+    /^[a-z][a-zA-Z0-9_-]{0,31}$/.test(key)
+    ? null
+    : `${JSON.stringify(key)}, which is not '${pluginId}_<name>' (letters, digits, '-', '_'; at most 32 in all)`
+}
+
+const namesRole = (code, key) => new RegExp(`(?<![\\w-])${key}(?![\\w-])`).test(code)
+
+/** The manifest's `roles` that the plugin's shared entry never names, comments aside. */
+export function undeclaredManifestRoles(roles = [], sharedSource = '') {
+  const code = stripComments(sharedSource)
+  return roles.filter(key => typeof key === 'string' && !namesRole(code, key))
+}
+
+/**
+ * The roles plugin `id` offers that the app has not registered: `APP_ROLES`' file (`source`) spreads
+ * neither `<id>Shared.roles` nor names the key. Read as text, so an app that registers them some
+ * other way is told once more than it needs to be: callers warn, never fail.
+ */
+export function unregisteredRoles(id, roles, source = '') {
+  const offered = (Array.isArray(roles) ? roles : []).filter(key => !offeredRoleProblem(id, key))
+  const code = stripComments(source)
+  if (new RegExp(`\\b${barrelExportName('shared', id)}\\.roles\\b`).test(code)) return []
+  return offered.filter(key => !namesRole(code, key))
+}
+
+/** The lines that register them, for a person to add: the app's roles are the app's own decision. */
+export function roleRegistrationLines(id, specifier) {
+  const name = barrelExportName('shared', id)
+  return [
+    `import { ${name} } from '${specifier}'`,
+    `export const APP_ROLES = defineRoles({ ...${name}.roles })`,
+  ]
 }
 
 /**

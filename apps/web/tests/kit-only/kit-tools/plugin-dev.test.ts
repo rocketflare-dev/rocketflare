@@ -19,6 +19,7 @@ describe('vite: aliases from the manifests', () => {
   it("the kit's vite.config.ts takes them from the reader, and proxies nothing", () => {
     const text = kitFile('apps/web/vite.config.ts')
     expect(text).toContain('...devAliases(plugins, { webDir })')
+    expect(text).toContain('browserPlugins(plugins, { webDir }),')
     expect(text).toContain('cloudflare(workerPluginOptions({ webDir, command }))')
     expect(text).not.toMatch(/\bproxy\s*:/)
   })

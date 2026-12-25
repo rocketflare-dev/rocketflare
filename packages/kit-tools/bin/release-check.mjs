@@ -55,10 +55,13 @@ import {
   hasChangelogSection,
   isDeployable,
   isFragmentPath,
+  kitOnlyGlobs,
+  matchesAny,
   noteLengthWarning,
   noteProblems,
   VERSION_RE,
 } from '../src/upgrade/internal/upgrade-lib.mjs'
+import { NOT_OWN_CODE } from '../src/upgrade/upgrade-plan.mjs'
 
 /** Where this SCRIPT lives — the last resort, and what the exported helpers default to. */
 const SCRIPT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..')
@@ -162,6 +165,33 @@ export function listFragments(notesDir = 'docs/upgrades', { root = SCRIPT_ROOT }
     .map(f => ({ name: f, file: `${dir}/${f}`, text: read(root, `${dir}/${f}`) }))
 }
 
+/** What the kit ships an app: this tree's files and the last release's, less the kit-only ones. */
+function shippedFiles(root, manifest) {
+  const git = (...args) =>
+    execFileSync('git', args, {
+      cwd: root,
+      encoding: 'utf8',
+      maxBuffer: 1 << 28,
+      stdio: ['ignore', 'pipe', 'ignore'],
+    })
+      .split('\0')
+      .filter(Boolean)
+  try {
+    const here = git('ls-files', '-z')
+    let released = []
+    try {
+      const { version } = JSON.parse(read(root, 'package.json'))
+      released = git('ls-tree', '-r', '-z', '--name-only', version)
+    } catch {
+      // No such tag in this clone: this tree's files are what there is to ask.
+    }
+    const kitOnly = kitOnlyGlobs(manifest)
+    return [...new Set([...here, ...released])].filter(f => !matchesAny(f, kitOnly))
+  } catch {
+    return null
+  }
+}
+
 /**
  * The checks a fragment is held to, with the surface ids from the KIT's manifest when there is
  * one (a plugin repository has none, and `surfaceIds: null` skips that check honestly).
@@ -171,6 +201,8 @@ export function fragmentCheckOptions(root = SCRIPT_ROOT) {
   const manifest = readTreeManifest(root)
   if (!manifest) return { surfaceIds: null }
   return {
+    ...(isKitRepository(root) ? { files: shippedFiles(root, manifest) } : {}),
+    notRead: NOT_OWN_CODE,
     surfaceIds: (manifest.surfaces ?? []).map(s => s.id),
     retiredSurfaceIds: manifest.retiredSurfaces ?? {},
     manifestFile: KIT_LISTS_FILE,

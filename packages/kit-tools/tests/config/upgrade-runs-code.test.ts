@@ -96,6 +96,7 @@ describe('the rules', () => {
     ['apps/web/vite.config.ts', 'tool-configs'],
     ['apps/evals/vitest.unit.config.ts', 'tool-configs'],
     ['apps/web/postcss.config.js', 'tool-configs'],
+    ['packages/plugin-orders/src/build.ts', 'plugin-build'],
     ['scripts/install.sh', 'scripts'],
     ['apps/web/scripts/seed.ts', 'scripts'],
     ['apps/web/docker/neon-proxy-start.sh', 'shell'],
@@ -110,6 +111,7 @@ describe('the rules', () => {
 
   it.each([
     'apps/web/src/home.ts',
+    'packages/plugin-orders/src/server.ts',
     '.claude/skills/rf-upgrade/SKILL.md',
     '.claude/rules/kit/api.md',
     '.github/ci-plugins.json',

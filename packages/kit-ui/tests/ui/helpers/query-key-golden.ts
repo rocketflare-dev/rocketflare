@@ -39,6 +39,7 @@ export const SAMPLE_ARGS: Readonly<Record<string, readonly unknown[]>> = {
   'knowledge.documentFacts': ['doc-1'],
   'knowledge.promoteCandidates': ['ent-1', 'acm'],
   'knowledge.entities': [{ type: 'x' }],
+  'chat.context': [{ kind: 'sales.lead', ref: {} }],
   'chat.conversations.list': [{ page: 1 }],
   'chat.conversations.detail': ['conv-1'],
   'chat.conversations.stats': ['conv-1'],

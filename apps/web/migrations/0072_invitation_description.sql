@@ -1,0 +1,2 @@
+ALTER TABLE "magic_link_tokens" ADD COLUMN "intent_description" text;--> statement-breakpoint
+ALTER TABLE "magic_link_tokens" ADD CONSTRAINT "magic_link_tokens_description_check" CHECK ("magic_link_tokens"."intent_description" IS NULL OR "magic_link_tokens"."intent_kind" IS NOT DISTINCT FROM 'invite');

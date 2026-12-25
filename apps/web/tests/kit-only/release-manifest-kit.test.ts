@@ -5,10 +5,15 @@
  * job runs that end to end). Kit-only: it pins the kit's exact makeup and its maintainer tooling.
  */
 import { describe, expect, it } from 'vitest'
+import { readKitLists } from '../../../../packages/kit-tools/src/repository/internal/kit-lists.mjs'
 import {
   isExcluded,
   SEALED_PACKAGE_PATH,
 } from '../../../../packages/kit-tools/src/setup/internal/rename-lib.mjs'
+import {
+  kitOnlyGlobs,
+  matchesAny,
+} from '../../../../packages/kit-tools/src/upgrade/internal/upgrade-lib.mjs'
 import {
   listSealedFiles,
   RELEASE_MANIFEST,
@@ -44,6 +49,12 @@ describe('the rename and the sealed packages', () => {
     expect(sealed.length).toBeGreaterThan(1000)
     expect(sealed.filter(f => !isExcluded(f))).toEqual([])
     expect(isExcluded(RELEASE_MANIFEST)).toBe(true)
+  })
+
+  it('deletes none of them, so a new app’s first kit:verify has no difference', () => {
+    const deletes = kitOnlyGlobs(readKitLists(REPO_ROOT))
+    expect(matchesAny('CONTRIBUTING.md', deletes)).toBe(true)
+    expect(sealed.filter(f => matchesAny(f, deletes))).toEqual([])
   })
 
   it('still renames the app’s own packages, and the scaffold is everything else', () => {

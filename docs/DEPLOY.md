@@ -228,7 +228,10 @@ you wrote by hand.
 **A plugin that serves public sites** (the `sites` plugin) names a var listing its hosts. `--production-site-hosts` and
 `--staging-site-hosts` take its value, and `urls` then writes the app and every site host as zone routes with their DNS
 records. It refuses while the app itself is on `workers.dev`. After changing the var, run `pnpm provision urls` and
-deploy. Removing a host from the var does not remove its route: delete that line too, or the host shows the app.
+deploy. Under `TENANCY_MODE=multi` an entry can name its organisation by id, `www.example.com=<tenant id>` or
+`www.example.com=<tenant id>:<site>`, when the plugin supports it: a rename cannot move the host to another
+organisation. `pnpm gate` fails on a host listed twice, by one plugin or two, and on the app's own. Removing a host
+from the var does not remove its route: delete that line too, or the host shows the app.
 
 While such a plugin is installed, `[assets]` sends every path but `/assets/*` and `/site-assets/*` to the Worker.
 Removing it restores the earlier lines; when `pnpm plugin check` then names a missing prefix, run
@@ -301,7 +304,7 @@ split the step.
 
 | Kind | Where | Names |
 |---|---|---|
-| Non-secret config | `[vars]` in both tomls, committed and public. Every var is documented beside its schema, with its default, in `packages/kit-{core,ai,agents,mcp}/src/config.ts` | Identity of the app: `APP_ENV`, `APP_URL`, `APP_NAME`, `APP_TAGLINE`, `APP_LOGO_URL`, `APP_FAVICON_URL`, `LOGIN_PANEL_ART`, `NO_INDEX`, `LOG_LEVEL`. Platform: `DATABASE_DRIVER`, the storage jurisdiction ("Data residency"), `R2_ACCOUNT_ID`, `FILES_BUCKET_NAME`, `EMAIL_SENDER`, `EMAIL_FROM`, `FEATURES_ENABLED`, `FEATURES_DISABLED`, `TENANT_SCOPE_MODE`. Who gets in: `TENANCY_MODE`, `SIGNUP_MODE`, `TENANT_CREATION`, `ALLOWED_EMAIL_DOMAINS`, `TENANT_ADMIN_EMAILS` (or a secret), `AUTH_OIDC_ONLY`, `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_LABEL`, `OIDC_SCOPES`, `OIDC_TRUST_EMAIL`, `OIDC_MANAGED_TENANCY` and its claims (`SETUP.md` 2.3c). Limits and caps: `AGENT_MAX_TURNS`, `AGENT_MAX_OUTPUT_TOKENS`, `AGENT_MAX_ACTIVE_RUNS_PER_TENANT`, `AGENT_INTERRUPT_TIMEOUT`, `CHAT_MAX_OUTPUT_TOKENS`, `PUBLIC_BODY_MAX_BYTES`, the spending caps (`SETUP.md` 2.5), the retention and MCP vars. Tracing: `OBSERVABILITY_PRESET`, `OBSERVABILITY_CAPTURE_CONTENT` and the rest of "Tracing" below. Set by the deploy, never by hand: `RELEASE_VERSION`, `DEPLOYMENT_ID` |
+| Non-secret config | `[vars]` in both tomls, committed and public. Every var is documented beside its schema, with its default, in `packages/kit-{core,ai,agents,mcp}/src/config.ts` | Identity of the app: `APP_ENV`, `APP_URL`, `APP_NAME`, `APP_TAGLINE`, `APP_LOGO_URL`, `APP_FAVICON_URL`, `LOGIN_PANEL_ART`, `NO_INDEX`, `LOG_LEVEL`. Platform: `DATABASE_DRIVER`, the storage jurisdiction ("Data residency"), `R2_ACCOUNT_ID`, `FILES_BUCKET_NAME`, `EMAIL_SENDER`, `EMAIL_FROM`, `FEATURES_ENABLED`, `FEATURES_DISABLED`, `TENANT_SCOPE_MODE`. Who gets in: `TENANCY_MODE`, `SIGNUP_MODE`, `TENANT_CREATION`, `ALLOWED_EMAIL_DOMAINS`, `PUBLIC_SITE_ANY_EMAIL_HOSTS`, `TENANT_ADMIN_EMAILS` (or a secret), `AUTH_OIDC_ONLY`, `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_LABEL`, `OIDC_SCOPES`, `OIDC_TRUST_EMAIL`, `OIDC_MANAGED_TENANCY` and its claims (`SETUP.md` 2.3c). Limits and caps: `AGENT_MAX_TURNS`, `AGENT_MAX_OUTPUT_TOKENS`, `AGENT_MAX_ACTIVE_RUNS_PER_TENANT`, `AGENT_INTERRUPT_TIMEOUT`, `CHAT_MAX_OUTPUT_TOKENS`, `PUBLIC_BODY_MAX_BYTES`, `REGISTRATION_EMAILS_PER_TENANT_PER_DAY`, the spending caps (`SETUP.md` 2.5), the retention and MCP vars. Tracing: `OBSERVABILITY_PRESET`, `OBSERVABILITY_CAPTURE_CONTENT` and the rest of "Tracing" below. Set by the deploy, never by hand: `RELEASE_VERSION`, `DEPLOYMENT_ID` |
 | Worker secrets | `wrangler secret put` per Worker; `apps/web/.dev.vars` locally | `SETUP.md` 3.5 |
 | CI secrets | the GitHub Environments | `SETUP.md` 3.3 |
 | Provisioning tokens | `apps/web/.provision.env` (git-ignored, 0600), or exported | `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `NEON_API_KEY`, `NEON_ORG_ID` (only when the key belongs to several organisations), the full-access `RESEND_API_KEY`. **Never in `.dev.vars`** |
@@ -411,7 +414,7 @@ secrets. One token may serve both environments, but **limit it to this one accou
 | To see | Use |
 |---|---|
 | Live logs | `wr tail [-c wrangler.staging.toml] [--status error]` |
-| Past logs | dashboard → the Worker → Logs. **They record each request's full URL, query string included: treat access to them as sensitive.** On a busy app, lower `head_sampling_rate` in both tomls rather than turn invocation logs off |
+| Past logs | dashboard → the Worker → Logs. They record each request's URL without its query string, which can hold a sign-in link's token (`redact_query_string = true` in both tomls: keep it), and its headers, so treat access to them as sensitive. On a busy app, lower `head_sampling_rate` in both tomls rather than turn invocation logs off |
 | What is deployed | `wr deployments list` |
 | Jobs that failed every retry | dashboard → Queues → `<app>-jobs-dlq[-staging]` → Messages |
 | An agent run | `pnpm cli traces show <runId>`, or `wr workflows instances describe <app>-agent-run[-staging] <instanceId>`. The instance id is `agent_runs.instance_id`: the run's id, or `<runId>-r1` and on after a restart |

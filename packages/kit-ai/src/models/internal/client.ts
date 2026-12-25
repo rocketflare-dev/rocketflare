@@ -542,7 +542,10 @@ function createAnthropicChatClient(opts: ChatClientOptions): ChatClient {
     const stream = sdk.messages.stream(bodyFor(params), { signal: params.signal })
     const pendingTools = new Map<number, { id: string; name: string; json: string }>()
     for await (const event of stream) {
-      if (event.type === 'content_block_start' && event.content_block.type === 'tool_use') {
+      if (event.type === 'message_start') {
+        // What the call was sent is known, and billed, before a word of the answer.
+        yield { type: 'usage', usage: fromAnthropicUsage(event.message.usage) }
+      } else if (event.type === 'content_block_start' && event.content_block.type === 'tool_use') {
         pendingTools.set(event.index, {
           id: event.content_block.id,
           name: event.content_block.name,

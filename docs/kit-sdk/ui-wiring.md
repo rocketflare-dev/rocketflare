@@ -8,7 +8,7 @@ The WIRING half of the UI kit — the only host module a plugin's `ui/index.ts` 
 
 **Constants:** [`featureGuard`](#featureguard) · [`isGuardList`](#isguardlist)
 
-**Interfaces:** [`AgentForm`](#agentform) · [`AgentFormProps`](#agentformprops) · [`AgentOutput`](#agentoutput) · [`AgentOutputProps`](#agentoutputprops) · [`ChatCardContext`](#chatcardcontext) · [`ChatCardProps`](#chatcardprops) · [`DomainUiDefinition`](#domainuidefinition) · [`NavBadgeSource`](#navbadgesource) · [`NavDrillItem`](#navdrillitem) · [`NavGroup`](#navgroup) · [`NavLinkItem`](#navlinkitem) · [`NavNestedItem`](#navnesteditem) · [`NavRow`](#navrow) · [`NavRowsDrill`](#navrowsdrill) · [`PluginNavGroup`](#pluginnavgroup) · [`PluginPages`](#pluginpages) · [`PluginSettingsTab`](#pluginsettingstab) · [`QuickLink`](#quicklink) · [`TabConfig`](#tabconfig) · [`UiDomain`](#uidomain) · [`UiPlugin`](#uiplugin) · [`UnitSection`](#unitsection) · [`UnitSectionProps`](#unitsectionprops) · [`UserMenuLink`](#usermenulink)
+**Interfaces:** [`AgentForm`](#agentform) · [`AgentFormProps`](#agentformprops) · [`AgentOutput`](#agentoutput) · [`AgentOutputProps`](#agentoutputprops) · [`ChatCardContext`](#chatcardcontext) · [`ChatCardProps`](#chatcardprops) · [`DomainUiDefinition`](#domainuidefinition) · [`NavBadgeSource`](#navbadgesource) · [`NavDrillItem`](#navdrillitem) · [`NavGroup`](#navgroup) · [`NavLinkItem`](#navlinkitem) · [`NavNestedItem`](#navnesteditem) · [`NavRow`](#navrow) · [`NavRowsDrill`](#navrowsdrill) · [`PluginNavGroup`](#pluginnavgroup) · [`PluginPages`](#pluginpages) · [`PluginSettingsTab`](#pluginsettingstab) · [`QuickLink`](#quicklink) · [`TabConfig`](#tabconfig) · [`UiDomain`](#uidomain) · [`UiPlugin`](#uiplugin) · [`UnitSection`](#unitsection) · [`UnitSectionProps`](#unitsectionprops) · [`UserMenuLink`](ui-wiring-2.md#usermenulink)
 
 **Types:** [`AnyUiDomain`](#anyuidomain) · [`AnyUiPlugin`](#anyuiplugin) · [`ChatCards`](#chatcards) · [`NavBadgeTone`](#navbadgetone) · [`NavConfig`](#navconfig) · [`NavGroupAction`](#navgroupaction) · [`NavGuard`](#navguard) · [`NavItem`](#navitem) · [`NavRowsSource`](#navrowssource) · [`PluginHeaderItem`](#pluginheaderitem) · [`PluginHeaderPlacement`](#pluginheaderplacement) · [`PluginHomeCard`](#pluginhomecard) · [`PluginRoute`](#pluginroute) · [`PluginRouteTier`](#pluginroutetier) · [`UiUnit`](#uiunit)
 
@@ -93,6 +93,9 @@ interface ChatCardContext
 - `readonly conversationId?: string`
 - `readonly current?: boolean`
 - `readonly continueAfterApproval?: (approvalId: string) => void` — The person answered a chat approval card (`<unit id>.approve-tool-call`).
+- `readonly approvals?: ApprovalAnswers` — The chat's own answers to its approval cards.
+  - `answer: (approvalId: string, body: AnswerChatApprovalRequest) => void`
+  - `of: (approvalId: string) => ApprovalAnswerState | undefined`
 
 ## ChatCardProps
 
@@ -602,19 +605,3 @@ function. Declared in `packages/kit-ui/src/hooks/useNavGuard.ts`.
 ```ts
 function useNavGuard(): (guard: NavGuard | undefined) => boolean
 ```
-
-## UserMenuLink
-
-interface. Declared in `packages/kit-ui/src/components/plugins/plugin-slots.ts`.
-
-A link in the header's account menu (`UiPlugin.userMenu`, `createKitUi({ userMenu })`).
-
-```ts
-interface UserMenuLink
-```
-
-- `to: string`
-- `label: string`
-- `icon: ComponentType<{ className?: string }>`
-- `guard?: NavGuard`
-- `badge?: ComponentType` — A count or mark shown at the end of the link, read when the menu is opened; renders nothing to hide.

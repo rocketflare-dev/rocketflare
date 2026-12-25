@@ -42,7 +42,9 @@ database, the driver seam, the RLS helpers and a kit table's checklist:
   unit's `unscopedAllowlist`
 - A null tenant means a platform row every organisation reads: `documents` and `chunks` only, written
   only by kit-ai's `platform-documents.ts`. Never make another table's tenant nullable
-- `users` is global; a person is visible through `tenant_users`
+- `users` is global; a person is visible through `tenant_users`, which holds outside people too: a query that
+  means colleagues adds `staffOnly(ctx)` (`@rocketflare/kit-sdk/auth`), or `staffOnly(contracts)`
+  (`@rocketflare/shared/contracts`) in a service without a context
 
 ## Where a table goes
 
@@ -101,6 +103,8 @@ database, the driver seam, the RLS helpers and a kit table's checklist:
 - **Session state only inside a transaction** (`SET LOCAL`, `set_config(…, true)`,
   `pg_advisory_xact_lock`): outside one it works locally and is gone by the next query deployed. No
   `LISTEN/NOTIFY`, session advisory locks or `PREPARE`
+- **Await everything a transaction runs inside its callback**: afterwards a statement on `tx` is refused
+  (`EndedTransactionError`). Work in `defer` uses the handle, never `tx`
 - `db.transaction` for multi-table writes, kept short: each costs a WebSocket handshake under `neon`
 - **Escape a pattern from input**: `containsPattern(q)`, `prefixPattern(q)`, `escapeLike(q)`, never
   `%${q}%`. A vector is `vectorLiteral(v)` through the `sql` tag, cast `::vector`

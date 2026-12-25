@@ -375,6 +375,9 @@ Verify: `/admin` opens.
 - **Turning it on does not end anyone's session.** It stops the API keys and AI-client connections of people outside
   it; to sign them out now, block them in `/admin`
 
+- It covers people who register or are invited on a public site too. `PUBLIC_SITE_ANY_EMAIL_HOSTS=portal.acme.com`
+  lets any address in on the hosts it lists, and there alone. `pnpm preflight` names the hosts that lack it
+
 Absent: every domain. Verify: a magic link asked for at another domain never arrives, and inviting one is refused.
 
 ### 2.4c Who joins a single tenant as admin (`TENANT_ADMIN_EMAILS`)
@@ -636,7 +639,7 @@ printf '%s' "$VALUE" | pnpm web exec wrangler secret put <NAME> -c wrangler.stag
 |---|---|
 | `DATABASE_URL` | always under `neon`: the branch's **pooled** URL. Never under `postgres` |
 | `OAUTH_ENCRYPTION_KEY`, `INTERNAL_DISPATCH_SECRET` | always: `openssl rand -hex 32` each, **different in each environment** |
-| `OAUTH_ENCRYPTION_KEY_PREVIOUS` | only while rotating `OAUTH_ENCRYPTION_KEY`: the key being replaced. Values open under either key and the nightly `rotateIntegrationSecrets` job re-seals them under the new one; drop it once a run reports nothing failed. Never in a toml |
+| `OAUTH_ENCRYPTION_KEY_PREVIOUS` | only while rotating `OAUTH_ENCRYPTION_KEY`: the key being replaced. Values open under either key and the nightly `rotateIntegrationSecrets` and `resealDepartureKeys` jobs re-seal them under the new one; drop it once a run reports nothing failed. Never in a toml |
 | `BOOTSTRAP_ADMIN_EMAILS` | always (2.4) |
 | `RESEND_API_KEY` | under `EMAIL_SENDER = "resend"` (2.1) |
 | the rest | as you use them: 2.2 to 2.6, and `R2_ACCESS_KEY_ID` with `R2_SECRET_ACCESS_KEY` for uploads over 10 MB (`docs/DEPLOY.md`, "Direct uploads") |
@@ -649,7 +652,7 @@ that died holding it is outlasted; raise it only if a vendor's token endpoint is
 the kit turns it off for the organisation and tells its admins.
 **To rotate `OAUTH_ENCRYPTION_KEY`:** put the old value in `OAUTH_ENCRYPTION_KEY_PREVIOUS`, set the new one, deploy, and
 drop the previous one once the nightly `rotateIntegrationSecrets` run reports nothing failed or remaining. It re-seals
-only integrations' credentials: any other value sealed under the old key (a stored AI key) opens while the previous key
+only integrations' credentials, and `resealDepartureKeys` the keys to deleted accounts' departures: any other value sealed under the old key (a stored AI key) opens while the previous key
 is set, and is written under the new one the next time it is saved.
 **Register the callback with each vendor app.** Every integration's OAuth and consent flow returns to
 `<APP_URL>/api/integrations/callback` (for example `https://app.example.com/api/integrations/callback`, and

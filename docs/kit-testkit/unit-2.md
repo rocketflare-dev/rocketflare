@@ -335,6 +335,7 @@ interface ToolCtxOptions extends BaseOptions, UnitOption
 - `can?: AgentToolContext['can']` — The requester's CASL grant, for a tool gated on one; wins over `role`.
 - `maxDocumentChars?: number` — The CALLER's budget for one document window — an agent run's is far larger than a chat turn's.
 - `requesterUrls?: readonly string[]` — The URLs the requester wrote (`ToolCtx.requesterUrls`), as strings; each is normalised the way the kit normalises them.
+- `asPerson?: boolean | 'read-only'` — Give `ctx.asPerson()` somebody.
 
 Inherited from `BaseOptions` (`packages/kit-testkit/src/unit.ts`):
 

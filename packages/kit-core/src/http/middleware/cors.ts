@@ -8,6 +8,8 @@
  * development only, a request on an `http://<name>.localhost` host adds its own origin, so a second
  * local host (a public site's) works while `APP_URL` stays `http://localhost:<port>`. Runs BEFORE
  * csrf so preflights are answered.
+ * A public site with visitors answers no other origin, `APP_URL`'s included: its cookie goes with a
+ * request from a sibling host, and a page of the app must not read what a visitor is shown.
  * `/mcp` bypasses it too: the MCP server allows any origin WITHOUT credentials, which this handler
  * (credentials on) must never answer for. WebSocket upgrades (`/ws`) bypass it: CORS does not govern the handshake (the route checks
  * membership), and the DO's 101 response has immutable headers that `cors()` would try to set.
@@ -15,7 +17,8 @@
 import { cors } from 'hono/cors'
 import { createMiddleware } from 'hono/factory'
 import type { CoreConfig } from '../../config'
-import type { AppEnv } from '../types'
+import type { AppContext, AppEnv } from '../types'
+import { publicSiteClaimFor, siteHasVisitors } from './public-site-claims'
 
 export const DEV_ORIGINS = ['http://localhost:3000', 'http://127.0.0.1:3000']
 
@@ -73,8 +76,18 @@ function localhostSubdomainOrigin(value: string): string | null {
   }
 }
 
+/** Is this the host of a public site with visitors? Its pages need no CORS, being same-origin. */
+function isVisitorSite(c: AppContext): boolean {
+  const units = c.get('units')
+  if (!units?.some(unit => unit.publicSites?.visitors)) return false
+  const { hostname } = new URL(c.req.url)
+  const claim = publicSiteClaimFor(units, c.get('config'), c.get('logger'), hostname)
+  return !!claim && siteHasVisitors(units, claim.site.declaration, claim.binding)
+}
+
 const corsHandler = cors({
-  origin: (origin, c) => (allowedOrigins(c.get('config'), c.req.url).has(origin) ? origin : null),
+  origin: (origin, c) =>
+    allowedOrigins(c.get('config'), c.req.url).has(origin) && !isVisitorSite(c) ? origin : null,
   credentials: true,
   allowMethods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
   allowHeaders: ['Content-Type', 'Authorization', 'X-Request-Id'],

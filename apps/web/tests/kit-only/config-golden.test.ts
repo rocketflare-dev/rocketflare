@@ -29,7 +29,8 @@
  * (who joins the single tenant as admin), the same; and for `TENANT_CREATION` (who creates an
  * organisation by hand), the same; and for `ORG_WORD` / `ORG_WORDS` (the app's word for an
  * organisation), the same; and for `CHAT_APPROVAL_TTL_SECONDS` (how long a chat approval waits),
- * the same.
+ * the same; and for `PUBLIC_SITE_ANY_EMAIL_HOSTS`, `REGISTRATION_EMAILS_PER_TENANT_PER_DAY` and
+ * `EXTERNAL_INVITATION_EMAILS_PER_*_PER_DAY` (external people on a public site), the same.
  */
 import { readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
@@ -98,6 +99,7 @@ const VALID: Record<string, string> = {
   TENANCY_MODE: 'single',
   SIGNUP_MODE: 'open',
   ALLOWED_EMAIL_DOMAINS: '@Acme.com, acme.co.uk',
+  PUBLIC_SITE_ANY_EMAIL_HOSTS: 'Partners.acme.com, docs.acme.com',
   TENANT_ADMIN_EMAILS: 'Ada@Acme.com, bob@acme.co.uk',
   TENANT_CREATION: 'admin_only',
   TENANT_SCOPE_MODE: 'enforce',
@@ -121,6 +123,9 @@ const VALID: Record<string, string> = {
   MAX_OWNED_TENANTS_PER_USER: '3',
   INVITATION_EMAILS_PER_USER_PER_DAY: '20',
   INVITATION_EMAILS_PER_TENANT_PER_DAY: '40',
+  EXTERNAL_INVITATION_EMAILS_PER_USER_PER_DAY: '10',
+  EXTERNAL_INVITATION_EMAILS_PER_TENANT_PER_DAY: '15',
+  REGISTRATION_EMAILS_PER_TENANT_PER_DAY: '30',
   PUBLIC_BODY_MAX_BYTES: '20971520',
   VALIDATION_MESSAGES: 'fields',
   MCP_GRANT_IDLE_DAYS: '5',
@@ -211,6 +216,7 @@ const INVALID_STRINGS: Record<string, string[]> = {
   TENANCY_MODE: ['many'],
   SIGNUP_MODE: ['anyone'],
   ALLOWED_EMAIL_DOMAINS: ['acme', 'a@acme.com'],
+  PUBLIC_SITE_ANY_EMAIL_HOSTS: ['https://partners.acme.com'],
   TENANT_ADMIN_EMAILS: ['not-an-email', 'a@b.org,nope'],
   TENANT_CREATION: ['nobody'],
   TENANT_SCOPE_MODE: ['pin'],
@@ -230,6 +236,9 @@ const INVALID_STRINGS: Record<string, string[]> = {
   MAX_OWNED_TENANTS_PER_USER: ['0'],
   INVITATION_EMAILS_PER_USER_PER_DAY: ['0'],
   INVITATION_EMAILS_PER_TENANT_PER_DAY: ['0'],
+  EXTERNAL_INVITATION_EMAILS_PER_USER_PER_DAY: ['0'],
+  EXTERNAL_INVITATION_EMAILS_PER_TENANT_PER_DAY: ['0'],
+  REGISTRATION_EMAILS_PER_TENANT_PER_DAY: ['0'],
   PUBLIC_BODY_MAX_BYTES: ['0'],
   VALIDATION_MESSAGES: ['words'],
   MCP_GRANT_IDLE_DAYS: ['0'],

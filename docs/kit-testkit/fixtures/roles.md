@@ -70,7 +70,7 @@ function roleWhere( test: (ability: AppAbility) => boolean, person: { readonly u
 
 function.
 
-The organisation's roles of the matrix in force, highest rank first, the platform's visiting role left out.
+The roles of the organisation's own people in the matrix in force, highest rank first.
 
 ```ts
 function tenantRoleKeys(): RegisteredRole[]

@@ -13,12 +13,15 @@ import { ADMIT_ALL, FakeChatClient } from '@rocketflare/kit-testkit/fixtures/ai'
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import { aguiToolEvents } from '../../src/chat/internal/agui'
+import { isolateName } from '../../src/chat/internal/approval-card'
+import { approvalMessageOf } from '../../src/chat/internal/approvals'
 import {
   runStreamingChat,
   runToolLoop,
   type Tool,
   withToolHints,
 } from '../../src/tool-loop/agent-loop'
+import { TOOL_LABEL_MAX_CHARS, toolCallLabel } from '../../src/tool-loop/tool-label'
 
 const lookup: Tool<{ id: string }> = {
   name: 'lookup',
@@ -150,6 +153,65 @@ describe('label', () => {
       { toolUseId: 'c1', name: 'lookup', input: { id: '9' }, label: 'Looking up a customer' },
       { toolUseId: 'c2', name: 'plain', input: { q: 'x' } },
     ])
+  })
+
+  it('may word the call from its input, and is kept with the call', async () => {
+    const reading: Tool<{ id: string }> = { ...lookup, label: ({ id }) => `Reading ${id}` }
+    const starts: (string | undefined)[] = []
+    const client = new FakeChatClient([
+      {
+        toolUses: [
+          { id: 'c1', name: 'lookup', input: { id: '/resources' } },
+          { id: 'c2', name: 'lookup', input: {} },
+        ],
+      },
+      { text: 'Done.' },
+    ])
+    const { toolCalls } = await runStreamingChat(client, {
+      model: 'm',
+      system: 's',
+      messages: [{ role: 'user', content: 'go' }],
+      tools: [reading],
+      onDelta: () => {},
+      onToolStart: c => {
+        starts.push(c.label)
+      },
+    })
+    expect(starts).toEqual(['Reading /resources', undefined])
+    expect(toolCalls.map(c => c.label)).toEqual(['Reading /resources', undefined])
+    expect(toolCalls[1]).not.toHaveProperty('label')
+  })
+
+  it('is one plain line of bounded length, or none where the function gives no words', () => {
+    const labelled = (label: unknown) =>
+      toolCallLabel({ ...lookup, label } as Tool<{ id: string }> as Tool, { id: 'x' })
+    expect(labelled(() => ' two\n\tlines ')).toBe('two lines')
+    expect(labelled(() => 'a\u202eb')).toBe('a\ufffdb')
+    expect(labelled(() => 'pay\u200bpal')).toBe('pay\ufffdpal')
+    const long = labelled(() => `Reading ${isolateName('\u05d0'.repeat(500))}`) as string
+    expect([...long].length).toBeLessThanOrEqual(TOOL_LABEL_MAX_CHARS + 1)
+    expect(long.endsWith('\u2026\u2069')).toBe(true)
+    expect(long).not.toContain('\ufffd')
+    for (const none of [
+      () => {
+        throw new Error('no')
+      },
+      async () => 'late',
+      () => '  ',
+      () => 7,
+      () => undefined,
+      undefined,
+    ]) {
+      expect(labelled(none)).toBeUndefined()
+    }
+    expect(toolCallLabel(undefined, {})).toBeUndefined()
+  })
+
+  it('is what a person is asked where the tool has no question of its own', () => {
+    const reading: Tool<{ id: string }> = { ...lookup, label: ({ id }) => `Reading ${id}` }
+    expect(approvalMessageOf(reading as Tool, { id: 'x' })).toBe('Reading x')
+    expect(approvalMessageOf(reading as Tool, {})).toBe('Run lookup?')
+    expect(approvalMessageOf({ ...reading, approvalMessage: 'Sure?' } as Tool, {})).toBe('Sure?')
   })
 
   it('is a kit.tool.label event straight after its TOOL_CALL_START; none without one', async () => {

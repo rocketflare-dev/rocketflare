@@ -71,6 +71,102 @@ describe('the chat approval card', () => {
     expect(within(card).getByRole('button', { name: 'Cancel' })).toBeEnabled()
   })
 
+  it('shows the card the tool wrote in place of the input, as plain text', async () => {
+    const card = {
+      title: 'Remove “Prices” for good?',
+      rows: [
+        { label: 'Address', value: '<b>/prices</b> https://example.test' },
+        { label: 'Pages that link here', value: ['Home', ''] },
+        { label: 'Seen by', before: 'Everyone', after: null },
+        { label: 'Forms', value: [] },
+        { label: 'Note', value: 'Fine\nSeen by' },
+      ],
+      warnings: ['Two forms stop working.'],
+      undo: false,
+      confirmLabel: 'Remove',
+    }
+    const answered = approval({
+      card,
+      status: 'resolved',
+      failed: false,
+      outcome: 'Removed Prices',
+    })
+    const fetchMock = stubFetch({
+      [`GET ${PATH}`]: () => jsonResponse(approval({ card, cardDigest: 'sha256:shown' })),
+      [`POST ${PATH}`]: () => jsonResponse(answered),
+    })
+    render()
+    const group = await screen.findByRole('group', { name: 'Remove “Prices” for good?' })
+    const view = within(group)
+    expect(view.getByText('<b>/prices</b> https://example.test')).toBeInTheDocument()
+    expect(view.queryByRole('link')).toBeNull()
+    expect(view.getAllByRole('listitem').map(li => li.textContent)).toEqual(['Home', '(empty)'])
+    expect(view.getByText('Everyone').closest('dd')).toHaveTextContent(/^Now ?Everyone$/)
+    expect(view.getAllByText('(none)').map(none => none.closest('dd')?.textContent)).toEqual([
+      'After(none)',
+      '(none)',
+    ])
+    // A line break in a value is marked: it cannot pass for a row of its own.
+    expect(view.getByText(/^Fine/)).toHaveTextContent('Fine ↵ Seen by')
+    expect(view.getByText('Two forms stop working.').closest('p')).toHaveTextContent('Warning:')
+    expect(view.getByText('This cannot be undone.')).toBeInTheDocument()
+    expect(view.queryByText('ann@example.com')).toBeNull()
+    expect(view.queryByRole('button', { name: 'Approve' })).toBeNull()
+
+    fireEvent.click(view.getByRole('button', { name: 'Remove' }))
+    await screen.findByText('Approved: Removed Prices')
+    expect(requestBody(fetchMock, `POST ${PATH}`)).toEqual({
+      status: 'resolved',
+      cardDigest: 'sha256:shown',
+    })
+    expect(screen.getByText('<b>/prices</b> https://example.test')).toBeInTheDocument()
+    expect(screen.queryByRole('button')).toBeNull()
+  })
+
+  it('tells its own words from a value’s, and shows spaces that matter', async () => {
+    const rows = [
+      { label: 'A', value: '(none)' },
+      { label: 'B', before: null, after: 'x  ' },
+      { label: 'C', before: 'a b', after: 'a  b' },
+      { label: 'D', before: 'a', after: 'b' },
+    ]
+    stubFetch({
+      [`GET ${PATH}`]: () => jsonResponse(approval({ card: { title: 'T', rows, undo: false } })),
+    })
+    render()
+    const [typed, own] = await screen.findAllByText('(none)')
+    expect(typed?.closest('.surface-inset')).not.toBeNull()
+    expect(own?.closest('.surface-inset')).toBeNull()
+    expect(screen.getByText(/^x/)).toHaveTextContent('x␣␣')
+    expect(screen.getAllByText('These two differ only in their spaces.')).toHaveLength(1)
+  })
+
+  it('says an approved call is running until its result comes, or is not coming', async () => {
+    const running = { status: 'resolved', failed: null, outcome: null }
+    let answer = approval({ ...running, answeredAt: new Date().toISOString() })
+    stubFetch({ [`GET ${PATH}`]: () => jsonResponse(answer) })
+    const view = render()
+    await screen.findByText('Approved. Running…')
+    expect(screen.queryByRole('button')).toBeNull()
+    answer = approval({ ...running, failed: false, outcome: 'Sent' })
+    await screen.findByText('Approved: Sent', undefined, { timeout: 4_000 })
+    view.unmount()
+
+    answer = approval({ ...running, answeredAt: '2026-12-22T10:01:00.000Z' })
+    render()
+    await screen.findByText(/its result is not known/)
+  })
+
+  it('says how to undo it, where the tool’s card says so', async () => {
+    const card = { title: 'Publish?', undo: 'Publish version 3 again.', altered: true }
+    stubFetch({ [`GET ${PATH}`]: () => jsonResponse(approval({ card })) })
+    render()
+    const how = await screen.findByText('Publish version 3 again.')
+    expect(how.closest('div')).toHaveTextContent(/^To undo it ?Publish version 3 again\.$/)
+    expect(screen.getByText(/held hidden characters/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Approve' })).toBeEnabled()
+  })
+
   it('Approve posts `resolved` and then reads Approved: done, with no buttons', async () => {
     const fetchMock = stubFetch({
       [`GET ${PATH}`]: () => jsonResponse(approval()),
@@ -102,6 +198,38 @@ describe('the chat approval card', () => {
     render(false)
     await screen.findByText('Expired.')
     expect(screen.queryByRole('button')).toBeNull()
+  })
+
+  it('says why nothing ran when that ended the ask', async () => {
+    let status = 'pending'
+    stubFetch({
+      [`GET ${PATH}`]: () => jsonResponse(approval({ status })),
+      [`POST ${PATH}`]: () => {
+        status = 'expired'
+        const body = { error: 'It has changed.', statusCode: 409, code: 'approval_unavailable' }
+        return jsonResponse(body, 409)
+      },
+    })
+    render()
+    fireEvent.click(await screen.findByRole('button', { name: 'Approve' }))
+    await waitFor(() => expect(screen.queryByRole('button')).toBeNull())
+    expect(screen.getByRole('alert')).toHaveTextContent('It has changed.')
+  })
+
+  it('shows what happened, not an old refusal, once it was answered elsewhere', async () => {
+    let status = 'pending'
+    stubFetch({
+      [`GET ${PATH}`]: () => jsonResponse(approval({ status, failed: false })),
+      [`POST ${PATH}`]: () => {
+        status = 'resolved'
+        const body = { error: 'Not now.', statusCode: 409, code: 'approval_unavailable' }
+        return jsonResponse(body, 409)
+      },
+    })
+    render()
+    fireEvent.click(await screen.findByRole('button', { name: 'Approve' }))
+    await screen.findByText('Approved: done.')
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 
   it('says why the call can no longer run, and keeps Cancel', async () => {

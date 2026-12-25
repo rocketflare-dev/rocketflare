@@ -24,7 +24,8 @@
  * and chat's approval routes (`/api/chat/conversations/:id/approvals/:approvalId`, and its `/continue`)
  * after its turn. A remote server's trust route (`PUT …/mcp/servers/:id/trust`) then left it: each
  * tool's choice replaced the trust, and editing a server (`PATCH …/mcp/servers/:id`) joined it
- * before its removal.
+ * before its removal. A chat on a page then sends and continues on paths of its own
+ * (`/api/chat/contexts/conversations/:id/…`).
  */
 
 import { readFileSync } from 'node:fs'

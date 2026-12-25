@@ -61,6 +61,12 @@ export {
  * a second tenant is what proves the predicate; a builder from `@testkit/unit` proves the branch.
  */
 export { json, type RequestOptions, request } from './fixtures/request'
+/**
+ * `visitorAs(db, { role, tenantId, host, attrs? })`: a real external person signed in on a public site
+ * host, and `visitor.request(path)`, their browser. For a page that shows one thing to a stranger and
+ * another to a partner, and for proving that one partner's page never shows another's rows.
+ */
+export { type TestVisitor, type VisitorOptions, visitorAs } from './fixtures/visitors'
 
 // ---- a deterministic model --------------------------------------------------------------------
 
@@ -159,7 +165,7 @@ export {
  * `callMcpTool(db, tool, { as, tenant, args?, scopes?, exposure? })` turns the organisation's MCP
  * switch on, writes a connection for `as` exactly as the consent screen would, lists the tools and —
  * only when this one is listed — calls it. `listed: false` is the answer for a tool the client is
- * never offered (unexposed, approval-gated, chat-only, its flag off); a listed one carries its
+ * never offered (unexposed, approval-gated with no `mcp.withoutApproval`, chat-only, its flag off); a listed one carries its
  * `listing` (title, annotations) and answers
  * `{ isError, text, json, structured }`. **A plugin proves its tool's scoping here**: call it as a
  * member of a second organisation, or as somebody outside a group, and assert the rows are absent —

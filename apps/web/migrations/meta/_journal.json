@@ -491,6 +491,48 @@
       "when": 1798094712129,
       "tag": "0069_kit-former-members",
       "breakpoints": true
+    },
+    {
+      "idx": 70,
+      "version": "7",
+      "when": 1798117280503,
+      "tag": "0070_site_links",
+      "breakpoints": true
+    },
+    {
+      "idx": 71,
+      "version": "7",
+      "when": 1798120016595,
+      "tag": "0071_site_sessions",
+      "breakpoints": true
+    },
+    {
+      "idx": 72,
+      "version": "7",
+      "when": 1798130639935,
+      "tag": "0072_invitation_description",
+      "breakpoints": true
+    },
+    {
+      "idx": 73,
+      "version": "7",
+      "when": 1798131444494,
+      "tag": "0073_erased_departures",
+      "breakpoints": true
+    },
+    {
+      "idx": 74,
+      "version": "7",
+      "when": 1798162113016,
+      "tag": "0074_approval_card",
+      "breakpoints": true
+    },
+    {
+      "idx": 75,
+      "version": "7",
+      "when": 1798174647754,
+      "tag": "0075_chat_contexts",
+      "breakpoints": true
     }
   ]
 }

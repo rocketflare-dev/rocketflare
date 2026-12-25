@@ -900,11 +900,15 @@ export const KIT_UI_ENTRIES = Object.freeze([
   'hooks/useFeedback',
   'hooks/usePrompts',
 
-  // chat: the bubble, the units' cards under an answer, the conversation hooks, the stream,
+  // chat: one conversation and the panel a page puts beside its content, the bubble, the units' cards under an answer, the conversation hooks, the stream,
   // citations and the hand-over.
   'components/chat/ChatBubble',
+  'components/chat/ChatNotConfigured',
+  'components/chat/ChatPanel',
+  'components/chat/ChatThread',
   'components/chat/UnitChatCards',
   'hooks/useChat',
+  'hooks/useChatPanel',
   'hooks/useCitationSources',
   'hooks/useHandOver',
   'streams/aguiStream',
@@ -1345,6 +1349,7 @@ const SDK_ENTRIES = Object.freeze([
   'realtime-step',
   'secrets',
   'types',
+  'ui-chat',
   'ui-kit',
   'ui-runs',
   'units',
@@ -1402,6 +1407,7 @@ const TOOLS_ENTRIES = Object.freeze([
   'checks/instance-checks',
   'checks/node-apis',
   'checks/shared-imports',
+  'checks/staff-queries',
   'checks/unscoped',
   'database/db-roles',
   'database/migrate',
@@ -1510,6 +1516,7 @@ const TESTKIT_ENTRIES = Object.freeze([
   'fixtures/ui',
   'fixtures/units',
   'fixtures/upload-routes',
+  'fixtures/visitors',
   // What the app's vitest config runs around the tests, and reads to split its projects.
   'setup/api-setup',
   'setup/isolation',
@@ -1649,6 +1656,7 @@ export const INTERNAL_ENTRIES = Object.freeze({
     // kit-agents, kit-cli). The linked sign-in providers' schema is private: only
     // `routes/auth` reads it.
     'ai/internal/decisions',
+    'ai/internal/approval-card',
     'ai/internal/models',
     'ai/internal/traces',
     // What the kit's own tests reach across packages, and the app's conformance and scaffold
@@ -1669,10 +1677,23 @@ export const INTERNAL_ENTRIES = Object.freeze({
     'identity/sign-in/internal/plugin-login-methods',
     // The session resolver the database conformance suite reads through the driver.
     'identity/sessions/internal/sessions',
+    // A visitor's session on a public site host, which kit-testkit's `visitorAs` mints.
+    'identity/sessions/internal/site-sessions',
     // The suspension the units' hooks conformance suite drives (`setTenantSuspended`).
     'admin/internal/admin',
     'http/middleware/internal/permissions',
     'http/middleware/internal/public-types',
+    // A public site host's binding: the SDK hands it to plugins, and provisioning reads the same entries.
+    'http/internal/public-site-hosts',
+    'http/middleware/internal/public-site-binding',
+    // Its visitor: `publicCtx(c).visitor` and an invitation's caller in kit-sdk.
+    'http/middleware/internal/public-site-visitor',
+    // The paths the kit keeps on such a host, which the plugin checks refuse to a form.
+    'http/middleware/internal/public-site-paths',
+    'org/internal/public-site-tenant',
+    // An external person's registration and invitation: `identityFor(c, id)` in kit-sdk.
+    'identity/sign-in/internal/site-access',
+    'identity/internal/former-external',
     'permissions/internal',
     'permissions/internal/abilities',
     'permissions/internal/domains',
@@ -1700,6 +1721,8 @@ export const INTERNAL_ENTRIES = Object.freeze({
     'db/internal/like',
     'db/internal/request-memo',
     'db/internal/in-order',
+    'db/internal/read-only',
+    'db/internal/ended-transactions',
     'org/internal/tenant-creation',
     // Dispatch: jobs, crons, events, email, realtime, storage, flags, the per-tenant task runner.
     'email/internal/inbound',
@@ -1768,6 +1791,7 @@ export const INTERNAL_ENTRIES = Object.freeze({
     'chat/internal/agui',
     // Chat's asks: the digest and the input as the card shows it, read by kit-agents' answer.
     'chat/internal/approvals',
+    'chat/internal/contexts',
     'spend/internal/budgets',
     'models/internal/client',
     'tool-loop/internal/egress-guard',
@@ -1786,6 +1810,10 @@ export const INTERNAL_ENTRIES = Object.freeze({
     'tool-loop/internal/surfaces',
     'tool-loop/internal/surface-limits',
     'tool-loop/internal/untrusted',
+    'tool-loop/internal/tool-person',
+    'tool-loop/internal/chat-person',
+    'tool-loop/internal/read-only-platform',
+    'chat/internal/approval-card',
     'knowledge/tools/internal/tool-units',
     // Knowledge for the SDK, the seed and the eval kit: retrieval, chunking, contextualising,
     // embeddings, extraction, the entity-type registry.

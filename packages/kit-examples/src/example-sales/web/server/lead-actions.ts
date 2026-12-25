@@ -18,6 +18,7 @@ import {
   type LeadListQuery,
   type UpdateLead,
 } from '@rocketflare/kit-examples/example-sales/shared'
+import type { PersonCtx } from '@rocketflare/kit-sdk/ai'
 import { DomainUnavailableError } from '@rocketflare/kit-sdk/auth'
 import { ForbiddenError } from '@rocketflare/kit-sdk/errors'
 import { recordActivityAs } from '@rocketflare/kit-sdk/events'
@@ -37,7 +38,7 @@ import {
 } from './leads'
 
 function record(
-  ctx: RequestCtx,
+  ctx: PersonCtx,
   leadId: string,
   type: string,
   metadata: Record<string, unknown> = {}
@@ -113,9 +114,18 @@ export async function addLead(ctx: RequestCtx, input: CreateLead): Promise<LeadR
  * The one write behind the board's drag, its "Move to…" menu and the lead page's form. A stage
  * change is recorded as a move (from, to), a field change as an edit naming the fields.
  */
-export async function changeLead(ctx: RequestCtx, changes: UpdateLead): Promise<LeadRow> {
+export function changeLead(ctx: RequestCtx, changes: UpdateLead): Promise<LeadRow> {
   ctx.guard('update', EXAMPLE_LEAD_SUBJECT)
-  const id = ctx.uuid('id')
+  return changeLeadAs(ctx, ctx.uuid('id'), changes)
+}
+
+/** {@link changeLead} for whoever asks, a route or a tool (`ctx.asPerson()`), by the lead's id. */
+export async function changeLeadAs(
+  ctx: PersonCtx,
+  id: string,
+  changes: UpdateLead
+): Promise<LeadRow> {
+  ctx.guard('update', EXAMPLE_LEAD_SUBJECT)
   const before = await getLead(ctx.db, ctx.tenantId, id)
   if (!before) ctx.notFound('Lead not found')
   const row = await updateLead(ctx.db, ctx.tenantId, id, changes)
@@ -140,7 +150,7 @@ export async function assignLead(ctx: RequestCtx, { ownerUserId }: AssignLead): 
   const id = ctx.uuid('id')
   if (!(await getLead(ctx.db, ctx.tenantId, id))) ctx.notFound('Lead not found')
   if (ownerUserId !== null) {
-    if (!(await isMember(ctx.db, ctx.tenantId, ownerUserId))) {
+    if (!(await isMember(ctx, ownerUserId))) {
       ctx.badRequest('That person is not a member here', 'example_sales_not_a_member')
     }
     const away = await whoIsOnLeave(ctx, [ownerUserId])

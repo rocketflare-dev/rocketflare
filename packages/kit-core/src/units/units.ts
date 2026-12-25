@@ -108,6 +108,43 @@ export interface MembershipEnded {
   readonly actorUserId?: string
 }
 
+/** An external person used the link this unit had the kit send them (`identityFor`). */
+export interface ExternalMemberAdmitted {
+  readonly tenantId: string
+  readonly userId: string
+  /** Lower case, and proved: the link was opened from its mailbox. */
+  readonly email: string
+  /** The role they hold now: the one asked for, or the external role they already had. */
+  readonly role: string
+  readonly via: 'registration' | 'invitation'
+  /** False when an invited person was already a member: nothing about the membership changed. */
+  readonly joined: boolean
+  /** What `invite` answered, and who called it. Absent on a registration. */
+  readonly invitationId?: string
+  readonly invitedByUserId?: string
+  /**
+   * What was passed to `register`, when the browser that registered is the one that used the link;
+   * absent otherwise. UNTRUSTED all the same: parse it, and escape it wherever it is shown.
+   */
+  readonly profile?: Readonly<Record<string, unknown>>
+}
+
+/** Whose attributes a unit is asked for: a visitor of a public site ({@link PersonAttributes}). */
+export interface ExternalPerson {
+  readonly tenantId: string
+  readonly userId: string
+  readonly email: string
+  /** The external role the unit offers and they hold. */
+  readonly role: string
+}
+
+/** What a plugin knows of an external person that its pages and queries scope by. */
+export type PersonAttributes = (
+  /** `db` is limited to the organisation where row-level security is on; name the tenant anyway. */
+  ctx: { readonly db: Database; readonly config: AppConfig; readonly logger: Pick<Logger, 'warn'> },
+  person: ExternalPerson
+) => Promise<Readonly<Record<string, unknown>>>
+
 /**
  * A unit's deliberate "this organisation is not deleted", returned from `onTenantDeleting`: the
  * delete answers 409 `tenant_deletion_refused` with `refuse` as its message. A domain rule, not a
@@ -130,7 +167,8 @@ export interface TenantDeletionRefusal {
  * complete without (the kit's agents end idle runs, its MCP server revokes connections; a domain
  * ends a per-person grant). Each runs at a fixed point inside it, unit by unit in list order (the
  * kit's units first), and a throw fails the operation: `onMembershipEnded` inside the caller's
- * transaction (a throw rolls it back), `onTenantSuspended` after the status write and before the
+ * transaction (a throw rolls it back), `onExternalMemberAdmitted` the same but for the one unit that
+ * asked for the person, `onTenantSuspended` after the status write and before the
  * activity row and every `onTenantStatusChanged`.
  *
  * **Asked before** — `onTenantDeleting`: awaited by both delete routes before the cascade, with the
@@ -191,6 +229,15 @@ export interface UnitHooks {
     event: MembershipEnded,
     ctx: BeforeMembershipEndedContext
   ): Promise<void>
+  /**
+   * Inside the transaction that uses the person's link and writes their membership, for the unit
+   * that offers the role alone (`identity/sign-in/site-redemption.ts`). A throw rolls all
+   * of it back, and the link still works. `tx` is limited to the organisation, as a request's handle
+   * is; where row-level security is off (`TENANT_SCOPE_MODE`) nothing limits it but the hook's own
+   * queries, so name `event.tenantId` in each. Not called for an invited member who holds another
+   * plugin's role.
+   */
+  onExternalMemberAdmitted?(tx: Database, event: ExternalMemberAdmitted): Promise<void>
   /** `tx` is the transaction that removed the membership or set the block. */
   onMembershipEnded?(tx: Database, event: MembershipEnded): Promise<void>
   /**
@@ -292,6 +339,8 @@ export interface CoreUnit {
   readonly apiPrefixes?: readonly string[]
   /** Public sites the unit serves on hosts it claims (`middleware/public-sites.ts`). */
   readonly publicSites?: PublicSitesDeclaration
+  /** By external role the unit offers: what a public site's visitor carries (`visitor.attrs`). */
+  readonly personAttributes?: Readonly<Record<string, PersonAttributes>>
 }
 
 /** The ids of the kit's own units. */

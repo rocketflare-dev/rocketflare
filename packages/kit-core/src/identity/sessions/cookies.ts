@@ -111,6 +111,57 @@ export function setSessionCookie(jar: CookieJar, token: string, expiresAt: Date)
   })
 }
 
+/**
+ * A visitor's cookies on a public site host (`http/middleware/public-sites.ts`), beside and never
+ * instead of the app's own: `__Host-` keeps each to the one host that set it.
+ */
+export const VISITOR_COOKIE_NAME = '__Host-visitor'
+/** Ties the page a link opens to the browser that then confirms it. */
+export const VISITOR_FLOW_COOKIE_NAME = '__Host-visitor_flow'
+/** Proof that this browser filled in the registration form (`identityFor(c).register`). */
+export const VISITOR_PROFILE_COOKIE_NAME = '__Host-visitor_profile'
+const VISITOR_PROFILE_TTL_S = 15 * 60
+
+export function setVisitorCookie(jar: CookieJar, token: string, expiresAt: Date): void {
+  jar.set(VISITOR_COOKIE_NAME, token, {
+    httpOnly: true,
+    sameSite: 'Lax',
+    secure: true,
+    path: '/',
+    expires: expiresAt,
+  })
+}
+
+export function clearVisitorCookie(jar: CookieJar): void {
+  jar.delete(VISITOR_COOKIE_NAME, { path: '/', secure: true })
+}
+
+export function readVisitorToken(jar: CookieJar): string | undefined {
+  return jar.get(VISITOR_COOKIE_NAME) || undefined
+}
+
+/** As long as the link it belongs to. */
+export function setProfileNonceCookie(jar: CookieJar, nonce: string): void {
+  jar.set(VISITOR_PROFILE_COOKIE_NAME, nonce, {
+    httpOnly: true,
+    sameSite: 'Lax',
+    secure: true,
+    path: '/',
+    maxAge: VISITOR_PROFILE_TTL_S,
+  })
+}
+
+/** A `Cookie` header without the visitor's cookies, under any name they are written as; null if empty. */
+export function withoutVisitorCookies(cfg: CookieScopeConfig, header: string): string | null {
+  const names = [VISITOR_COOKIE_NAME, VISITOR_FLOW_COOKIE_NAME, VISITOR_PROFILE_COOKIE_NAME]
+  const ours = new Set(names.flatMap(name => [name, cookieNameFor(cfg, name)]))
+  const kept = header
+    .split(';')
+    .map(pair => pair.trim())
+    .filter(pair => pair !== '' && !ours.has((pair.split('=')[0] ?? '').trim()))
+  return kept.length > 0 ? kept.join('; ') : null
+}
+
 export function clearSessionCookie(jar: CookieJar): void {
   jar.delete(SESSION_COOKIE_NAME, { path: '/', secure: true })
 }

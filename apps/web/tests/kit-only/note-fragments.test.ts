@@ -10,15 +10,25 @@
  * The `kit-only` project: no database.
  */
 import { execFileSync, spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
+  fragmentCheckOptions,
   listFragments,
   unreleasedVerdict,
 } from '../../../../packages/kit-tools/bin/release-check.mjs'
 import {
+  deadConditions,
   fragmentProblems,
   fragmentRank,
   isFragmentPath,
@@ -27,6 +37,7 @@ import {
   REPLANT_RELEASE,
   recordsPortingNote,
   replantNotice,
+  sectionOf,
 } from '../../../../packages/kit-tools/src/upgrade/internal/upgrade-lib.mjs'
 import { listItems, mergeNotes } from '../../../../scripts/release.mjs'
 
@@ -182,6 +193,58 @@ describe("a step's applies comment", () => {
     expect(problems).toMatch(/step 4: 'resolve: take-kit' needs 'edited' of one file/)
     expect(problems).toMatch(/step 5: grep: .* is not a regular expression/)
     expect(problems).not.toMatch(/step 1/)
+  })
+
+  it('refuses one that can match nothing, given the kit’s files', () => {
+    const options = {
+      ...fragmentCheckOptions(REPO_ROOT),
+      file: 'docs/upgrades/unreleased/my-change.md',
+    }
+    const dead = [
+      ['grep packages/*/src old', /names folders/],
+      ['grep apps/web/src/**/*.{ts,tsx} old', /reads only \* and \*\*/],
+      ['grep ./apps/web/src/** old', /'\.' or empty segment/],
+      ['absent apps//web/** old', /'\.' or empty segment/],
+      ['grep docs/upgrades/** old', /never reads/],
+      ['grep pnpm-lock.yaml old', /never reads/],
+      ['edited packages/kit-core/src/no-such.ts', /ships no such file/],
+      ['edited packages/kit-core/no-such/', /ships no such file/],
+      ['edited docs/plans/external-people.md', /ships no such file/],
+      ['always; done: packages/*/src new', /names folders/],
+    ] as const
+    for (const [condition, why] of dead) {
+      const problems = fragmentProblems(
+        fragment({ apply: `- Do it. <!-- applies: ${condition} -->` }),
+        options
+      )
+      expect(problems.join('\n'), condition).toMatch(why)
+    }
+    const live = [
+      'grep apps/web/src old',
+      'grep apps/web/src/** old',
+      'grep apps/web/tests/ old',
+      'grep docs/app/** old',
+      'grep .github/** old',
+      'present apps/web/wrangler*.toml old',
+      'edited packages/kit-core/src/org/',
+      'edited apps/web/src/kit.ts',
+      'exists apps/web/src/old.ts',
+    ]
+    for (const condition of live) {
+      const text = fragment({ apply: `- Do it. <!-- applies: ${condition} -->` })
+      expect(fragmentProblems(text, options), condition).toEqual([])
+    }
+  })
+
+  it('no released step is one no app can be shown', () => {
+    const dir = path.join(REPO_ROOT, 'docs/upgrades')
+    const { notRead } = fragmentCheckOptions(REPO_ROOT)
+    for (const name of readdirSync(dir).filter(f => /^\d+\.\d+\.\d+\.md$/.test(f))) {
+      const body = parseNote(readFileSync(path.join(dir, name), 'utf8'))?.body ?? ''
+      expect(deadConditions(sectionOf(body, '## How to apply') ?? '', { notRead }), name).toEqual(
+        []
+      )
+    }
   })
 
   it('the fold keeps each comment with its step, for the upgrader to read', () => {

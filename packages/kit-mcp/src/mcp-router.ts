@@ -42,6 +42,7 @@ import { noopTracer } from '@rocketflare/kit-core/observability/internal/tracer'
 import { cors } from 'hono/cors'
 import { createMiddleware } from 'hono/factory'
 import { type McpCaller, McpChallengeError, resolveMcpCaller } from './internal/caller'
+import { isReadOnlyConnection } from './internal/settings'
 import { mcpResourceMetadataUrl, mcpResourceUrl, touchMcpGrant } from './internal/tokens'
 import {
   type McpPromptSourceUnit,
@@ -216,17 +217,25 @@ async function serve(c: AppContext, slug: string | undefined): Promise<Response>
   // From here on the organisation's own handle, as `authMiddleware` does for every other request.
   scopeToTenant(c, auth.tenantId)
   const sdb = c.get('db')
+  // A tool's enqueue is the caller's: stamped with the person the token was issued to.
+  const platform = platformActingAs(platformOf(c), auth.actor)
   const tools = !forTools
     ? []
     : await mcpToolsFor({
         db: sdb,
         cfg,
         env: c.env,
-        // A tool's enqueue is the caller's: stamped with the person the token was issued to.
-        platform: platformActingAs(platformOf(c), auth.actor),
+        platform,
         ...hostOf(c),
         auth,
         settings: caller.settings,
+        person: {
+          platform,
+          logger: c.get('logger'),
+          tracer,
+          defer,
+          readOnly: isReadOnlyConnection(caller),
+        },
       })
   // Pure, from the caller already resolved: only a message that may read the list builds it.
   const prompts =

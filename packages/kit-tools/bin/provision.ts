@@ -93,6 +93,7 @@ import {
 } from '../src/provision/config'
 import { parseEnvFile } from '../src/provision/env-file'
 import {
+  domainSiteResources,
   type PluginResources,
   parseHostsVar,
   pluginBindingBlocks,
@@ -1047,13 +1048,17 @@ async function parityTest(provisioned: boolean): Promise<void> {
 }
 
 /**
- * What every installed plugin declares that this account has to know about.
+ * What every installed plugin declares that this account has to know about, and the public sites of
+ * the app's own domains.
  * Read once per phase; a checkout with no plugins returns `[]` and every branch below is a no-op,
  * which is why none of them is conditional on "is this the kit".
  */
 function installedPluginResources(): PluginResources[] {
   const { manifest } = readManifest(ROOT_DIR)
-  return readPluginResources(ROOT_DIR, manifest?.surfaces ?? [])
+  return [
+    ...readPluginResources(ROOT_DIR, manifest?.surfaces ?? []),
+    ...domainSiteResources(ROOT_DIR),
+  ]
 }
 
 /**

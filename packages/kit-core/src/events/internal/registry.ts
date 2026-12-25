@@ -11,7 +11,7 @@
  *
  * `plugins.test.ts` (`eventDeclarationIssues`) and `pnpm plugin check` refuse a name that is not
  * `<plugin id>.<name>`, sits in `kit.`, or is declared twice; at runtime the first declaration wins.
- * The kit's own events (`KIT_EVENTS`: a run settled) are in the table first, so a unit subscribes
+ * The kit's own events (`KIT_EVENTS`: a run settled, a member joined or left) are in the table first, so a unit subscribes
  * to them like any other; only the kit emits one (`emitKitEvent`).
  */
 
@@ -34,8 +34,10 @@ type InstalledShared = Extract<RegisteredUnits[number], SharedPlugin>
 
 /** The kit's own events (`kit.…`), declared the way a plugin declares its own. */
 const KIT_EVENT_SOURCE = { id: 'kit', label: 'Kit', events: KIT_EVENTS }
-/** The id `plugin_events.source` records for an event the kit emits. */
+/** The id `plugin_events.source` records for an event the kit emits about a run. */
 export const KIT_EVENT_SOURCE_ID = 'kit:agents'
+/** The same for the events kit-core emits, about a member. */
+const CORE_EVENT_SOURCE_ID = 'kit:core'
 
 /** The kit's event names: subscribed to like any other, emitted only by the kit. */
 export type KitEventName = EventNameOf<typeof KIT_EVENT_SOURCE>
@@ -90,7 +92,8 @@ export function eventDefinitions(
   if (cached) return cached
   const table = new Map<string, EventDefinition>()
   for (const [name, schema] of Object.entries(KIT_EVENT_SOURCE.events)) {
-    table.set(name, { name, source: KIT_EVENT_SOURCE_ID, schema })
+    const source = name.startsWith('kit.member.') ? CORE_EVENT_SOURCE_ID : KIT_EVENT_SOURCE_ID
+    table.set(name, { name, source, schema })
   }
   for (const unit of units) {
     const declared = unit.shared

@@ -26,13 +26,14 @@ import { isGovernedUnit, KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
 import type { Tool, ToolSurface } from '../../tool-loop/agent-loop'
 import type { AgentToolContext, ToolSourceUnit } from '../../tool-loop/internal/context'
 import { refuseUnansweredEgress } from '../../tool-loop/internal/egress-required'
-import { acts, refuseChatTrifecta } from '../../tool-loop/internal/governance'
+import { refuseChatTrifecta } from '../../tool-loop/internal/governance'
 import {
   guardMcpEgress,
   limitSurfaceTools,
+  mayBeLimited,
   unitAutonomyLimits,
 } from '../../tool-loop/internal/surface-limits'
-import { offeredOn } from '../../tool-loop/internal/surfaces'
+import { hasApprovalGate, offeredOn } from '../../tool-loop/internal/surfaces'
 import { getDocumentTool } from './get-document'
 import { listDocumentsTool } from './list-documents'
 import { lookupFactsTool } from './lookup-facts'
@@ -206,7 +207,7 @@ export function knowledgeRegistered(units: readonly { readonly id: string }[]): 
  * (a gated one too: chat asks about it, and `suggest` refuses it there). With none, the limits are
  * not read.
  */
-const mayBeLimited = (tool: Tool) => !!tool.handler && acts(tool)
+const limitable = (tool: Tool) => !!tool.handler && mayBeLimited(tool)
 
 /** The unit each built tool came from, by object identity (a filter keeps it). */
 const toolOwners = new WeakMap<Tool, string>()
@@ -269,6 +270,12 @@ export function admittedPluginTools(
           tool.name,
           `the name is already ${owner === 'core' ? "a core tool's" : `'${owner}'s`}`
         )
+      } else if (tool.approvalCard && !hasApprovalGate(tool)) {
+        onDrop(
+          pluginId,
+          tool.name,
+          'it has an approvalCard and no approval gate, so it would never ask'
+        )
       } else {
         taken.set(tool.name, pluginId)
         out.push(tool)
@@ -281,10 +288,15 @@ export function admittedPluginTools(
 /**
  * The tools offered on `surface` — chat, an agent run's `ctx.tools`, or the MCP server — from the
  * one list {@link buildAgentTools} builds. A tool names its surfaces (`Tool.surfaces`, absent =
- * all); on `mcp` a terminal tool and an approval-gated one are never offered. What a TENANT
+ * all); on `mcp` a terminal tool never is, nor an approval-gated one without `mcp.withoutApproval`. What a TENANT
  * exposes over MCP, and what a token's scopes allow, is the MCP server's filter on top of this.
  */
-export async function toolsFor(surface: ToolSurface, ctx: AgentToolContext): Promise<Tool[]> {
+export async function toolsFor(
+  surface: ToolSurface,
+  ctx: AgentToolContext,
+  /** Fewer of them, for a chat about one thing: before the limits and the trifecta judge the set. */
+  narrow?: (tools: Tool[]) => Tool[]
+): Promise<Tool[]> {
   // An agent run applies the organisation's autonomy limits in its own loop (`tightenTools`,
   // `admitAgentTools`). Chat and MCP have no agent and nobody to ask: a unit's limit makes its
   // write and egress tools refuse there instead (`../../tool-loop/internal/surface-limits.ts`).
@@ -295,9 +307,10 @@ export async function toolsFor(surface: ToolSurface, ctx: AgentToolContext): Pro
     surface === 'agents' || !openUnits(ctx).some(unit => unit.tools || unit.agentTools)
       ? null
       : started(unitAutonomyLimits(ctx.db, ctx.scope.tenantId))
-  const offered = (await buildAgentTools(ctx)).filter(tool => offeredOn(tool, surface))
+  const all = (await buildAgentTools(ctx)).filter(tool => offeredOn(tool, surface))
+  const offered = narrow ? narrow(all) : all
   const tools =
-    surface === 'agents' || !offered.some(mayBeLimited)
+    surface === 'agents' || !offered.some(limitable)
       ? offered
       : limitSurfaceTools(
           offered,

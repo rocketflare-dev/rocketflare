@@ -17,12 +17,18 @@
  */
 
 import type {
+  ChatContextRef,
   CompactConversationResponse,
   Conversation,
   ConversationListQuery,
   ConversationStats,
   ConversationWithMessages,
+  CreateConversationRequest,
   Message,
+  OpenChatContextRequest,
+  OpenChatContextResponse,
+  StopChatReplyRequest,
+  StopChatReplyResponse,
 } from '@rocketflare/kit-contracts/ai/chat'
 import { CORE_UNIT_ID } from '@rocketflare/kit-contracts/org/domain-grants'
 import { recordActivityAs } from '@rocketflare/kit-core/activity/activity'
@@ -32,6 +38,7 @@ import type { Defer } from '@rocketflare/kit-core/http/route-helpers'
 import type { AuthContext } from '@rocketflare/kit-core/http/types'
 import { enqueueJob, type ValidatedJobs } from '@rocketflare/kit-core/jobs/internal/producer'
 import type { Logger } from '@rocketflare/kit-core/observability/logger'
+import { unitPlacement } from '@rocketflare/kit-core/org/internal/domain-settings'
 import { actorOrPublic } from '@rocketflare/kit-core/permissions/internal/actor'
 import { assertCan, requireUuid } from '@rocketflare/kit-core/permissions/internal/assert-can'
 import type { Platform } from '@rocketflare/kit-core/platform/types'
@@ -42,7 +49,9 @@ import { resolveChat } from '../models/internal/resolve'
 import { type ConversationRow, conversations, type MessageRow, messages } from '../schema'
 import type { AgentToolContext } from '../tool-loop/internal/context'
 import { pendingCompaction, selectHistoryWindow } from './chat-history'
+import { chatRunEnded, requestChatRunStop } from './chat-runs'
 import { buildConversationStats } from './chat-stats'
+import { contextKey, contextOf, openChatContext } from './internal/contexts'
 
 /** Whose conversations, in which tenant. `tenantId` is the auth context's, never the request's. */
 interface ConversationScope {
@@ -65,6 +74,7 @@ function toConversation(row: ConversationRow): Conversation {
     lastMessageAt: row.lastMessageAt,
     domain: row.domain,
     visibility: row.visibility,
+    contextKind: row.contextKind,
   }
 }
 
@@ -78,6 +88,7 @@ function toMessage(row: MessageRow): Message {
     usage: row.usage,
     provider: row.provider,
     model: row.model,
+    stopReason: row.stopReason,
     createdAt: row.createdAt,
   }
 }
@@ -132,15 +143,23 @@ export async function listConversationsAs(
 }
 
 /**
- * `POST /api/chat/conversations`: `create Conversation`, then resolve the client (503 before any
- * row), then the row with the provider and model frozen.
+ * `POST /api/chat/conversations`: `create Conversation`, then what it is about (a chat on a page:
+ * refused unless the person may see it), then the client (503 before any row), then the row with the
+ * provider and model frozen.
  */
 export async function createConversationAs(
-  deps: ConversationScope & { cfg: AiConfig; platform: Pick<Platform, 'ai'>; defer: Defer },
-  request: { title?: string }
+  deps: ConversationScope & {
+    cfg: AiConfig
+    platform: Pick<Platform, 'ai'>
+    defer: Defer
+    /** What `request.context` is opened with (`chatContextReader`). */
+    reader?: () => AgentToolContext
+  },
+  request: CreateConversationRequest
 ): Promise<Conversation> {
   const { db, tenantId, auth, cfg, platform, defer } = deps
   assertCan(auth.ability, 'create', 'Conversation')
+  const about = request.context && (await aboutOf(deps, request.context))
   const resolved = await resolveChat(db, cfg, platform, tenantId, { promptKey: 'chat' })
   const [row] = await db
     .insert(conversations)
@@ -150,10 +169,10 @@ export async function createConversationAs(
       title: request.title ?? 'New conversation',
       provider: resolved.provider,
       model: resolved.model,
-      // The app's own chat. A unit's chat surface would stamp its id here, and the visibility
-      // its access mode gives (`unitPlacement`); core is always open to the whole tenant.
+      // The app's own chat, or the unit whose page the chat is on.
       domain: CORE_UNIT_ID,
       visibility: 'tenant',
+      ...about,
     })
     .returning()
   if (!row) throw new Error('conversations: insert returned no row')
@@ -172,6 +191,72 @@ export async function createConversationAs(
     )
   )
   return toConversation(row)
+}
+
+/** The columns of a thread about `ref`, once its unit let the person see it. */
+async function aboutOf(
+  deps: ConversationScope & { reader?: () => AgentToolContext },
+  ref: ChatContextRef
+) {
+  if (!deps.reader) throw new Error('createConversationAs: a chat context needs its reader')
+  const ctx = deps.reader()
+  const { unitId, ref: opened } = await openChatContext(ctx, ref)
+  const { visibility } = await unitPlacement(deps.db, ctx.units, deps.tenantId, unitId)
+  return {
+    domain: unitId,
+    visibility,
+    contextKind: ref.kind,
+    contextRef: opened,
+    contextKey: await contextKey(opened),
+  }
+}
+
+/**
+ * `POST /api/chat/contexts/open`: `read Conversation`, then what the chat is about, opened as the
+ * person; then their own latest thread about it.
+ */
+export async function openChatContextAs(
+  deps: ConversationScope & { cfg: AiConfig; reader: () => AgentToolContext },
+  { context }: OpenChatContextRequest
+): Promise<OpenChatContextResponse> {
+  const { db, tenantId, auth, cfg, reader } = deps
+  assertCan(auth.ability, 'read', 'Conversation')
+  const { ref, title } = await openChatContext(reader(), context)
+  const [row] = await db
+    .select()
+    .from(conversations)
+    .where(
+      and(
+        eq(conversations.tenantId, tenantId),
+        eq(conversations.userId, auth.user.id),
+        eq(conversations.contextKind, context.kind),
+        eq(conversations.contextKey, await contextKey(ref))
+      )
+    )
+    .orderBy(desc(conversations.createdAt), desc(conversations.id))
+    .limit(1)
+  return { title, conversation: row ? toConversation(row) : null, tools: cfg.CHAT_KNOWLEDGE_TOOLS }
+}
+
+/** How long a Stop waits for the reply to be over before it says it cannot tell. */
+const STOP_WAIT_MS = 25_000
+const STOP_CHECK_MS = 250
+
+/**
+ * `POST /api/chat/conversations/:id/stop`: `update Conversation`, the id, the owner; then the reply
+ * is asked to stop, and the answer waits until it has. A reply that is already over is `ended`.
+ */
+export async function stopChatReplyAs(
+  deps: ConversationScope,
+  rawId: string | undefined,
+  { messageId }: StopChatReplyRequest,
+  { waitMs = STOP_WAIT_MS }: { waitMs?: number } = {}
+): Promise<StopChatReplyResponse> {
+  const { db, tenantId } = deps
+  const conversation = await conversationForTurnAs(deps, rawId)
+  const run = { tenantId, conversationId: conversation.id, id: messageId }
+  await requestChatRunStop(db, run)
+  return { ended: await chatRunEnded(db, run, { waitMs, everyMs: STOP_CHECK_MS }) }
 }
 
 /** `GET /api/chat/conversations/:id`: `read Conversation`, the id, the owner; then the turns. */
@@ -277,9 +362,13 @@ export async function deleteConversationAs(
  */
 export async function conversationForTurnAs(
   deps: ConversationScope,
-  rawId: string | undefined
+  rawId: string | undefined,
+  /** `POST /api/chat/contexts/conversations/:id/…`: an ordinary chat is a 404 there. */
+  { aboutSomething = false }: { aboutSomething?: boolean } = {}
 ): Promise<ConversationRow> {
   const { db, tenantId, auth } = deps
   assertCan(auth.ability, 'update', 'Conversation')
-  return ownConversation(db, tenantId, auth.user.id, requireUuid(rawId, 'id'))
+  const row = await ownConversation(db, tenantId, auth.user.id, requireUuid(rawId, 'id'))
+  if (aboutSomething && !contextOf(row)) throw new NotFoundError('This chat is not about a page')
+  return row
 }

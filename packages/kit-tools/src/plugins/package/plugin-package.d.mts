@@ -112,6 +112,8 @@ export interface PackagePlan {
   dependencies: { path: string; dependency: string; add: boolean }[]
   records: { path: string; what: string }[]
   tables: string[]
+  /** The roles the plugin offers (`roles`) that the app has not registered, and the lines that do. */
+  roles: { offered: string[]; file: string; lines: string[] } | null
   declarations: string[]
   commands: { id: string; cmd: string; args: string[] }[]
   surface?: Record<string, unknown>

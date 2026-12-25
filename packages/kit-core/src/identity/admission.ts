@@ -13,21 +13,23 @@
 import type { CreateAccessRequest } from '@rocketflare/kit-contracts/identity/access-requests'
 import type { SessionResponse, TenantSummary } from '@rocketflare/kit-contracts/identity/auth'
 import type { TenantRole } from '@rocketflare/kit-contracts/org/tenants'
-import { and, desc, eq, isNull, sql } from 'drizzle-orm'
+import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import { recordActivityAs } from '../activity/activity'
 import type { CoreConfig } from '../config'
 import type { KitDatabase } from '../db/client'
 import type { AuthContext } from '../http/types'
 import type { Logger } from '../observability/logger'
-import { hadMembershipHistory, hasDeparted } from '../org/departures'
+import { barredFromRejoining } from '../org/departures'
 import { createTenantForUser, getSingleTenant } from '../org/internal/tenant-creation'
 import { issuerMayIssue } from '../org/invitations'
 import { tenantCreationRefusal } from '../org/tenants'
 import { packRules, type RoleMatrix, roleContractsOf, roleMatrixOf } from '../permissions/internal'
+import { staffRoles } from '../permissions/roles'
 import type { HostSlice } from '../platform/host'
 import { accessRequests, teamInvitations, tenants, tenantUsers, type User, users } from '../schema'
 import { assertAccountSession } from './api-keys/internal/api-key-session'
 import { emailDomainAllowed } from './email-domains'
+import { markLetIn } from './external-only'
 
 export { emailDomainAllowed }
 
@@ -154,10 +156,59 @@ async function joinsOnReturn(
   if ((await membershipCount(db, user.id)) > 0) return false
   const single = await getSingleTenant(db)
   if (!single) return false
-  if (await hasDeparted(db, single.id, user.id)) return false
-  // People who left before departures were recorded: the tenant's old activity history.
-  if (await hadMembershipHistory(db, single.id, user.id)) return false
+  if (await barredFromRejoining(db, cfg, single.id, user)) return false
   return !(await hasPendingInvitation(db, roleMatrixOf(host.units), user.email))
+}
+
+/** Under single tenancy, whether the person left THE tenant or was removed from it. */
+export async function barredFromSingle(
+  db: KitDatabase,
+  cfg: CoreConfig,
+  user: Pick<User, 'id' | 'email'>
+): Promise<boolean> {
+  if (cfg.TENANCY_MODE !== 'single') return false
+  const single = await getSingleTenant(db)
+  return single ? barredFromRejoining(db, cfg, single.id, user) : false
+}
+
+/** Whether they hold a staff role anywhere: a membership some code of the app's own may have written. */
+async function isStaffAnywhere(
+  db: KitDatabase,
+  units: HostSlice<'features'>['units'],
+  userId: string
+): Promise<boolean> {
+  const roles = staffRoles(roleMatrixOf(units)) as (typeof tenantUsers.$inferSelect.role)[]
+  const [row] = await db
+    .select({ userId: tenantUsers.userId })
+    .from(tenantUsers)
+    .where(and(eq(tenantUsers.userId, userId), inArray(tenantUsers.role, roles)))
+    .limit(1)
+  return row !== undefined
+}
+
+/**
+ * Whether somebody whose account came from a public site, and who was never staff, may sign in to
+ * the app: what `SIGNUP_MODE` says of a stranger, since nobody has let them in. While they hold an
+ * external membership they may, confined to what its role reaches. Under `approval` the first sign-in
+ * asks for access; a later one does not ask again.
+ */
+async function admitsFormerExternal(
+  db: KitDatabase,
+  cfg: CoreConfig,
+  user: User,
+  input: AdmitInput,
+  host: HostSlice<'features'>
+): Promise<boolean> {
+  if (cfg.SIGNUP_MODE === 'open' || input.admittedBy === 'idp') return true
+  if ((await membershipCount(db, user.id)) > 0) return true
+  if (await hasPendingInvitation(db, roleMatrixOf(host.units), user.email)) return true
+  if (cfg.SIGNUP_MODE === 'invite_only') return false
+  const asked = await db.query.accessRequests.findFirst({
+    columns: { id: true },
+    where: sql`lower(${accessRequests.email}) = ${user.email.toLowerCase()}`,
+  })
+  if (!asked) await ensureAccessRequest(db, { email: user.email, userId: user.id })
+  return true
 }
 
 async function createUser(
@@ -210,6 +261,13 @@ export async function admitUser(
       )
     }
     if (input.avatarUrl && !existing.avatarUrl) patch.avatarUrl = input.avatarUrl
+    if (existing.externalOnly) {
+      if (bootstrap || (await isStaffAnywhere(db, host.units, existing.id))) {
+        patch.externalOnly = false
+      } else if (!(await admitsFormerExternal(db, cfg, existing, input, host))) {
+        return { ok: false, reason: 'not_invited' }
+      }
+    }
     let user = existing
     if (Object.keys(patch).length > 0) {
       const [updated] = await db
@@ -254,7 +312,11 @@ export async function admitUser(
       return { ok: false, reason: 'not_invited' }
     case 'open': {
       const user = await createUser(db, { ...input, email }, { isGlobalAdmin: false })
-      await onNoTenant(db, cfg, user, logger, host, { proof: input.proof })
+      // After the insert, which waits for an account of theirs being deleted at this moment. Somebody
+      // who left before it was deleted gets what they would with it: a session, and no organisation.
+      if (!(await barredFromSingle(db, cfg, user))) {
+        await onNoTenant(db, cfg, user, logger, host, { proof: input.proof })
+      }
       return { ok: true, user, created: true }
     }
     case 'approval': {
@@ -399,6 +461,7 @@ export async function onNoTenant(
       .insert(tenantUsers)
       .values({ tenantId: single.id, userId: user.id, role })
       .onConflictDoNothing()
+    await markLetIn(db, user.id)
     if (asAdmin) {
       logger.warn(
         { tenantId: single.id, userId: user.id },

@@ -17,13 +17,18 @@
 
 import type { MembershipRole } from '@rocketflare/kit-contracts/org/tenants'
 import type { Actions, Subjects } from '@rocketflare/kit-contracts/registry/permissions'
+import { isExternalRoleIn, type RoleContracts } from '@rocketflare/kit-contracts/registry/roles'
 import { requireFeature } from '@rocketflare/kit-core/http/middleware/feature'
 import {
   isGlobalAdmin,
   isOwnerLevel,
   seesAllRows,
 } from '@rocketflare/kit-core/http/middleware/internal/permissions'
-import type { User } from '@rocketflare/kit-core/schema'
+import { roleMatrixIfAny } from '@rocketflare/kit-core/permissions/internal/abilities'
+import { staffRoles } from '@rocketflare/kit-core/permissions/roles'
+import { tenantUsers, type User } from '@rocketflare/kit-core/schema'
+import type { CoreUnit } from '@rocketflare/kit-core/units/units'
+import { type AnyColumn, inArray, type SQL, sql } from 'drizzle-orm'
 
 export type { MembershipRole } from '@rocketflare/kit-contracts/org/tenants'
 export type { Actions, Subjects } from '@rocketflare/kit-contracts/registry/permissions'
@@ -51,6 +56,56 @@ export {
   requireUnitOn,
 } from '@rocketflare/kit-core/org/internal/domain-switch'
 export type { User } from '@rocketflare/kit-core/schema'
+
+/**
+ * Where the app's roles are read from: any plugin or request context (its `units`), or the app's
+ * contracts (`contracts` of `@rocketflare/shared/contracts`), which a domain's service that is handed
+ * only `(db, actor)` imports.
+ */
+export type RoleSource =
+  | { readonly units: readonly CoreUnit[] }
+  | { readonly roles: Pick<RoleContracts, 'keys' | 'definitions'> }
+
+/** The roles whose holders are the organisation's own people, or null when no unit declares any. */
+function staffRolesOf(from: RoleSource): readonly string[] | null {
+  if ('units' in from) {
+    const matrix = roleMatrixIfAny(from.units)
+    return matrix ? staffRoles(matrix) : null
+  }
+  return from.roles.keys.filter(role => !isExternalRoleIn(from.roles, role))
+}
+
+/**
+ * Whether `role` (a membership's, as stored) is an outside person's (`external: true` in the app's
+ * `APP_ROLES`) rather than staff's. Ask it before giving a member work, telling them something or
+ * listing them: an external user holds a row in `tenant_users` like everybody else, and
+ * `GET /api/members?kind=staff` is the list without them. True as well for a role the app no longer
+ * declares, whose holder may have been one. `from` is a {@link RoleSource}.
+ */
+export function isExternalRole(from: RoleSource, role: string | null | undefined): boolean {
+  const staff = staffRolesOf(from)
+  return Boolean(role && staff && !staff.includes(role))
+}
+
+/**
+ * The same question as a predicate over `tenant_users`, for a query that lists the organisation's
+ * own people: a picker, an assignee, a mention, a count.
+ *
+ *     .from(tenantUsers)
+ *     .innerJoin(users, eq(users.id, tenantUsers.userId))
+ *     .where(and(eq(tenantUsers.tenantId, ctx.tenantId), staffOnly(ctx)))
+ *
+ * A service with no context at hand passes the app's contracts instead: `staffOnly(contracts)`, with
+ * `import { contracts } from '@rocketflare/shared/contracts'`.
+ *
+ * It says nothing about the organisation, so the tenant predicate stays. `role` is the column to
+ * read when the query names the table by an alias. In an app with no external role it leaves out
+ * only a role the app no longer declares.
+ */
+export function staffOnly(from: RoleSource, role: AnyColumn = tenantUsers.role): SQL {
+  const staff = staffRolesOf(from)
+  return staff ? inArray(role, [...staff]) : sql`true`
+}
 /**
  * The gate a plugin puts on its MOUNT, never on each route.
  *
@@ -81,8 +136,8 @@ export interface PluginAuth {
   user: User
   userId: string
   /**
-   * The API key that authenticated this request (its `api_keys.id`), or `null` for a browser
-   * session. Never the secret. What a per-client limit or an audit line keys on: `userId` is the
+   * The API key that authenticated this request (its `api_keys.id`), or `null` for anything else: a
+   * browser session, and an AI client over MCP. `actor.via` tells those apart. Never the secret. What a per-client limit or an audit line keys on: `userId` is the
    * key's CREATOR, so every key one person made shares it.
    */
   apiKeyId: string | null

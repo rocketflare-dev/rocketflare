@@ -2,7 +2,7 @@
 /**
  * `pnpm mcp:conformance` — the official MCP conformance suite (`@modelcontextprotocol/conformance`,
  * pinned in the root devDependencies) against the remote MCP client of `kit-integrations`, the
- * client under test being `packages/kit-integrations/tests/conformance/client.ts`.
+ * client under test being `apps/web/tests/kit-only/fixtures/mcp-conformance-client.ts`.
  *
  *   pnpm mcp:conformance                       # every client scenario, at every revision below
  *   pnpm mcp:conformance --spec-version 2026-07-28
@@ -24,7 +24,7 @@ import { isEntry } from '../packages/kit-tools/src/repository/repo-paths.mjs'
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 export const MCP_CONFORMANCE_REVISIONS = ['2026-07-28', '2025-11-25', '2025-06-18', '2025-03-26']
 const bin = name => join(root, 'node_modules', '.bin', name)
-const client = join(root, 'packages/kit-integrations/tests/conformance/client.ts')
+const client = join(root, 'apps/web/tests/kit-only/fixtures/mcp-conformance-client.ts')
 const baseline = join(root, 'scripts/mcp-conformance-baseline.yml')
 
 /** Run one revision; resolves `{ ok, output }`. Revisions may run at once: each has its own ports. */

@@ -1,6 +1,6 @@
 /**
  * The client under test for the official MCP conformance suite (`@modelcontextprotocol/conformance`,
- * run by `scripts/mcp-conformance.mjs`): this package's own transport and OAuth, composed the way
+ * run by `scripts/mcp-conformance.mjs`): kit-integrations' own transport and OAuth, composed the way
  * the app composes them, as one Node process the suite launches per scenario with the test server's
  * URL as its last argument (`MCP_CONFORMANCE_SCENARIO`, `MCP_CONFORMANCE_CONTEXT`).
  *
@@ -21,13 +21,17 @@ import {
   authorizationResponseIssuerOk,
   discoverMcpOAuth,
   registerMcpClient,
-} from '../../src/client/mcp-oauth'
+} from '../../../../../packages/kit-integrations/src/client/mcp-oauth'
 import {
   createMcpSession,
   McpClientError,
   type McpListedTool,
-} from '../../src/client/mcp-transport'
-import { authorizationUrl, pkcePair, requestToken } from '../../src/client/oauth'
+} from '../../../../../packages/kit-integrations/src/client/mcp-transport'
+import {
+  authorizationUrl,
+  pkcePair,
+  requestToken,
+} from '../../../../../packages/kit-integrations/src/client/oauth'
 
 const scenario = process.env.MCP_CONFORMANCE_SCENARIO ?? ''
 const context = JSON.parse(process.env.MCP_CONFORMANCE_CONTEXT ?? '{}') as {

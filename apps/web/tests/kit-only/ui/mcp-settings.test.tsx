@@ -199,6 +199,32 @@ describe('Settings → MCP server', () => {
     expect(within(plugin).getAllByText('example_tool')).toHaveLength(1)
   })
 
+  it('says a tool runs here without the approval the app asks for, why, and lets it be unticked', async () => {
+    const fetchMock = stubMcp(
+      { exposure: 'selected', exposedTools: ['publish_page', 'archive_note'] },
+      {
+        '/api/mcp/tools': {
+          tools: [
+            ...tools.tools,
+            tool({ name: 'publish_page', withoutApproval: 'Publishing can be undone.' }),
+          ],
+        },
+      }
+    )
+    renderWithProviders(<McpSettingsPage />, { session: makeSession() })
+    const tick = await screen.findByRole('checkbox', { name: 'Expose publish_page' })
+    expect(screen.getByText('Publishing can be undone.')).toBeVisible()
+    expect(screen.getAllByText('no approval here')).toHaveLength(1)
+    expect(tick).toBeChecked()
+    fireEvent.click(tick)
+    fireEvent.click(screen.getByRole('button', { name: 'Save selection' }))
+    await waitFor(() =>
+      expect(requestBody(fetchMock, 'PUT /api/mcp/settings')).toEqual({
+        exposedTools: ['archive_note'],
+      })
+    )
+  })
+
   it('under Selected saves the ticked tools as one list', async () => {
     const fetchMock = stubMcp({ exposure: 'selected', exposedTools: ['search_knowledge'] })
     renderWithProviders(<McpSettingsPage />, { session: makeSession() })

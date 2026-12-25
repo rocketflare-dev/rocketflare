@@ -20,6 +20,8 @@ import { useContracts } from '../kit-ui'
 export interface MembersFilters {
   page?: number
   pageSize?: number
+  /** `staff`: without the organisation's external users, for a picker of people. */
+  kind?: 'staff'
 }
 
 export function membersQueryOptions(filters: MembersFilters = {}) {

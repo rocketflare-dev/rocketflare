@@ -19,8 +19,12 @@
  *   after it and nothing is persisted.
  * - **Cancellation emits nothing at all**, not AG-UI 1.0's `RUN_FINISHED` `cancelled` outcome
  *   (a known gap, `docs/CONCEPTS.md` §9), so the contract is: *a run whose body closes with neither `RUN_FINISHED` nor `RUN_ERROR` was cancelled by the
- *   client.* The abort is checked explicitly rather than swallowed, so a real write failure still
+ *   client.* It starts no further tool call, and what it used is counted like any reply's. The abort is checked explicitly rather than swallowed, so a real write failure still
  *   surfaces as `RUN_ERROR`.
+ *
+ * A person's **Stop** (`stopChatReplyAs`) is neither: the reply ends with what it has, saved, and
+ * `RUN_FINISHED` says `stopReason: 'stopped'`. A `chat_runs` row stands while the reply is written: it
+ * carries the request, and once it is gone no tool call of the reply can still run.
  *
  * The streaming discipline (`.claude/rules/kit/api.md`): everything that can fail as JSON happens
  * BEFORE this is called — the caller resolves the client, the prompt, the history and the user row,
@@ -39,26 +43,33 @@ import {
 } from '@rocketflare/kit-contracts/ai/agui'
 import {
   CHAT_HISTORY_MAX_MESSAGES,
-  CHAT_MAX_TOOL_TURNS,
+  type ChatContextHint,
   CONVERSATION_TITLE_LENGTH,
+  type TokenUsage,
   type UnitChatCard,
 } from '@rocketflare/kit-contracts/ai/chat'
 import type { Database } from '@rocketflare/kit-core/db/client'
 import { inOrder, started } from '@rocketflare/kit-core/db/internal/in-order'
-import { ConflictError, isUniqueViolation } from '@rocketflare/kit-core/http/errors'
+import { readOnlyDatabase } from '@rocketflare/kit-core/db/internal/read-only'
+import {
+  BadRequestError,
+  ConflictError,
+  isUniqueViolation,
+} from '@rocketflare/kit-core/http/errors'
 import { hostOf } from '@rocketflare/kit-core/http/middleware/host'
 import { platformOf } from '@rocketflare/kit-core/http/middleware/platform'
 import { streamDatabase, withAuthAndDb } from '@rocketflare/kit-core/http/route-helpers'
-import type { AppContext } from '@rocketflare/kit-core/http/types'
+import type { AppContext, AuthContext } from '@rocketflare/kit-core/http/types'
 import { enqueueJob } from '@rocketflare/kit-core/jobs/internal/producer'
 import { withAgentTrace } from '@rocketflare/kit-core/observability/internal/tracing'
 import { accessScopeOf } from '@rocketflare/kit-core/permissions/internal/access'
 import { actorOfAuth } from '@rocketflare/kit-core/permissions/internal/actor'
 import { requireUuid } from '@rocketflare/kit-core/permissions/internal/assert-can'
 import { authRequester } from '@rocketflare/kit-core/permissions/internal/member-ability'
+import type { Defer } from '@rocketflare/kit-core/platform/types'
 import { and, desc, eq } from 'drizzle-orm'
 import { stream } from 'hono/streaming'
-import { toolsFor, unitOfTool } from '../knowledge/tools'
+import { ownTool, toolsFor, unitOfTool } from '../knowledge/tools'
 import { CHAT_GET_DOCUMENT_MAX_CHARS } from '../knowledge/tools/get-document'
 import { workersAiStreamsTools } from '../models/internal/client'
 import { AiError, describeAiError, normalizeAiError } from '../models/internal/errors'
@@ -71,8 +82,19 @@ import { conversations, messages } from '../schema'
 import { assertChatBudget } from '../spend/internal/budgets'
 import { recordUsage } from '../spend/usage'
 import { runStreamingChat, type Tool } from '../tool-loop/agent-loop'
+import {
+  recheckedAfterCards,
+  toolsForTurn,
+  turnEffects,
+  withReadOnlyCards,
+} from '../tool-loop/internal/chat-person'
+import type { AgentToolContext } from '../tool-loop/internal/context'
 import type { EgressProvenance } from '../tool-loop/internal/egress-guard'
+import { acts } from '../tool-loop/internal/governance'
+import { readOnlyBindings, readOnlyPlatform } from '../tool-loop/internal/read-only-platform'
 import { requesterUrlsFromTexts } from '../tool-loop/internal/requester-urls'
+import { withToolPerson } from '../tool-loop/internal/tool-person'
+import { cutText } from '../tool-loop/internal/untrusted'
 import {
   historyMessages,
   pendingCompaction,
@@ -80,6 +102,7 @@ import {
   withSummary,
   withUserTurn,
 } from './chat-history'
+import { chatRunStopRequested, endChatRun, startChatRun } from './chat-runs'
 import {
   aguiTextSegmenter,
   aguiToolEvents,
@@ -88,13 +111,32 @@ import {
   unitChatCardsOf,
 } from './internal/agui'
 import {
+  APPROVAL_CARD_MS,
+  cardRefusal,
+  cardTookTooLong,
+  type MadeCard,
+  makeApprovalCard,
+} from './internal/approval-card'
+import {
   approvalCard,
   askChatApproval,
   awaitingApprovalResult,
   claimApprovalContinuation,
   continuableApproval,
   notContinuable,
+  unknownOutcomes,
 } from './internal/approvals'
+import {
+  chatMaxTurns,
+  contextOf,
+  contextTools,
+  type OpenedChatContext,
+  offContext,
+  openChatContext,
+  threadTools,
+  withChatContext,
+  withPageData,
+} from './internal/contexts'
 
 interface ChatTurnParams {
   conversation: ConversationRow
@@ -113,7 +155,7 @@ interface ChatTurnParams {
    * Response is returned, so every tool call would fail after the first frame — as an error frame,
    * intermittently, only where `waitUntil` really runs.
    */
-  buildTools: (db: Database) => Promise<Tool[]>
+  buildTools: (db: Database, defer?: Defer) => Promise<Tool[]>
   /** Hard cap on model turns for THIS run (interactive, so lower than a Workflow's). */
   maxTurns: number
   /**
@@ -130,6 +172,14 @@ interface ChatTurnParams {
   /** The client's run id where it supplied one; echoed, never stored. */
   runId?: string
 }
+
+/** Gated calls one reply may make, those refused included: past a handful nobody reads the cards. */
+const MAX_ASKS_PER_REPLY = 10
+/** How often a reply looks for a Stop while the model writes; it also looks before every tool call. */
+const STOP_POLL_MS = 2_000
+const TOO_MANY_ASKS = `This did not run, and the person was not asked: one reply may make ${MAX_ASKS_PER_REPLY} calls that need their approval. Tell them what is left, and go on with it once they have answered.`
+const CARDS_TOO_SLOW =
+  'This did not run, and the person was not asked: working out what an earlier call would do took too long. Make no more of these calls in this reply. Tell the person to ask again later.'
 
 export function streamChatTurn(c: AppContext, params: ChatTurnParams): Response {
   const { tenantId, user, tracer, logger, cfg } = withAuthAndDb(c)
@@ -162,14 +212,41 @@ export function streamChatTurn(c: AppContext, params: ChatTurnParams): Response 
       const bytes = await encoder.encode(event)
       if (bytes) await s.write(bytes)
     }
-    const tools = await params.buildTools(sdb)
+    const effects = turnEffects(c, logger)
+    const run = { tenantId, conversationId: conversation.id, id: assistantMessageId }
+    const stopping = new AbortController()
+    const stopRequested = async () => {
+      if (!stopping.signal.aborted && (await chatRunStopRequested(sdb, run))) stopping.abort()
+      return stopping.signal.aborted
+    }
+    let looking: Promise<unknown> = Promise.resolve()
+    const poll = setInterval(() => {
+      // A look that fails is made again; the one before a tool call is what counts.
+      looking = looking.then(stopRequested).catch(() => undefined)
+    }, STOP_POLL_MS)
     const text = aguiTextSegmenter(emit, assistantMessageId)
     // A unit tool's cards (`Tool.cards`): sent as its own CUSTOM events and kept on the call's
     // record, so a reloaded thread shows them again. A card outside the unit's namespace is dropped.
-    const toolsByName = new Map(tools.map(t => [t.name, t]))
+    const toolsByName = new Map<string, Tool>()
     const cardsByCall = new Map<string, UnitChatCard[]>()
     // A gated call the person was asked about: its approval card, in place of the tool's own.
     const asked = new Map<string, UnitChatCard>()
+    let asks = 0
+    // What the model turns have used, for a reply that never gets to say it; null once it is recorded.
+    let spent: TokenUsage | null = null
+    const recordSpent = async (usage: TokenUsage) => {
+      spent = null
+      await recordUsage(sdb, {
+        tenantId,
+        userId: user.id,
+        feature: 'chat',
+        provider: resolved.provider,
+        model: resolved.model,
+        usage,
+      })
+    }
+    // One card that never came: the next ones would each be waited for as long.
+    let noMoreCards = false
     const toolEvents = aguiToolEvents(emit, text, call => {
       const ask = asked.get(call.toolUseId)
       if (ask) {
@@ -185,6 +262,12 @@ export function streamChatTurn(c: AppContext, params: ChatTurnParams): Response 
     })
 
     try {
+      // The row stands before the reply's id is told, so a Stop always finds it.
+      const [tools] = await Promise.all([
+        params.buildTools(sdb, effects.defer),
+        startChatRun(sdb, run),
+      ])
+      for (const tool of tools) toolsByName.set(tool.name, tool)
       await emit({ type: AguiEventType.RUN_STARTED, threadId: conversation.id, runId })
       for (const event of params.lead ?? []) await emit(event)
       await emit(
@@ -256,11 +339,39 @@ export function streamChatTurn(c: AppContext, params: ChatTurnParams): Response 
             signal: abort.signal,
             onDelta: delta => text.delta(delta),
             onToolStart: toolEvents.onToolStart,
-            onToolEnd: toolEvents.onToolEnd,
+            onToolEnd: async call => {
+              await toolEvents.onToolEnd(call)
+              const tool = toolsByName.get(call.name)
+              await emit(
+                kitCustom(KIT_CUSTOM_EVENTS.toolFinished, {
+                  toolCallId: call.toolUseId,
+                  name: call.name,
+                  isError: call.isError,
+                  changed: call.ran && !call.isError && tool !== undefined && acts(tool),
+                })
+              )
+            },
+            stop: { signal: stopping.signal, requested: stopRequested },
+            onUsage: total => {
+              spent = total
+            },
             // A gated call is stored and shown as a card; the person's Approve runs it later
             // (`answerChatApproval`), as them, after the tool is checked again.
             askApproval: async ({ tool, toolUseId, input }) => {
+              if (++asks > MAX_ASKS_PER_REPLY) return { text: TOO_MANY_ASKS, isError: true }
+              const about = contextOf(conversation)
+              const elsewhere = offContext(tool, input, about)
+              if (elsewhere) return { text: elsewhere, isError: true }
+              if (noMoreCards && tool.approvalCard) return { text: CARDS_TOO_SLOW, isError: true }
               const unit = unitOfTool(tool)
+              let card: MadeCard | null
+              try {
+                card = await makeApprovalCard(tool, input, { signal: abort.signal })
+              } catch (err) {
+                noMoreCards ||= cardTookTooLong(err)
+                logger.warn({ err, tool: tool.name }, 'chat: no approval card, so nobody was asked')
+                return { text: cardRefusal(tool, err), isError: true }
+              }
               const row = await askChatApproval(sdb, {
                 tenantId,
                 conversationId: conversation.id,
@@ -269,6 +380,8 @@ export function streamChatTurn(c: AppContext, params: ChatTurnParams): Response 
                 unit,
                 toolCallId: toolUseId,
                 input,
+                card,
+                about,
                 ttlSeconds: cfg.CHAT_APPROVAL_TTL_SECONDS,
               })
               asked.set(toolUseId, approvalCard(unit, row.id))
@@ -297,6 +410,10 @@ export function streamChatTurn(c: AppContext, params: ChatTurnParams): Response 
         // without it a thread whose provider changed cannot be priced or explained after the fact.
         provider: resolved.provider,
         model: resolved.model,
+        stopReason:
+          result.stopReason === 'max_turns' || result.stopReason === 'stopped'
+            ? result.stopReason
+            : null,
         // The CLI's `traces show <this message id>` resolves through this column.
         traceId,
       })
@@ -310,18 +427,11 @@ export function streamChatTurn(c: AppContext, params: ChatTurnParams): Response 
           provider: resolved.provider,
           model: resolved.model,
           ...(params.isFirstUserTurn && conversation.title === 'New conversation'
-            ? { title: content.slice(0, CONVERSATION_TITLE_LENGTH).trim() || conversation.title }
+            ? { title: cutText(content, CONVERSATION_TITLE_LENGTH).trim() || conversation.title }
             : {}),
         })
         .where(and(eq(conversations.id, conversation.id), eq(conversations.tenantId, tenantId)))
-      await recordUsage(sdb, {
-        tenantId,
-        userId: user.id,
-        feature: 'chat',
-        provider: resolved.provider,
-        model: resolved.model,
-        usage: result.usage,
-      })
+      await recordSpent(result.usage)
 
       const chatResult: ChatRunResult = {
         conversationId: conversation.id,
@@ -345,6 +455,9 @@ export function streamChatTurn(c: AppContext, params: ChatTurnParams): Response 
         ],
       })
     } catch (err) {
+      // Left half way or failed: what it used counts against the budget all the same.
+      if (spent)
+        await recordSpent(spent).catch(why => logger.warn({ err: why }, 'chat: usage lost'))
       // A cancelled run closes silently: the socket is gone, and a terminal frame would be a lie.
       if (abort.signal.aborted) return
       const aiError = err instanceof AiError ? err : normalizeAiError(err, resolved.provider)
@@ -361,30 +474,38 @@ export function streamChatTurn(c: AppContext, params: ChatTurnParams): Response 
         // The connection went away while we were reporting the failure; nothing left to say.
       }
     } finally {
-      await handle.close()
+      clearInterval(poll)
+      await looking
+      // Last: whoever waits on this row (a Stop) is told that nothing of this reply can still run.
+      await endChatRun(sdb, run).catch(err => logger.warn({ err }, 'chat: run row not removed'))
+      await effects.close(handle.close)
       await tracer.flush()
     }
   })
 }
 
-/**
- * The tools chat offers the person this request is from, built on `db`: what a turn offers, and
- * what a chat approval's answer rebuilds to check the call again (`toolsFor('chat', …)`, with the
- * person's own scope, rights, flags and units). None when `CHAT_KNOWLEDGE_TOOLS` is off.
- */
-export function chatToolsFor(
+/** A tool made from another still belongs to the unit that contributed it. */
+const keptOwner = (tool: Tool, from: Tool | undefined): Tool =>
+  !from || tool === from ? tool : ownTool(tool, unitOfTool(from))
+
+/** The person a tool context is built for, and the connection it uses. */
+type ToolPerson = Pick<AgentToolContext, 'db'> & { auth: AuthContext }
+
+/** The tool context of a chat turn for `auth` on `db`, and the person behind it. */
+function chatToolContext(
   c: AppContext,
-  db: Database,
-  requesterUrls: ReadonlySet<string> = new Set()
-): Promise<Tool[]> {
-  const { cfg, auth } = withAuthAndDb(c)
-  if (!cfg.CHAT_KNOWLEDGE_TOOLS) return Promise.resolve([])
+  { db, auth }: ToolPerson,
+  requesterUrls: ReadonlySet<string>,
+  defer?: Defer
+) {
+  const route = withAuthAndDb(c)
   const { units, contracts } = hostOf(c)
-  return toolsFor('chat', {
+  const platform = platformOf(c)
+  const ctx: AgentToolContext = {
     db,
-    cfg,
+    cfg: route.cfg,
     env: c.env,
-    platform: platformOf(c),
+    platform,
     units,
     contracts,
     actor: actorOfAuth(auth),
@@ -402,7 +523,96 @@ export function chatToolsFor(
     // What this person typed — their own turns (a conversation has one owner) and this one. Never
     // the assistant's turns, a tool result or the summary of older turns.
     requesterUrls,
-  })
+  }
+  const person = {
+    auth,
+    platform,
+    logger: route.logger,
+    tracer: route.tracer,
+    defer: defer ?? route.defer,
+  }
+  return { ctx, person }
+}
+
+/**
+ * What a unit opens a chat's thing with (`openChatContext`): the person this request is from, or
+ * `auth` resolved again, on a connection that may only read.
+ */
+export function chatContextReader(
+  c: AppContext,
+  { db, auth }: ToolPerson = withAuthAndDb(c)
+): AgentToolContext {
+  const { ctx, person } = chatToolContext(c, { db, auth }, new Set())
+  return withToolPerson(ctx, { ...person, readOnly: true })
+}
+
+/**
+ * The tools chat offers the person this request is from, built on `db`: what a turn offers, and
+ * what a chat approval's answer rebuilds to check the call again (`toolsFor('chat', …)`, with the
+ * person's own scope, rights, flags and units). None when `CHAT_KNOWLEDGE_TOOLS` is off. For a
+ * thread about something (`about`), those its kind offers, the thing opened for the person as they
+ * are now: this rejects with the refusal when they may no longer open it.
+ */
+export async function chatToolsFor(
+  c: AppContext,
+  db: Database,
+  requesterUrls: ReadonlySet<string> = new Set(),
+  /** Where the tools' services put work for after the answer; a stream hands its own. */
+  defer?: Defer,
+  /**
+   * The person, already resolved again for this call (a turn does, before each). Absent: the
+   * request's, who is resolved again once a card is made, before what it was made for may run.
+   */
+  resolved?: AuthContext,
+  /**
+   * The conversation: always hand it. Its tools are told which one it is (`ToolCallInfo.thread`), and
+   * a thread about something offers fewer.
+   */
+  about?: Pick<ConversationRow, 'contextKind' | 'contextRef' | 'contextHint'> &
+    Partial<Pick<ConversationRow, 'id'>>,
+  /** It, already opened for this person just now. */
+  opened?: OpenedChatContext
+): Promise<Tool[]> {
+  const route = withAuthAndDb(c)
+  const auth = resolved ?? route.auth
+  const { cfg } = route
+  if (!cfg.CHAT_KNOWLEDGE_TOOLS) return []
+  const { ctx, person } = chatToolContext(c, { db, auth }, requesterUrls, defer)
+  const { platform } = person
+  const thing = about && contextOf(about)
+  const open =
+    opened ??
+    (thing &&
+      (await openChatContext(chatContextReader(c, { db, auth }), thing, about.contextHint, {
+        stored: true,
+      })))
+  const narrow = (all: Tool[]) => {
+    const within = open ? contextTools(all, open) : all
+    return about?.id ? threadTools(within, about.id) : within
+  }
+  const tools = await toolsFor('chat', withToolPerson(ctx, { ...person, readOnly: false }), narrow)
+  // A card is worked out by the same tools on a context that may only read (`Tool.approvalCard`).
+  const reading = () =>
+    toolsFor(
+      'chat',
+      withToolPerson(
+        {
+          ...ctx,
+          db: readOnlyDatabase(db, Date.now() + APPROVAL_CARD_MS),
+          platform: readOnlyPlatform(platform),
+          env: readOnlyBindings(c.env),
+        },
+        { ...person, readOnly: true, records: db }
+      ),
+      narrow
+    )
+  const carded = withReadOnlyCards(tools, reading)
+  const checked = resolved
+    ? carded
+    : recheckedAfterCards(c, db, auth, carded, now =>
+        chatToolsFor(c, db, requesterUrls, defer, now, about)
+      )
+  return checked.map((tool, i) => keptOwner(tool, tools[i]))
 }
 
 /**
@@ -435,6 +645,11 @@ interface PrepareChatTurnOptions {
   conversationId?: string
   lead?: KitAguiEvent[]
   runId?: string
+  /**
+   * What the person is looking at in the thing the thread is about (400 on an ordinary thread). A
+   * message without one says nothing is selected, and clears the last one; a continuation keeps it.
+   */
+  hint?: ChatContextHint
   /** The caller already ran `assertChatBudget` (the AG-UI endpoint does, before it adopts a thread). */
   budgetChecked?: boolean
   /**
@@ -466,8 +681,8 @@ export interface PreparedChatTurn extends ChatTurnParams {
  *
  * The reads start together (the conversation, when it is still a promise, the caps, the resolve,
  * the prompt and the history) and are judged in that order, so the refusal is the one the
- * sequential checks gave: the conversation's 403 or 404, then the 429, then the 503. Only then is
- * the user turn written.
+ * sequential checks gave: the conversation's 403 or 404, then the refusal of the thing it is about
+ * (`openChatContext`), then the 429, then the 503. Only then is the user turn written.
  */
 export async function prepareChatTurn(
   c: AppContext,
@@ -482,6 +697,7 @@ export async function prepareChatTurn(
     options.afterApprovalId === undefined
       ? undefined
       : requireUuid(options.afterApprovalId, 'approvalId')
+  const unknownOf = (conversationId: string) => unknownOutcomes(db, { tenantId, conversationId })
   const historyOf = (conversationId: string) =>
     db
       .select()
@@ -489,29 +705,41 @@ export async function prepareChatTurn(
       .where(and(eq(messages.conversationId, conversationId), eq(messages.tenantId, tenantId)))
       .orderBy(desc(messages.createdAt), desc(messages.id))
       .limit(HISTORY_FETCH_LIMIT)
-  const [conversation, answered, , resolved, system, recent, replayed] = await inOrder([
-    conversationRead,
-    afterApprovalId
-      ? conversationRead.then(row =>
-          continuableApproval(
-            db,
-            { tenantId, conversationId: row.id, userId: user.id },
-            afterApprovalId
+  const [conversation, answered, context, , resolved, system, recent, replayed, unknown] =
+    await inOrder([
+      conversationRead,
+      afterApprovalId
+        ? conversationRead.then(row =>
+            continuableApproval(
+              db,
+              { tenantId, conversationId: row.id, userId: user.id },
+              afterApprovalId
+            )
           )
-        )
-      : undefined,
-    options.budgetChecked ? undefined : assertChatBudget(db, cfg, tenantId, user.id),
-    options.resolved ?? resolveChat(db, cfg, platformOf(c), tenantId, { promptKey: 'chat' }),
-    resolvePrompt(db, units, tenantId, 'chat', {
-      appName: cfg.APP_NAME,
-      tenantName: auth.tenant?.name ?? '',
-      userName: user.name,
-    }),
-    options.conversationId
-      ? historyOf(options.conversationId)
-      : conversationRead.then(row => historyOf(row.id)),
-    options.userMessage,
-  ])
+        : undefined,
+      conversationRead.then(row => {
+        const thing = contextOf(row)
+        if (!thing && options.hint)
+          throw new BadRequestError('This chat is not about a page', 'chat_context_invalid')
+        const stored = afterApprovalId !== undefined
+        const hint = stored ? row.contextHint : options.hint
+        return thing && openChatContext(chatContextReader(c), thing, hint, { stored })
+      }),
+      options.budgetChecked ? undefined : assertChatBudget(db, cfg, tenantId, user.id),
+      options.resolved ?? resolveChat(db, cfg, platformOf(c), tenantId, { promptKey: 'chat' }),
+      resolvePrompt(db, units, tenantId, 'chat', {
+        appName: cfg.APP_NAME,
+        tenantName: auth.tenant?.name ?? '',
+        userName: user.name,
+      }),
+      options.conversationId
+        ? historyOf(options.conversationId)
+        : conversationRead.then(row => historyOf(row.id)),
+      options.userMessage,
+      options.conversationId
+        ? unknownOf(options.conversationId)
+        : conversationRead.then(row => unknownOf(row.id)),
+    ])
   const history = recent.reverse()
   const earlier = replayed ? history.filter(m => m.id !== replayed.id) : history
   const isFirstUserTurn = !answered && !earlier.some(m => m.role === 'user')
@@ -547,6 +775,14 @@ export async function prepareChatTurn(
   const turnText = userMessage?.content ?? content
   const transcript = [...history]
   if (answered) await claimApprovalContinuation(db, answered)
+  const contextHint = answered ? conversation.contextHint : (options.hint ?? null)
+  if (contextHint !== conversation.contextHint) {
+    // For what follows this message and sends none: its calls that act, an approval, its continuation.
+    await db
+      .update(conversations)
+      .set({ contextHint })
+      .where(and(eq(conversations.id, conversation.id), eq(conversations.tenantId, tenantId)))
+  }
   if (!userMessage) {
     const [row] = await db
       .insert(messages)
@@ -587,9 +823,9 @@ export async function prepareChatTurn(
 
   // A `tool` row (an approved or declined call's outcome) reads as the user's side; turns of one
   // role in a row are joined. A continuation adds no turn: the outcome row already ends the window.
-  const chatMessages: ChatMessage[] = answered
-    ? historyMessages(window)
-    : withUserTurn(historyMessages(window), turnText)
+  const past = historyMessages(window, unknown)
+  const spoken: ChatMessage[] = answered ? past : withUserTurn(past, turnText)
+  const chatMessages = context ? withPageData(spoken, context) : spoken
 
   return {
     conversation,
@@ -597,13 +833,27 @@ export async function prepareChatTurn(
     transcript,
     chatMessages,
     // The trimmed prefix comes back as the system prompt's volatile half, not as messages.
-    system: withSummary(system, conversation.summary),
+    system: withSummary(
+      context ? withChatContext(system, context) : system,
+      conversation.summary,
+      conversation.summarisedThroughId
+    ),
     resolved,
-    // `AGENT_MAX_TURNS` (30) is a budget for a Workflow step with a ten-minute timeout; an
-    // interactive reply shares the Worker's CPU and subrequest budget, so it gets the lower cap.
-    buildTools: sdb => chatToolsFor(c, sdb, requesterUrls),
+    buildTools: async (sdb, defer) => {
+      const about = { ...conversation, contextHint }
+      // Opened a moment ago for the first list; again for each call that acts, for who they are then.
+      let opened = context ?? undefined
+      const tools = await toolsForTurn(c, sdb, auth, person => {
+        const now = opened
+        opened = undefined
+        return chatToolsFor(c, sdb, requesterUrls, defer, person, about, now)
+      })
+      return tools.map(({ tool, built }) => keptOwner(tool, built))
+    },
     egress: { requesterUrls, earlierCalls },
-    maxTurns: Math.min(cfg.AGENT_MAX_TURNS, CHAT_MAX_TOOL_TURNS),
+    // `AGENT_MAX_TURNS` (30) is a budget for a Workflow step with a ten-minute timeout; an
+    // interactive reply shares the Worker's CPU and subrequest budget, so it gets a lower cap.
+    maxTurns: chatMaxTurns(cfg.AGENT_MAX_TURNS, context?.definition),
     isFirstUserTurn,
     lead: options.lead,
     notices,

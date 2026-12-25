@@ -6,7 +6,9 @@
 
 import { type ToolSourceUnit, toolsFor } from '@rocketflare/kit-ai/knowledge/tools'
 import type { Tool } from '@rocketflare/kit-ai/tool-loop/agent-loop'
+import type { AgentToolContext } from '@rocketflare/kit-ai/tool-loop/internal/context'
 import { isRemoteMcpTool } from '@rocketflare/kit-ai/tool-loop/internal/surfaces'
+import { type ToolPerson, withToolPerson } from '@rocketflare/kit-ai/tool-loop/internal/tool-person'
 import {
   MCP_TOOL_NAME_PATTERN,
   type McpPromptDef,
@@ -39,9 +41,11 @@ export async function mcpToolsFor(input: {
   contracts: KitContracts
   auth: AuthContext & { tenantId: string }
   settings: Pick<McpSettings, 'exposure' | 'exposedTools'>
+  /** For a list whose tools will run: what they call the units' services as the person with. */
+  person?: Omit<ToolPerson, 'auth'>
 }): Promise<Tool[]> {
-  const { auth } = input
-  const tools = await toolsFor('mcp', {
+  const { auth, person } = input
+  const ctx: AgentToolContext = {
     db: asAppDatabase(input.db),
     cfg: asAppConfig(input.cfg),
     env: input.env,
@@ -56,7 +60,8 @@ export async function mcpToolsFor(input: {
     maxDocumentChars: MCP_GET_DOCUMENT_MAX_CHARS,
     // The client's model typed every argument; no URL here was written by a person in our UI.
     requesterUrls: new Set(),
-  })
+  }
+  const tools = await toolsFor('mcp', person ? withToolPerson(ctx, { ...person, auth }) : ctx)
   // A remote MCP server's tool is never served here, whatever else says so: `toolsFor('mcp')`
   // refuses it already, and this list refuses it again, so no change to one can launder a remote
   // server's tool through the app to another client.

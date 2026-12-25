@@ -18,9 +18,12 @@ import { holdsIn } from '../http/middleware/internal/permissions'
 import { asCount, pageWindow } from '../http/pagination'
 import type { AuthContext } from '../http/types'
 import { users } from '../identity/tables/users'
+import { namedTo, personIn, withoutExternal } from '../org/external-members'
 import type { Actor } from '../permissions/internal/actor'
 import { unseenActors, writeActivity } from './internal/activity-writer'
 import { activityEvents } from './internal/tables/activity-events'
+
+const ACTOR = { name: users.name, email: users.email, isGlobalAdmin: users.isGlobalAdmin }
 
 export interface ActivityInput {
   tenantId: string
@@ -81,7 +84,7 @@ export async function listActivity(scope: ActivityReadScope, query: ActivityList
   const { limit, offset } = pageWindow(query)
   const [rows, [total]] = await Promise.all([
     db
-      .select({ event: activityEvents, actorName: users.name, actorEmail: users.email })
+      .select({ event: activityEvents, actor: ACTOR })
       .from(activityEvents)
       .leftJoin(users, eq(users.id, activityEvents.userId))
       .where(where)
@@ -93,14 +96,23 @@ export async function listActivity(scope: ActivityReadScope, query: ActivityList
   // With the three actor columns: who each row was written as (`actorKind`, `actorUnit`, `actorVia`).
   const unseen = await unseenActors(
     db,
-    rows.map(r => (r.actorEmail ? null : r.event.userId))
+    rows.flatMap(r => [r.actor ? null : r.event.userId, personIn(r.event)])
   )
-  const items = rows.map(({ event, ...r }) => ({
-    ...event,
-    actor:
-      r.actorName && r.actorEmail
-        ? { name: r.actorName, email: r.actorEmail }
-        : (unseen.get(event.userId ?? '') ?? null),
-  }))
+  // The row stays; whose it is, and who acted, is withheld from a reader who may not know of an
+  // external user.
+  const named = await namedTo(
+    db,
+    tenantId,
+    auth,
+    rows.flatMap(r => [r.event.userId, personIn(r.event)])
+  )
+  const items = rows.map(({ event, ...r }) => {
+    const who = r.actor ?? unseen.get(event.userId ?? '')
+    const shown = who && named({ userId: event.userId, isGlobalAdmin: who.isGlobalAdmin })
+    const about = personIn(event)
+    const isGlobalAdmin = unseen.get(about ?? '')?.isGlobalAdmin ?? false
+    const row = withoutExternal(auth, event, named({ userId: about, isGlobalAdmin }))
+    return { ...row, actor: shown ? { name: who.name, email: who.email } : null }
+  })
   return { items, total: asCount(total?.count) }
 }

@@ -6,10 +6,15 @@
  */
 
 import { EXAMPLE_HR_FLAG } from '@rocketflare/kit-examples/example-hr/shared'
-import { EXAMPLE_SALES_FLAG, type LeadDetail } from '@rocketflare/kit-examples/example-sales/shared'
+import {
+  EXAMPLE_SALES_FLAG,
+  EXAMPLE_SALES_LEAD_CHAT,
+  type LeadDetail,
+} from '@rocketflare/kit-examples/example-sales/shared'
 import { changedFields } from '@rocketflare/kit-examples/example-sales/web/ui/hooks/useLeadForm'
 import { leadRights } from '@rocketflare/kit-examples/example-sales/web/ui/hooks/useLeadRights'
 import LeadPage from '@rocketflare/kit-examples/example-sales/web/ui/pages/LeadPage'
+import { aguiRun, hangingSseResponse } from '@rocketflare/kit-testkit/fixtures/sse'
 import {
   IDS,
   makeSession,
@@ -18,7 +23,7 @@ import {
   requestBody,
   stubFetch,
 } from '@rocketflare/kit-testkit/integration'
-import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { Route, Routes, useLocation } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -46,7 +51,10 @@ function Where() {
   return <output data-testid="where">{location.pathname + location.search}</output>
 }
 
-function mount(session = makeSession({ features: [EXAMPLE_HR_FLAG, EXAMPLE_SALES_FLAG] })) {
+function mount(
+  session = makeSession({ features: [EXAMPLE_HR_FLAG, EXAMPLE_SALES_FLAG] }),
+  routes: Parameters<typeof stubFetch>[0] = {}
+) {
   const fetchMock = stubFetch({
     [`/api/example-sales/leads/${ID}`]: LEAD,
     [`/api/example-sales/leads/${ID}/activity`]: {
@@ -64,6 +72,7 @@ function mount(session = makeSession({ features: [EXAMPLE_HR_FLAG, EXAMPLE_SALES
     [`PATCH /api/example-sales/leads/${ID}`]: { ...LEAD, name: 'Ada Lovelace' },
     [`DELETE /api/example-sales/leads/${ID}`]: undefined,
     [`POST /api/example-sales/leads/${ID}/qualify`]: { runId: RUN },
+    ...routes,
   })
   renderWithProviders(
     <>
@@ -84,6 +93,57 @@ describe('the lead page', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Ada' })).toBeInTheDocument()
     expect(screen.getByText('On leave today, per HR')).toBeInTheDocument()
     expect(await screen.findByText(/moved it from New to Contacted/)).toBeInTheDocument()
+  })
+
+  it('opens a chat about this lead', async () => {
+    const fetchMock = mount()
+    fireEvent.click(await screen.findByRole('button', { name: 'Ask about this lead' }))
+    expect(await screen.findByRole('dialog', { name: 'Chat' })).toBeInTheDocument()
+    await waitFor(() =>
+      expect(requestBody(fetchMock, 'POST /api/chat/contexts/open')).toEqual({
+        context: { kind: EXAMPLE_SALES_LEAD_CHAT, ref: { leadId: ID } },
+      })
+    )
+    fireEvent.keyDown(screen.getByRole('dialog', { name: 'Chat' }), { key: 'Escape' })
+    expect(screen.queryByRole('dialog', { name: 'Chat' })).toBeNull()
+  })
+
+  it('saves nothing while the chat’s assistant works on the lead', async () => {
+    const CHAT = '77777777-7777-4777-8777-777777777777'
+    const reply = { conversationId: CHAT, userMessageId: RUN, assistantMessageId: ID }
+    const going = hangingSseResponse(aguiRun({ ...reply, text: ['On it'], unterminated: true }))
+    const thread = {
+      id: CHAT,
+      tenantId: IDS.tenant,
+      userId: IDS.user,
+      title: 'Ada',
+      provider: 'anthropic',
+      model: 'm',
+      contextKind: EXAMPLE_SALES_LEAD_CHAT,
+      createdAt: LEAD.createdAt,
+      updatedAt: LEAD.updatedAt,
+      lastMessageAt: null,
+    }
+    mount(undefined, {
+      '/api/ai/config/readiness/chat': { ready: true, source: 'org' },
+      'POST /api/chat/contexts/open': { title: 'Ada', conversation: null, tools: true },
+      'POST /api/chat/conversations': thread,
+      [`/api/chat/conversations/${CHAT}`]: { ...thread, messages: [] },
+      [`POST /api/chat/contexts/conversations/${CHAT}/messages`]: () => going.response,
+    })
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit' }))
+    const save = screen.getByRole('button', { name: 'Save' })
+    fireEvent.click(screen.getByRole('button', { name: 'Ask about this lead' }))
+    const box = await screen.findByRole('textbox', { name: 'Message' })
+    fireEvent.change(box, { target: { value: 'Move it' } })
+    fireEvent.keyDown(box, { key: 'Enter' })
+    await screen.findByText('On it')
+    expect(save).toBeDisabled()
+    await act(async () => {
+      for (const event of aguiRun({ ...reply, text: ['On it'] }).slice(-2)) going.push(event)
+      going.close()
+    })
+    await waitFor(() => expect(save).toBeEnabled())
   })
 
   it('edits in place: refuses an empty name with a field error, then saves what changed', async () => {

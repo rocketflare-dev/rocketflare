@@ -34,7 +34,8 @@ borrower. `db.transaction` sets them once, at its start. There is no second pass
 | the end of connecting an integration | `/oauth/*`, the membership check of `/ws`, writing traces, `onTenantCreated` and `onTenantDeleted` |
 
 `asDatabaseOwner(db, fn)` steps past RLS for a statement that crosses organisations by design; `ownerDatabase(db)` gives
-the owner's handle outside a transaction. Each use says why in a comment. Scope a handle before you begin a
+the owner's handle outside a transaction. `asTenant(tx, tenantId, fn)` goes the other way: it limits the owner's own transaction to
+one organisation while `fn` runs, for a unit's hook in work that crosses organisations. Each use says why in a comment. Scope a handle before you begin a
 transaction on it: `tenantDatabase` refuses one the owner has already begun.
 
 The role's own `statement_timeout` and `lock_timeout` apply when something logs in as it, so not to the Worker's

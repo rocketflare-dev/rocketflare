@@ -79,17 +79,53 @@ const MAX_ERROR_LENGTH = 200
  * deliberately blunt: any unbroken 32+ char token in an error sentence is far more likely to be a
  * credential than something a reader needed.
  */
+const LONG_TOKEN = /\b[A-Za-z0-9_-]{32,}\b/g
 const SECRET_PATTERNS: RegExp[] = [
   /\b(?:authorization|x-api-key|api[-_]?key|auth[-_]?token)\b\s*[:=]\s*(?:bearer\s+)?\S+/gi,
   /\bBearer\s+\S+/gi,
   /\b(?:sk|fw|gsk|xai|pk)[-_][A-Za-z0-9._-]{8,}/gi,
   /\bAKIA[0-9A-Z]{8,}\b/g,
-  /\b[A-Za-z0-9_-]{32,}\b/g,
+  LONG_TOKEN,
 ]
 
 /** Replace anything credential-shaped with a marker. */
 export function redactSecrets(text: string): string {
   return SECRET_PATTERNS.reduce((out, pattern) => out.replace(pattern, '[redacted]'), text)
+}
+
+/**
+ * {@link redactSecrets} for what a person reads of their own call, where a long name is likelier than
+ * a key: a run of 32 or more characters that is plainly words joined by hyphens (a page's slug) stays.
+ */
+export function redactForReader(text: string): string {
+  return SECRET_PATTERNS.reduce(
+    (out, pattern) =>
+      out.replace(pattern, found =>
+        pattern === LONG_TOKEN && isWordySlug(found) ? found : '[redacted]'
+      ),
+    text
+  )
+}
+
+/**
+ * Lower-case words, and at most three short numbers (`spring-price-list-for-partners-2026`). What a
+ * key has and this refuses: capitals, letters and digits in one part, a part nobody could say, and
+ * parts all of one length (a recovery code).
+ */
+function isWordySlug(token: string): boolean {
+  const parts = token.split('-')
+  const words = parts.filter(part => !/^\d{1,4}$/.test(part))
+  return (
+    words.length >= 3 &&
+    parts.length - words.length <= 3 &&
+    new Set(words.map(word => word.length)).size > 1 &&
+    words.every(
+      word =>
+        /^[a-z]{1,20}$/.test(word) &&
+        !/[^aeiouy]{6}/.test(word) &&
+        (word.length < 4 || /[aeiouy]/.test(word))
+    )
+  )
 }
 
 /** Status → code. `null` status = transport failure. */

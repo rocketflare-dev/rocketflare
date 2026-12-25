@@ -1,7 +1,8 @@
 /**
  * The card a gated tool call shows in chat (`<unit id>.approve-tool-call`): what the assistant
  * wants to do, what it will send (every field the call runs with, each value capped, a secret never
- * shown), and Approve / Cancel.
+ * shown), and Approve / Cancel. A tool that writes its own card (`Tool.approvalCard`) has that shown
+ * instead: its question, its rows and its word for Approve.
  * Everything it shows is the server's (`useChatApproval`), never the card's value, which only
  * names the ask. Once answered, expired, or once the person has written again (`current: false`),
  * it is read-only and says the outcome in plain words, with the result's own short summary when the
@@ -17,21 +18,34 @@ import {
   type IntegrationMcpServer,
   MCP_SERVER_SLUG_PATTERN,
 } from '@rocketflare/kit-contracts/integrations'
-import { ApiError } from '../../api/api-client'
-import { useAnswerChatApproval, useChatApproval } from '../../hooks/useChatApproval'
+import { useEffect, useState } from 'react'
+import {
+  APPROVED_RESULT_WAIT_MS,
+  awaitsResult,
+  useApprovalAnswers,
+  useChatApproval,
+} from '../../hooks/useChatApproval'
 import { useIntegrationMcpServers } from '../../hooks/useMcpServers'
 import { useFeature } from '../../hooks/usePermissions'
 import { IntegrationMark } from '../integrations/IntegrationCards'
 import type { ChatCardProps } from '../plugins/plugin-slots'
+import { SENTENCE, ToolApprovalCard } from './ToolApprovalCard'
 
 /** The words for an answered (or lapsed) ask. Pure. */
 export function approvalOutcome(
   approval: Pick<ChatApproval, 'status' | 'failed'> & Partial<Pick<ChatApproval, 'outcome'>>,
-  current: boolean | undefined
+  current: boolean | undefined,
+  /** Approved so long ago that its result is not coming. */
+  lost = false
 ): string | null {
   const said = approval.outcome?.trim()
   switch (approval.status) {
     case 'resolved':
+      if (approval.failed === null) {
+        return lost
+          ? 'Approved, but its result is not known. Check whether it was done before you ask again.'
+          : 'Approved. Running…'
+      }
       if (approval.failed) {
         return said ? `Approved, but it did not work: ${said}` : 'Approved, but it did not work.'
       }
@@ -59,6 +73,20 @@ export function connectionForTool(
   return servers.find(s => toolName.startsWith(`${s.slug}_`))
 }
 
+/** Turns true once an approved call has had {@link APPROVED_RESULT_WAIT_MS} and no result came. */
+function useResultLost(approval: ChatApproval | undefined): boolean {
+  const since = approval && awaitsResult(approval) ? approval.answeredAt?.valueOf() : undefined
+  const [lost, setLost] = useState(false)
+  useEffect(() => {
+    setLost(false)
+    if (since === undefined) return
+    const left = new Date(since).getTime() + APPROVED_RESULT_WAIT_MS - Date.now()
+    const timer = setTimeout(() => setLost(true), Math.max(0, left))
+    return () => clearTimeout(timer)
+  }, [since])
+  return lost
+}
+
 export default function ApproveToolCallCard(props: ChatCardProps) {
   const parsed = chatApprovalCardValueSchema.safeParse(props.value)
   if (!parsed.success || !props.conversationId) return null
@@ -68,6 +96,7 @@ export default function ApproveToolCallCard(props: ChatCardProps) {
       approvalId={parsed.data.approvalId}
       current={props.current}
       onAnswered={props.continueAfterApproval}
+      approvals={props.approvals}
     />
   )
 }
@@ -77,15 +106,19 @@ function ApprovalCard({
   approvalId,
   current,
   onAnswered,
+  approvals,
 }: {
   conversationId: string
   approvalId: string
   current: boolean | undefined
   onAnswered: ((approvalId: string) => void) | undefined
+  approvals: ChatCardProps['approvals']
 }) {
   const approval = useChatApproval(conversationId, approvalId)
-  const answer = useAnswerChatApproval(conversationId, approvalId)
+  const own = useApprovalAnswers(conversationId, { onAnswered: () => onAnswered?.(approvalId) })
+  const answers = approvals ?? own
   const data = approval.data
+  const lost = useResultLost(data)
   const integrations = useFeature('integrations')
   const servers = useIntegrationMcpServers(integrations && couldBeConnectionTool(data?.toolName))
   const service = data ? connectionForTool(data.toolName, servers.data?.items ?? []) : undefined
@@ -96,30 +129,38 @@ function ApprovalCard({
       </div>
     ) : null
   }
-  const outcome = approvalOutcome(data, current)
-  // Approved (and run) or declined: the assistant goes on from it by itself.
+  const outcome = approvalOutcome(data, current, lost)
+  const { card = null, cardDigest } = data
+  const title = card?.title ?? data.message
   const reply = (status: 'resolved' | 'cancelled') =>
-    answer.mutate({ status }, { onSuccess: () => onAnswered?.(approvalId) })
-  const failure =
-    answer.error instanceof ApiError && answer.error.code !== 'approval_not_pending'
-      ? answer.error.message
-      : null
+    answers.answer(approvalId, {
+      status,
+      // The digest says this card was shown: without it the server runs nothing.
+      ...(status === 'resolved' && card && cardDigest ? { cardDigest } : {}),
+    })
+  const { busy = false, problem = null } = answers.of(approvalId) ?? {}
+  // Not once it was answered elsewhere: the outcome is what happened.
+  const unanswered = data.status === 'pending' || data.status === 'expired'
+  const failure = unanswered ? problem : null
   return (
     <div
       className="surface-panel space-y-2 p-3"
       role="group"
-      aria-label={data.message}
+      aria-label={title}
       data-testid="approve-tool-call-card"
     >
       {service ? (
         <div className="flex items-center gap-2">
           <IntegrationMark title={service.title} iconUrl={service.logo} small />
-          <p className="min-w-0 text-sm font-semibold">{data.message}</p>
+          <p className={`min-w-0 text-sm font-semibold [overflow-wrap:anywhere] ${SENTENCE}`}>
+            {title}
+          </p>
         </div>
       ) : (
-        <p className="text-sm font-semibold">{data.message}</p>
+        <p className={`text-sm font-semibold [overflow-wrap:anywhere] ${SENTENCE}`}>{title}</p>
       )}
-      {data.fields.length > 0 && (
+      {card && <ToolApprovalCard card={card} />}
+      {!card && data.fields.length > 0 && (
         <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm">
           {data.fields.map(field => (
             <div key={field.label} className="contents">
@@ -129,36 +170,36 @@ function ApprovalCard({
           ))}
         </dl>
       )}
-      {outcome ? (
-        <p className="text-sm text-muted" role="status">
-          {outcome}
+      {failure ? (
+        <p className="text-sm text-error [overflow-wrap:anywhere]" role="alert">
+          {failure}
         </p>
       ) : (
-        <>
-          {failure && (
-            <p className="text-sm text-error" role="alert">
-              {failure}
-            </p>
-          )}
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              className="btn btn-sm btn-primary pointer-coarse:min-h-11"
-              disabled={answer.isPending}
-              onClick={() => reply('resolved')}
-            >
-              Approve
-            </button>
-            <button
-              type="button"
-              className="btn btn-sm btn-ghost pointer-coarse:min-h-11"
-              disabled={answer.isPending}
-              onClick={() => reply('cancelled')}
-            >
-              Cancel
-            </button>
-          </div>
-        </>
+        outcome && (
+          <p className="text-sm text-muted" role="status">
+            {outcome}
+          </p>
+        )
+      )}
+      {!outcome && (
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            className={`btn btn-sm h-auto min-h-8 max-w-full whitespace-normal py-1 [overflow-wrap:anywhere] pointer-coarse:min-h-11 ${card?.undo === false ? 'btn-error' : 'btn-primary'}`}
+            disabled={busy}
+            onClick={() => reply('resolved')}
+          >
+            {card?.confirmLabel ?? 'Approve'}
+          </button>
+          <button
+            type="button"
+            className="btn btn-sm btn-ghost pointer-coarse:min-h-11"
+            disabled={busy}
+            onClick={() => reply('cancelled')}
+          >
+            Cancel
+          </button>
+        </div>
       )}
     </div>
   )

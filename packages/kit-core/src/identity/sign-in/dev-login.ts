@@ -19,10 +19,14 @@ import type { CoreConfig } from '../../config'
 import type { KitDatabase } from '../../db/client'
 import { ForbiddenError, NotFoundError } from '../../http/errors'
 import type { Logger } from '../../observability/logger'
-import { barredFromRejoining } from '../../org/departures'
-import { getSingleTenant } from '../../org/internal/tenant-creation'
 import type { CoreUnit } from '../../units/units'
-import { findUserByEmail, membershipCount, nameFromEmail, onNoTenant } from '../admission'
+import {
+  barredFromSingle,
+  findUserByEmail,
+  membershipCount,
+  nameFromEmail,
+  onNoTenant,
+} from '../admission'
 import { refusesNonOidcSignIn } from '../idp/internal/idp-tenancy'
 import type { CookieJar } from '../sessions/cookies'
 import { users } from '../tables/users'
@@ -75,15 +79,8 @@ export async function devSignIn(
       .returning()
     user = updated ?? user
   }
-  if ((await membershipCount(db, user.id)) === 0 && !(await barredInSingle(db, cfg, user.id)))
+  if ((await membershipCount(db, user.id)) === 0 && !(await barredFromSingle(db, cfg, user)))
     await onNoTenant(db, cfg, user, logger, deps, { proof: 'kit' })
 
   return establishSession(deps, jar, meta, user)
-}
-
-/** Under single tenancy, whether the person left THE tenant or was removed from it. */
-async function barredInSingle(db: KitDatabase, cfg: CoreConfig, userId: string): Promise<boolean> {
-  if (cfg.TENANCY_MODE !== 'single') return false
-  const single = await getSingleTenant(db)
-  return single ? barredFromRejoining(db, single.id, userId) : false
 }

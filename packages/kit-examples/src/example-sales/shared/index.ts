@@ -39,6 +39,12 @@ export const EXAMPLE_SALES_LEADS_ENTITY = 'example-sales:leads'
 
 /** The leads tool's name, on every surface. */
 export const EXAMPLE_SALES_LEADS_TOOL = 'example_sales_leads'
+/** The tool that moves a lead between stages, in chat and for an AI client. */
+export const EXAMPLE_SALES_MOVE_LEAD_TOOL = 'example_sales_move_lead'
+
+/** What the chat on a lead's page is about (`chatContexts`): the kind, and the ref naming the lead. */
+export const EXAMPLE_SALES_LEAD_CHAT = 'example-sales.lead'
+export const leadChatRefSchema = z.object({ leadId: z.string().uuid() })
 
 export const EXAMPLE_LEAD_NAME_MAX = 200
 export const EXAMPLE_LEAD_NOTES_MAX = 4_000

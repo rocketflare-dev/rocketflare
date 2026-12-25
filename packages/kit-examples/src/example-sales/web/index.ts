@@ -3,7 +3,8 @@
  * (docs/CONCEPTS.md §20). Its own record workflow: leads through the pipeline stages, changed by
  * one `PATCH` (the board's drag and "Move to" menu, the lead page's form), deleted by the lead's
  * owner or an admin (`grants` below), each change in the lead's history (`server/lead-actions.ts`),
- * a funnel from one grouped read, and the qualify agent started from the lead's page.
+ * a funnel from one grouped read, the qualify agent started from the lead's page, and a chat about
+ * the lead beside it (`server/lead-chat.ts`).
  *
  * Between it and HR, the couplings and the rule for each:
  *
@@ -33,6 +34,7 @@ import {
 import { toolCtx } from '@rocketflare/kit-sdk/ai'
 import { requireFeature } from '@rocketflare/kit-sdk/auth'
 import { defineDomain } from '@rocketflare/kit-sdk/domain'
+import { leadChat } from './server/lead-chat'
 import { leadFollowUpAgent, leadFollowUpPrompt } from './server/lead-follow-up-agent'
 import { releaseLeadsOnLeave } from './server/leave-approved'
 import { qualifyLeadAgent, qualifyLeadPrompt } from './server/qualify-agent'
@@ -47,6 +49,7 @@ export const exampleSales = defineDomain({
   // A slot that is a function of its context loads its module inside: the tool's definition and
   // schema load with the first run, chat or MCP call that lists tools, not at Worker startup.
   tools: async ctx => (await import('./server/tools')).exampleSalesTools(toolCtx(ctx)),
+  chatContexts: [leadChat],
   agents: {
     [EXAMPLE_QUALIFY_LEAD_AGENT]: qualifyLeadAgent,
     [EXAMPLE_LEAD_FOLLOW_UP_AGENT]: leadFollowUpAgent,

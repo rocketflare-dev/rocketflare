@@ -96,8 +96,9 @@ Commands, conventions and where a test lives: `.claude/rules/kit/testing.md`. Th
   in kit-examples to what `pnpm examples add` can carry.
 - kit-evals' tests run in `apps/evals` (`apps/evals/vitest.unit.config.ts`), not in `pkg-*`.
 - **The MCP conformance suite** (`@modelcontextprotocol/conformance`, pinned): `pnpm mcp:conformance` runs its client
-  scenarios against kit-integrations' MCP client (`packages/kit-integrations/tests/conformance/client.ts`) at every
-  revision the client speaks, offline, and `apps/web/tests/kit-only/mcp-conformance.test.ts` runs it in `kit-only`.
+  scenarios against kit-integrations' MCP client (through
+  `apps/web/tests/kit-only/fixtures/mcp-conformance-client.ts`) at every revision the client speaks, offline, and
+  `apps/web/tests/kit-only/mcp-conformance.test.ts` runs it in `kit-only`.
   A known failure is a line in `scripts/mcp-conformance-baseline.yml` with its reason; bump the pin on purpose.
 - **The local Neon proxy** (`ghcr.io/rocketflare-dev/local-neon-proxy`) is our image, pinned by digest in both compose
   files, which are bumped together. Its start script is baked in: edit `apps/web/docker/neon-proxy-start.sh`, rebuild and
@@ -179,6 +180,12 @@ The first cuts a scratch release from HEAD, so **commit first**: uncommitted wor
 throwaway worktree of each app, runs its gate, and writes `rehearsal.md` and `rehearsal.json` to `--out`, which may be
 neither in the kit nor in an app. The app checkout is only read. Use `--env TEST_DB_PORT=<port>` when another server
 holds an app's test port.
+
+An app that already holds an unreleased kit takes a later one from the commit it holds, not from the release its stamp
+names: `pnpm kit:upgrade --to X.Y.Z --repo <kit clone> --base <commit>`, over a scratch release (`buildScratchRelease` in
+`scripts/lib/rehearse-upgrade.mjs`) or the real one. A commit the app does not hold is refused where the
+app's files show it (`--own <path>` for a file taken from the kit on purpose). The report still lists the porting notes
+since the stamp.
 
 ### <a name="commit-message-guidelines"></a> Commit message guidelines
 

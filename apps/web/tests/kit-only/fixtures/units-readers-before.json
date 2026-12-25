@@ -407,16 +407,23 @@
     "GET /api/chat/conversations",
     "POST /api/chat/conversations",
     "POST /api/chat/conversations",
+    "POST /api/chat/contexts/open",
+    "POST /api/chat/contexts/open",
     "GET /api/chat/conversations/:id",
     "GET /api/chat/conversations/:id/stats",
     "POST /api/chat/conversations/:id/compact",
     "DELETE /api/chat/conversations/:id",
     "POST /api/chat/conversations/:id/messages",
     "POST /api/chat/conversations/:id/messages",
+    "POST /api/chat/contexts/conversations/:id/messages",
+    "POST /api/chat/contexts/conversations/:id/messages",
+    "POST /api/chat/conversations/:id/stop",
+    "POST /api/chat/conversations/:id/stop",
     "GET /api/chat/conversations/:id/approvals/:approvalId",
     "POST /api/chat/conversations/:id/approvals/:approvalId",
     "POST /api/chat/conversations/:id/approvals/:approvalId",
     "POST /api/chat/conversations/:id/approvals/:approvalId/continue",
+    "POST /api/chat/contexts/conversations/:id/approvals/:approvalId/continue",
     "ALL /api/agui/*",
     "POST /api/agui/run",
     "POST /api/agui/run",
@@ -791,6 +798,8 @@
             "readsContent": true,
             "approval": "none",
             "egressGuard": null,
+            "mcpWithoutApproval": null,
+            "mcpWithoutApprovalProblem": null,
             "egressAccepted": null,
             "surfaces": ["chat", "agents", "mcp"]
           },
@@ -801,6 +810,8 @@
             "readsContent": true,
             "approval": "none",
             "egressGuard": null,
+            "mcpWithoutApproval": null,
+            "mcpWithoutApprovalProblem": null,
             "egressAccepted": null,
             "surfaces": ["chat", "agents", "mcp"]
           },
@@ -811,6 +822,8 @@
             "readsContent": true,
             "approval": "none",
             "egressGuard": null,
+            "mcpWithoutApproval": null,
+            "mcpWithoutApprovalProblem": null,
             "egressAccepted": null,
             "surfaces": ["chat", "agents", "mcp"]
           },
@@ -821,6 +834,8 @@
             "readsContent": true,
             "approval": "none",
             "egressGuard": null,
+            "mcpWithoutApproval": null,
+            "mcpWithoutApprovalProblem": null,
             "egressAccepted": null,
             "surfaces": ["chat", "agents", "mcp"]
           }
@@ -861,6 +876,8 @@
             "readsContent": true,
             "approval": "none",
             "egressGuard": null,
+            "mcpWithoutApproval": null,
+            "mcpWithoutApprovalProblem": null,
             "egressAccepted": null,
             "surfaces": ["chat", "agents", "mcp"]
           }
@@ -910,6 +927,8 @@
             "readsContent": false,
             "approval": "none",
             "egressGuard": null,
+            "mcpWithoutApproval": null,
+            "mcpWithoutApprovalProblem": null,
             "egressAccepted": null,
             "surfaces": ["chat", "agents", "mcp"]
           },
@@ -920,6 +939,8 @@
             "readsContent": true,
             "approval": "none",
             "egressGuard": null,
+            "mcpWithoutApproval": null,
+            "mcpWithoutApprovalProblem": null,
             "egressAccepted": null,
             "surfaces": ["chat", "agents", "mcp"]
           }
@@ -965,6 +986,8 @@
             "readsContent": true,
             "approval": "none",
             "egressGuard": null,
+            "mcpWithoutApproval": null,
+            "mcpWithoutApprovalProblem": null,
             "egressAccepted": null,
             "surfaces": ["chat", "agents", "mcp"]
           }

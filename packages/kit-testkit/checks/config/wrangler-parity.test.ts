@@ -58,6 +58,9 @@ const staging = read('wrangler.staging.toml')
 const REPO_ROOT = path.resolve(WEB_DIR, '../..')
 const installed = installedPlugins(REPO_ROOT)
 
+/** A plugin or a domain of the app serves public sites. */
+const SERVES_SITES = () => testHost.units.some(u => u.publicSites)
+
 /** The app's prefixes and `run_worker_first` patterns, built from its units as the app builds them. */
 // Read when a test runs: the app the test kit drives is loaded before the first hook, not at import.
 const API_PREFIXES = () => apiPrefixes(testHost.units)
@@ -257,7 +260,7 @@ describe('wrangler parity: must match', () => {
     ] as const) {
       // The other state is written, and restored, with `run_worker_first`.
       expect(get(config, 'assets.not_found_handling'), label).toBe(
-        installed.some(p => p.publicSites) ? 'none' : 'single-page-application'
+        SERVES_SITES() ? 'none' : 'single-page-application'
       )
       // Equality, not a subset — but over the prefixes the KIT owns. WORKER_FIRST_PATTERNS is
       // built from the server barrel, so an installed plugin inflates it while the toml stays bare
@@ -464,7 +467,7 @@ describe('wrangler parity: installed plugins', () => {
   })
 
   it('this checkout: the tomls hold the value its installed plugins call for', () => {
-    const expected = installed.some(p => p.publicSites)
+    const expected = SERVES_SITES()
       ? ['/*', '!/assets/*', '!/site-assets/*']
       : WORKER_FIRST_PATTERNS().filter(pattern => !PLUGIN_WORKER_FIRST.has(pattern))
     for (const config of [prod, staging]) {

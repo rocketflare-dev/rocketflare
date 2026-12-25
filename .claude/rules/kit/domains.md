@@ -29,6 +29,7 @@ Read the file you need, never the whole folder. `example-hr` is the small one. T
 | service, tenant-scoped | `packages/kit-examples/src/example-hr/web/server/leave-actions.ts` |
 | routes | `packages/kit-examples/src/example-hr/web/server/routes.ts` |
 | tool for chat and MCP | `packages/kit-examples/src/example-hr/web/server/tools.ts` |
+| chat on a record's page, its tools chosen | `packages/kit-examples/src/example-sales/web/server/lead-chat.ts`, `ui/pages/LeadPage.tsx` |
 | seed | `packages/kit-examples/src/example-hr/web/server/seed.ts` |
 | UI half, nav, query keys | `packages/kit-examples/src/example-hr/web/ui/index.ts`, `ui/query-keys.ts` |
 | page with its queries | `packages/kit-examples/src/example-hr/web/ui/pages/LeavePage.tsx` |
@@ -49,7 +50,9 @@ Read the file you need, never the whole folder. `example-hr` is the small one. T
   `/api/<id>`, query keys `<id>:…`, tables from
   its prefix (the id's first segment and `_`, or `tablePrefix`, or an exact `tables` list)
 - **Write `dependsOn`, `tablePrefix` and `tables` as literals**: the boundary check reads them from source
-- **A domain cannot fill** `loginMethods`, `ssoPolicy`, `publicSites` or `apiPrefixes`: those are a plugin's
+- **A domain cannot fill** `loginMethods`, `ssoPolicy` or `apiPrefixes`: those are a plugin's. It may serve
+  `publicSites`: write `hostsVar` as a literal in `defineDomain`, add the var to both tomls, then run
+  `pnpm provision cloudflare <env>` and `pnpm provision urls`
 - **`access` is live** (`'tenant'`, the default, or `'groups'`): it holds for every organisation that has not
   chosen in Settings → Domains, so changing it in code changes who gets in at the next deploy. For an organisation
   that must not change, save its mode there first
@@ -64,12 +67,14 @@ Read the file you need, never the whole folder. `example-hr` is the small one. T
 | to react when something happened | its event |
 | to read or command it now | its `public.ts`, with the caller's context, along a `dependsOn` edge |
 | its component or hook | its `ui/public.ts`, from your own `ui/`, along the same edge |
+| to show something on a public site a plugin serves | `blocks/index.ts`, imported by that plugin's `app/` folder. The browser loads it: server code only inside `load: () => import('./x.load')` |
 | an agent over both | one run: `ctx.tools` already holds every unit's tools |
 
 - Every function in `public.ts` is `definePublic('<id>', fn)`, so it refuses while the unit is off. The
   callee's grants are not asked: the caller's door decided
 - `dependsOn` names plugins too, and has no cycles
-- **A plugin that needs a domain never imports it.** It declares an extension key the domain fills, or
+- **A plugin that needs a domain never imports it**, save in its `app/` folder, which is the app's
+  (`apps/web/src/plugins/KIT.md`). It declares an extension key the domain fills, or
   publishes a function the domain calls in its own transaction (the domain lists the plugin in
   `dependsOn`), or emits its own event
 - **Another unit's table objects skip its switch and its rules**: the check only warns

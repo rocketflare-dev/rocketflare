@@ -4,13 +4,13 @@
 
 Who is asking, and what they may do.
 
-**Functions:** [`definePublic`](#definepublic) · [`definePublicSql`](#definepublicsql) · [`hasFeature`](#hasfeature) · [`isGlobalAdmin`](#isglobaladmin) · [`isOwnerLevel`](#isownerlevel) · [`requireFeature`](#requirefeature) · [`requireUnitOn`](#requireuniton) · [`seesAllRows`](#seesallrows)
+**Functions:** [`definePublic`](#definepublic) · [`definePublicSql`](#definepublicsql) · [`hasFeature`](#hasfeature) · [`isExternalRole`](#isexternalrole) · [`isGlobalAdmin`](#isglobaladmin) · [`isOwnerLevel`](#isownerlevel) · [`requireFeature`](#requirefeature) · [`requireUnitOn`](#requireuniton) · [`seesAllRows`](#seesallrows) · [`staffOnly`](#staffonly)
 
 **Classes:** [`DomainUnavailableError`](#domainunavailableerror)
 
 **Interfaces:** [`PluginAuth`](#pluginauth) · [`PublicCaller`](#publiccaller)
 
-**Types:** [`AbilityCheck`](#abilitycheck) · [`Actions`](#actions) · [`MembershipRole`](#membershiprole) · [`Subjects`](#subjects) · [`User`](#user)
+**Types:** [`AbilityCheck`](#abilitycheck) · [`Actions`](#actions) · [`MembershipRole`](#membershiprole) · [`RoleSource`](#rolesource) · [`Subjects`](#subjects) · [`User`](#user)
 
 ## AbilityCheck
 
@@ -72,6 +72,16 @@ function. Declared in `packages/kit-core/src/features/internal/flags.ts`.
 function hasFeature(auth: { readonly features: readonly string[] }, name: string): boolean
 ```
 
+## isExternalRole
+
+function.
+
+Whether `role` (a membership's, as stored) is an outside person's (`external: true` in the app's `APP_ROLES`) rather than staff's.
+
+```ts
+function isExternalRole(from: RoleSource, role: string | null | undefined): boolean
+```
+
 ## isGlobalAdmin
 
 function. Declared in `packages/kit-core/src/http/middleware/internal/permissions.ts`.
@@ -114,7 +124,7 @@ interface PluginAuth
 
 - `user: User`
 - `userId: string`
-- `apiKeyId: string | null` — The API key that authenticated this request (its `api_keys.id`), or `null` for a browser session.
+- `apiKeyId: string | null` — The API key that authenticated this request (its `api_keys.id`), or `null` for anything else.
 - `tenantId: string` — The active organisation — the ONLY tenant id a query may filter by.
 - `role: MembershipRole | null` — The TENANT role.
 - `isAdmin: boolean` — Admin-level in the TENANT.
@@ -155,6 +165,16 @@ Refuse unless `unitId` is on for the caller's organisation.
 async function requireUnitOn( caller: { db: KitDatabase; tenantId: string }, unitId: string ): Promise<void>
 ```
 
+## RoleSource
+
+type.
+
+Where the app's roles are read from.
+
+```ts
+type RoleSource = | { readonly units: readonly CoreUnit[] } | { readonly roles: Pick<RoleContracts, 'keys' | 'definitions'> }
+```
+
 ## seesAllRows
 
 function. Declared in `packages/kit-core/src/http/middleware/internal/permissions.ts`.
@@ -163,6 +183,16 @@ Row visibility does not narrow this person (in `unit`, else the tenant).
 
 ```ts
 function seesAllRows(session: RoleView, unit?: string): boolean
+```
+
+## staffOnly
+
+function.
+
+The same question as a predicate over `tenant_users`, for a query that lists the organisation's own people.
+
+```ts
+function staffOnly(from: RoleSource, role: AnyColumn = tenantUsers.role): SQL
 ```
 
 ## Subjects

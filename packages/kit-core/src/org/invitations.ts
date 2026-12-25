@@ -22,6 +22,11 @@ import { hashToken } from '../crypto/internal/hash'
 import { randomToken } from '../crypto/internal/ids'
 import { asDatabaseOwner, type KitDatabase } from '../db/client'
 import { enqueueOutboxEmail, type OutboxRef, writeOutboxEmail } from '../email/internal/outbox'
+import {
+  chargeInvitationEmail,
+  INVITATION_RESEND_COOLDOWN_SECONDS,
+  INVITATION_TTL_MS,
+} from '../email/invitation-limits'
 import { invitationEmail } from '../email/outbound'
 import {
   ApiError,
@@ -33,6 +38,8 @@ import {
 import { isOwnerLevel, type RoleView } from '../http/middleware/internal/permissions'
 import { asCount, pageWindow } from '../http/pagination'
 import { emailDomainAllowed } from '../identity/email-domains'
+import { markLetIn } from '../identity/external-only'
+import { endSiteLinksIssuedBy } from '../identity/sign-in/site-links'
 import { requireJobsQueue, type ValidatedJobs } from '../jobs/internal/producer'
 import { notify, notifyMany } from '../notifications/notifications'
 import type { Logger } from '../observability/logger'
@@ -57,11 +64,6 @@ import {
   users,
 } from '../schema'
 import { assertMayOwnAnother } from './internal/tenant-creation'
-
-const INVITATION_TTL_MS = 7 * 24 * 60 * 60 * 1000
-
-/** How long after an invitation email another can be sent for the same invitation. */
-const INVITATION_RESEND_COOLDOWN_SECONDS = 300
 
 function invitationStatus(
   row: Pick<TeamInvitation, 'acceptedAt' | 'revokedAt' | 'expiresAt'>
@@ -183,46 +185,6 @@ export function rolesNotIssuableBy(roles: RoleMatrix<string>, role: string): Inv
   ) as InvitationRole[]
 }
 
-/** Seconds until the next UTC day, when the send counters start again. */
-function secondsToNextUtcDay(): number {
-  const now = Date.now()
-  return Math.max(1, Math.ceil((86_400_000 - (now % 86_400_000)) / 1000))
-}
-
-/**
- * Count one invitation email against the sender and the tenant, or refuse it with a 429. An upsert
- * per scope is the atomic claim: the conditional update takes the row lock, so simultaneous sends
- * cannot pass the limit. Runs inside the caller's transaction, so a refused or failed send leaves
- * both counters where they were.
- */
-async function chargeInvitationEmail(
-  tx: KitDatabase,
-  cfg: CoreConfig,
-  input: { tenantId: string; userId: string }
-): Promise<void> {
-  const scopes = [
-    { scope: `user:${input.userId}`, limit: cfg.INVITATION_EMAILS_PER_USER_PER_DAY },
-    { scope: `tenant:${input.tenantId}`, limit: cfg.INVITATION_EMAILS_PER_TENANT_PER_DAY },
-  ]
-  for (const { scope, limit } of scopes) {
-    const [counted] = await tx
-      .insert(invitationSendCounters)
-      .values({ scope, sent: 1 })
-      .onConflictDoUpdate({
-        target: [invitationSendCounters.scope, invitationSendCounters.day],
-        set: { sent: sql`${invitationSendCounters.sent} + 1` },
-        setWhere: sql`${invitationSendCounters.sent} < ${limit}`,
-      })
-      .returning({ sent: invitationSendCounters.sent })
-    if (!counted) {
-      throw new RateLimitedError(
-        'The daily limit on invitation emails has been reached',
-        secondsToNextUtcDay()
-      )
-    }
-  }
-}
-
 /** Nightly prune: counters from before yesterday can no longer limit anything. */
 export async function pruneInvitationSendCounters(db: KitDatabase): Promise<number> {
   const rows = await db
@@ -285,6 +247,22 @@ function assertInvitableDomain(
 }
 
 /**
+ * Hold the account of `email`, if there is one, until this transaction ends: an account being deleted
+ * at this moment (`identity/internal/former-external.ts`) is then gone already, or is kept because of
+ * the invitation. First in its transaction, as the deletion takes it; of the owner, since whose
+ * account it is is no concern of this organisation's, and nothing is told of it.
+ */
+async function holdAccountOf(tx: KitDatabase, email: string): Promise<void> {
+  await asDatabaseOwner(tx, owner =>
+    owner
+      .select({ id: users.id })
+      .from(users)
+      .where(sql`lower(${users.email}) = ${email.toLowerCase()}`)
+      .for('key share')
+  )
+}
+
+/**
  * Insert the row and queue the email. Throws 409 when the address is a member or already invited,
  * 403 `email_domain_not_allowed` when `ALLOWED_EMAIL_DOMAINS` would never let it sign in.
  */
@@ -305,6 +283,7 @@ export async function createInvitation(
     .where(and(eq(tenantUsers.tenantId, input.tenantId), sql`lower(${users.email}) = ${email}`))
     .limit(1)
   if (member.length > 0)
+    // Said of an external user too, whoever asks: hiding it would tell the sender an untruth.
     throw new ConflictError('Already a member of this organisation', 'already_member')
 
   const pending = await db.query.teamInvitations.findFirst({
@@ -318,6 +297,7 @@ export async function createInvitation(
   const tokenHash = await hashToken(token)
   const name = await tenantName(db, cfg, input.tenantId)
   const { row, email: queued } = await db.transaction(async tx => {
+    await holdAccountOf(tx, email)
     await chargeInvitationEmail(tx, cfg, {
       tenantId: input.tenantId,
       userId: input.inviter.id,
@@ -436,6 +416,7 @@ export async function resendInvitation(
   const tokenHash = await hashToken(token)
   const name = await tenantName(db, cfg, input.tenantId)
   const { row, email: queued } = await db.transaction(async tx => {
+    await holdAccountOf(tx, existing.email)
     // The conditional update is the claim: of simultaneous resends exactly one matches.
     const [row] = await tx
       .update(teamInvitations)
@@ -531,6 +512,7 @@ export async function revokeEveryInvitationIssuedBy(
   tx: KitDatabase,
   userId: string
 ): Promise<{ id: string; tenantId: string }[]> {
+  await endSiteLinksIssuedBy(tx, userId)
   return tx
     .update(teamInvitations)
     .set({ revokedAt: new Date() })
@@ -641,6 +623,9 @@ async function issuerMayStillIssue(
   return issuerMayIssue(roles, issuer, inv.role)
 }
 
+/** Another way in (a site link, a second accept) wrote the membership between our read and our write. */
+class JoinedMeanwhile extends Error {}
+
 /**
  * Accept: ONE transaction — membership upsert (never demoting), `acceptedAt`, session points at
  * the tenant. The signed-in user's email must match the invitation (403 `invitation_email_mismatch`),
@@ -705,7 +690,7 @@ export async function acceptInvitation(
     )
   }
 
-  const result = await db.transaction(async tx => {
+  const accept = async (tx: KitDatabase) => {
     // A suspended organisation takes no one in: refused before anything is written, the invitation
     // left pending for when it is reactivated. FOR SHARE holds the row, so a suspend racing this
     // accept waits for it to commit, or this read waits for the suspend and sees it.
@@ -742,12 +727,17 @@ export async function acceptInvitation(
       await assertMayOwnAnother(tx, input.user.id, input.maxOwnedTenants)
     }
     if (!existing) {
-      await tx.insert(tenantUsers).values({
-        tenantId: inv.tenantId,
-        userId: input.user.id,
-        role: inv.role,
-        invitedByUserId: inv.invitedByUserId,
-      })
+      const [inserted] = await tx
+        .insert(tenantUsers)
+        .values({
+          tenantId: inv.tenantId,
+          userId: input.user.id,
+          role: inv.role,
+          invitedByUserId: inv.invitedByUserId,
+        })
+        .onConflictDoNothing()
+        .returning({ userId: tenantUsers.userId })
+      if (!inserted) throw new JoinedMeanwhile()
       joined = true
     } else if (
       existing.source !== 'idp' &&
@@ -760,6 +750,7 @@ export async function acceptInvitation(
         .set({ role: inv.role })
         .where(and(eq(tenantUsers.tenantId, inv.tenantId), eq(tenantUsers.userId, input.user.id)))
     }
+    await markLetIn(tx, input.user.id)
     await tx
       .update(teamInvitations)
       .set({ acceptedAt: new Date() })
@@ -826,7 +817,15 @@ export async function acceptInvitation(
       invitation: inv,
       joined,
     }
-  })
+  }
+  let result: Awaited<ReturnType<typeof accept>>
+  try {
+    result = await db.transaction(accept)
+  } catch (err) {
+    if (!(err instanceof JoinedMeanwhile)) throw err
+    // The row is there now: decide again, over what it holds.
+    result = await db.transaction(accept)
+  }
   // Two nudges, deliberately: the People page lists members AND pending invitations, and accept
   // changes both. Deferred, so they fire after the transaction has committed.
   nudge(input.realtime, realtimeEvent('invitation.changed', inv.tenantId, { id: inv.id }))

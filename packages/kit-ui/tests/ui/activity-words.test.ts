@@ -28,6 +28,8 @@ describe('activitySentence', () => {
       event('member.invited', { email: 'bob@example.test', role: 'admin' }),
       'Ana invited bob@example.test as admin',
     ],
+    // The address of somebody whose account was deleted since.
+    [event('member.invited', { email: null, role: 'admin' }), 'Ana invited someone as admin'],
     [event('member.bulk_invited', { invited: 3 }), 'Ana invited 3 people'],
     [event('member.joined', { via: 'invitation' }), 'Ana joined'],
     [event('api_key.created', { name: 'CI' }), 'Ana created the API key “CI”'],
@@ -43,6 +45,21 @@ describe('activitySentence', () => {
     [event('tenant.created', {}), 'Ana created the organisation'],
   ])('%#: %s', (input, expected) => {
     expect(activitySentence(input)).toBe(expected)
+  })
+
+  it('never takes a person whose account is gone for the system', () => {
+    const gone = (type: string) => ({ ...event(type, {}, null), actorKind: 'person' as const })
+    expect(activitySentence(gone('group.member_added'))).toMatch(/^Someone added/)
+    expect(activitySentence(event('group.member_added', {}, null))).toMatch(/^The system added/)
+    expect(activitySentence(event('member.joined', {}, null))).toBe(
+      'Someone joined the organisation'
+    )
+    expect(activitySentence(event('member.account_deleted', {}, null))).toBe(
+      'The account of someone who had left was deleted'
+    )
+    expect(activitySentence(event('member.account_deleted'))).toBe(
+      'Ana deleted the account of someone who had left'
+    )
   })
 
   it('says what happened when there is no one of the team to name', () => {

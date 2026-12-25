@@ -25,6 +25,15 @@ editing `buildAgentTools`. MCP's known gaps: `docs/CONCEPTS.md` §19; trying it 
 - Read restrictable rows through the visibility helpers: `searchKnowledge(ctx, …)`,
   `visibleDocuments(scope)`, or `sharedWithMyGroups` for your own. Never `fullAccessScope`, never a
   raw query over `documents`. A hidden row and an unknown id get the same answer
+- **A tool that does what a page does calls the page's service**: type the service's parameter `PersonCtx`,
+  call it with `requestCtx(c)` in the route and `ctx.asPerson()` in the tool's handler. Declare
+  `surfaces: ['chat', 'mcp']`: an agent run has nobody to act as and gets 403 `tool_needs_person`. Never
+  call it while building the list, never catch that 403 to do the work another way, and never write
+  through `ctx.db` or `ctx.env` instead: only `asPerson()` holds a read-only MCP connection to reading.
+  There, `SELECT … FOR UPDATE` counts as a write, and a write put in `defer` fails after the answer, in the
+  log only: await what the answer reports
+- **In chat a call that writes or may send data out runs a freshly built tool**, for the person as they are at
+  that call: `tools(ctx)` is called again, so keep nothing a turn's calls share inside it
 - Offer a write tool on `ctx.can('manage', YOUR_SUBJECT)`, never on `scope.bypass`, which is row
   visibility
 
@@ -37,9 +46,41 @@ editing `buildAgentTools`. MCP's known gaps: `docs/CONCEPTS.md` §19; trying it 
   `false` to silence an error. A terminal tool answers `false`
 - **`readsContent: false`** only if it returns no organisation text (a count, an id)
 - **`durable: true`** only if the handler passes `call.idempotencyKey` to a system that deduplicates
-- `surfaces` limits where it is offered (absent: all). Terminal and approval-gated tools never reach MCP.
-  In chat a gated call never runs in the turn: the person gets a card with Approve and Cancel, and Approve
+- `surfaces` limits where it is offered (absent: all). A terminal tool never reaches MCP
+- **A gated tool reaches MCP only with `mcp: { withoutApproval: '<why it may run there on the connected
+  app's own question to its person>' }`.** Nobody approves it in this app then, so its own checks and its
+  undo must be enough. It is a write: never on a read-only exposure or without `mcp:write`, and its
+  annotations may not call it a read. If it sends data out, the reason says to whom, and answers the
+  trifecta neither in chat nor in a run, where the gate stays. Its handler sees `call.surface === 'mcp'`
+  and no `approvedState`: skip that comparison there, and if a stale write matters take the version the
+  caller read as an input
+- In chat a gated call never runs in the turn: the person gets a card with Approve and Cancel, and Approve
   rebuilds the tool for them and checks it again before the handler runs once. Never ask in the handler
+- **An approved chat call must be short.** It goes on when its person reloads or leaves, but a Worker
+  gives it at most 30 seconds from then (`waitUntil`), shared with all else the request deferred, and
+  then stops it half way. Longer work is a job or an agent run that the handler starts
+- **A gated tool that names records by id, or whose effect depends on what is there now, writes
+  `approvalCard(input, call)`**: otherwise the person approves raw field names and values cut at 280
+  characters. Work the card and the handler out with one function, and put in `state` what the card does
+  not print (a version, the ids), as plain JSON or dates. It runs again on Approve and must answer the
+  same, so no clock, random value or model in it. Refuse with an `ApiError` (`me.badRequest('…')`): the
+  model reads no other error's words
+- **On that card, amounts and what changes go in `before` and `after`**, never in a sentence (`10 → 90`):
+  a name written right to left turns round what follows it. A name inside a title, a label, a warning or
+  `undo` goes through `isolateName(name)`
+- **That handler compares again, under its own lock**: something can change between the kit's check and
+  the write. `call.approvedState` is the state the person approved, from the kit, never from the model;
+  absent on a call no such card was approved for, which `sameApprovalState` answers `false`:
+
+  ```ts
+  handler: (input, call) => me.db.transaction(async tx => {
+    const [page] = await tx.select().from(pages).where(mine(input.id)).for('update')
+    if (!page || !sameApprovalState(call?.approvedState, stateOf(page))) {
+      return me.conflict('The page changed as this was approved, so nothing was done. Ask again.')
+    }
+    // … make the change on `tx`
+  })
+  ```
 - `mcp.annotations` are hints, never a security boundary; set `openWorldHint` on a tool that reaches
   the web
 
@@ -62,8 +103,9 @@ time: a planted instruction could send a document out. Answer each egress tool o
 - **Anything else**: `requiresApproval: true`. `requiresApprovalWhen` does not count
 
 The autonomy tier is computed from these answers; an agent may assert `meta.maxAutonomy`. **An
-organisation may tighten a tier**: under its limit a write tool is refused on MCP, and on chat unless it
-asks on every call (`requiresApproval: true`) and the limit is `approve`. A tool whose `egressGuard` cannot answer never reaches MCP.
+organisation may tighten a tier**: under its limit a write tool, `mcp.withoutApproval` included, is refused
+on MCP, and on chat unless it asks on every call (`requiresApproval: true`) and the limit is `approve`. A
+tool whose `egressGuard` cannot answer never reaches MCP.
 Never check an autonomy limit in a handler. A loop passes `admission: ctx.admission` and `journal:
 ctx.journal`.
 
@@ -73,8 +115,11 @@ ctx.journal`.
   name or another plugin's. App tools are not checked for a clash: check by hand
 - Descriptions and titles name no brand, secret or internal id, and say only when to call it and what it
   returns. `promptHint` is one sentence, paid for on every turn that offers the tool
-- `label` words the call for a person in chat; a JSON result's `summary` words the finished row, and the
-  model reads it too
+- `label` words the call for a person in chat, from its own input where it is a function
+  (`({ page }) => `Reading ${page}``): no look-ups. A JSON result's `summary` words the finished row,
+  and the model reads it too
+- A handler and its card are built again for every call, so nothing in memory lasts to the next one. What
+  must last is a row of yours keyed by `call.thread`, which says what it is and where it is absent
 - `cards(result, input)` is a pure mapper, its card named `<unit id>.<name>`; register the component in
   `UiPlugin.chatCards`
 - **Results are bounded**: take a `limit`, page long text, say what was left out. MCP cuts an answer at
@@ -82,8 +127,39 @@ ctx.journal`.
 - **A dead end is an answer**: `{ error: '<stable_code>', hint }`. For a refusal throw an error from
   `@rocketflare/kit-sdk/errors`; its message is client text. Anything else becomes `tool_failed`
 - No unbounded loop of model or embedding calls: MCP limits calls, not spend
-- A chat turn stops after six model turns, whatever `AGENT_MAX_TURNS` says: work that needs more calls is an
-  agent run
+- A chat reply stops after six model turns, whatever `AGENT_MAX_TURNS` says, and offers Continue. A chat on
+  a page may ask for up to 20 (`maxTurns`). Work that needs more calls is an agent run
+
+## A chat on a page
+
+Any page can offer a chat about what it shows: register a chat context and render `<ChatPanel>`. Copy
+`packages/kit-examples/src/example-sales/web/server/lead-chat.ts` and its `ui/pages/LeadPage.tsx`; every
+field is documented on `ChatContextInput` and `ChatPanelProps`.
+
+- `open(me, ref, hint)` runs before every message: read what the page's route reads and refuse as it does.
+  Its text reaches the model as data. The ref is fixed when the conversation starts; the hint comes with
+  each message and grants nothing
+- `tools` is a list of names, `'all'`, or absent: the unit's own tools and knowledge search. A chat that
+  only answers questions says `readOnly: true`. A list only narrows, and a tool outside it can be neither
+  seen nor called. The gate fails on a name no installed unit has
+- **A list picks tools; keep each one that acts to the open record.** Name the id in its input as the
+  context's `ref` does (`leadId`): the kit then refuses a call about another. The gate warns of a tool that
+  shares no name with the ref. One that takes the id under another name compares the two itself, refuses
+  every other kind of chat too, and says so in `ownContextCheck: '<how>'`. `call.context` is absent in
+  ordinary chat, on MCP and in an agent run:
+
+  ```ts
+  handler: async ({ id, stage }, call) => {
+    if (call?.context && (call.context.kind !== LEAD_CHAT || call.context.ref.leadId !== id)) {
+      return me.badRequest('This chat is about something else. Ask the person to open that lead.')
+    }
+    // …
+  }
+  ```
+- Hold the page's own editing while `useChatPanel(kind).busy`: the kit lets go of it in every case. Do not
+  build a lock from `onStateChange` or `onToolFinished`
+- A tool that starts an agent run hands over to that agent, which has its own tools, not the chat's
+- External people have no chat, on a page or elsewhere
 
 ## Tests you owe
 

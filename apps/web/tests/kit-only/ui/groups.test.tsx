@@ -131,7 +131,7 @@ describe('Settings → Groups', () => {
 
 describe('GroupMembersModal', () => {
   it('offers only people NOT in the group, and lists the group on the right', async () => {
-    mount({
+    const fetchMock = mount({
       [`/api/groups/${GROUP_ID}`]: {
         ...group(),
         members: [
@@ -177,6 +177,11 @@ describe('GroupMembersModal', () => {
     // Both columns exist, and say how many are in each.
     expect(await screen.findByText('Add people')).toBeInTheDocument()
     expect(screen.getByText('In this group')).toBeInTheDocument()
+    // The picker asks for staff: an outside person is never offered, even to an admin.
+    const asked = fetchMock.mock.calls
+      .map(([url]) => String(url))
+      .filter(u => u.includes('/members?'))
+    expect(asked).toEqual([expect.stringContaining('kind=staff')])
     // Olive is already in, so she is offered only on the right; only Mia can be picked.
     await waitFor(() => expect(screen.getAllByRole('checkbox')).toHaveLength(1))
     console.log(

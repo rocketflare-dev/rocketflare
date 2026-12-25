@@ -19,11 +19,15 @@
  *     organisation's policy, a remote server's trust and exposure, autonomy limits, the trifecta)
  *     and must still be there and still ask; the stored input, parsed by the tool's schema, is
  *     still the value the card shows (the turn stored the schema's output); a guarded URL is judged again (a credential in it, or
- *     none at all, is refused; the person approved the URL itself). Any of them → 409
- *     `approval_unavailable` with `details.reason`, nothing run, the ask left pending
- *  7. ONE compare-and-set `pending → resolved`: a second Approve is 409 `approval_not_pending`, so
- *     the call runs at most once
- *  8. the call runs as the person, under a trace naming who asked and who approved, with ONE
+ *     none at all, is refused; the person approved the URL itself); an ask with a card names it
+ *     by the digest it was read with (else it was never shown); that card (`Tool.approvalCard`) is
+ *     worked out again, the person resolved again after it (`chatToolsFor`), and it must be the one
+ *     shown, over the same state. Any of them → 409 `approval_unavailable` with `details.reason`,
+ *     nothing run, the ask left pending, except a changed card's: that ask is over
+ *  7. ONE compare-and-set `pending → resolved`, which holds 3 and 4 again, for a card takes time: a
+ *     second Approve is 409 `approval_not_pending`, so the call runs at most once. From here to 9 a
+ *     client that goes away stops nothing (`defer`), within the runtime's limit
+ *  8. the call runs as the person, told the state its card was matched on (`approvedState`), under a trace naming who asked and who approved, with ONE
  *     `tool.called` row (`recordApprovedToolCall`) naming the approval; the tool's own result
  *     (a remote server's re-check of policy and trust included) is what the model reads
  *  9. the outcome joins the conversation as a `tool` row, and its short summary is kept for the card
@@ -33,12 +37,21 @@
  */
 
 import {
+  cardRefusal,
+  jsonDigest,
+  type MadeCard,
+  makeApprovalCard,
+  sameCard,
+} from '@rocketflare/kit-ai/chat/internal/approval-card'
+import {
   approvalFields,
   approvalInputDigest,
   approvalOutcomeSummary,
 } from '@rocketflare/kit-ai/chat/internal/approvals'
+import { contextOf } from '@rocketflare/kit-ai/chat/internal/contexts'
 import {
   type ChatToolApprovalRow,
+  type ConversationRow,
   chatToolApprovals,
   conversations,
   messages,
@@ -52,13 +65,14 @@ import type {
   ChatApprovalStatus,
 } from '@rocketflare/kit-contracts/ai/chat'
 import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
-import { ConflictError, NotFoundError } from '@rocketflare/kit-core/http/errors'
+import { BadRequestError, ConflictError, NotFoundError } from '@rocketflare/kit-core/http/errors'
 import type { AuthContext } from '@rocketflare/kit-core/http/types'
 import type { Tracer } from '@rocketflare/kit-core/observability/internal/tracer'
 import { withAgentTrace } from '@rocketflare/kit-core/observability/internal/tracing'
 import type { Logger } from '@rocketflare/kit-core/observability/logger'
 import { assertCan, requireUuid } from '@rocketflare/kit-core/permissions/internal/assert-can'
-import { and, eq, gt } from 'drizzle-orm'
+import type { Defer } from '@rocketflare/kit-core/platform/types'
+import { and, eq, gt, notExists } from 'drizzle-orm'
 import { recordApprovedToolCall, UNRECORDED_TOOL_CALL } from '../governance/audit'
 import type { AgentsDatabase } from '../internal/database'
 
@@ -78,8 +92,18 @@ export interface AnswerChatApprovalDeps extends ChatApprovalScope {
   /**
    * The tools chat offers the caller NOW (`chatToolsFor` from `@rocketflare/kit-ai/chat/chat-turn`):
    * the approved call runs only a tool from this list, so every rule chat applies applies again.
+   * Handed the conversation: a thread about something offers its kind's tools alone, each told what
+   * it is about, so pass it on.
    */
-  buildTools: () => Promise<Tool[]>
+  buildTools: (conversation: ConversationRow) => Promise<Tool[]>
+  /**
+   * Keeps the claimed call going once its client is gone (the route's `defer`, so `waitUntil`), for
+   * as long as the runtime allows: 30 seconds on Workers. Without it a disconnect may stop the call
+   * half way.
+   */
+  defer?: Defer
+  /** The request's: aborted before the claim, nothing runs. Fires only where the runtime says so. */
+  signal?: AbortSignal
 }
 
 /** `GET …/approvals/:approvalId`: `read Conversation`; one of the caller's asks, as its card shows it. */
@@ -89,7 +113,7 @@ export async function getChatApprovalAs(
   approvalId: string | undefined
 ): Promise<ChatApproval> {
   assertCan(scope.auth.ability, 'read', 'Conversation')
-  const row = await ownApproval(scope, conversationId, approvalId)
+  const { row } = await ownApproval(scope, conversationId, approvalId)
   return toChatApproval(row, await effectiveStatus(scope, row))
 }
 
@@ -100,20 +124,14 @@ export async function answerChatApproval(
   approvalId: string | undefined,
   answer: AnswerChatApprovalRequest
 ): Promise<ChatApproval> {
-  const { db, tenantId, auth } = deps
+  const { auth } = deps
   assertCan(auth.ability, 'update', 'Conversation')
-  const row = await ownApproval(deps, conversationId, approvalId)
+  const { row, conversation } = await ownApproval(deps, conversationId, approvalId)
   const status = await effectiveStatus(deps, row)
   if (row.status !== 'pending') {
     throw new ConflictError('This was already answered', ERROR_CODES.approvalNotPending)
   }
-  if (status === 'expired') {
-    await settle(deps, row, 'expired', null)
-    throw new ConflictError(
-      'This approval has expired. Ask again to run it.',
-      ERROR_CODES.approvalExpired
-    )
-  }
+  if (status === 'expired') return expire(deps, row)
 
   if (answer.status === 'cancelled') {
     const settled = await settle(deps, row, 'cancelled', auth.user.id)
@@ -131,10 +149,11 @@ export async function answerChatApproval(
 
   // Everything that decides whether the call may run, BEFORE the compare-and-set: a refusal
   // leaves the ask pending (and it expires), never half-answered.
-  if ((await approvalInputDigest(row.input)) !== row.inputDigest) {
+  const about = contextOf(conversation)
+  if ((await approvalInputDigest(row.input, about)) !== row.inputDigest) {
     throw unavailable('input_changed', 'What was asked about no longer matches. Ask again.')
   }
-  const tool = (await deps.buildTools()).find(t => t.name === row.toolName)
+  const tool = (await deps.buildTools(conversation)).find(t => t.name === row.toolName)
   if (!tool?.handler || !hasApprovalGate(tool)) {
     throw unavailable(
       'not_offered',
@@ -144,7 +163,7 @@ export async function answerChatApproval(
   // What runs is the stored input parsed by today's schema: it must be the value the person was
   // shown, field for field, or nothing runs.
   const reparsed = tool.schema.safeParse(row.input)
-  if (!reparsed.success || (await approvalInputDigest(reparsed.data)) !== row.inputDigest) {
+  if (!reparsed.success || (await approvalInputDigest(reparsed.data, about)) !== row.inputDigest) {
     throw unavailable('input_changed', 'What was asked about no longer matches. Ask again.')
   }
   if (tool.egressGuard) {
@@ -154,7 +173,49 @@ export async function answerChatApproval(
     }
   }
 
-  const settled = await settle(deps, row, 'resolved', auth.user.id)
+  if (row.card && answer.cardDigest !== (await jsonDigest(row.card))) {
+    throw unavailable(
+      'card_not_shown',
+      'This did not run: what it would do was not shown here. Reload the page, read it, then approve.'
+    )
+  }
+  // The card is worked out again, as late as it can be: what they approved is what it says now.
+  let now: MadeCard | null = null
+  if (row.card || tool.approvalCard) {
+    try {
+      now = await makeApprovalCard(tool, reparsed.data, deps.signal && { signal: deps.signal })
+    } catch (err) {
+      deps.logger.warn(
+        { err, tool: row.toolName },
+        'chat: the approved card could not be made again'
+      )
+      throw unavailable('card_refused', `This did not run. ${cardRefusal(tool, err)}`)
+    }
+    if (!sameCard(row, now)) {
+      await settle(deps, row, 'expired', null)
+      throw unavailable(
+        'card_changed',
+        'What this would do has changed since you were asked, so it did not run. Ask again to see what it would do now.'
+      )
+    }
+  }
+
+  if (deps.signal?.aborted) throw new BadRequestError('This was stopped before it ran.')
+  const run = runClaimed(deps, row, tool, now)
+  // From the claim on it goes to its end, whoever still waits: a reload would stop it half way.
+  deps.defer?.(() => run.catch(() => {}))
+  return run
+}
+
+/** Steps 7 to 9 for a call that may run: claimed, run once, its outcome kept. */
+async function runClaimed(
+  deps: AnswerChatApprovalDeps,
+  row: ChatToolApprovalRow,
+  tool: Tool,
+  card: MadeCard | null
+): Promise<ChatApproval> {
+  const { db, tenantId, auth } = deps
+  const settled = await claim(deps, row)
   const outcome = await withAgentTrace(
     'chat',
     {
@@ -185,7 +246,10 @@ export async function answerChatApproval(
             fullArgs: deps.cfg.AGENT_AUDIT_FULL_ARGS === true,
             approval: { approvalId: row.id, approvedByUserId: auth.user.id },
           },
-          () => runApprovedToolCall(tool, row.input, row.toolCallId)
+          () =>
+            runApprovedToolCall(tool, row.input, row.toolCallId, {
+              ...(card?.state !== undefined && { approvedState: card.state }),
+            })
         )
       } catch (err) {
         deps.logger.error({ err, tool: row.toolName }, 'audit: could not record a tool call')
@@ -219,7 +283,16 @@ export async function answerChatApproval(
   return toChatApproval(done ?? settled, 'resolved')
 }
 
-function unavailable(reason: 'input_changed' | 'not_offered' | 'egress_refused', message: string) {
+function unavailable(
+  reason:
+    | 'input_changed'
+    | 'not_offered'
+    | 'egress_refused'
+    | 'card_not_shown'
+    | 'card_changed'
+    | 'card_refused',
+  message: string
+) {
   return new ConflictError(message, ERROR_CODES.approvalUnavailable, { reason })
 }
 
@@ -228,21 +301,21 @@ async function ownApproval(
   scope: ChatApprovalScope,
   conversationId: string | undefined,
   approvalId: string | undefined
-): Promise<ChatToolApprovalRow> {
+): Promise<{ row: ChatToolApprovalRow; conversation: ConversationRow }> {
   const { db, tenantId, auth } = scope
-  const conversation = requireUuid(conversationId, 'id')
+  const ownId = requireUuid(conversationId, 'id')
   const id = requireUuid(approvalId, 'approvalId')
-  const [own] = await db
-    .select({ id: conversations.id })
+  const [conversation] = await db
+    .select()
     .from(conversations)
     .where(
       and(
-        eq(conversations.id, conversation),
+        eq(conversations.id, ownId),
         eq(conversations.tenantId, tenantId),
         eq(conversations.userId, auth.user.id)
       )
     )
-  if (!own) throw new NotFoundError('Conversation not found')
+  if (!conversation) throw new NotFoundError('Conversation not found')
   const [row] = await db
     .select()
     .from(chatToolApprovals)
@@ -250,12 +323,12 @@ async function ownApproval(
       and(
         eq(chatToolApprovals.id, id),
         eq(chatToolApprovals.tenantId, tenantId),
-        eq(chatToolApprovals.conversationId, conversation),
+        eq(chatToolApprovals.conversationId, ownId),
         eq(chatToolApprovals.requestedByUserId, auth.user.id)
       )
     )
   if (!row) throw new NotFoundError('Approval not found')
-  return row
+  return { row, conversation }
 }
 
 /** The status the person sees: a pending ask past its time, or written past, is expired. */
@@ -265,7 +338,13 @@ async function effectiveStatus(
 ): Promise<ChatApprovalStatus> {
   if (row.status !== 'pending') return row.status
   if (row.expiresAt.getTime() <= Date.now()) return 'expired'
-  const [later] = await scope.db
+  const [later] = await writtenSince(scope, row)
+  return later ? 'expired' : 'pending'
+}
+
+/** What the person wrote in the conversation after the ask: any of it ends the ask. */
+const writtenSince = (scope: ChatApprovalScope, row: ChatToolApprovalRow) =>
+  scope.db
     .select({ id: messages.id })
     .from(messages)
     .where(
@@ -277,10 +356,42 @@ async function effectiveStatus(
       )
     )
     .limit(1)
-  return later ? 'expired' : 'pending'
+
+async function expire(scope: ChatApprovalScope, row: ChatToolApprovalRow): Promise<never> {
+  await settle(scope, row, 'expired', null)
+  throw new ConflictError(
+    'This approval has expired. Ask again to run it.',
+    ERROR_CODES.approvalExpired
+  )
 }
 
-/** ONE compare-and-set on `pending`: null means somebody answered first, which is a 409. */
+/**
+ * ONE compare-and-set `pending → resolved`, only while the ask still holds: in time, and nothing
+ * written since. What stopped it says which 409 it is.
+ */
+async function claim(
+  scope: ChatApprovalScope,
+  row: ChatToolApprovalRow
+): Promise<ChatToolApprovalRow> {
+  const now = new Date()
+  const [claimed] = await scope.db
+    .update(chatToolApprovals)
+    .set({ status: 'resolved', answeredByUserId: scope.auth.user.id, answeredAt: now })
+    .where(
+      and(
+        eq(chatToolApprovals.id, row.id),
+        eq(chatToolApprovals.tenantId, scope.tenantId),
+        eq(chatToolApprovals.status, 'pending'),
+        gt(chatToolApprovals.expiresAt, now),
+        notExists(writtenSince(scope, row))
+      )
+    )
+    .returning()
+  // Still pending, then: `expire` answers 409 `approval_not_pending` where somebody answered first.
+  return claimed ?? expire(scope, row)
+}
+
+/** ONE compare-and-set on `pending`: no row means somebody answered first, which is a 409. */
 async function settle(
   scope: ChatApprovalScope,
   row: ChatToolApprovalRow,
@@ -334,7 +445,10 @@ async function appendOutcome(
     )
 }
 
-function toChatApproval(row: ChatToolApprovalRow, status: ChatApprovalStatus): ChatApproval {
+async function toChatApproval(
+  row: ChatToolApprovalRow,
+  status: ChatApprovalStatus
+): Promise<ChatApproval> {
   return {
     id: row.id,
     conversationId: row.conversationId,
@@ -343,6 +457,8 @@ function toChatApproval(row: ChatToolApprovalRow, status: ChatApprovalStatus): C
     reason: row.reason,
     message: row.message,
     ...approvalFields(row.input),
+    card: row.card,
+    cardDigest: row.card && (await jsonDigest(row.card)),
     status,
     failed: row.failed,
     outcome: row.outcome,

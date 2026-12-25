@@ -14,6 +14,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import {
   appDomainIds,
   dependencyCycles,
+  domainPublicSites,
   incomingPluginFindings,
   readDomainDefinition,
   readUnits,
@@ -84,6 +85,19 @@ describe('reading the app from source', () => {
     expect(read.tables).toEqual(['t'])
     const bad = readDomainDefinition("defineDomain({ id: 'x', dependsOn: DEPS })")
     expect(bad.problems.map(p => p.property)).toEqual(['dependsOn'])
+  })
+
+  it('finds the domains that serve public sites, and the var each names as a literal', () => {
+    const files = {
+      'apps/web/src/app.ts': appTs('hr', 'docs', 'sales'),
+      'apps/web/src/hr/index.ts': domain('hr', ", publicSites: { hostsVar: 'HR_HOSTS', hosts }"),
+      'apps/web/src/docs/index.ts': domain('docs', ', publicSites: docsSite'),
+      'apps/web/src/sales/index.ts': domain('sales'),
+    }
+    expect(domainPublicSites(repo(files)).map(({ id, hostsVar }) => [id, hostsVar])).toEqual([
+      ['hr', 'HR_HOSTS'],
+      ['docs', null],
+    ])
   })
 })
 
@@ -442,6 +456,94 @@ describe('plugins and domains together', () => {
       'core-imports-domain',
       'plugin-imports-domain',
     ])
+  })
+
+  describe('a plugin’s app/ folder, which is the app’s own code', () => {
+    const APP = 'apps/web/src/plugins/orders/app/index.ts'
+    const SUPPORT = 'apps/web/src/plugins/orders/tests/api/routes/support/cases.ts'
+    /** The app of `twoDomains` with a blocks entry on `hr`, and one plugin file importing `text`. */
+    const withImport = (file: string, text: string, more: Record<string, string> = {}) =>
+      unitFindings(
+        repo({
+          ...twoDomains(''),
+          'packages/shared/src/hr/index.ts': 'export const HR = 1\n',
+          'packages/shared/src/hr/deep.ts': 'export const DEEP = 1\n',
+          'apps/web/src/hr/blocks/index.ts': "export { teamBlock } from './team'\n",
+          'apps/web/src/hr/blocks/team.tsx':
+            "import type { secret } from '../server/leave'\nexport const teamBlock = { load: () => import('../server/leave') }\n",
+          'apps/web/tests/hr/support/people.ts': 'export const people = 1\n',
+          'apps/web/tests/hr/api/hr.test.ts': 'export const t = 1\n',
+          ...more,
+          [file]: `${text}\n`,
+        })
+      )
+
+    it.each([
+      ["import { onLeave } from '@/hr/public'"],
+      ["import { teamBlock } from '@/hr/blocks'"],
+      ["import { teamBlock } from '@/hr/blocks/index'"],
+      ["import { HR } from '@rocketflare/shared/hr/index'"],
+    ])('may write %s, and the plugin’s own code may not', line => {
+      expect(fails(withImport(APP, line))).toEqual([])
+      expect(fails(withImport(SUPPORT, line))).toEqual([])
+      for (const own of [
+        'apps/web/src/plugins/orders/server.ts',
+        'apps/web/src/plugins/orders/api/app/routes.ts',
+        'apps/web/src/plugins/orders/tests/api/orders.test.ts',
+        'packages/plugin-orders/src/app/index.ts',
+        'packages/plugin-orders/tests/support/cases.ts',
+      ]) {
+        expect(fails(withImport(own, line)), own).toEqual(['plugin-imports-domain'])
+      }
+    })
+
+    it.each([
+      ["import { secret } from '@/hr/server/leave'"],
+      ["import { hrLeave } from '@/hr/db/schema'"],
+      ["import { teamBlock } from '@/hr/blocks/team'"],
+      ["import { d } from '@/hr'"],
+      ["import { P } from '@/hr/ui/public'"],
+      ["import { DEEP } from '@rocketflare/shared/hr/deep'"],
+      ["import { t } from '../../../../tests/hr/api/hr.test'"],
+    ])('may not write %s, and the message names the entries', line => {
+      const found = withImport(APP, line).filter(f => f.severity === 'fail')
+      expect(found.map(f => f.kind)).toEqual(['plugin-imports-domain'])
+      expect(found[0]?.fix).toContain("'@/hr/public' and '@/hr/blocks'")
+    })
+
+    it('lets a test’s support/ read the domain’s own test support, which app/ may not', () => {
+      const climb = (up: string) => `import { people } from '${up}tests/hr/support/people'`
+      expect(fails(withImport(SUPPORT, climb('../../../../../../../')))).toEqual([])
+      expect(fails(withImport(APP, climb('../../../../')))).toEqual(['plugin-imports-domain'])
+      const test = "import { t } from '../../../../../../../tests/hr/api/hr.test'"
+      expect(fails(withImport(SUPPORT, test))).toEqual(['plugin-imports-domain'])
+    })
+
+    it('fails an entry of a folder that is no domain of this app', () => {
+      const found = withImport(APP, "import { x } from '@/misc/public'", {
+        'apps/web/src/misc/public.ts': 'export const x = 1\n',
+      }).filter(f => f.severity === 'fail')
+      expect(found.map(f => f.problem).join()).toContain("'misc' is no domain of this app")
+    })
+
+    it('keeps a domain’s server half out of what the browser loads', () => {
+      const split = (more: Record<string, string>, text = "import { b } from '@/hr/blocks'") =>
+        withImport(APP, text, more).filter(f => f.kind === 'browser-imports-server')
+      // A type, and an import() inside a loader, stay: the fixture's own block has both.
+      expect(split({})).toEqual([])
+      const block = {
+        'apps/web/src/hr/blocks/team.tsx': "import { secret } from '../server/leave'\n",
+      }
+      expect(split(block)).toMatchObject([{ unit: 'hr', file: 'apps/web/src/hr/blocks/team.tsx' }])
+      // `public.ts` is for the server half of app/: a page that loads that file is told so.
+      const door = "import { onLeave } from '@/hr/public'"
+      expect(split({}, door)).toEqual([])
+      const page = {
+        'apps/web/src/plugins/orders/ui/pages/Orders.tsx': "import * as app from '../../app'\n",
+      }
+      expect(split(page, door)).toMatchObject([{ unit: 'orders', file: APP }])
+      expect(split(page, "const f = async () => (await import('@/hr/public')).onLeave")).toEqual([])
+    })
   })
 
   it('holds a kit package and a plugin package to the same rules (packages/kit-*, packages/plugin-*)', () => {

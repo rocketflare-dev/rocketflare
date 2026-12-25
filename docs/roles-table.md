@@ -42,3 +42,4 @@ rule to the records it names (`you` is the person asking).
 | McpSettings | manage | manage | — | — |
 | Integration | manage | manage | read | read |
 | IntegrationConnection | manage | manage | read | manage when ownerType = user and ownerUserId = you |
+| ExternalMember | read | read | — | — |

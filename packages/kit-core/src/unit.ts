@@ -22,6 +22,7 @@ import {
   pruneEvents,
   pruneExpired,
   prunePendingUploadsTask,
+  resealDepartureKeysTask,
 } from './jobs/internal/scheduled'
 import { handleTenantPurge } from './org/tenant-purge'
 import { checkMatrix, type RoleMatrix } from './permissions/roles'
@@ -55,6 +56,7 @@ export const createKitCoreUnit = (roles: RoleMatrix<string>) =>
         pruneEvents,
         prunePendingUploadsTask,
         pruneEmailOutboxTask,
+        resealDepartureKeysTask,
       ],
     },
     uploadTargetHandlers: [fileTarget('avatars'), fileTarget('uploads')],

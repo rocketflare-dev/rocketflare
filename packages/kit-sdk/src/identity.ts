@@ -50,15 +50,34 @@
  * runs over the request's own unit list (`kit.units`, as the sign-in routes run it), or over an
  * `SsoCheck` the caller passes: this module never imports a unit list. `provisionFor` mints no
  * session and is not checked.
+ *
+ * **External people** (`register`, `invite`, `revokeInvitation`, `endMembership`, `signOutEverywhere`) are the other half:
+ * a person outside the organisation, proved by the kit's own emailed link rather than by an identity
+ * provider, who joins under an external role this plugin offers and signs in on a public site host.
+ * There the plugin names no tenant at all: `register` reads the host's, `invite` the caller's.
  */
 
 import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
 import type { IdpAppRole } from '@rocketflare/kit-contracts/identity/internal/idp'
 import type { MembershipSource } from '@rocketflare/kit-contracts/org/tenants'
 import { ownerDatabase } from '@rocketflare/kit-core/db/client'
-import { ConflictError, ForbiddenError, NotFoundError } from '@rocketflare/kit-core/http/errors'
+import {
+  ConflictError,
+  ForbiddenError,
+  NotFoundError,
+  UnauthorizedError,
+} from '@rocketflare/kit-core/http/errors'
 import { hostOf } from '@rocketflare/kit-core/http/middleware/host'
+import { publicSiteBindingOf } from '@rocketflare/kit-core/http/middleware/internal/public-site-binding'
+import {
+  publicSiteVisitorOf,
+  rememberProfileNonce,
+  rememberSignedOut,
+  visitorActor,
+} from '@rocketflare/kit-core/http/middleware/internal/public-site-visitor'
 import { platformOf } from '@rocketflare/kit-core/http/middleware/platform'
+import { clientIp } from '@rocketflare/kit-core/http/middleware/rate-limit'
+import { makeDefer } from '@rocketflare/kit-core/http/route-helpers'
 import type { AppContext } from '@rocketflare/kit-core/http/types'
 import {
   admitUser,
@@ -66,6 +85,7 @@ import {
   findUserByEmail,
   isBootstrapAdmin,
 } from '@rocketflare/kit-core/identity/admission'
+import { assertAccountSession } from '@rocketflare/kit-core/identity/api-keys/internal/api-key-session'
 import {
   blockDeprovisioned,
   deprovisionIdpMember,
@@ -73,17 +93,27 @@ import {
   removeIdpMembership,
   upsertIdpMembership,
 } from '@rocketflare/kit-core/identity/idp/internal/idp-tenancy'
+import { deleteFormerExternal } from '@rocketflare/kit-core/identity/internal/former-external'
 import {
   findProviderLink,
   linkPluginIdentity,
   type PluginProviderKey,
 } from '@rocketflare/kit-core/identity/providers/oauth-providers'
 import { cookieJar } from '@rocketflare/kit-core/identity/sessions/cookies'
+import { deleteSiteSessionsOf } from '@rocketflare/kit-core/identity/sessions/internal/site-sessions'
 import {
   type LoginErrorCode,
   loginErrorPath,
   safeRedirectPath,
 } from '@rocketflare/kit-core/identity/sign-in/internal/login-redirects'
+import {
+  endMembershipOffered,
+  endSiteMembership,
+  inviteToSite,
+  requestSiteRegistration,
+  revokeSiteInvitation,
+  type SiteCaller,
+} from '@rocketflare/kit-core/identity/sign-in/internal/site-access'
 import { establishSession, loginRequestMeta } from '@rocketflare/kit-core/identity/sign-in/login'
 import {
   evaluateSsoPolicyForAll,
@@ -95,7 +125,7 @@ import { isUnitOff, requireUnitOn } from '@rocketflare/kit-core/org/internal/dom
 import { getSingleTenant } from '@rocketflare/kit-core/org/internal/tenant-creation'
 import { roleMatrixIfAny } from '@rocketflare/kit-core/permissions/internal/abilities'
 import { PUBLIC_ACTOR } from '@rocketflare/kit-core/permissions/internal/actor'
-import { roleContractsOf } from '@rocketflare/kit-core/permissions/roles'
+import { externalRoles, roleContractsOf, staffRoles } from '@rocketflare/kit-core/permissions/roles'
 import { collectingRealtime } from '@rocketflare/kit-core/realtime/internal/realtime'
 import {
   oauthProviders,
@@ -104,7 +134,7 @@ import {
   type User,
   users,
 } from '@rocketflare/kit-core/schema'
-import { and, eq, sql } from 'drizzle-orm'
+import { and, eq, inArray, notInArray, or, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import type { MembershipRole } from './auth'
 import type { PluginContext } from './types'
@@ -246,8 +276,86 @@ export interface PluginProvision {
    * never a global or `BOOTSTRAP_ADMIN_EMAILS` admin (logged). `setMembership` reactivates them.
    */
   deprovision(input: { tenantId: string; userId: string }): Promise<PluginDeprovisionResult>
-  /** Every member of the tenant, oldest first, with `source` — what a SCIM `GET /Users` lists. */
+  /**
+   * Every member of the tenant, oldest first, with `source` — what a SCIM `GET /Users` lists.
+   * External users (people holding an `external` role) are left out: no directory manages them.
+   */
   listMembers(input: { tenantId: string }): Promise<PluginMember[]>
+  /**
+   * Remove an external person from `tenantId` where no person signed in asks for it: a job, after the
+   * app's own record behind them has gone. What ends is what `identityFor(c, id).endMembership` ends. Only
+   * a holder of a role this plugin offers; `false`, and nothing changes, for anybody else, so a job may
+   * run it again. The activity names who the context acts as. The plugin decides whether it may.
+   */
+  endExternalMembership(input: { tenantId: string; userId: string }): Promise<boolean>
+  /**
+   * Delete the account of an external person who has left `tenantId`, once nothing needs it: they are
+   * in no organisation at all, never were staff, are no global admin, are not blocked, have neither a
+   * staff invitation nor an access request waiting and own no stored file. Call it after `endMembership`, or from a
+   * `kit.member.left` handler, which covers a removal on the People page. The plugin decides who may.
+   *
+   * `true` when the account is gone. `false` when it stays, or there was none; the log says why. The
+   * reason may lie in another organisation, so it is not answered.
+   *
+   * What refers to the person goes or stays as each table's `ON DELETE` says; a table that refuses
+   * keeps the account. Their unused links and decided access requests go too, and their
+   * address is blanked in the activity of the organisations they left, in rows whose subject is a
+   * person or an invitation: a row of yours about anything else should hold their id, not the address. They still cannot register again, nor join by signing in: each organisation
+   * they left keeps a keyed hash of the address, never the address. An invitation brings them back, as
+   * a new account. Needs `OAUTH_ENCRYPTION_KEY`; without it every account stays, and after it was
+   * replaced with no `OAUTH_ENCRYPTION_KEY_PREVIOUS`, so does that of anybody who left an organisation
+   * with hashes under the old one.
+   */
+  deleteFormerExternal(input: { tenantId: string; userId: string }): Promise<boolean>
+}
+
+/** `identityFor(c, id).register(…)`: somebody asks to join, on a public site host. */
+export interface RegisterExternalInput {
+  email: string
+  /** One of this plugin's own `shared.roles`, `external: true` and registered in `APP_ROLES`. */
+  role: string
+  /** The path on the site to land on once the link is used; anything but a path is `/`. */
+  redirectTo?: string | null
+  /**
+   * What else the form asked for: a JSON object of at most 4 KB (400 above it). Kept with the link
+   * and handed to `hooks.onExternalMemberAdmitted` when it is used in the browser that filled in the
+   * form ({@link ExternalRegistration}), UNTRUSTED. Dropped, and the person admitted all the same,
+   * from any other browser; dropped too when they are a member already.
+   */
+  profile?: Readonly<Record<string, unknown>>
+}
+
+/** What `register` answers, the same whoever has the address. */
+export interface ExternalRegistration {
+  /**
+   * Proof that this browser filled in the form, without which the link's `profile` is dropped. On a
+   * site with `publicSites.visitors` the kit sets it as a cookie on the handler's response and reads
+   * it back when the link is used: do nothing with it, and never put it in a mail, a URL or a log.
+   */
+  profileNonce: string
+}
+
+/** `identityFor(c, id).invite(…)`: a signed-in person asks somebody to join. */
+export interface InviteExternalInput {
+  email: string
+  /** As in {@link RegisterExternalInput}. */
+  role: string
+  /** The public site host they will sign in on, which must be bound to the caller's organisation. */
+  host: string
+  redirectTo?: string | null
+  /**
+   * What the invitation is for, in a few words: "Acme Ltd, as an administrator". The mail and the page
+   * its link opens show it, in quotation marks and never as the organisation's own words. Plain text of
+   * at most 160 characters (400 above it) on one line; what would make a link or an address of it is
+   * taken out, so "Booking.com" is shown as "Booking com".
+   */
+  description?: string | null
+}
+
+export interface ExternalInvitation {
+  /** Keep it beside the plugin's own row: the hook and `kit.member.joined` name it. */
+  invitationId: string
+  expiresAt: Date
 }
 
 /** `identityFor(c, pluginId)`: sign a person in, or provision them. */
@@ -272,6 +380,62 @@ export interface PluginIdentity {
    */
   signIn(input: PluginSignInInput): Promise<Response>
   provision: PluginProvision
+  /**
+   * Mail the person a link that confirms their address and joins them to the organisation this
+   * request's PUBLIC SITE HOST is bound to. Answers the same whether the address is new, a member's
+   * (who gets a sign-in link), barred, or over a limit: show one message.
+   * The work that depends on the address is deferred, so make this the handler's last call, and check
+   * the form's Turnstile token before it.
+   *
+   * Throws only for what holds for any address: 403 `external_role_not_offered`, 403 `site_not_bound`
+   * (not a site host, or its organisation is not named by id or not active), 404
+   * `domain_unavailable`, 400 `validation_failed`, 429 (ten a minute from one IP address).
+   *
+   * Nothing is written about the person until they use the link. Then, in one transaction, the kit
+   * writes the account and the membership and runs `hooks.onExternalMemberAdmitted`.
+   */
+  register(input: RegisterExternalInput): Promise<ExternalRegistration>
+  /**
+   * Invite somebody, from any page the caller is signed in on; the organisation is the caller's. THE
+   * PLUGIN DECIDES WHO MAY INVITE: the kit checks only that this is a signed-in member (never an API
+   * key), that `host` is their organisation's and that the role is offered. One mail, one link, seven
+   * days; the caller's earlier invitation of the address stops working. It also asks back somebody
+   * who was removed or left.
+   *
+   * Beside `register`'s errors: 403 `email_domain_not_allowed` or `oidc_only`; 429 within five
+   * minutes of the caller's last invitation of the address, or past the daily invitation limits (an
+   * external caller's are their own, and smaller); 403 for a role the app does not declare. Staff are
+   * also told 409 `already_staff`, `blocked` or `oidc_only` of a member HERE, and 403 `sso_required`.
+   * Of any other account nobody is told anything, and an EXTERNAL caller of none: the mail goes out
+   * and its link is refused.
+   *
+   * One person gets at most three mails a day from an organisation's external callers together. Past
+   * that the answer is as ever and nothing is sent; it may name the caller's earlier invitation again,
+   * which then still stands.
+   */
+  invite(input: InviteExternalInput): Promise<ExternalInvitation>
+  /**
+   * End an invitation this plugin sent in the caller's organisation; `false` when it was used, ended
+   * or never theirs. The plugin decides who may. The kit ends one by itself when its sender leaves the
+   * organisation or is blocked, but knows nothing of the plugin's own reasons (they lost the right to
+   * invite, or the outside organisation was suspended): call this then. It also ends one, when it is
+   * used, whose sender now holds a lower role than they invited as.
+   */
+  revokeInvitation(input: { invitationId: string }): Promise<boolean>
+  /**
+   * Remove an external person from the caller's organisation, or let them leave: only a holder of a
+   * role this plugin offers, else 404. The plugin decides who may. Ends their sessions there, revokes
+   * their keys, their outstanding links and the invitations they sent, runs every unit's membership
+   * hooks and emits `kit.member.left`. They cannot register again; an invitation brings them back.
+   */
+  endMembership(input: { userId: string }): Promise<void>
+  /**
+   * On a public site host: end every session the visitor has on this organisation's sites, this one
+   * included, and clear its cookie. Only ever the visitor the kit resolved (401 when there is none, or
+   * off a site host), so it takes nobody's id. Their sessions on the app's own host, and on another
+   * organisation's sites, stay; so does a link already in their mail. Call it from a declared form.
+   */
+  signOutEverywhere(): Promise<void>
 }
 
 const PLUGIN_ID = /^[a-z][a-z0-9-]*$/
@@ -482,6 +646,8 @@ export function provisionFor(ctx: PluginContext, pluginId: string): PluginProvis
         tenantId,
         userId,
         role: idpRolesOf(units).parse(role),
+        units,
+        logger: ctx.logger,
       })
       // The IdP (re)admits them: a block its own deprovision set goes; nobody else's does.
       if (await liftIdpBlock(db, { userId, source: provider })) {
@@ -535,8 +701,39 @@ export function provisionFor(ctx: PluginContext, pluginId: string): PluginProvis
       return { ...result, sessionsEnded: result.sessionsEnded + ended, blocked: true }
     },
 
+    async endExternalMembership({ tenantId, userId }) {
+      await requireTenant(ctx, tenantId, pluginId)
+      const { config, logger, platform, actor } = ctx
+      const ended = await endMembershipOffered(
+        { db, config, logger, platform, units, realtime },
+        { tenantId, pluginId, userId, actor, actorUserId: null }
+      )
+      await realtime.flush()
+      return ended
+    },
+
+    async deleteFormerExternal({ tenantId, userId }) {
+      await requireTenant(ctx, tenantId, pluginId)
+      if (!z.string().uuid().safeParse(userId).success) return false
+      const { config, logger, actor } = ctx
+      return deleteFormerExternal({ db, config, logger, actor }, { tenantId, userId })
+    },
+
     async listMembers({ tenantId }) {
       await requireTenant(ctx, tenantId, pluginId)
+      const matrix = roleMatrixIfAny(units)
+      const staff = matrix && (staffRoles(matrix) as MembershipRole[])
+      const external = matrix && (externalRoles(matrix) as MembershipRole[])
+      // Staff, and the rows a provider wrote in a role the app dropped: it still manages those.
+      const staffOnly =
+        staff &&
+        or(
+          inArray(tenantUsers.role, staff),
+          and(
+            eq(tenantUsers.source, 'idp'),
+            external?.length ? notInArray(tenantUsers.role, external) : undefined
+          )
+        )
       const rows = await db
         .select({
           userId: tenantUsers.userId,
@@ -549,11 +746,33 @@ export function provisionFor(ctx: PluginContext, pluginId: string): PluginProvis
         })
         .from(tenantUsers)
         .innerJoin(users, eq(users.id, tenantUsers.userId))
-        .where(eq(tenantUsers.tenantId, tenantId))
+        .where(and(eq(tenantUsers.tenantId, tenantId), staffOnly))
         .orderBy(tenantUsers.joinedAt)
       return rows.map(r => ({ ...r, blocked: Boolean(r.blocked) }))
     },
   }
+}
+
+/**
+ * The person signed in to an organisation who is asking, or a refusal; an API key is not one. On a
+ * public site host that is the visitor the kit resolved and nobody else: whatever a site's router
+ * put in `auth` is not looked at.
+ */
+function siteCallerOf(c: AppContext): SiteCaller {
+  if (publicSiteBindingOf(c)) {
+    const visitor = publicSiteVisitorOf(c)
+    if (!visitor) throw new UnauthorizedError()
+    const { userId, name, tenantId, role } = visitor
+    return { user: { id: userId, name }, tenantId, role, actor: visitorActor(visitor) }
+  }
+  const auth = c.get('auth')
+  if (!auth) throw new UnauthorizedError()
+  assertAccountSession(auth)
+  if (!auth.tenantId || !auth.tenantUser) {
+    throw new ForbiddenError('No organisation is selected', ERROR_CODES.noTenant)
+  }
+  const { user, tenantId, tenantUser, actor } = auth
+  return { user, tenantId, role: tenantUser.role, actor }
 }
 
 /**
@@ -593,9 +812,33 @@ export function identityFor(c: AppContext, pluginId: string, sso?: SsoCheck): Pl
     pluginId
   )
   const refuse = (code: LoginErrorCode) => c.redirect(loginErrorPath(code), 302)
+  const { units } = host
+  const site = { db, config, logger, sso: ssoCheck, units, platform: platformOf(c) }
 
   return {
     provision,
+    register: async input => {
+      const registration = await requestSiteRegistration(
+        { ...site, defer: makeDefer(c), ip: clientIp(c.req.raw.headers) },
+        { ...input, pluginId, binding: publicSiteBindingOf(c) }
+      )
+      rememberProfileNonce(c, registration.profileNonce)
+      return registration
+    },
+    invite: async input => inviteToSite(site, { ...input, pluginId, caller: siteCallerOf(c) }),
+    revokeInvitation: async ({ invitationId }) =>
+      revokeSiteInvitation(site, { invitationId, pluginId, caller: siteCallerOf(c) }),
+    endMembership: async ({ userId }) =>
+      endSiteMembership(
+        { ...site, realtime: { defer: makeDefer(c), hub: platformOf(c).realtime } },
+        { userId, pluginId, caller: siteCallerOf(c) }
+      ),
+    async signOutEverywhere() {
+      const visitor = publicSiteVisitorOf(c)
+      if (!visitor) throw new UnauthorizedError()
+      await deleteSiteSessionsOf(db, { userId: visitor.userId, tenantId: visitor.tenantId })
+      rememberSignedOut(c)
+    },
     async signIn(raw) {
       if (raw.emailVerified === false) return refuse('email_unverified')
       const parsed = signInSchemaFor(idpRolesOf(host.units)).safeParse(raw)
@@ -684,6 +927,8 @@ export function identityFor(c: AppContext, pluginId: string, sso?: SsoCheck): Pl
           tenantId: grants.tenantId,
           userId: user.id,
           role: grants.role,
+          units: host.units,
+          logger,
         })
       }
       let selected: string | null = null

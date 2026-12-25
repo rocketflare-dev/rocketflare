@@ -20,19 +20,20 @@ import { afterEach, describe, expect, it } from 'vitest'
 const REPO_ROOT = path.resolve(__dirname, '../../../..')
 const WORKFLOW = readFileSync(path.join(REPO_ROOT, '.github/workflows/plugin-ci.yml'), 'utf8')
 
-/** The `resolve.mjs` heredoc, de-indented the way the YAML block scalar de-indents it. */
-function resolveScript(): string {
+/** A heredoc of the workflow, de-indented the way the YAML block scalar de-indents it. */
+function heredoc(opener: string, tag: string): string {
   const lines = WORKFLOW.split('\n')
-  const start = lines.findIndex(l => l.trim() === "cat > resolve.mjs <<'RESOLVE'")
-  const end = lines.findIndex((l, i) => i > start && l.trim() === 'RESOLVE')
-  expect(start, 'the resolve heredoc opener').toBeGreaterThan(-1)
-  expect(end, 'the resolve heredoc terminator').toBeGreaterThan(start)
+  const start = lines.findIndex(l => l.trim() === `${opener} <<'${tag}'`)
+  const end = lines.findIndex((l, i) => i > start && l.trim() === tag)
+  expect(start, `the ${tag} heredoc opener`).toBeGreaterThan(-1)
+  expect(end, `the ${tag} heredoc terminator`).toBeGreaterThan(start)
   const indent = (lines[start] ?? '').match(/^ */)?.[0].length ?? 0
   return lines
     .slice(start + 1, end)
     .map(l => l.slice(indent))
     .join('\n')
 }
+const resolveScript = () => heredoc('cat > resolve.mjs', 'RESOLVE')
 
 interface Fixture {
   subdir: string
@@ -279,5 +280,55 @@ describe('the gate step (the oldest kit in range may predate `pnpm gate`)', () =
   it('finds the plugin tool where the cloned kit keeps it: kit-tools from 1.0, scripts/ before', () => {
     expect(WORKFLOW).toContain('KIT_PLUGIN=packages/kit-tools/bin/plugin.mjs')
     expect(WORKFLOW).toContain('KIT_PLUGIN=scripts/plugin.mjs')
+  })
+})
+
+describe('registering the roles a plugin offers', () => {
+  const units = readFileSync(path.join(REPO_ROOT, 'packages/shared/src/units.ts'), 'utf8')
+
+  /** Runs the step's script over a clone with these plugins in its shared barrel. */
+  const register = (plugins: Record<string, string[] | undefined>, source = units) => {
+    const work = mkdtempSync(path.join(tmpdir(), 'plugin-ci-roles-'))
+    dirs.push(work)
+    mkdirSync(path.join(work, 'packages/shared/src/plugins'), { recursive: true })
+    const file = path.join(work, 'packages/shared/src/units.ts')
+    writeFileSync(file, source)
+    writeFileSync(
+      path.join(work, 'packages/shared/src/plugins/index.ts'),
+      Object.keys(plugins)
+        .map(id => `import { ${id}Shared } from '@rocketflare/plugin-${id}/contracts'\n`)
+        .join('')
+    )
+    for (const [id, roles] of Object.entries(plugins)) {
+      mkdirSync(path.join(work, id))
+      writeFileSync(path.join(work, id, 'plugin.json'), JSON.stringify({ id, roles }))
+      const name = `@rocketflare/plugin-${id}`
+      writeFileSync(path.join(work, id, 'package.json'), JSON.stringify({ name }))
+    }
+    writeFileSync(
+      path.join(work, 'register.mjs'),
+      heredoc('cat > "$RUNNER_TEMP/register-roles.mjs"', 'ROLES')
+    )
+    const args = ['register.mjs', ...Object.keys(plugins)]
+    const { status, stderr } = spawnSync(process.execPath, args, { cwd: work, encoding: 'utf8' })
+    return { status, stderr, text: readFileSync(file, 'utf8') }
+  }
+
+  it('fills the empty APP_ROLES of the kit with every offering plugin, and no other', () => {
+    const { status, text } = register({ portal: ['portal_member'], sites: undefined, club: ['c'] })
+    expect(status).toBe(0)
+    expect(text).toContain('defineRoles({ ...portalShared.roles, ...clubShared.roles })')
+    expect(text).toContain("import { portalShared } from '@rocketflare/plugin-portal/contracts'\n")
+    expect(text).not.toContain('sitesShared')
+  })
+
+  it('leaves the file alone when no plugin offers a role', () => {
+    expect(register({ sites: [] })).toMatchObject({ status: 0, text: units })
+  })
+
+  it('stops when there is nothing to fill', () => {
+    const { status, stderr } = register({ portal: ['portal_member'] }, 'export {}\n')
+    expect(status).not.toBe(0)
+    expect(stderr).toContain('has no empty APP_ROLES')
   })
 })

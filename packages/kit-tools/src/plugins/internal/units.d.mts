@@ -56,6 +56,7 @@ export interface DomainDefinitionRead {
   dependsOn: string[]
   tablePrefix: string | null
   tables: string[] | null
+  publicSites: { hostsVar: string | null } | null
   problems: Array<{ property: string; line: number; problem: string }>
 }
 
@@ -69,6 +70,10 @@ export function sourceFilesUnder(repoRoot: string, dir: string): string[]
 export function appDomainIds(repoRoot: string, listFile?: string): string[]
 export function pluginIds(repoRoot: string): string[]
 export function readDomainDefinition(source: string, file?: string): DomainDefinitionRead
+/** The domains that declare `publicSites`; `hostsVar` null when it is no literal there. */
+export function domainPublicSites(
+  repoRoot: string
+): Array<{ id: string; entry: string; hostsVar: string | null }>
 export function tableDefinitions(repoRoot: string, files: readonly string[]): TableDefinition[]
 export function unitTrees(kind: UnitKind, id: string): string[]
 export function unitOfPath<U extends Pick<Unit, 'trees'>>(repoPath: string, units: readonly U[]): U | null
@@ -87,6 +92,12 @@ export function tableFindings(
 ): UnitFinding[]
 export function isDomainPublicEntry(target: string, id: string): boolean
 export function isDomainUiDoor(target: string, id: string): boolean
+export function isDomainBlocksEntry(target: string, id: string): boolean
+export function appOwnedPartOf(file: string): 'app' | 'support' | null
+export function mayImportDomain(file: string, target: string, id: string): boolean
+export function domainIdOfPath(target: string): string | null
+export function appFolderFix(id: string): string
+export function browserImportFindings(repoRoot: string, units: readonly Unit[]): UnitFinding[]
 export function isPluginPublishedEntry(target: string, id: string): boolean
 export function importFindings(
   repoRoot: string,

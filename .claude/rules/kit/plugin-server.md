@@ -42,9 +42,16 @@ Writing an agent: `.claude/rules/kit/agents.md`.
 - `publicSites` answers whole hosts. `hosts` returns `null` on bad config; `cache.generation` and `csp`
   run on cache hits, so neither touches Postgres; scripts load from `/site-assets/` only. A cached request
   reaches the router without cookies, and only a plain 200 is stored. Two units claiming one
-  host fail the gate; at run time the second claim, or one on the app's own host, is ignored and logged.
-  Find the owner with `resolveOwnerTenant(db, config, slug)` (`@rocketflare/kit-sdk/identity`), which refuses a
-  suspended organisation, never with your own query
+  host fail the gate; at run time the second claim, or one on the app's own host, is ignored and logged
+- **A public host's organisation comes from the config**: name the var in `publicSites.hostsVar`, build `hosts`
+  from `publicSiteHosts(config, '<VAR>')`, and read the owner with
+  `resolvePublicSiteTenant(ctx.db, ctx.config, ctx.site)` (all `@rocketflare/kit-sdk/public`), never with your
+  own query. Null means refuse: the tenant is gone or suspended, or under `multi` the entry names no tenant
+  id. An owner named by slug (`resolveOwnerTenant(db, config, slug)`) still works and is deprecated: a slug
+  can be renamed and taken by someone else. The entries: `.claude/skills/rf-plugin/reference.md`, "Public site hosts"
+- **A page that differs for a signed-in visitor** (`publicSites.visitors`) sets `PUBLIC_SITE_BY_VISITOR_HEADER` on the
+  anonymous answer, and every 404 is `no-store` and alike: without the header, the visitor gets the anonymous page. `publicCtx(c).visitor` carries no ability, so scope every query by its `tenantId` and `attrs`. How: "Public
+  site hosts" there
 - A route that serves a framed PDF or image calls `ctx.embeddable(row.contentType)` before any 304.
   `responseHeaders` and `cspSources` add headers and exact https origins; a kit header, a wildcard or `'unsafe-inline'` stops the
   app at start. The app copies a unit's `cspSources` into the policy in `apps/web/src/ui/public/_headers`, which the SPA
@@ -68,6 +75,10 @@ Writing an agent: `.claude/rules/kit/agents.md`.
   session, cookie or membership. **Both trust you about the tenant: prove it first**
 - `linkByEmail: true` only for a domain the connection proved it owns, or one tenant's provider can
   sign in as anyone
+- An outside person joins by `identityFor(c, '<id>').register(…)` on a public site host or `.invite(…)` from a
+  signed-in page, under an external role your shared entry offers. **The kit does not ask whether the caller may
+  invite, revoke or remove: check it first.** Write their profile in `onExternalMemberAdmitted`, never before: until
+  the link is used nobody has proved the address
 - `ssoPolicy` answers `required` only for a proved domain, with `tenantId`, and `connectionId` when
   tenants have their own connections. **Every new sign-in path asks the policy before it admits**, and
   a policy that throws refuses the sign-in
@@ -136,7 +147,8 @@ Writing an agent: `.claude/rules/kit/agents.md`.
   `onTenantStatusChanged`), through its `after.platform`: those jobs run as your unit, so they are not
   refused for the person who acted
 - **Part of the operation, and a throw fails it**: `onMembershipEnded` (inside the transaction: write on
-  `tx`, no network) and `onTenantSuspended`. Use them for access that must end with the operation
+  `tx`, no network), `onExternalMemberAdmitted` (the same, for the plugin that offers the role; `event.profile` is
+  untrusted input and often absent, so parse it; name the tenant in every query, since RLS may be off) and `onTenantSuspended`. Use them for access that must end with the operation
 - `onTenantDeleting` runs before the cascade and may `{ refuse: '<reason>' }`, a 409 nothing overrides; one
   that throws or outlives 10 s is a 409 a global admin may force past. Do nothing irreversible outside
   Postgres there. `onTenantDeleted` is for state the cascade cannot reach: derive a Durable
@@ -147,8 +159,8 @@ Writing an agent: `.claude/rules/kit/agents.md`.
 - Every query filters by the context's `tenantId`. Raw SQL goes through `rows()` / `affected()`, a pattern from
   input through `containsPattern(q)` (`@rocketflare/kit-sdk/db`), and session state (`SET LOCAL`) only inside a
   transaction. The rest: `.claude/rules/kit/database.md`, "Queries"
-- A fact read on every invocation goes through `rememberForRequest`, keyed `<tenantId>:<id>:…`, and is
-  forgotten by its writes. No query per row (`.claude/rules/kit/api.md`)
+- A fact read on every invocation goes through `rememberForRequest`, keyed `<tenantId>:<id>:…` **and by everything
+  else its value depends on, the person or the site's visitor included**, and is forgotten by its writes. No query per row (`.claude/rules/kit/api.md`)
 - Server code is in every isolate's start-up: load heavy code lazily
   (`.claude/rules/kit/worker-startup.md`)
 

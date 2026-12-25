@@ -66,12 +66,14 @@ import {
   type StreamingToolCall,
   type Tool,
 } from '@rocketflare/kit-ai/tool-loop/agent-loop'
+import { toolsForTurn, turnEffects } from '@rocketflare/kit-ai/tool-loop/internal/chat-person'
 import { acts, refuseChatTrifecta } from '@rocketflare/kit-ai/tool-loop/internal/governance'
 import { requesterUrlsFromTexts } from '@rocketflare/kit-ai/tool-loop/internal/requester-urls'
 import {
   limitSurfaceTools,
   unitAutonomyLimits,
 } from '@rocketflare/kit-ai/tool-loop/internal/surface-limits'
+import { withToolPerson } from '@rocketflare/kit-ai/tool-loop/internal/tool-person'
 import {
   AguiEventType,
   KIT_CUSTOM_EVENTS,
@@ -87,7 +89,7 @@ import { inOrder, started } from '@rocketflare/kit-core/db/internal/in-order'
 import { hostOf } from '@rocketflare/kit-core/http/middleware/host'
 import { platformOf } from '@rocketflare/kit-core/http/middleware/platform'
 import { streamDatabase, withAuthAndDb } from '@rocketflare/kit-core/http/route-helpers'
-import type { AppContext } from '@rocketflare/kit-core/http/types'
+import type { AppContext, AuthContext } from '@rocketflare/kit-core/http/types'
 import { withAgentTrace } from '@rocketflare/kit-core/observability/internal/tracing'
 import { DomainUnavailableError } from '@rocketflare/kit-core/org/internal/domain-switch'
 import { accessScopeOf } from '@rocketflare/kit-core/permissions/internal/access-sql'
@@ -150,6 +152,9 @@ export interface StreamChatOptions {
   /**
    * The plugin's own tools, built INSIDE the stream from the context it is handed (the stream's
    * database client, the reader's scope and grants). No kit knowledge tool is added.
+   *
+   * Called again before each call of a tool that writes or may send data out, for the person as they
+   * are then, and that list's tool is what runs. What a turn's calls share lives outside it.
    */
   tools?: (ctx: StreamChatToolCtx) => Tool[] | Promise<Tool[]>
   /** Model turns allowed; clamped to the interactive cap (`CHAT_MAX_TOOL_TURNS`, `AGENT_MAX_TURNS`). */
@@ -282,7 +287,6 @@ export async function streamChat(c: AppContext, options: StreamChatOptions): Pro
     1,
     Math.min(options.maxTurns ?? CHAT_MAX_TOOL_TURNS, CHAT_MAX_TOOL_TURNS, cfg.AGENT_MAX_TURNS)
   )
-  const scope = accessScopeOf(auth)
   const threadId = options.threadId ?? crypto.randomUUID()
   const runId = crypto.randomUUID()
 
@@ -297,6 +301,7 @@ export async function streamChat(c: AppContext, options: StreamChatOptions): Pro
   return stream(c, async s => {
     const handle = streamDatabase(c)
     const sdb = handle.db
+    const effects = turnEffects(c, logger)
     const abort = new AbortController()
     s.onAbort(() => abort.abort())
     if (options.signal?.aborted) abort.abort()
@@ -322,36 +327,55 @@ export async function streamChat(c: AppContext, options: StreamChatOptions): Pro
 
     try {
       await write({ type: AguiEventType.RUN_STARTED, threadId, runId })
-      // The unit's limits are read alongside its tools (one read, used only when a tool acts).
-      const limits = options.tools ? started(unitAutonomyLimits(sdb, tenantId)) : null
-      const built = options.tools
-        ? await options.tools({
-            ...toolCtx({
-              db: sdb,
-              cfg,
-              env: c.env,
-              platform: platformOf(c),
-              units,
-              contracts,
-              actor: actorOfAuth(auth),
-              scope,
-              can: (action, subject) => auth.ability.can(action, subject),
-            }),
-            emit,
-          })
-        : []
+      // The unit's limits are read alongside its tools (one read, remembered for the turn).
+      if (options.tools) void started(unitAutonomyLimits(sdb, tenantId))
       // Judged as the kit's chat judges its set (`toolsFor('chat')`): the organisation's limit on
       // this unit refuses its write and egress tools, and a set holding the trifecta refuses its
       // unanswered egress tools. Both keep the tool listed, answering why it did not run.
-      const limited = built.some(tool => tool.handler && acts(tool))
-        ? limitSurfaceTools(
-            built,
-            () => pluginId,
-            await (limits ?? unitAutonomyLimits(sdb, tenantId)),
-            'chat'
-          )
-        : built
-      const tools = refuseChatTrifecta(limited, logger)
+      const build = async (person: AuthContext): Promise<Tool[]> => {
+        // The door the route passed, shut since: none of the unit's tools.
+        if (auth.domains.includes(pluginId) && !person.domains.includes(pluginId)) return []
+        const actor = actorOfAuth(person)
+        const platform = platformOf(c)
+        const built =
+          (await options.tools?.({
+            ...toolCtx(
+              withToolPerson(
+                {
+                  db: sdb,
+                  cfg,
+                  env: c.env,
+                  platform,
+                  units,
+                  contracts,
+                  actor,
+                  scope: accessScopeOf(person),
+                  can: (action, subject) => person.ability.can(action, subject),
+                },
+                {
+                  auth: person,
+                  platform,
+                  logger,
+                  tracer,
+                  defer: effects.defer,
+                  readOnly: false,
+                  unitId: pluginId,
+                }
+              )
+            ),
+            emit,
+          })) ?? []
+        const limited = built.some(tool => tool.handler && acts(tool))
+          ? limitSurfaceTools(
+              built,
+              () => pluginId,
+              await unitAutonomyLimits(sdb, tenantId),
+              'chat'
+            )
+          : built
+        return refuseChatTrifecta(limited, logger)
+      }
+      const tools = (await toolsForTurn(c, sdb, auth, build)).map(({ tool }) => tool)
 
       await write({
         type: AguiEventType.STATE_SNAPSHOT,
@@ -423,7 +447,8 @@ export async function streamChat(c: AppContext, options: StreamChatOptions): Pro
         text: loop.text,
         toolCalls: loop.toolCalls,
         usage: loop.usage,
-        stopReason: loop.stopReason,
+        // Nothing here asks a reply to stop, so it never answers 'stopped'.
+        stopReason: loop.stopReason === 'stopped' ? 'end_turn' : loop.stopReason,
         provider: resolved.provider,
         model: resolved.model,
       }
@@ -463,7 +488,7 @@ export async function streamChat(c: AppContext, options: StreamChatOptions): Pro
         // The connection went away while we were reporting the failure; nothing left to say.
       }
     } finally {
-      await handle.close()
+      await effects.close(handle.close)
       await tracer.flush()
     }
   })

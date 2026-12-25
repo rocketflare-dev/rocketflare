@@ -82,6 +82,7 @@ const WORDS: Record<string, Words> = {
     return role ? `${a} is now ${withArticle(role)}` : `${a}’s role changed`
   },
   'member.removed': (a, _m, _r, o) => `${a} removed someone from the ${o.organisation}`,
+  'member.account_deleted': a => `${a} deleted the account of someone who had left`,
   'invitation.resent': a => `${a} resent an invitation`,
   'invitation.revoked': a => `${a} cancelled an invitation`,
   'support.entered': a => `${a} joined to give support`,
@@ -190,6 +191,8 @@ const PASSIVE: Record<string, (meta: Record<string, unknown>, org: OrgWords) => 
   'tenant.settings_updated': (_m, o) => `The ${o.organisation}’s settings were changed`,
   'member.invited': m => `${str(m.email) ?? 'Someone'} was invited`,
   'member.bulk_invited': m => `${plural(num(m.invited) ?? 0, 'person was', 'people were')} invited`,
+  'member.joined': (_m, o) => `Someone joined the ${o.organisation}`,
+  'member.account_deleted': () => 'The account of someone who had left was deleted',
   'member.removed': (_m, o) => `Someone was removed from the ${o.organisation}`,
   'member.role_unknown': m =>
     `Someone holds a role this app no longer has${str(m.role) ? ` (${quoted(m.role, '')})` : ''}: give them one in People`,
@@ -237,7 +240,7 @@ function actorWords(event: Pick<ActivityEvent, 'actor'>): string | null {
 
 /** The event as one sentence: the person who did it, else what happened. */
 export function activitySentence(
-  event: Pick<ActivityEvent, 'type' | 'metadata' | 'actor' | 'userId'>,
+  event: Pick<ActivityEvent, 'type' | 'metadata' | 'actor' | 'userId' | 'actorKind'>,
   roles: RoleWords = KIT_ROLE_WORDS,
   org: OrgWords = DEFAULT_ORG_WORDS
 ): string {
@@ -248,7 +251,7 @@ export function activitySentence(
     const passive = PASSIVE[event.type]
     if (passive) return passive(meta, org)
   }
-  const subject = actor ?? (event.userId ? 'Someone' : 'The system')
+  const subject = actor ?? (event.userId || event.actorKind === 'person' ? 'Someone' : 'The system')
   if (words) return words(subject, meta, asRole(roles), org)
   const what = typeWords(event.type)
   return actor === null ? what.charAt(0).toUpperCase() + what.slice(1) : `${actor}: ${what}`

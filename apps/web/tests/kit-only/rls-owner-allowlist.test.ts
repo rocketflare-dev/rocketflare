@@ -12,16 +12,34 @@ const ALLOWED: Readonly<Record<string, string>> = {
   'kit-core/src/activity/internal/activity-writer.ts':
     'the name and email of a platform admin who acted here without being a member',
   'kit-core/src/http/middleware/auth.ts': 'a credential is read before any organisation is known',
+  'kit-core/src/http/middleware/public-site-look.ts':
+    "limits the site's own renderer to the host's organisation, whoever's handle asks",
+  'kit-core/src/http/middleware/public-site-auth.ts':
+    'signing in on a public site: the emailed link and the session belong to no organisation',
+  'kit-core/src/http/middleware/public-site-visits.ts':
+    "extending a visitor's session, a table the app role may not touch; keyed by its id",
   'kit-core/src/http/route-helpers.ts':
     'withAccountAuth: what a person belongs to spans organisations',
+  'kit-core/src/identity/internal/former-external.ts':
+    'whether anything still needs an account is asked of every organisation; keyed by the person',
+  'kit-core/src/identity/sessions/internal/site-sessions.ts':
+    'sessions are a table the app role may not touch; each query names the host and its organisation',
+  'kit-core/src/identity/sign-in/internal/site-access.ts':
+    'whether an email has an account, and its emailed links, belong to no organisation; each query names its own',
+  'kit-core/src/identity/sign-in/site-links.ts':
+    'ending the emailed links of a membership or a block, in a table the app role may not touch',
+  'kit-core/src/identity/sign-in/site-redemption.ts':
+    'the person using a link may be new, and is in no organisation yet; each query names its own',
   'kit-core/src/identity/sign-in/sso-policy.ts':
     'whether an email must use single sign-on is asked of every organisation; unseen would mean no',
+  'kit-core/src/org/end-membership.ts':
+    'removing a member ends or unpins their session, a table the app role may not touch, and marks an account it no longer sees',
+  'kit-core/src/org/internal/public-site-tenant.ts':
+    "a public host's organisation is the one its config names by id, not the caller's",
   'kit-core/src/org/internal/tenant-creation.ts':
     'the ownership limit counts every organisation a person owns; which organisation owns a public surface',
   'kit-core/src/org/invitations.ts':
-    "the issuer's platform flag decides, after they may have left; the update names its tenant",
-  'kit-core/src/org/members.ts':
-    'removing a member unpins their session, a table the app role may not touch',
+    "the issuer's platform flag decides, after they may have left; the update names its tenant. The invited account is locked, by its address, and not read",
   'kit-core/src/org/tenant-admin.ts': "a person's own list of organisations",
   'kit-core/src/org/tenants.ts': 'a slug is unique across organisations; only its id is read',
   'kit-mcp/src/admin.ts':

@@ -109,7 +109,10 @@ async function upsertUser(
   })
   if (existing) {
     if (input.isGlobalAdmin && !existing.isGlobalAdmin) {
-      await db.update(users).set({ isGlobalAdmin: true }).where(eq(users.id, existing.id))
+      await db
+        .update(users)
+        .set({ isGlobalAdmin: true, externalOnly: false })
+        .where(eq(users.id, existing.id))
     }
     return existing
   }
@@ -133,6 +136,7 @@ async function ensureMembership(
   role: TenantRole
 ) {
   await db.insert(tenantUsers).values({ tenantId, userId, role }).onConflictDoNothing()
+  await db.update(users).set({ externalOnly: false }).where(eq(users.id, userId))
 }
 
 /**
@@ -1368,6 +1372,7 @@ async function seedDemo(
       .insert(tenantUsers)
       .values({ tenantId, userId: user.id, role: m.role, joinedAt, invitedByUserId: owner.id })
       .onConflictDoNothing()
+    await db.update(users).set({ externalOnly: false }).where(eq(users.id, user.id))
     demoMembers.push({ user, role: m.role, joinedAt })
   }
   log(`  members ${DEMO_MEMBERS.length} more on @acme.example`)

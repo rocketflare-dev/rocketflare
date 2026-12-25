@@ -44,7 +44,8 @@ function fromBase64Url(value: string): Uint8Array<ArrayBuffer> {
   return Uint8Array.from(atob(padded), ch => ch.charCodeAt(0))
 }
 
-async function stateKey(config: SecretsConfig): Promise<CryptoKey> {
+/** An HMAC key derived from `OAUTH_ENCRYPTION_KEY` for the one use `info` names. */
+export async function hmacKeyFor(config: SecretsConfig, info: string): Promise<CryptoKey> {
   const material = await crypto.subtle.importKey(
     'raw',
     new TextEncoder().encode(encryptionKey(config)),
@@ -57,7 +58,7 @@ async function stateKey(config: SecretsConfig): Promise<CryptoKey> {
       name: 'HKDF',
       hash: 'SHA-256',
       salt: new Uint8Array(0),
-      info: new TextEncoder().encode(STATE_KEY_INFO),
+      info: new TextEncoder().encode(info),
     },
     material,
     { name: 'HMAC', hash: 'SHA-256', length: 256 },
@@ -73,7 +74,7 @@ export async function signState(
   payload: Record<string, unknown>,
   opts: { ttlSeconds?: number } = {}
 ): Promise<string> {
-  const key = await stateKey(config)
+  const key = await hmacKeyFor(config, STATE_KEY_INFO)
   const exp = Math.floor(Date.now() / 1000) + (opts.ttlSeconds ?? DEFAULT_STATE_TTL_SECONDS)
   const body = toBase64Url(
     new TextEncoder().encode(JSON.stringify({ ...payload, p: purpose, exp }))
@@ -92,7 +93,7 @@ export async function verifyState<T = Record<string, unknown>>(
   purpose: string,
   token: string
 ): Promise<T | null> {
-  const key = await stateKey(config)
+  const key = await hmacKeyFor(config, STATE_KEY_INFO)
   const [body, sig, extra] = token.split('.')
   if (!body || !sig || extra !== undefined) return null
   try {

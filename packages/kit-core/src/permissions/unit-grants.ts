@@ -7,10 +7,13 @@
  *
  * Reported, not yet refused: `unitGrantScope` runs every unit's grants against a recorder and lists
  * each subject outside the unit's own, and the app logs the list once per isolate when it builds
- * its Hono app (`api/index.ts`). `buildAbility` still runs such a rule exactly as before.
+ * its Hono app (`api/index.ts`). `buildAbility` still runs such a rule exactly as before. One case is
+ * refused: a grant to an EXTERNAL role on a core subject (`assertExternalGrants`).
  */
+import { CORE_SUBJECTS } from '@rocketflare/kit-contracts/registry/permissions'
 import type { CoreUnit } from '../units/units'
-import type { AbilityContext } from './internal/abilities'
+import { type AbilityContext, roleMatrixIfAny } from './internal/abilities'
+import { externalRoles } from './roles'
 
 /** A unit's contract half, as far as confinement reads it: its id and the subjects it declares. */
 export interface DeclaredSubjects {
@@ -86,4 +89,28 @@ export function describeUnitGrantScope(finding: UnitGrantScopeFinding): string {
     `unit "${finding.unit}" grants ${finding.role} on ${finding.subject}, ${whose}, not one of ` +
     'its own: a unit grants only on the subjects it declares (a later release refuses this)'
   )
+}
+
+/**
+ * Refuse an app in which a unit grants an external role (`AddedRole.external`) anything on a core
+ * subject (`all` is one): the kit gives an outside person none of those, and where a unit serves them
+ * on a host of its own no fence stands behind the grant. `contractsMiddleware` asks it on the first
+ * request, so no request is answered until the grant is gone.
+ */
+export function assertExternalGrants(
+  units: readonly CoreUnit[],
+  features: readonly string[]
+): void {
+  const matrix = roleMatrixIfAny(units)
+  const external = matrix ? externalRoles(matrix) : []
+  if (external.length === 0) return
+  const problems = unitGrantScope(units, [], CORE_SUBJECTS, features)
+    .filter(finding => finding.owner === 'core' && external.includes(finding.role))
+    .map(({ unit, role, subject }) => `unit "${unit}" grants ${role} on ${subject}`)
+  if (problems.length > 0) {
+    throw new Error(
+      `external roles refused:\n  ${problems.join('\n  ')}\n` +
+        "A unit grants an external role only on the subjects it declares itself, never on the kit's."
+    )
+  }
 }

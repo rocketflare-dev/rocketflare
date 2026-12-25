@@ -151,6 +151,8 @@ const KIT_GOLDEN = {
   'knowledge.entities(sample)': ['knowledge', 'entities', { type: 'x' }],
   'knowledgeReviewCount.all': ['knowledge-review-count'],
   'chat.all': ['chat'],
+  'chat.context()': ['chat', 'context', undefined],
+  'chat.context(sample)': ['chat', 'context', { kind: 'sales.lead', ref: {} }],
   'chat.conversations.all': ['chat', 'conversations'],
   'chat.conversations.list()': ['chat', 'conversations', 'list', {}],
   'chat.conversations.list(sample)': ['chat', 'conversations', 'list', { page: 1 }],

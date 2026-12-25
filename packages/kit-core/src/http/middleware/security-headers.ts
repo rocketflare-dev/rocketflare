@@ -273,7 +273,10 @@ export function createSecurityHeaders(units: readonly CspSourcesUnit[] = [], app
     c.header('X-Content-Type-Options', 'nosniff')
     const embeddable = c.get('embeddable') === true
     c.header('X-Frame-Options', embeddable ? 'SAMEORIGIN' : 'DENY')
-    c.header('Referrer-Policy', 'strict-origin-when-cross-origin')
+    c.header(
+      'Referrer-Policy',
+      c.get('noReferrer') === true ? 'no-referrer' : 'strict-origin-when-cross-origin'
+    )
     c.header('Permissions-Policy', 'geolocation=(), microphone=(), camera=()')
     // `NO_INDEX`: ask search engines to leave the app out. Never on a public site, which is not the
     // app and usually wants to be found.

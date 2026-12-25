@@ -5,6 +5,7 @@
  */
 
 import { contracts } from '@kit-app/shared/units'
+import { buildRoleContracts } from '@rocketflare/kit-contracts/registry/roles'
 import { makeSession, renderWithProviders } from '@rocketflare/kit-testkit/integration'
 import { describe, expect, it } from 'vitest'
 import {
@@ -30,6 +31,16 @@ describe('member rules without the page', () => {
     expect(memberRoleLocked(viewer, row, contracts.roles)).toBe(true)
     expect(canRemoveMember(actor(), row, contracts.roles)).toBe(true)
     expect(memberRoleLocked(actor(), row, contracts.roles)).toBe(false)
+  })
+
+  it('keep an external user external: the role is locked, removal is offered', () => {
+    const roles = buildRoleContracts({
+      partner: { label: 'Partner', rank: 50, like: 'member', external: true },
+    })
+    const partner = { ...row, role: 'partner' as never }
+    expect(memberRoleLocked(actor(), partner, roles)).toBe(true)
+    expect(canRemoveMember(actor(), partner, roles)).toBe(true)
+    expect(memberRoleLocked(actor(), row, roles)).toBe(false)
   })
 
   it('read Edit groups from `manage Group`, not from `manage TenantMember`', () => {

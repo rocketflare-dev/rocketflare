@@ -102,6 +102,11 @@ const mcpToolListingSchema = z.object({
   annotations: mcpToolAnnotationsSchema,
   /** Non-null: never listed to a client, in any mode. */
   unavailableReason: mcpUnavailableReasonSchema.nullable(),
+  /**
+   * It asks a person first in the app and not here, and why its author says that is right
+   * (`mcp.withoutApproval`). Null: it asks nobody anywhere, or never reaches a client.
+   */
+  withoutApproval: z.string().nullable().default(null),
   /** Would a client with every scope see it under the CURRENT settings? */
   exposed: z.boolean(),
   /** Calls in the last 30 days, every outcome. */

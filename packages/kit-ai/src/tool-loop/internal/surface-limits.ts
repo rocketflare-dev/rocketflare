@@ -16,6 +16,9 @@
  * - MCP: the handler throws a 403 `autonomy_limited`, which the server answers as a tool error
  *   (`isError`), logged in `mcp_tool_calls` with that code.
  *
+ * A gated tool its author offers on MCP (`mcp.withoutApproval`) is refused there under either limit:
+ * the connected app's own question is not this organisation's approval.
+ *
  * The tool stays on the list so the refusal is said, never a silent absence. A read-only tool is
  * never touched: `suggest` and `approve` both leave reads alone.
  */
@@ -33,6 +36,7 @@ import { autonomyLimits } from '../../schema'
 import type { Tool } from '../agent-loop'
 import { judgeEgressCall } from './egress-guard'
 import { acts, approvedAlways, refusingTool } from './governance'
+import { hasApprovalGate } from './surfaces'
 
 /** The surfaces a unit's limit is applied to here (an agent run applies its own). */
 export type LimitedSurface = 'chat' | 'mcp'
@@ -73,7 +77,9 @@ export function autonomyLimitedMessage(
   tool: string,
   unit: string,
   limit: MaxAutonomy,
-  surface: LimitedSurface
+  surface: LimitedSurface,
+  /** It asks a person on every call, so chat may run it under `approve`. */
+  asks = false
 ): string {
   const cannot =
     surface === 'chat'
@@ -81,15 +87,23 @@ export function autonomyLimitedMessage(
       : 'a connected app cannot ask for it'
   return limit === 'approve'
     ? `This organisation requires a person's approval before ${unit} tools that make changes or ` +
-        `send data out run, and ${cannot}, so ${tool} did not run. Start the ` +
-        'work from an agent in the app, where a person can approve it.'
+        `send data out run, and ${cannot}, so ${tool} did not run. ` +
+        (asks
+          ? "Ask for it in the app's chat, where a person can approve it."
+          : 'Start the work from an agent in the app, where a person can approve it.')
     : `This organisation lets ${unit} tools only read and suggest: ${tool} makes changes or ` +
         'sends data out, so it did not run. Describe what you would do instead.'
 }
 
 /**
+ * May a unit's limit refuse `tool` here: it acts, or its author has it ask a person, which on MCP
+ * nobody would (`mcp.withoutApproval`)?
+ */
+export const mayBeLimited = (tool: Tool) => acts(tool) || hasApprovalGate(tool)
+
+/**
  * `tools` as the organisation's unit limits let them run on `surface`: every tool with a handler
- * that writes or may egress, contributed by a unit with a limit, refuses instead of running. No
+ * that {@link mayBeLimited}, contributed by a unit with a limit, refuses instead of running. No
  * limits returns the list unchanged.
  */
 export function limitSurfaceTools(
@@ -102,9 +116,9 @@ export function limitSurfaceTools(
   return tools.map(tool => {
     const unit = ownerOf(tool)
     const limit = limits.get(unit)
-    if (!limit || !tool.handler || !acts(tool)) return tool
+    if (!limit || !tool.handler || !mayBeLimited(tool)) return tool
     if (surface === 'chat' && limit === 'approve' && approvedAlways(tool)) return tool
-    const message = autonomyLimitedMessage(tool.name, unit, limit, surface)
+    const message = autonomyLimitedMessage(tool.name, unit, limit, surface, approvedAlways(tool))
     const details = { tool: tool.name, unit, maxAutonomy: limit }
     return refusingTool(tool, async () => {
       if (surface === 'mcp') {

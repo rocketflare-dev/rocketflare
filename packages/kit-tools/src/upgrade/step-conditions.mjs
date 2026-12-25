@@ -16,8 +16,12 @@
  * - `grep <glob> <regex>`: the app wrote a match of `<regex>` (a JavaScript regular expression,
  *   everything after the glob, read with the `m` flag) in a file under `<glob>`: in a file the base
  *   release did not ship, or in one it shipped, a match the base release's file does not have;
+ * - `present <glob> <regex>`: a file the app has under `<glob>` matches `<regex>`, whoever wrote it:
+ *   a decision about a line the kit shipped, which `grep` leaves out;
  * - `absent <glob> <regex>`: no file the app has under `<glob>` matches `<regex>`, whoever wrote
  *   it (true, too, when the app has no file there): a step for an app that LACKS something.
+ *
+ * A `<glob>` reads `*` and `**` only. One with neither that names a folder means every file in it.
  *
  * After the condition, `; resolve: take-kit` (only with `edited` of a file) asks the upgrade to
  * take the kit's file instead of merging the app's edit: the step's text is then what to do after
@@ -44,11 +48,12 @@ export const CONDITION_KINDS = Object.freeze([
   'edited',
   'exists',
   'grep',
+  'present',
   'absent',
 ])
 export const RESOLUTIONS = Object.freeze(['take-kit'])
 
-/** `<glob> <regex>`, as `grep` and `absent` take them: `{ glob, regex }` or `{ error }`. */
+/** `<glob> <regex>`, as `grep`, `present` and `absent` take them: `{ glob, regex }` or `{ error }`. */
 function globAndRegex(kind, rest) {
   const m = rest.match(/^(\S+)\s+(.+)$/)
   if (!m) return { error: `'${kind}' takes a glob, then a regular expression` }
@@ -95,7 +100,7 @@ export function parseCondition(source) {
     if (problem) return { error: `${kind}: ${problem}` }
     out.path = args[0]
   } else {
-    // grep|absent <glob> <regex>: the regex is everything after the glob, spaces included.
+    // grep|present|absent <glob> <regex>: the regex is everything after the glob, spaces included.
     const g = globAndRegex(kind, head.slice(kind.length).trim())
     if ('error' in g) return g
     out.glob = g.glob

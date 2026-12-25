@@ -35,7 +35,8 @@ A global admin can narrow it per organisation at `/admin/feature-flags`.
 2. **Follow `.claude/rules/kit/tools.md`.** Settle with the person: a namespaced snake_case name
    (`orders_find`); whether it changes anything (`sideEffects: true`, hidden under the default exposure);
    whether it can send data outside the organisation (`egress`); `surfaces`, if it must stay off chat or agent
-   runs; the `mcp: { title, annotations }` a client shows. The tenant and person come from `ToolCtx`, **never
+   runs; the `mcp: { title, annotations }` a client shows; if it asks for approval, whether
+   it may run here without (`mcp.withoutApproval`). The tenant and person come from `ToolCtx`, **never
    from arguments**.
 3. **Test** with `callMcpTool(db, '<tool>', { as, tenant })` from `@testkit/integration`: a member of a second
    organisation (rows absent); someone outside the group, for group-visible rows; a write tool under
@@ -75,7 +76,7 @@ Turn MCP on at the tunnel's address, copy the URL shown there, then:
 | 403 `mcp_not_allowed` | not a member, a support role, or outside "who can connect" |
 | 403 `insufficient_scope` | a write tool on a read-only connection: the client asks again, and the person consents |
 | `rate_limited` | wait `retryAfterSeconds`, or raise `MCP_CALLS_PER_GRANT_PER_MINUTE`, `MCP_CALLS_PER_USER_PER_MINUTE` or `MCP_CALLS_PER_TENANT_PER_MINUTE` in both tomls |
-| a tool is greyed in Settings → MCP server | `not_on_mcp`: its `surfaces`. `terminal`: no handler. `approval`: an approval-gated tool never reaches MCP |
+| a tool is greyed in Settings → MCP server | `not_on_mcp`: its `surfaces`. `terminal`: no handler. `approval`: it asks a person first and its author has not written `mcp.withoutApproval` (`.claude/rules/kit/tools.md`) |
 | a tool is not offered to the client | a write tool under read-only exposure, or not ticked under Selected |
 | a tool is nowhere | the plugin's flag is off for the organisation, or the server log says `plugin tools failed` or `plugin tool left out` |
 | "The client metadata document could not be used" | the `reason` is in the server log line `oauth: client metadata document refused` |

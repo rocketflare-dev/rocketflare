@@ -79,14 +79,16 @@ export const useLead = (id: string) => useQuery(leadQueryOptions(id))
 export const useLeadActivity = (id: string) => useQuery(leadActivityQueryOptions(id))
 
 /**
- * The people a lead may be given to: the organisation's members, read from the kit's member
- * list. A role that may not list members gets none, and the page offers "Assign to me" alone.
+ * The people a lead may be given to: the organisation's own members (`kind=staff`: never an outside
+ * person with an `external` role), read from the kit's member list. A role that may not list members gets none, and the page offers "Assign to me" alone.
  */
 export function useLeadOwners(enabled = true) {
   return useQuery({
     queryKey: leadKeys.owners(),
     queryFn: () =>
-      api.get(`${listMembersRoute.path}?pageSize=200`, { schema: listMembersRoute.response }),
+      api.get(`${listMembersRoute.path}?pageSize=200&kind=staff`, {
+        schema: listMembersRoute.response,
+      }),
     enabled,
     retry: false,
   })

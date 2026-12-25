@@ -21,6 +21,7 @@ import { prefixPattern } from '../../db/internal/like'
 import { newTenantFeatures } from '../../features/internal/features'
 import { ConflictError, ForbiddenError } from '../../http/errors'
 import { asCount } from '../../http/pagination'
+import { markLetIn } from '../../identity/external-only'
 import type { Logger } from '../../observability/logger'
 import type { Actor } from '../../permissions/internal/actor'
 import type { HostSlice } from '../../platform/host'
@@ -187,6 +188,7 @@ export async function createTenantForUser(
       idpSyncedAt: input.idpSyncedAt ?? null,
       invitedByUserId: input.invitedByUserId ?? null,
     })
+    await markLetIn(tx, input.userId)
     await tx.insert(tenantSettings).values({ tenantId: tenant.id }).onConflictDoNothing()
     await recordActivityAs(
       tx,
@@ -316,6 +318,20 @@ export async function getSingleTenant(db: KitDatabase): Promise<Tenant | null> {
  * `ownerSlug` under `multi`. Null when there is none, or when it is not `active`, so a suspended
  * tenant's content stops being served in both modes.
  */
+export async function resolveOwnerTenant(
+  db: KitDatabase,
+  config: Pick<CoreConfig, 'TENANCY_MODE'>
+): Promise<Tenant | null>
+/**
+ * @deprecated Use resolvePublicSiteTenant: naming the owner by slug is deprecated, because a slug can be renamed and
+ * taken by another organisation. Bind the host to a tenant id in its hosts var instead. The call
+ * without a slug (`TENANCY_MODE=single`) is not deprecated.
+ */
+export async function resolveOwnerTenant(
+  db: KitDatabase,
+  config: Pick<CoreConfig, 'TENANCY_MODE'>,
+  ownerSlug?: string
+): Promise<Tenant | null>
 export async function resolveOwnerTenant(
   db: KitDatabase,
   config: Pick<CoreConfig, 'TENANCY_MODE'>,

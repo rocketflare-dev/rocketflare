@@ -4,7 +4,11 @@ import { cloudflare } from '@cloudflare/vite-plugin'
 import { workerBuildReport } from '@rocketflare/kit-tools/deploy/worker-build-report'
 import { applyPageIdentity, pageIdentity } from '@rocketflare/kit-tools/design/page-identity'
 import { uiBuildReport } from '@rocketflare/kit-tools/design/ui-build-report'
-import { devAliases, readPluginDevs } from '@rocketflare/kit-tools/plugins/plugin-dev'
+import {
+  browserPlugins,
+  devAliases,
+  readPluginDevs,
+} from '@rocketflare/kit-tools/plugins/plugin-dev'
 import { packageBoundaryPlugin } from '@rocketflare/kit-tools/repository/source-roots'
 import { devAllowedHosts, devHost, devPort } from '@rocketflare/kit-tools/setup/dev-ports'
 import {
@@ -56,6 +60,9 @@ export default defineConfig(({ command }) => ({
   plugins: [
     packageBoundaryPlugin(path.resolve(webDir, '../..')),
     react(),
+    // What an installed plugin does to its own files on their way to the browser (`dev.browserPlugins`).
+    // The kit keeps it out of the Worker's build.
+    browserPlugins(plugins, { webDir }),
     // The Worker runs in workerd inside this server (@cloudflare/vite-plugin v1): one port for the
     // UI, the API, /ws and every plugin route, and `vite build` writes the deployable Worker and its
     // config to dist/api (packages/kit-tools/src/setup/dev-worker.mjs).
