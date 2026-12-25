@@ -122,6 +122,13 @@ export const RUNS_CODE_RULES = Object.freeze([
     why: 'a config file is a module the tool runs, not one the app imports',
   },
   {
+    id: 'plugin-build',
+    paths: ['packages/plugin-*/src/build.{ts,mts,js,mjs}'],
+    trigger:
+      'Vite, at `pnpm dev` and `pnpm build`, when the plugin’s manifest names an export of it (`dev.browserPlugins`) or its build config imports it',
+    why: 'the kit runs the plugin’s functions with the person’s rights, and they rewrite what the browser gets',
+  },
+  {
     id: 'scripts',
     paths: ['scripts/**', 'apps/*/scripts/**'],
     trigger: 'a person, or a `package.json` script that names it (the bootstrap, `pnpm seed`…)',

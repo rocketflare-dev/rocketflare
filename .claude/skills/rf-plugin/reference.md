@@ -128,11 +128,19 @@ example is `packages/plugin-example-feature/plugin.json`. Namespacing by id:
 | `vars[]` | `{ key, example?, secret? }`. `secret: true` is a Worker secret, never a `[vars]` key |
 | `publicSites` | `{ "hostsVar": "SITES_HOSTS" }`, for a plugin that fills that slot. The var must be in `vars[]` and not secret: provisioning reads the hosts from it |
 | `workerExports` | the Durable Object and Workflow classes its worker entry re-exports |
-| `dev` | `aliases` and `processes`, its dev server and build wiring |
+| `dev` | `aliases` and `processes`, its dev server and build wiring; `browserPlugins`, [below](#a-vite-plugin-for-the-browsers-files) |
 | `skills`, `claudeHooks`, `hostFiles` | `apps/web/src/plugins/KIT.md`, "What a plugin owns" |
 | `schema.tables` | every table. One missing is checked by nothing, and gets no migration step |
 | `schema.rlsExcluded` | a table with no `tenant_id`, with the reason |
 | `migrations[]` | descriptions, never files: the app generates its own |
+
+### A Vite plugin for the browser's files
+
+`dev.browserPlugins` names functions the package exports from `./build` (`src/build.ts`), for a plugin that must change its
+own files on their way to the browser. Each gets `{ webDir }` and returns one Vite plugin. The kit runs it in `pnpm dev` and
+`pnpm build`, for the browser only: it refuses a hook that would reach the Worker's build (`config`, `configureServer`…), and
+names the ones it takes. `./build` runs in Node: no UI or Worker entry imports it. `plugin check` fails on a name that is not
+exported; the build stops on one that returns no plugin.
 
 ### Public site hosts
 

@@ -7,10 +7,11 @@
  *     "aliases": { "@nivo/heatmap": "ui/lib/stub.tsx" }, // resolve aliases, into the plugin's dir
  *     "processes": [{ "name": "site", "color": "magenta",
  *       "dev":   ["vite", "build", "--watch", "-c", "<pluginDir>/vite.site.config.ts"],
- *       "build": ["vite", "build", "-c", "<pluginDir>/vite.site.config.ts"] }]
+ *       "build": ["vite", "build", "-c", "<pluginDir>/vite.site.config.ts"] }],
+ *     "browserPlugins": ["myBrowserPlugin"] // exports of the package's `./build`, each making a Vite plugin
  *   }
  *
- * Readers: `apps/web/vite.config.ts` (aliases), `packages/kit-tools/bin/dev-server.mjs` (the `dev`
+ * Readers: `apps/web/vite.config.ts` (aliases, browser plugins), `packages/kit-tools/bin/dev-server.mjs` (the `dev`
  * processes, beside the one dev server), `packages/kit-tools/bin/plugin-builds.mjs` (the `build`
  * steps, run at the end of `pnpm build`). `pnpm plugin check` validates the block with
  * `pluginDevProblems` and names a retired field with `pluginDevWarnings`. `<pluginDir>` is the
@@ -23,11 +24,12 @@
  * `*.localhost` host itself. A manifest that still declares either is read without it, with a
  * warning, and `pnpm plugin export` drops it.
  *
- * `node:fs` and `node:path` only — Vite loads this before anything else, and the dev scripts run
+ * `node:` modules only — Vite loads this before anything else, and the dev scripts run
  * it with no install beyond the kit's own.
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
+import { pathToFileURL } from 'node:url'
 
 /** Where an installed plugin lives, relative to `apps/web`. */
 export const PLUGINS_DIR = 'src/plugins'
@@ -50,6 +52,25 @@ export const DEV_PROCESS_COLORS = Object.freeze({
 /** Names the dev stack already uses for its own children and its colour table. */
 const RESERVED_PROCESS_NAMES = ['web', 'api', 'ui', 'dim', 'red', 'reset']
 const PROCESS_NAME_RE = /^[a-z][a-z0-9-]{0,23}$/
+const EXPORT_NAME_RE = /^[A-Za-z_$][\w$]*$/
+
+/**
+ * What a browser plugin may have: hooks that run for one environment at a time, so that the kit can keep
+ * them to the browser's. `config` and the server hooks see the whole build, the Worker's too.
+ */
+export const BROWSER_PLUGIN_HOOKS = Object.freeze([
+  'buildStart',
+  'resolveId',
+  'resolveDynamicImport',
+  'load',
+  'transform',
+  'moduleParsed',
+  'buildEnd',
+  'renderChunk',
+  'generateBundle',
+])
+const BROWSER_PLUGIN_FIELDS = ['name', 'enforce', 'apply', 'applyToEnvironment']
+
 const BIN_RE = /^[a-z0-9@][a-z0-9._-]*$/i
 
 const isObj = v => v !== null && typeof v === 'object' && !Array.isArray(v)
@@ -85,7 +106,7 @@ export function pluginDevProblems(dev) {
       },
     ]
   }
-  const known = ['aliases', 'processes']
+  const known = ['aliases', 'processes', 'browserPlugins']
   for (const key of Object.keys(dev).filter(
     k => !known.includes(k) && !RETIRED_DEV_FIELDS.includes(k)
   )) {
@@ -112,6 +133,19 @@ export function pluginDevProblems(dev) {
           'an alias targets a file inside the plugin, relative to its directory ("ui/lib/x.tsx")'
         )
       }
+    }
+  }
+
+  if (dev.browserPlugins !== undefined) {
+    const names = dev.browserPlugins
+    if (!isStrArray(names) || names.some(n => !EXPORT_NAME_RE.test(n))) {
+      bad(
+        'browserPlugins',
+        'declares browserPlugins as other than a list of export names',
+        'name functions the package exports from its "./build": ["myBrowserPlugin"]'
+      )
+    } else if (new Set(names).size < names.length) {
+      bad('browserPlugins', 'names a browser plugin twice', 'name each once')
     }
   }
 
@@ -287,6 +321,109 @@ export function devProcesses(plugins, mode) {
         bin,
         args,
       })
+    }
+  }
+  return out
+}
+
+/**
+ * Where a plugin's browser plugins are: the file its `package.json` exports as `./build`, or the problem.
+ * `src/build.ts` and nothing else, so that the upgrade's list of files that run code can name it
+ * (`src/upgrade/runs-code.mjs`). `packageDir` is absolute.
+ */
+export function browserPluginModule(packageDir) {
+  let exported
+  try {
+    exported = JSON.parse(readFileSync(path.join(packageDir, 'package.json'), 'utf8')).exports
+  } catch {
+    return { problem: 'it is not a plugin package, and only a package has a "./build" export' }
+  }
+  const target = exported?.['./build']
+  const rel = typeof target === 'string' ? target : target?.default
+  if (!rel) return { problem: 'its package.json exports no "./build"' }
+  if (!/^\.\/src\/build\.(ts|mts|js|mjs)$/.test(rel)) {
+    return { problem: `its "./build" is ${rel}, not ./src/build.ts` }
+  }
+  const file = path.join(packageDir, rel)
+  return existsSync(file) ? { file } : { problem: `its "./build" is ${rel}, which does not exist` }
+}
+
+/**
+ * The names in `names` that `source` does not export, read without running it: `pnpm plugin check` looks at
+ * packages whose dependencies are not installed.
+ */
+export function missingBrowserPlugins(source, names) {
+  return names.filter(name => {
+    const own = new RegExp(
+      `\\bexport\\s+(?:async\\s+)?(?:function|const|let|class)\\s+${escaped(name)}(?![\\w$])`
+    )
+    const listed = [...source.matchAll(/\bexport\s*\{([^}]*)\}/g)].some(([, list]) =>
+      list.split(',').some(
+        one =>
+          one
+            .trim()
+            .split(/\s+as\s+/)
+            .at(-1) === name
+      )
+    )
+    return !own.test(source) && !listed
+  })
+}
+const escaped = text => text.replace(/[$]/g, '\\$&')
+
+/** `made` kept to the browser's environment, or an error that says what is wrong with it. */
+function browserOnly(made, { id, name }) {
+  const refuse = why => {
+    throw new Error(`plugin ${id}: "dev"."browserPlugins" names ${name}, ${why}`)
+  }
+  if (!isObj(made) || typeof made.name !== 'string' || made.name === '') {
+    refuse('which does not return a Vite plugin ({ name, … })')
+  }
+  const other = Object.keys(made).filter(
+    key =>
+      made[key] !== undefined &&
+      !BROWSER_PLUGIN_FIELDS.includes(key) &&
+      !BROWSER_PLUGIN_HOOKS.includes(key)
+  )
+  if (other.length > 0) {
+    refuse(
+      `which has ${other.join(', ')}. A browser plugin has only ${BROWSER_PLUGIN_HOOKS.join(', ')}: the others reach the Worker's build too`
+    )
+  }
+  return {
+    ...made,
+    applyToEnvironment(environment) {
+      if (environment.config.consumer !== 'client') return false
+      const applies = made.applyToEnvironment?.(environment) ?? true
+      // Vite would take a plugin here, and nothing above has looked at that one.
+      return typeof applies === 'boolean'
+        ? applies
+        : refuse('whose applyToEnvironment answers something else than true or false')
+    },
+  }
+}
+
+/**
+ * The Vite plugins the installed plugins add to the browser's build and dev server
+ * (`dev.browserPlugins`): each export is called with `{ webDir }`. The kit keeps them to the browser's
+ * environment, whatever they ask for: the Worker is never built through a plugin's code. A promise, which
+ * Vite's `plugins` takes; one that cannot be loaded stops Vite and says why.
+ */
+export async function browserPlugins(plugins, { webDir }) {
+  const out = []
+  for (const { id, dir, dev } of plugins) {
+    const names = dev.browserPlugins ?? []
+    if (names.length === 0) continue
+    const { file, problem } = browserPluginModule(path.resolve(webDir, dir))
+    if (problem) throw new Error(`plugin ${id} declares "dev"."browserPlugins", but ${problem}`)
+    const module = await import(pathToFileURL(file).href)
+    for (const name of names) {
+      if (typeof module[name] !== 'function') {
+        throw new Error(
+          `plugin ${id}: "dev"."browserPlugins" names ${name}, which its "./build" does not export as a function`
+        )
+      }
+      out.push(browserOnly(await module[name]({ webDir }), { id, name }))
     }
   }
   return out

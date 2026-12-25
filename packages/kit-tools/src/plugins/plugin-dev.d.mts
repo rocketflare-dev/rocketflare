@@ -1,3 +1,5 @@
+import type { Plugin } from 'vite'
+
 /**
  * Hand-written types for `plugin-dev.mjs` (the workspace has no `allowJs`). Keep in step with the
  * exports there.
@@ -11,6 +13,8 @@ export interface PluginDevProcess {
 export interface PluginDevBlock {
   aliases?: Record<string, string>
   processes?: PluginDevProcess[]
+  /** Names of functions the package exports from `./build`: `(options: { webDir: string }) => Plugin`. */
+  browserPlugins?: string[]
 }
 export interface InstalledPluginDev {
   id: string
@@ -35,6 +39,7 @@ export const PLUGINS_DIR: 'src/plugins'
 export const PLUGIN_DIR_TOKEN: '<pluginDir>'
 export const RETIRED_DEV_FIELDS: readonly ['proxy', 'siteHosts']
 export const DEV_PROCESS_COLORS: Readonly<Record<string, string>>
+export const BROWSER_PLUGIN_HOOKS: readonly string[]
 export function pluginDevProblems(dev: unknown): DevProblem[]
 export function pluginDevWarnings(dev: unknown): DevProblem[]
 export function withoutRetiredDevFields<T>(dev: T): T
@@ -47,3 +52,11 @@ export function devProcesses(
   plugins: InstalledPluginDev[],
   mode: 'dev' | 'build'
 ): ResolvedDevProcess[]
+export function browserPluginModule(
+  packageDir: string
+): { file: string; problem?: undefined } | { problem: string; file?: undefined }
+export function missingBrowserPlugins(source: string, names: readonly string[]): string[]
+export function browserPlugins(
+  plugins: InstalledPluginDev[],
+  options: { webDir: string }
+): Promise<Plugin[]>

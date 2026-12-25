@@ -130,7 +130,12 @@ import {
 } from '../internal/plugin-lib.mjs'
 import { importSpecifiers, usesOfSources } from '../internal/surface.mjs'
 import { sourceFilesUnder } from '../internal/units.mjs'
-import { pluginDevWarnings, RETIRED_DEV_FIELDS } from '../plugin-dev.mjs'
+import {
+  browserPluginModule,
+  missingBrowserPlugins,
+  pluginDevWarnings,
+  RETIRED_DEV_FIELDS,
+} from '../plugin-dev.mjs'
 import { assemblyOf } from '../plugin-sort.mjs'
 
 /** A plugin package's own manifest, at the package root. */
@@ -2445,7 +2450,8 @@ export function packageFindings(root, id, { appOwned = false } = {}) {
     // entry its scaffold loads at startup instead of a heavier one). Otherwise it is a later kit's
     // (or a mistake): nothing imports it, so a warning, and a release that adds one still checks
     // in an app on this kit.
-    if (!PLUGIN_PACKAGE_EXPORTS.includes(sub)) {
+    const wired = sub === './build' && pluginJson.dev?.browserPlugins !== undefined
+    if (!PLUGIN_PACKAGE_EXPORTS.includes(sub) && !wired) {
       ownImports ??= ownSubpathImports(root, id, packageJson.name)
       if (!ownImports.has(sub)) {
         f(
@@ -2473,6 +2479,19 @@ export function packageFindings(root, id, { appOwned = false } = {}) {
         `${into}/package.json`,
         `exports ${sub} from ${file}, which does not exist`,
         'point it at the file, or drop the export'
+      )
+  }
+  const browser = pluginJson.dev?.browserPlugins
+  if (Array.isArray(browser) && browser.length > 0) {
+    const { file, problem } = browserPluginModule(path.join(root, into))
+    const missing = file ? missingBrowserPlugins(readFileSync(file, 'utf8'), browser) : []
+    if (problem || missing.length > 0)
+      f(
+        'fail',
+        'browser-plugins',
+        `${into}/plugin.json`,
+        `declares "dev"."browserPlugins", but ${problem ?? `its "./build" exports no ${missing.join(', ')}`}`,
+        'export each name from src/build.ts, as a function that returns a Vite plugin'
       )
   }
   // A plugin package another one depends on (a provider's `connectors`) is a plugin it requires:

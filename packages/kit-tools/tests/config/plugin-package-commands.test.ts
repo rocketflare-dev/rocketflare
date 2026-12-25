@@ -229,6 +229,35 @@ describe('plugin add (a package)', () => {
     commit(t, 'add orders')
   })
 
+  it('fails the check on a browser plugin its "./build" does not export', () => {
+    const release = pluginRepo()
+    made.push(release.root)
+    const json = (text: unknown, more: object) =>
+      `${JSON.stringify({ ...JSON.parse(text as string), ...more }, null, 2)}\n`
+    const { exports } = JSON.parse(V100['package.json'] as string)
+    release.publish('1.0.0', {
+      ...V100,
+      'plugin.json': json(V100['plugin.json'], { dev: { browserPlugins: ['noServer', 'gone'] } }),
+      'package.json': json(V100['package.json'], {
+        exports: { ...exports, './build': './src/build.ts' },
+      }),
+      'src/build.ts': "export const noServer = () => ({ name: 'x' })\n",
+    })
+    const t = app()
+    const plan = planPackageAdd({
+      root: t.root,
+      release: fetch(t, '1.0.0', release),
+      names,
+      format: identityFormatter,
+      source: { repo: release.root, subdir: SUBDIR, version: '1.0.0', commit: null },
+      today: TODAY,
+    })
+    apply(t, plan)
+    const found = packageFindings(t.root, ID)
+    expect(found.map(f => f.key)).toEqual([`${ID}:package-browser-plugins`])
+    expect(found[0]?.problem).toContain('exports no gone')
+  })
+
   it('prints the lines that register the roles it offers, and writes none of them', () => {
     const UNITS = 'packages/shared/src/units.ts'
     const offering = pluginRepo()
