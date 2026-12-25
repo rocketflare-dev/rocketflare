@@ -54,7 +54,7 @@ export const userSessions = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   table => [
-    // "All sessions for this user" (a block, a suspension) and expiry sweeps.
+    // "All sessions for this user" (signing out everywhere, a block, a suspension) and expiry sweeps.
     index('user_sessions_user_idx').on(table.userId, table.expiresAt),
     index('user_sessions_expires_idx').on(table.expiresAt),
   ]

@@ -1,5 +1,5 @@
 /**
- * `/auth/methods`, `/auth/session`, `/auth/select-tenant`, `/auth/logout`. NOT behind
+ * `/auth/methods`, `/auth/session`, `/auth/select-tenant`, `/auth/logout`, `/auth/logout/everywhere`. NOT behind
  * `authMiddleware`: `/auth/session` must answer 200 for a valid cookie with NO tenant so the UI can
  * route to /select-tenant or /pending. Cookie only — Bearer keys are an `/api/*` credential. The
  * membership check, sign-out and the methods offered are `api/auth/session-actions.ts`.
@@ -21,6 +21,7 @@ import {
   authMethods,
   selectSessionTenant,
   signOut,
+  signOutOfEverySession,
 } from '@rocketflare/kit-core/identity/sessions/session-actions'
 import { requireMultiTenant } from '@rocketflare/kit-core/org/tenancy'
 import { serverUnits } from '../../../units/server'
@@ -64,17 +65,23 @@ sessionRouter.post('/select-tenant', validate('json', selectTenantRequestSchema)
   return c.json(await buildSessionResponse(db, cfg, refreshed))
 })
 
+const signOutDeps = (c: AppContext) => ({
+  db: c.get('db'),
+  config: c.get('config'),
+  logger: c.get('logger'),
+  realtime: requestRealtime(c),
+})
+
 /** 204, or 200 `{ endSessionUrl }` when the OIDC issuer advertises an `end_session_endpoint`. */
-sessionRouter.post('/logout', async c => {
-  const { endSessionUrl } = await signOut(
-    {
-      db: c.get('db'),
-      config: c.get('config'),
-      logger: c.get('logger'),
-      realtime: requestRealtime(c),
-    },
-    cookieJar(c)
-  )
+function signedOut(c: AppContext, { endSessionUrl }: { endSessionUrl: string | null }) {
   if (endSessionUrl) return c.json({ endSessionUrl } satisfies LogoutResponse)
   return c.body(null, 204)
+}
+
+sessionRouter.post('/logout', async c => signedOut(c, await signOut(signOutDeps(c), cookieJar(c))))
+
+/** Reachable from a suspended selection too: a lost phone does not wait for the organisation. */
+sessionRouter.post('/logout/everywhere', async c => {
+  const { auth } = await requireCookieSession(c)
+  return signedOut(c, await signOutOfEverySession(signOutDeps(c), cookieJar(c), auth))
 })

@@ -68,6 +68,20 @@ export const logoutRoute = defineRoute({
   cookies: { cleared: [SESSION_COOKIE] },
 })
 
+/**
+ * `POST /auth/logout/everywhere`: every session the signed-in person has ends, this one included, in
+ * every browser and native app. Answers as `logoutRoute`. API keys and connected AI clients stay.
+ */
+export const logoutEverywhereRoute = defineRoute({
+  id: 'auth.logout-everywhere',
+  method: 'POST',
+  path: '/auth/logout/everywhere',
+  auth: 'session',
+  response: logoutResponseSchema,
+  status: [204, 200],
+  cookies: { cleared: [SESSION_COOKIE] },
+})
+
 /** `GET /auth/methods`: the sign-in methods this deployment offers. Public: the login page's. */
 export const getAuthMethodsRoute = defineRoute({
   id: 'auth.methods',

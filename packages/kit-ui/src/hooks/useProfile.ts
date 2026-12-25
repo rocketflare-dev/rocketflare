@@ -125,3 +125,9 @@ export function useUnlinkProvider() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.auth.providers }),
   })
 }
+
+/** End every session of the signed-in person. On success the page has left; a failure changes nothing. */
+export function useSignOutEverywhere() {
+  const { logoutEverywhere } = useAuth()
+  return useMutation({ mutationFn: logoutEverywhere })
+}

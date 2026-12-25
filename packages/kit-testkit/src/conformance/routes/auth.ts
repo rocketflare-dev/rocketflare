@@ -21,6 +21,8 @@
  * - U13 PROMISED: `nativeSignInRoute`, `nativeSignInDetailsRoute`, `confirmNativeSignInRoute` and
  *   `redeemNativeSignInRoute` refuse a redirect URI or a code nobody declared or minted, each with a
  *   status and code it declares (404 where no unit declares a native app).
+ * - U14 PROMISED: `logoutEverywhereRoute` answers a status it lists and clears the session cookie, and
+ *   the session has ended.
  * - U12 PROMISED: every `session` route refuses a request with no credentials, and an API key.
  *
  * In a `TENANCY_MODE=single` app, `selectTenantRoute` answers its declared 404
@@ -41,6 +43,7 @@ import {
   devLoginRoute,
   getAuthMethodsRoute,
   getSessionRoute,
+  logoutEverywhereRoute,
   logoutRoute,
   requestMagicLinkRoute,
   selectTenantRoute,
@@ -125,6 +128,14 @@ export const describeAuthRoutes = conformance(
     it('U5 auth.logout: the session ends and its cookie is cleared', async () => {
       const own = required((await host.organisation()).sessions, 'organisation sessions')
       await expectAnswer(host, logoutRoute, await callAs(host, logoutRoute, own.member))
+      const after = await callAs(host, getSessionRoute, own.member)
+      await expectRefusal(after, { status: 401, when: 'the session has ended' })
+    })
+
+    it('U14 auth.logout-everywhere: the session ends and its cookie is cleared', async () => {
+      const own = required((await host.organisation()).sessions, 'organisation sessions')
+      const res = await callAs(host, logoutEverywhereRoute, own.member)
+      await expectAnswer(host, logoutEverywhereRoute, res)
       const after = await callAs(host, getSessionRoute, own.member)
       await expectRefusal(after, { status: 401, when: 'the session has ended' })
     })

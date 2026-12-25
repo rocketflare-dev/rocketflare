@@ -1480,6 +1480,7 @@
     "kit-contracts/./routes/session#devLoginRoute": { "kind": "const", "tier": "public", "hash": "2175d058e125", "refs": ["RegisteredRole","RouteContract"] },
     "kit-contracts/./routes/session#getAuthMethodsRoute": { "kind": "const", "tier": "public", "hash": "14ffb182b166", "refs": ["RouteContract"] },
     "kit-contracts/./routes/session#getSessionRoute": { "kind": "const", "tier": "public", "hash": "473577b388f5", "refs": ["RegisteredRole","RouteContract"] },
+    "kit-contracts/./routes/session#logoutEverywhereRoute": { "kind": "const", "tier": "public", "hash": "68ad9100e937", "refs": ["RouteContract"] },
     "kit-contracts/./routes/session#logoutRoute": { "kind": "const", "tier": "public", "hash": "acb7eadfec51", "refs": ["RouteContract"] },
     "kit-contracts/./routes/session#requestMagicLinkRoute": { "kind": "const", "tier": "public", "hash": "953a1ddf080f", "refs": ["RouteContract"] },
     "kit-contracts/./routes/session#selectTenantRoute": { "kind": "const", "tier": "public", "hash": "2ea8b0984408", "refs": ["RegisteredRole","RouteContract"] },

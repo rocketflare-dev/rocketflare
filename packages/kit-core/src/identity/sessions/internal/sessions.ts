@@ -397,7 +397,7 @@ export async function deleteSessionByToken(
   return row ?? null
 }
 
-/** Logout everywhere / block: every session of one user. */
+/** Signing out everywhere, or a block: every session of one user. */
 export async function deleteUserSessions(db: KitDatabase, userId: string): Promise<number> {
   const rows = await db
     .delete(userSessions)

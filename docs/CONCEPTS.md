@@ -72,12 +72,12 @@ decision is in kit-core's `identity/`, so an app may rewrite a login route and k
 - The flows themselves: kit-core's `identity/`, each in its file's header
 
 **Known gaps**
-- **Sessions and limits**: nobody can list a person's sessions or end them elsewhere: signing out ends the one session, and
-  ending them all takes an operator blocking the person. Past five sign-in mails to one mailbox
+- **Sessions and limits**: nobody can list a person's sessions or end one of them elsewhere: they sign out of this one, or
+  of all (Your account, "Sign out everywhere"). Past five sign-in mails to one mailbox
   in 15 minutes the route still answers 202 and sends nothing. The login rate limit and the operation locks sit on KV,
   so two simultaneous callers can both pass: a guard against a double click, not a mutex. A global admin who enters a
   suspended organisation is refused `/api/admin/*` until they switch
-- **Native apps**: an app's session ends from the app, at its bound, or when an operator blocks the person; signing the
+- **Native apps**: an app's session ends from the app, at its bound, or with all the person's others; signing the
   browser out leaves the app signed in; somebody under an SSO rule whose browser session is older than the upgrade signs
   in once more; `AUTH_OIDC_ONLY` turned on later does not end a browser session from another method, nor stop it being
   handed to an app, which gets no more than the browser had

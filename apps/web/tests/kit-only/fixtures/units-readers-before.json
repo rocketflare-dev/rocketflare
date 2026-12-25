@@ -61,6 +61,7 @@
     "POST /auth/select-tenant",
     "POST /auth/select-tenant",
     "POST /auth/logout",
+    "POST /auth/logout/everywhere",
     "POST /auth/magic-link/request",
     "POST /auth/magic-link/request",
     "GET /auth/magic-link/verify",

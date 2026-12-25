@@ -20,6 +20,7 @@ import type {
 } from '@rocketflare/kit-contracts/identity/auth'
 import {
   getSessionRoute,
+  logoutEverywhereRoute,
   logoutRoute,
   selectTenantRoute,
 } from '@rocketflare/kit-contracts/routes/session'
@@ -63,6 +64,11 @@ export interface AuthContextValue {
   selectTenant: (tenantId: string) => Promise<SessionResponse>
   /** `POST /auth/logout`; drops the cache and lands on /login (optionally with a returnUrl) */
   logout: (returnUrl?: string) => Promise<void>
+  /**
+   * `POST /auth/logout/everywhere`: ends every session of theirs, then leaves as `logout` does.
+   * Rejects, still signed in, when the server did not do it: a lost phone may still be signed in.
+   */
+  logoutEverywhere: () => Promise<void>
   /** Refetch the session (after accepting an invite, changing profile…) */
   refresh: () => Promise<void>
   /** Replace the cached session with one a mutation returned (invite accept, select-tenant) */
@@ -195,6 +201,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [applySession]
   )
 
+  /** Signed out: forget everything, then the login page, by way of the issuer when it has one. */
+  const leave = useCallback(
+    (endSessionUrl: string | null, returnUrl?: string) => {
+      replaceSession(queryClient, null)
+      if (endSessionUrl) {
+        keepReturn(returnUrl)
+        hardNavigate(endSessionUrl)
+      } else navigateTo(signedOutUrl(returnUrl ? loginUrl(returnUrl) : '/login'), { replace: true })
+    },
+    [queryClient]
+  )
+
   const logout = useCallback(
     async (returnUrl?: string) => {
       let endSessionUrl: string | null = null
@@ -207,16 +225,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         )
         endSessionUrl = res?.endSessionUrl ?? null
       } finally {
-        replaceSession(queryClient, null)
-        if (endSessionUrl) {
-          keepReturn(returnUrl)
-          hardNavigate(endSessionUrl)
-        } else
-          navigateTo(signedOutUrl(returnUrl ? loginUrl(returnUrl) : '/login'), { replace: true })
+        leave(endSessionUrl, returnUrl)
       }
     },
-    [queryClient]
+    [leave]
   )
+
+  const logoutEverywhere = useCallback(async () => {
+    const res = await callRoute<typeof logoutEverywhereRoute, LogoutResponse | undefined>(
+      logoutEverywhereRoute,
+      {}
+    )
+    leave(res?.endSessionUrl ?? null)
+  }, [leave])
 
   const refresh = useCallback(async () => {
     await queryClient.invalidateQueries({ queryKey: queryKeys.auth.session })
@@ -239,10 +260,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       error: queryError ?? null,
       selectTenant,
       logout,
+      logoutEverywhere,
       refresh,
       applySession,
     }
-  }, [data, queryError, isPending, selectTenant, logout, refresh, applySession])
+  }, [data, queryError, isPending, selectTenant, logout, logoutEverywhere, refresh, applySession])
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }
