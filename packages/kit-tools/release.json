@@ -4,13 +4,13 @@
   "hash": "sha256",
   "kit": {
     "name": "rocketflare",
-    "version": "1.17.0"
+    "version": "1.17.1"
   },
   "packages": {
     "kit-agents": {
       "name": "@rocketflare/kit-agents",
-      "version": "1.17.0",
-      "digest": "dbc45024c0028b648feae06bc564a04355084f82487b8aa775b7a55dd875db6e",
+      "version": "1.17.1",
+      "digest": "07cde08fd6b6967b8b460d9277c37a7831fac03075fc14e7942f8d759b2b935a",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "hono": "4.13.16",
@@ -23,7 +23,7 @@
       "files": {
         "CLAUDE.md": "1e2727aa678c5afc64bd861494a30ce22fde60585096a899092db3ecf4807d4f",
         "README.md": "f92b9292840362eb119ee852ec32edd5b3b41d6457dd49d781e73edd08d1dd8f",
-        "package.json": "d128320255023d2548d580b050f75e976ccd2d73105d6a1c90454c933df7b7ed",
+        "package.json": "8b67009de92f6933cf0cbe71b9fa2b8ad4c609a8fdf39f13bae4ad8af7d935a5",
         "src/budgets/budgets.ts": "69b0546fbab3e959b0df957bf9510c66a80cebc0574c5d27cde74837be9737d3",
         "src/budgets/internal/meter.ts": "e3573b116aebae06851ebe5c9e60fc9d973ad05e6c888f3e880f7c6df7144d33",
         "src/budgets/internal/run-spend.ts": "f5287e04beb52bd51431a1c7b56715a53ed81b27469a15b3ca114339f68f5b9c",
@@ -158,8 +158,8 @@
     },
     "kit-ai": {
       "name": "@rocketflare/kit-ai",
-      "version": "1.17.0",
-      "digest": "4daa2c36bce90a45ad3f43cd9dbc02e94c5272f9d3fd7891bc2778b798b4cc98",
+      "version": "1.17.1",
+      "digest": "72fe83e233748ce65570d13bdc624bf1e90533f5712a1d29a01e9b1ae5daf0f3",
       "dependencies": {
         "@ag-ui/encoder": "1.0.4",
         "@anthropic-ai/sdk": "1.23.0",
@@ -176,7 +176,7 @@
       "files": {
         "CLAUDE.md": "1e2727aa678c5afc64bd861494a30ce22fde60585096a899092db3ecf4807d4f",
         "README.md": "21df25a42652108b01b73bb01d58c169609f493bbc580dc91c4c30cae5a2b599",
-        "package.json": "1fcf664bf56ef96f1bcd68281873ba40ce191ef23dfdb38ca80c32d11c478e1f",
+        "package.json": "747d820395b0ac6c129a8a36c43d0998864af4a4d0f8a115496215c777112cde",
         "src/chat/agui-router.ts": "9aef0a15894551288affe21e1c104a0916d18fd5ccd0ee5f4d180e9791f6508c",
         "src/chat/chat-compact.ts": "ee0dd1885fef39feafebc921039aa42645b82127e41d4edbcf37f5c2f707c9e0",
         "src/chat/chat-history.ts": "c497f5533b4b6352a39ea80c9a4a47910e2d1f3ff1879052279a51a7d84e32b7",
@@ -420,8 +420,8 @@
     },
     "kit-cli": {
       "name": "@rocketflare/kit-cli",
-      "version": "1.17.0",
-      "digest": "01f00764ddc2b82e431ba08de96f54222f1d21337de282538b7ed3e82b7c3cdc",
+      "version": "1.17.1",
+      "digest": "e8b549122aebdc951e5c734526947173de69c2f2ee1405ec69bcf5662d6c829b",
       "dependencies": {
         "chalk": "6.0.1",
         "commander": "15.0.0",
@@ -436,7 +436,7 @@
       "files": {
         "CLAUDE.md": "1e2727aa678c5afc64bd861494a30ce22fde60585096a899092db3ecf4807d4f",
         "README.md": "e19b797c36fde580f77eb207868e577a3acedcf8aa4f09128f95a0a6c97a2575",
-        "package.json": "cb159c3f40ca3838259c76a7699b74290fa49cb00e981fe70a70bf1e824011dc",
+        "package.json": "42bef5e444db0331948a81381ba99d803fc704f8e77233343920191492f1d399",
         "src/api.ts": "2eb92cf6f3b8bdd13fa0240bac18762afa331e432176f5b5e57e8b15eee66e88",
         "src/auth.ts": "0589b3c0e54c8982eff22db68ee3d43254130535c35e143339f7698ce54f2bea",
         "src/cli-names.ts": "040ef01e5b6db2eda5ef95ab09f704bd1b27654f8c92645972ef3e3ec9ae3f73",
@@ -492,8 +492,8 @@
     },
     "kit-contracts": {
       "name": "@rocketflare/kit-contracts",
-      "version": "1.17.0",
-      "digest": "d24cead084465c31ef9b81498121b3abc33d6f84fa0e868e6597a0f7c6e655de",
+      "version": "1.17.1",
+      "digest": "7152ee9dd74564fea6ab32d27c7b73dda3e926ca6a46962849d87f4092d82514",
       "dependencies": {
         "@ag-ui/core": "1.0.4",
         "@casl/ability": "7.1.1",
@@ -506,7 +506,7 @@
       "files": {
         "CLAUDE.md": "1e2727aa678c5afc64bd861494a30ce22fde60585096a899092db3ecf4807d4f",
         "README.md": "4e6b398bce812fa820fe5074b628bbf9577f197cec21cb788b1d41fae5a7ad91",
-        "package.json": "dfcbe6d88f2f07b0532d07d257af9e0af95257d0fa5017beafc1dfc8c3c7fdf1",
+        "package.json": "906c715f6411f18eee5fe6c1592a2af284610c52ee0a8ce8c45e6e4c850f5ce2",
         "src/activity.ts": "14a7ff1788fa1f3516caa9429b7d1b3b7fc295a4fe2b29fc32b0c8abefadf2f0",
         "src/admin.ts": "5239ba08a152452075af954c237edd55548b09b223b63f1ceebd08e4f5466d5f",
         "src/ai/agent-models.ts": "ec88fe4b03f9be420d92bb083d615e075ba9e9993785d607bace7ee56a3d5a6e",
@@ -623,8 +623,8 @@
     },
     "kit-core": {
       "name": "@rocketflare/kit-core",
-      "version": "1.17.0",
-      "digest": "1c3e69ca034a3cff32c463b30346c04e0405a2de7afe6602992ff25304ad3acc",
+      "version": "1.17.1",
+      "digest": "23759512036046fe48ad8b7c2174761a3d0a0595575ca701d97021ced64b0c0c",
       "dependencies": {
         "@casl/ability": "7.1.1",
         "@hono/zod-validator": "0.9.1",
@@ -645,7 +645,7 @@
       "files": {
         "CLAUDE.md": "1e2727aa678c5afc64bd861494a30ce22fde60585096a899092db3ecf4807d4f",
         "README.md": "94d1746b72ff9ced979fdba5ca90a4c368a09b3e02af6eb0be389137922a3258",
-        "package.json": "8cb191cae89d65e199e03a87d3924b2fe6d862c86a4c1ed9d1ce6e81ae109efc",
+        "package.json": "99a8f2dc4f7e55a07b065a444b9a2b5fc95565de93d7f617192dc46e354193aa",
         "src/activity/activity.ts": "2a321bb07b38aaf06bf92c0217ac2a02cd186f44892a480ade7290b830d6e06f",
         "src/activity/internal/activity-writer.ts": "b94b5f74a2a8026fff35eaabf979044c544b7a441ad73bfe27547295eb57d8d8",
         "src/activity/internal/tables/activity-events.ts": "252e23f0a06ebb3b45d220e08326bcba38f76ac3b40913be197d4a8b6c185071",
@@ -959,7 +959,7 @@
         "tests/api/roles-administer-without-reading.test.ts": "b39ddd51e69acf8d0c8a5dbf507437a5a00e663c8eda7dbadd35f55d1c752541",
         "tests/api/roles-ahead-of-rollout.test.ts": "c4909a9b12a653117c04f4d635b0e3171e4d41ead5af9a2fda833584728ba6a8",
         "tests/api/roles-confined-role.test.ts": "d4a13bc9347f276702f2fe6b57dd7a6e16264702a45a66b93aaaa0de6aac525e",
-        "tests/api/roles-external-role.test.ts": "4fb4151f54137f5c6eaf8d94920e04bb258db28e1d16bdc09ce0157213020431",
+        "tests/api/roles-external-role.test.ts": "0cb7086ee4e697998194068100853818c3a8824eccda9f3669a1c118949f9109",
         "tests/api/roles-fixture-app.test.ts": "30edafe893aa80059b206944eea50462b76aa5ac05aa7bdd9826e4a777aadfe6",
         "tests/api/roles-surfaces.test.ts": "9fe3a49220c1431d39f7648b891ab300a4458139b7149a5d44253621c6fb5258",
         "tests/api/roster-readiness-pins.test.ts": "680baffc5e29b26feee645c4f58fe4608f0fb30c669bf139ca9f69a6da93a19f",
@@ -1071,8 +1071,8 @@
     },
     "kit-evals": {
       "name": "@rocketflare/kit-evals",
-      "version": "1.17.0",
-      "digest": "e35ac1b95d71f0bab48d005ffc57f8a15489cafdd84b235c28965ae6ca2c17ee",
+      "version": "1.17.1",
+      "digest": "685bca32215d41e133a18f8ebf9d481de50eca4cde0eaa876c4cfebb97dd8dea",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "vitest": "4.1.12",
@@ -1088,7 +1088,7 @@
       "files": {
         "CLAUDE.md": "1e2727aa678c5afc64bd861494a30ce22fde60585096a899092db3ecf4807d4f",
         "README.md": "e071f71d81e12d8e84d7a9d5470ae2b630e5cac299bf21c42ea1fd99cf0a2b0b",
-        "package.json": "6385509b0de8e18206281e48c3d1a830737a5a4f7fef13336198c4d1c6e05a77",
+        "package.json": "311f1f56c369380289d314ffd2822dea9c8d25e80d6e5300addfc88558c2ffa2",
         "src/agent-target.ts": "d1f2e8f85fcdb7349f50c4d0ba67bdfd6f4125acb0357afb1b65567696599271",
         "src/chat-target.ts": "f4f98e69593f1e761b5d10b60fa12123e84f53e9bfd0fa4e0f7a6fb3ee25266e",
         "src/conflict-chat.ts": "fd21381407da2659452960c10b5f218bcd7d014eb8ab339dad6a605a44040c26",
@@ -1120,8 +1120,8 @@
     },
     "kit-examples": {
       "name": "@rocketflare/kit-examples",
-      "version": "1.17.0",
-      "digest": "51185b672605df95dd3416778cc6f254c9ac54967c8184beb287098e523d634d",
+      "version": "1.17.1",
+      "digest": "334a5a4831a1d5fc83a1208459c95eb8b8138c38b2e7797bdabd0bd76b8ce8e7",
       "dependencies": {
         "@heroicons/react": "2.2.0",
         "@tanstack/react-query": "5.105.1",
@@ -1139,7 +1139,7 @@
       "files": {
         "CLAUDE.md": "1e2727aa678c5afc64bd861494a30ce22fde60585096a899092db3ecf4807d4f",
         "README.md": "99c46c5b60d9fe52f4194b19582d3c0813b581f69c9b03fd18e8b27c00f42823",
-        "package.json": "e0ee7212e02adff88841239dedb8f8d844c1d158a5abb9e38690b31c76c153a1",
+        "package.json": "3b00b01889253602c02f3c1ddc222c50648c63ceede1e599cd56c88b82b59771",
         "src/example-agents/evals/baselines/example-agents-research-topic.json": "37b02b00f02652d38a8738652a4d169a54bb264db59989a9b1fc861e84d27f5f",
         "src/example-agents/evals/baselines/example-agents-summarize-text.json": "1074dca9d0b34082533612390824a6b386a04e57206765e0e0068612217a1a66",
         "src/example-agents/evals/datasets/example-agents-research-topic.jsonl": "2e22e13bf1ebf82540758bbd63090f7b936894a798161384fc62702f81d182c0",
@@ -1240,8 +1240,8 @@
     },
     "kit-integrations": {
       "name": "@rocketflare/kit-integrations",
-      "version": "1.17.0",
-      "digest": "efa2ec9821d1b8392c07b086f0108cae1dbff161f15bb0bcf04c6b8e4d97e262",
+      "version": "1.17.1",
+      "digest": "2c686640bb20ffaaf957ee4677b4bd25e1e63bb48c686780b4ff3f24f39f9ca0",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "hono": "4.13.16",
@@ -1254,7 +1254,7 @@
       "files": {
         "CLAUDE.md": "1e2727aa678c5afc64bd861494a30ce22fde60585096a899092db3ecf4807d4f",
         "README.md": "6459b13f02d00f104b543d2c062966135dd37b63588e9b8cebc10ef14c8fba18",
-        "package.json": "31ccfa0f4a66b08596c93b4a90119bfb42703d576fcba9889ede13ce76ba2a52",
+        "package.json": "679a1a8d68e2d062e44107b901afc33961cf59a75ec41dc5b0c422c1ec261e82",
         "src/access.ts": "507c8e4a36370e72a54199ce23d656cb7144adffe5f0aad3ca9580bbee7cd536",
         "src/admin.ts": "ea27432e54a7198b4d1869591492dd3abadbf138f02a728df363a284fa948708",
         "src/base-url.ts": "5865d19f9368a4fa8f9c9e9caa0d62ee729ee80506d7199cd2998c036f296ab1",
@@ -1383,8 +1383,8 @@
     },
     "kit-mcp": {
       "name": "@rocketflare/kit-mcp",
-      "version": "1.17.0",
-      "digest": "d2876a20008f8c4535e9c1bf8223904fc659901ea43117d61b63a430d15c90ef",
+      "version": "1.17.1",
+      "digest": "e42cd0c73202cf81a91cc52ba30d10a9f89b5a5be8928fcd338e41a0a7d27b1b",
       "dependencies": {
         "@modelcontextprotocol/server": "2.4.0",
         "drizzle-orm": "0.45.4",
@@ -1399,7 +1399,7 @@
       "files": {
         "CLAUDE.md": "1e2727aa678c5afc64bd861494a30ce22fde60585096a899092db3ecf4807d4f",
         "README.md": "18bf5080c7f54cc738738ffbbf86e549a688ade88f96a27ff6eb180af05920bc",
-        "package.json": "d92d4870890ad2d4bffb40b338b552c616f7de4da34f6314e3a42267bc90a16e",
+        "package.json": "9637be4e595590e55b96d3fcc76fbace7b5fbaf78ee23f3872e8ffbe00f18b9c",
         "src/admin.ts": "98ff313959d018bb77d937cd594ce9880f39b8058cd113947474c3acf930a555",
         "src/authorization.ts": "ffb4e12c1623067bd8023a55448b623205726636ebac8c7da1a65f5bd7f62830",
         "src/cimd.ts": "21e45ea4bd7bc173d8e2825af0c8f89e6eddd47fa029ae4fa815e5c7a37f7ad8",
@@ -1440,8 +1440,8 @@
     },
     "kit-platform-cloudflare": {
       "name": "@rocketflare/kit-platform-cloudflare",
-      "version": "1.17.0",
-      "digest": "785ef19c5442543ce9ee5cb3f942c0fea553abe2e2cf04efdf32fa583f70374c",
+      "version": "1.17.1",
+      "digest": "78e0e3134b563609ad9ab4b830cb2a6814332f629720aee31d21fea16fea1782",
       "dependencies": {},
       "devDependencies": {
         "drizzle-orm": "0.45.4",
@@ -1454,7 +1454,7 @@
       "files": {
         "CLAUDE.md": "1e2727aa678c5afc64bd861494a30ce22fde60585096a899092db3ecf4807d4f",
         "README.md": "6e82bfbd7466c1cab3eefcebb0a56993d7e37f1809d05b1cb766fb9762872ec7",
-        "package.json": "d933b68d1dcd89b04a5311de6a1b4aa9f85ed6e45683c35a2699767838874275",
+        "package.json": "7ea2f3754380778aab3f5f511aeb1870824ff24ad4fcacdcf3c21b9a8629cab5",
         "src/agent-run.ts": "213623625f6cbfd549784bdb42ac1e7939dc1b912370aaebdfa2377e104fcd32",
         "src/ai.ts": "aea7492af0ff06a12cc3ba45c85c853b3bda6cfabecfe1c25ffcdd1bb04205b9",
         "src/database.ts": "47e0842e7ece867413124cd6b41d2ae0a95a443ce4bfe48e083c8a27d6ad2354",
@@ -1502,8 +1502,8 @@
     },
     "kit-sdk": {
       "name": "@rocketflare/kit-sdk",
-      "version": "1.17.0",
-      "digest": "0af3836add0e8e605008d862d0e9573d4c2cc82b12c2f8bb6a469ba72d99d3f1",
+      "version": "1.17.1",
+      "digest": "8e92f8b6c4037d5f717c26970a02ca6d1ac8f30808c0616b141d6e2a2d30de45",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "hono": "4.13.16",
@@ -1520,12 +1520,12 @@
       "files": {
         "CLAUDE.md": "1e2727aa678c5afc64bd861494a30ce22fde60585096a899092db3ecf4807d4f",
         "README.md": "987f12a8b42bbf58e88afc4acd056bcd6c11eaf711956876c4b96e178dd13072",
-        "package.json": "581f48f9a7a16d925cfe00d4730ad4b0fb0e0f3f47d4db5439145003473396be",
+        "package.json": "2ff196a7df265da95a3bc71624366d312d0a9a0df25c7e5be4c094004d3b6a9a",
         "src/access.ts": "32dd8d9120cae80a8a13aee343e63fb2810f349f3d80d33f45ef994a6c088598",
         "src/agent-runs.ts": "038906d83c6d5c4beb0d4a842f4dfd1e18bb26131e834d15d0647caaf0c4bbc7",
         "src/ai.ts": "4b1c50cf246bd7b16ba6207373dd5fab583f6a56003224af13e6c89a4d5f4812",
         "src/assembly.ts": "f4037c19e10df5b35809e476db970e7c43f57c4b8d331844c0473d6582616663",
-        "src/auth.ts": "fed44539d1871b3a0430de32a66df731d48dc660ca9feb0027f2ec1308cb6091",
+        "src/auth.ts": "196d145cd52fec93e4733a40f4dd1dfe8beb8eb4c534b800d3c363b86466e01f",
         "src/chat.ts": "73f8187f53252f413b3200a685f4bb1341cfacc063a1fc65bd05deb2724c5360",
         "src/context-integrations.ts": "eec78c76082b499b0023593bff92ed981f9372274a333483c90943ffeefbd56e",
         "src/db.ts": "2ec2cd6a43250bbd9c7fed5ca29d3535a7e9416bf11ae9221b06644a064bdeb6",
@@ -1611,8 +1611,8 @@
     },
     "kit-testkit": {
       "name": "@rocketflare/kit-testkit",
-      "version": "1.17.0",
-      "digest": "2d443d90c44bd71d0597db5e8e198cf06e42df741dd989218c4ea0fdde24c353",
+      "version": "1.17.1",
+      "digest": "2e8538c28827f6b7c427ae4632e2acc9cd5573ace2148149556cb4c76091c19b",
       "dependencies": {
         "@iarna/toml": "2.2.5",
         "@modelcontextprotocol/client": "2.4.0",
@@ -1838,7 +1838,7 @@
         "migrations/meta/0024_snapshot.json": "3386a2df027e7350889f746eedf78f7d5f9a8b7ef625525d3b738fb449889564",
         "migrations/meta/0025_snapshot.json": "ba6d6c88370dad4b582cb614a41093e516fcc6d0cea7ceca0c9780f2d51ee9d7",
         "migrations/meta/_journal.json": "2be75deb5a08e00055da52bf8d3ba4c99d8a81ecf73cfa662352f6f0812b00ac",
-        "package.json": "6f41a1c57b38051ef601cb44685c2ef4f46a79b0193da98f85113c8393caf1a5",
+        "package.json": "4ba5979d34e7a9d46b47b39da2426e8d8c52ea32ddd2364adaafa37aede67bb4",
         "src/conformance/agent-recordings.ts": "278d28838fe5418636afe025d6d533f56a53d2cd2f5c600ef9a8203c85a22fef",
         "src/conformance/database-host.ts": "25e52537a135e4c283dc2049fbcd7cb3e934bab08751dfabe261e37c2a7a8801",
         "src/conformance/database.ts": "8bc8014f8fb2b2f4311601a013a1224a04e642ef1460fd18edb88954d438ff72",
@@ -1981,8 +1981,8 @@
     },
     "kit-tools": {
       "name": "@rocketflare/kit-tools",
-      "version": "1.17.0",
-      "digest": "43af0377ed29fadc5aa028b9da449be6caca986e9e87021450fc3d338d8cde0f",
+      "version": "1.17.1",
+      "digest": "cc6015bb2c2545ee64923976bfafacd13266c0c9eb7c367f3d7534c6943c40ab",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "oxc-parser": "0.160.0",
@@ -2063,7 +2063,7 @@
         "ledger/kit-testkit.json": "a0446058471b0d0515b5b5ca358b72536edbad4e9129ae7f25293b858e68d9fe",
         "ledger/kit-tools.json": "888fe05beb51d9b6eba63a669a94a934269bfc7873aa7ad763512ac06a0a49f3",
         "ledger/kit-ui.json": "57d5f43933d70cd704cb3164330a284ba023c7e2d93d48c90ec847759b21a09f",
-        "package.json": "c26cc4aa88e73ac1328447d1fc7f2d274ccfa7bda8df5aa6a6f9d9c86041831c",
+        "package.json": "bb3ff6ee659f6d434c156594f6952401f487d39ff6f954be83a9462752059591",
         "plugin-surface.json": "e9d0e8dd32ed9884176b2b70dcbf035b174974438f0238a05a6b2287f11dea7c",
         "src/checks/driver-results.ts": "fc78f37dbd3f987cb1b14658c4a2d89d3e98b3f6980d6952abbd7926198b6fcd",
         "src/checks/instance-checks.ts": "5b939903366d2e25894b60fe2c48d44607d0033a4f2380318dcfd2990bdbfa24",
@@ -2468,8 +2468,8 @@
     },
     "kit-ui": {
       "name": "@rocketflare/kit-ui",
-      "version": "1.17.0",
-      "digest": "33749d98c5e261fd627058651bc3c0e5bc8a608ac4cfd202be4434d043c9409f",
+      "version": "1.17.1",
+      "digest": "460556bcb76408740a1a77b97ad6718f663999142d29f5c6e66aef44867f9df0",
       "dependencies": {
         "@casl/ability": "7.1.1",
         "@heroicons/react": "2.2.0",
@@ -2493,7 +2493,7 @@
       "files": {
         "CLAUDE.md": "1e2727aa678c5afc64bd861494a30ce22fde60585096a899092db3ecf4807d4f",
         "README.md": "818656628497aa121ce37a3d7cad6bae7cd4591d706da1ed23b22ec2d6c1551f",
-        "package.json": "3b721a6dc3f463d9e1d602ac8b90975d816870f2d1957f06949fda6dfcd96108",
+        "package.json": "0b1415229461a93534b1b1f1cbc7544513fa2f8f27f35222a748c5ccf2a85138",
         "src/api/api-client.ts": "d89ce34df24ffb08e65c9e58b6db510c5816d73c0e95b85d47985f5f53077709",
         "src/api/app-version.ts": "e1ca9bc3c44e197925e356919a3916398e448bfcafc284cf49dd84404618a1db",
         "src/api/query-key-merge.ts": "c0b4d48d4369f6dec52762feca61d93b9f4eeec6f72a3b01b6c17ab01c93cb6f",
@@ -2819,8 +2819,8 @@
     },
     "plugin-example-feature": {
       "name": "@rocketflare/plugin-example-feature",
-      "version": "1.17.0",
-      "digest": "80551640c0bf4ae662bd2a8bb0f4b6b7b1395979370da92cac629291197dcf98",
+      "version": "1.17.1",
+      "digest": "8e70d9ae2cbdb29dbbbdf48b6b0487fdbe4397e1867f4d8d5de4cae801199178",
       "dependencies": {
         "@tanstack/react-query": "5.105.1",
         "drizzle-orm": "0.45.4",
@@ -2833,8 +2833,8 @@
       "files": {
         "CLAUDE.md": "1e2727aa678c5afc64bd861494a30ce22fde60585096a899092db3ecf4807d4f",
         "README.md": "221e6bf78e6fd521d062d06e00843fe7286959e874c77d19da3658eed07bb13a",
-        "package.json": "2e79271f3b35f3d3f45effe3c39fd7dd67877993325ba1ee3ee9d900b7b3a9d5",
-        "plugin.json": "06f9f2aa3a8af16b382f1fbdbe72300f979813d12af968d7f6dc2372b65698d4",
+        "package.json": "552a43040b91f079c076577f4a237defda46fab2c6530eed871d852107c5f542",
+        "plugin.json": "1c698011b6ddf77261490731f5c63dd1d526a5665a8f2e478a2a1960335322ca",
         "scaffold/apps/cli/src/plugins/example-feature/index.ts": "ea1d6dd95c7b3cad7d8518682f87504b47cb5497f72785548a0774886b6faa4a",
         "scaffold/apps/web/src/plugins/example-feature/api/public.ts": "707aa1d52aa81c3b1bb4e3843be3476f8623a192717f37c200772c1a71ce5594",
         "scaffold/apps/web/src/plugins/example-feature/api/routes.ts": "3b50f68756d21c3f1470ec71d98d88f3103d9e893685cfefa352bc76411a5533",

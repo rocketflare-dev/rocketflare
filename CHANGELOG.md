@@ -7,6 +7,11 @@ copy of the kit forward without recreating anything its owner deleted.
 If you are running a copy: `pnpm kit:upgrade` tells you which of these you are missing. The 0.x
 notes are on the [`0.52` branch](https://github.com/rocketflare-dev/rocketflare/tree/0.52/docs/upgrades).
 
+## 1.17.1 — 2026-12-25
+
+`staffOnly(contracts)` and `isExternalRole(contracts, role)` tell staff from outside people, as they already did with a context.
+[Porting note](docs/upgrades/1.17.1.md).
+
 ## 1.17.0 — 2026-12-25
 
 People from outside the organisation, such as partners and customers, can sign in on an app's public site, and a page can carry a chat about what it shows.

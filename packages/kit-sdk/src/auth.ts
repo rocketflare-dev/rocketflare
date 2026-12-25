@@ -68,11 +68,10 @@ export type RoleSource =
 
 /** The roles whose holders are the organisation's own people, or null when no unit declares any. */
 function staffRolesOf(from: RoleSource): readonly string[] | null {
-  if ('units' in from) {
-    const matrix = roleMatrixIfAny(from.units)
-    return matrix ? staffRoles(matrix) : null
-  }
-  return from.roles.keys.filter(role => !isExternalRoleIn(from.roles, role))
+  // `roles` first: the app's contracts have `units` too, the contract units, which hold no matrix.
+  if ('roles' in from) return from.roles.keys.filter(role => !isExternalRoleIn(from.roles, role))
+  const matrix = roleMatrixIfAny(from.units)
+  return matrix ? staffRoles(matrix) : null
 }
 
 /**
