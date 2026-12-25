@@ -82,6 +82,10 @@ const smallObject = z
   .refine(value => JSON.stringify(value).length <= CHAT_CONTEXT_REF_MAX_CHARS, {
     message: `At most ${CHAT_CONTEXT_REF_MAX_CHARS} characters`,
   })
+  // Postgres stores neither in `jsonb`.
+  .refine(value => !/\\u0000|\\ud[89a-f]/.test(JSON.stringify(value).replaceAll('\\\\', '')), {
+    message: 'It holds a character that cannot be stored',
+  })
 
 /**
  * What a chat on a page is about: its kind and the ref that names the thing (its ids). A thread is
@@ -162,10 +166,14 @@ export const MAX_MESSAGE_LENGTH = 32_000
 
 export const sendMessageRequestSchema = z.object({
   content: z.string().trim().min(1).max(MAX_MESSAGE_LENGTH),
-  /** On a thread about a thing (`contextKind`): what the person is looking at in it now. */
-  hint: chatContextHintSchema.optional(),
 })
 export type SendMessageRequest = z.infer<typeof sendMessageRequestSchema>
+
+/** A message on a thread about a thing (`contextKind`), with what the person is looking at in it now. */
+export const sendPageChatMessageRequestSchema = sendMessageRequestSchema.extend({
+  hint: chatContextHintSchema.optional(),
+})
+export type SendPageChatMessageRequest = z.infer<typeof sendPageChatMessageRequestSchema>
 
 /** `POST /api/chat/contexts/open`: what is this chat about, and is there a thread about it already. */
 export const openChatContextRequestSchema = z.object({ context: chatContextRefSchema }).strict()

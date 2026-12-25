@@ -21,6 +21,7 @@ import {
   openChatContextRequestSchema,
   openChatContextResponseSchema,
   sendMessageRequestSchema,
+  sendPageChatMessageRequestSchema,
   stopChatReplyRequestSchema,
   stopChatReplyResponseSchema,
 } from '../ai/chat'
@@ -47,6 +48,12 @@ export const listConversationsRoute = defineRoute({
   query: conversationListQuerySchema,
   response: paginatedResponse(conversationSchema),
 })
+
+const NOT_ABOUT_ANYTHING: RouteError = {
+  status: 404,
+  code: 'not_found',
+  when: 'the conversation is not the caller’s, or is about nothing (an ordinary chat)',
+}
 
 const NO_SUCH_CONTEXT: RouteError = {
   status: 404,
@@ -111,6 +118,22 @@ export const sendMessageRoute = defineRoute({
 })
 
 /**
+ * `POST /api/chat/contexts/conversations/:id/messages`: `sendMessageRoute` for a thread about a thing.
+ * It has a path of its own so that a version of the app that knows no such threads answers 404,
+ * never an ordinary reply with every tool.
+ */
+export const sendPageChatMessageRoute = defineRoute({
+  id: 'chat.contexts.messages.send',
+  method: 'POST',
+  path: '/api/chat/contexts/conversations/:id/messages',
+  body: sendPageChatMessageRequestSchema,
+  response: kitAguiEventSchema,
+  answer: 'sse',
+  stream: { terminal: ['RUN_FINISHED', 'RUN_ERROR'], onClose: 'cancelled' },
+  errors: [NOT_ABOUT_ANYTHING, NO_MODEL],
+})
+
+/**
  * `POST /api/chat/conversations/:id/stop`: end a reply that is being written. It starts no further
  * model turn or tool call, keeps what it wrote, and finishes its stream with `stopReason: 'stopped'`.
  * Answers once the reply is over, so `ended: true` means no tool call of it can still run.
@@ -147,6 +170,12 @@ const NO_SUCH_APPROVAL: RouteError = {
   status: 404,
   code: 'not_found',
   when: 'the conversation is not the caller’s, or no ask on it was put to them with that id',
+}
+
+const NOT_CONTINUABLE: RouteError = {
+  status: 409,
+  code: 'approval_not_continuable',
+  when: 'it is not answered, it lapsed, it was continued already, or the person wrote again since',
 }
 
 /** `GET /api/chat/conversations/:id/approvals/:approvalId`: one of the caller's asks, as its card shows it. */
@@ -199,13 +228,20 @@ export const continueChatApprovalRoute = defineRoute({
   response: kitAguiEventSchema,
   answer: 'sse',
   stream: { terminal: ['RUN_FINISHED', 'RUN_ERROR'], onClose: 'cancelled' },
-  errors: [
-    NO_SUCH_APPROVAL,
-    {
-      status: 409,
-      code: 'approval_not_continuable',
-      when: 'it is not answered, it lapsed, it was continued already, or the person wrote again since',
-    },
-    NO_MODEL,
-  ],
+  errors: [NO_SUCH_APPROVAL, NOT_CONTINUABLE, NO_MODEL],
+})
+
+/**
+ * `POST /api/chat/contexts/conversations/:id/approvals/:approvalId/continue`:
+ * `continueChatApprovalRoute` for a thread about a thing, on its own path for the same reason as
+ * `sendPageChatMessageRoute`.
+ */
+export const continuePageChatApprovalRoute = defineRoute({
+  id: 'chat.contexts.approvals.continue',
+  method: 'POST',
+  path: '/api/chat/contexts/conversations/:id/approvals/:approvalId/continue',
+  response: kitAguiEventSchema,
+  answer: 'sse',
+  stream: { terminal: ['RUN_FINISHED', 'RUN_ERROR'], onClose: 'cancelled' },
+  errors: [NO_SUCH_APPROVAL, NOT_CONTINUABLE, NO_MODEL],
 })

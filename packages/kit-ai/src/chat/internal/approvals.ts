@@ -18,6 +18,7 @@ import { and, eq, gt, inArray, isNull } from 'drizzle-orm'
 import type { AiDatabase } from '../../internal/database'
 import { redactForReader } from '../../models/internal/errors'
 import type { Tool } from '../../tool-loop/agent-loop'
+import { cutText } from '../../tool-loop/internal/untrusted'
 import { messages } from '../tables/messages'
 import { type ChatToolApprovalRow, chatToolApprovals } from '../tables/tool-approvals'
 import { asStoredJson, jsonDigest, type MadeCard, plainText } from './approval-card'
@@ -165,7 +166,7 @@ function readable(value: unknown): string {
     typeof value === 'string' ? value : value === undefined ? '' : (JSON.stringify(value) ?? '')
   const safe = plainText(redactForReader(text)).text
   return safe.length > APPROVAL_MAX_VALUE_CHARS
-    ? `${safe.slice(0, APPROVAL_MAX_VALUE_CHARS)}…`
+    ? `${cutText(safe, APPROVAL_MAX_VALUE_CHARS)}…`
     : safe
 }
 
@@ -200,28 +201,30 @@ export function approvalOutcomeSummary(result: string, isError: boolean): string
   if (!first) return null
   const safe = redactForReader(first)
   return safe.length > APPROVAL_OUTCOME_MAX_CHARS
-    ? `${safe.slice(0, APPROVAL_OUTCOME_MAX_CHARS - 1)}…`
+    ? `${cutText(safe, APPROVAL_OUTCOME_MAX_CHARS - 1)}…`
     : safe
 }
 
 /** Why the assistant may not go on from an answer: `details.reason` of the 409. */
-export type ApprovalContinuationRefusal = 'not_answered' | 'continued' | 'moved_on'
+export type ApprovalContinuationRefusal = 'not_answered' | 'no_outcome' | 'continued' | 'moved_on'
 
 export function notContinuable(reason: ApprovalContinuationRefusal): ConflictError {
   const message =
     reason === 'not_answered'
       ? 'This has not been answered yet.'
-      : reason === 'continued'
-        ? 'The assistant already went on from this answer.'
-        : 'The conversation has moved on since this was answered.'
+      : reason === 'no_outcome'
+        ? 'This was approved, but its result is not known, so the assistant cannot go on from it.'
+        : reason === 'continued'
+          ? 'The assistant already went on from this answer.'
+          : 'The conversation has moved on since this was answered.'
   return new ConflictError(message, ERROR_CODES.approvalNotContinuable, { reason })
 }
 
 /**
  * The caller's own answered ask, for a continuation turn to go on from: on this conversation (the
  * caller's own, checked by the caller), in this tenant, put to them → else 404; approved or declined
- * (`resolved` or `cancelled`, answered) → else 409 `not_answered`; never continued → else 409
- * `continued`. Reads only: the claim is {@link claimApprovalContinuation}, after every other check.
+ * (`resolved` or `cancelled`, answered) → else 409 `not_answered`; an approved one with its outcome →
+ * else 409 `no_outcome` (it still runs, or what ran it died); never continued → else 409 `continued`. Reads only: the claim is {@link claimApprovalContinuation}, after every other check.
  */
 export async function continuableApproval(
   db: AiDatabase,
@@ -242,7 +245,30 @@ export async function continuableApproval(
   if (!row) throw new NotFoundError('Approval not found')
   if (!CONTINUABLE.includes(row.status) || !row.answeredAt) throw notContinuable('not_answered')
   if (row.continuedAt) throw notContinuable('continued')
+  if (awaitsOutcome(row)) throw notContinuable('no_outcome')
   return row
+}
+
+const awaitsOutcome = (row: Pick<ChatToolApprovalRow, 'status' | 'failed'>) =>
+  row.status === 'resolved' && row.failed === null
+
+/** The conversation's approved calls whose outcome never came, or has not yet. */
+export function unknownOutcomes(
+  db: AiDatabase,
+  scope: { tenantId: string; conversationId: string }
+): Promise<Pick<ChatToolApprovalRow, 'toolCallId' | 'toolName' | 'message'>[]> {
+  const { toolCallId, toolName, message } = chatToolApprovals
+  return db
+    .select({ toolCallId, toolName, message })
+    .from(chatToolApprovals)
+    .where(
+      and(
+        eq(chatToolApprovals.tenantId, scope.tenantId),
+        eq(chatToolApprovals.conversationId, scope.conversationId),
+        eq(chatToolApprovals.status, 'resolved'),
+        isNull(chatToolApprovals.failed)
+      )
+    )
 }
 
 const CONTINUABLE: readonly ChatToolApprovalRow['status'][] = ['resolved', 'cancelled']

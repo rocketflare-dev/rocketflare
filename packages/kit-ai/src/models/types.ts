@@ -116,7 +116,10 @@ export interface ChatResult {
   model: string
 }
 
-/** What `stream()` yields. Tool calls arrive whole once their input JSON is complete. */
+/**
+ * What `stream()` yields. Tool calls arrive whole once their input JSON is complete. `usage` is the call's
+ * so far: some providers say what they were sent before the answer, and all of it comes last.
+ */
 export type ChatDelta =
   | { type: 'text'; text: string }
   | { type: 'tool_use'; id: string; name: string; input: unknown }

@@ -160,7 +160,9 @@ export async function buildConversationStats(
   // The tools' prompt hints are part of the system prompt the turn sends (`withToolHints`).
   const sent = withToolHints(prompt, tools)
   const promptChars = systemPromptChars(sent)
-  const withSummaryChars = systemPromptChars(withSummary(sent, conversation.summary))
+  const withSummaryChars = systemPromptChars(
+    withSummary(sent, conversation.summary, conversation.summarisedThroughId)
+  )
   const composition = {
     systemPrompt: promptChars,
     summary: withSummaryChars - promptChars,

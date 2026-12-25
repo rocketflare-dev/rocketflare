@@ -37,6 +37,7 @@ import {
   toolUsesOf,
   ZERO_USAGE,
 } from '../models/types'
+import { estimateTokens } from '../spend/tokens'
 import {
   type EgressGuard,
   type EgressProvenance,
@@ -238,6 +239,14 @@ export interface Tool<Input = unknown> {
    */
   requiresApprovalWhen?(input: Input): boolean
   /**
+   * In a chat on a page (`defineChatContext`), the kit refuses a call that acts and names another record
+   * than the open one in a field the context's ref has too (`leadId`). A tool that answers for that
+   * itself says here how, in words: it compares {@link ToolCallInfo.context} under another name, or it
+   * is meant for other records as well (`'moves a slide between decks the person may edit'`). The kit
+   * then refuses nothing, and the gate no longer warns that nothing ties the tool to the open record.
+   */
+  ownContextCheck?: string
+  /**
    * The question a person is asked. Defaults to a sentence naming the tool; it does not need to
    * repeat the arguments, because the ask carries them (`spec.tool.input`) and the panel shows them.
    */
@@ -339,8 +348,8 @@ export interface ToolMcpOptions {
    * one click'`). Absent, such a tool never reaches MCP. The gate stays in chat and in agent runs.
    *
    * It is then a write whatever else it says: only a connection with `mcp:write`, in an organisation
-   * that exposes writes, reaches it, and it lists as not read-only, destructive unless
-   * `annotations` says otherwise, and reaching outside where {@link Tool.egress} is true. The gate
+   * that exposes writes, reaches it, and it lists as not read-only, destructive whatever
+   * `annotations` says, and reaching outside where {@link Tool.egress} is true. The gate
    * refuses one that says it only reads. An organisation's autonomy limit on the unit still refuses
    * it. If it sends data out, the reason must say to whom: it answers for that on MCP alone, never
    * for chat or an agent. An admin reads the reason in Settings → MCP server.
@@ -379,7 +388,9 @@ export interface ToolCallInfo {
   /**
    * What the chat this call was made in is about, for a chat on a page (`defineChatContext`): its kind
    * and ref, from the thread's own row, never the model's or the client's to set. The same when an
-   * approval is answered later. A tool that must keep to the open record compares its input with it.
+   * approval is answered later. The kit has already refused a call that acts and names another in a
+   * field of the ref's name ({@link Tool.ownContextCheck}); a tool that takes its id under another name
+   * compares the two here.
    * Absent in ordinary chat, in an agent run and over MCP.
    */
   context?: ChatContextRef
@@ -2043,6 +2054,12 @@ export interface RunStreamingChatOptions extends ModelCallOptions {
    * having gone, which throws.
    */
   stop?: { signal: AbortSignal; requested: () => Promise<boolean> }
+  /**
+   * What the reply has used so far, told after each model turn, one that was cut off included: its input
+   * as the provider said at the start (else an estimate) and its output estimated from what came. A
+   * caller whose reply throws has this to record.
+   */
+  onUsage?: (total: TokenUsage) => void
 }
 
 interface StreamingChatResult {
@@ -2096,6 +2113,16 @@ export async function runStreamingChat(
     if (turn > 0 && (await stop?.requested())) return stopped()
     let turnText = ''
     let result: Awaited<ReturnType<ChatClient['complete']>> | undefined
+    let early: TokenUsage | undefined
+    // A turn that was cut off is paid for all the same, and no provider says how much.
+    const cutOff = () => {
+      const sent = () => estimateTokens(JSON.stringify([system, messages, definitions]))
+      usage = addUsage(usage, {
+        ...(early ?? { inputTokens: sent() }),
+        outputTokens: Math.max(early?.outputTokens ?? 0, estimateTokens(turnText)),
+      })
+      opts.onUsage?.(usage)
+    }
     try {
       for await (const delta of client.stream({
         model: opts.model,
@@ -2112,20 +2139,27 @@ export async function runStreamingChat(
         if (delta.type === 'text') {
           turnText += delta.text
           await opts.onDelta(delta.text)
+        } else if (delta.type === 'usage') {
+          early = delta.usage
         } else if (delta.type === 'end') {
           result = delta.result
         }
       }
     } catch (err) {
+      // A request the provider refused outright cost nothing.
+      if (!result && (signal?.aborted || early || turnText)) cutOff()
       if (!stop?.signal.aborted || opts.signal?.aborted) throw err
+      if (!result) return stopped(turnText)
     }
     if (!result && stop?.signal.aborted) {
+      cutOff()
       readerGone()
       return stopped(turnText)
     }
     if (!result)
       throw new AiError('unavailable', client.provider, 'The stream ended without a result')
     usage = addUsage(usage, result.usage)
+    opts.onUsage?.(usage)
     const toolUses = toolUsesOf(result.content)
 
     if (toolUses.length === 0) {

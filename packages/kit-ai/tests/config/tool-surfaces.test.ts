@@ -167,7 +167,8 @@ describe('mcp.withoutApproval', () => {
       scope: 'mcp:write',
       annotations: { readOnlyHint: false },
     })
-    const additive = gated({}, { annotations: { destructiveHint: false } })
-    expect(mcpToolProfile(additive).annotations.destructiveHint).toBe(false)
+    // It asks a person here, so it may not tell a connected app that nothing is at stake.
+    const harmless = gated({}, { annotations: { destructiveHint: false } })
+    expect(mcpToolProfile(harmless).annotations.destructiveHint).toBe(true)
   })
 })

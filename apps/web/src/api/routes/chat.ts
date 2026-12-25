@@ -52,6 +52,7 @@ import {
   createConversationRequestSchema,
   openChatContextRequestSchema,
   sendMessageRequestSchema,
+  sendPageChatMessageRequestSchema,
   stopChatReplyRequestSchema,
 } from '@rocketflare/kit-contracts/ai/chat'
 import { hostOf } from '@rocketflare/kit-core/http/middleware/host'
@@ -127,6 +128,20 @@ chatRouter.post(
   async c => {
     const { db, tenantId, auth } = withAuthAndDb(c)
     const conversation = conversationForTurnAs({ db, tenantId, auth }, c.req.param('id'))
+    const { content } = c.req.valid('json')
+    return streamChatTurn(c, await prepareChatTurn(c, conversation, content))
+  }
+)
+
+// The same for a chat about a thing, on paths of its own: an app without them answers 404, never an
+// ordinary reply with every tool.
+chatRouter.post(
+  '/contexts/conversations/:id/messages',
+  validate('json', sendPageChatMessageRequestSchema),
+  async c => {
+    const { db, tenantId, auth } = withAuthAndDb(c)
+    const about = { aboutSomething: true }
+    const conversation = conversationForTurnAs({ db, tenantId, auth }, c.req.param('id'), about)
     const { content, hint } = c.req.valid('json')
     return streamChatTurn(c, await prepareChatTurn(c, conversation, content, { hint }))
   }
@@ -173,6 +188,16 @@ chatRouter.post(
 chatRouter.post('/conversations/:id/approvals/:approvalId/continue', async c => {
   const { db, tenantId, auth } = withAuthAndDb(c)
   const conversation = conversationForTurnAs({ db, tenantId, auth }, c.req.param('id'))
+  const params = await prepareChatTurn(c, conversation, '', {
+    afterApprovalId: c.req.param('approvalId'),
+  })
+  return streamChatTurn(c, params)
+})
+
+chatRouter.post('/contexts/conversations/:id/approvals/:approvalId/continue', async c => {
+  const { db, tenantId, auth } = withAuthAndDb(c)
+  const about = { aboutSomething: true }
+  const conversation = conversationForTurnAs({ db, tenantId, auth }, c.req.param('id'), about)
   const params = await prepareChatTurn(c, conversation, '', {
     afterApprovalId: c.req.param('approvalId'),
   })

@@ -464,8 +464,9 @@ export interface ChatContextInput<
    * and may only read: make the read your screen's route makes, and refuse as it does (`me.guard`,
    * `me.notFound()`). It runs before every message, so the assistant never works from an old copy, and
    * again before each call that changes something. Answer a title, and a short text with the ids the
-   * tools take; the model gets it marked as data. `tools` in the answer replaces the kind's own for this
-   * one as it is now (an archived record), and must be among those the kind lists, if it lists any.
+   * tools take; the model gets it as data, beside the person's message. `tools` in the answer replaces
+   * the kind's own for this one as it is now (an archived record). It only narrows: name some of those
+   * the kind lists or, where it lists none, some of the unit's own.
    */
   open(
     me: PersonCtx,
@@ -483,8 +484,9 @@ export interface ChatContextInput<
    * organisation's limits hold as in ordinary chat, and a tool outside it is neither described to the
    * model nor callable. The gate fails on a name no installed unit has.
    *
-   * A list picks TOOLS. That a tool may touch only the open record is the tool's own rule: its handler
-   * and `approvalCard` compare their input with `call.context`.
+   * A list picks TOOLS. To keep one that acts to the open record, name the id in its input as `ref`
+   * does: the kit then refuses a call about another. A tool that takes it under another name compares
+   * the two itself, with `call.context`, and says so (`Tool.ownContextCheck`).
    */
   tools?: ChatContextTools
   /** Only questions: no tool that changes anything, or may send data out, is offered. */

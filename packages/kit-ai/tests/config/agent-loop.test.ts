@@ -4,9 +4,11 @@
  * `runStreamingChat` deltas and tool rounds — all driven by `FakeChatClient`.
  */
 
+import type { TokenUsage } from '@rocketflare/kit-contracts/ai/chat'
 import { ADMIT_ALL, FakeChatClient } from '@rocketflare/kit-testkit/fixtures/ai'
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
+import type { ChatClient, ChatDelta } from '../../src/models/types'
 import {
   cachedSystem,
   callStructuredTool,
@@ -373,6 +375,35 @@ describe('runStreamingChat', () => {
       stopReason: 'end_turn',
     })
     expect(client.calls[0]?.tools).toBeUndefined()
+  })
+
+  it('tells what a reply used that broke half way, and nothing for one the provider refused', async () => {
+    const usage = async (deltas: ChatDelta[]) => {
+      const told: TokenUsage[] = []
+      const client: ChatClient = {
+        provider: 'anthropic',
+        complete: async () => Promise.reject(new Error('unused')),
+        async *stream() {
+          yield* deltas
+          throw new Error('broke')
+        },
+      }
+      const run = runStreamingChat(client, {
+        model: 'm',
+        system: 's',
+        messages: [{ role: 'user', content: 'hi' }],
+        onDelta: () => {},
+        onUsage: total => told.push(total),
+      })
+      await expect(run).rejects.toThrow('broke')
+      return told
+    }
+    const text = { type: 'text' as const, text: 'x'.repeat(40) }
+    const early = { type: 'usage' as const, usage: { inputTokens: 90, outputTokens: 1 } }
+    expect(await usage([early, text])).toEqual([{ inputTokens: 90, outputTokens: 10 }])
+    // A provider that says nothing until the end: the input is estimated too.
+    expect(await usage([text])).toEqual([{ inputTokens: expect.any(Number), outputTokens: 10 }])
+    expect(await usage([])).toEqual([])
   })
 
   it('runs a read tool between turns and keeps the lead-in text', async () => {

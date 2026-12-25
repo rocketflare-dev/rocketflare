@@ -51,7 +51,7 @@ import type { AgentToolContext } from '../tool-loop/internal/context'
 import { pendingCompaction, selectHistoryWindow } from './chat-history'
 import { chatRunEnded, requestChatRunStop } from './chat-runs'
 import { buildConversationStats } from './chat-stats'
-import { contextKey, openChatContext } from './internal/contexts'
+import { contextKey, contextOf, openChatContext } from './internal/contexts'
 
 /** Whose conversations, in which tenant. `tenantId` is the auth context's, never the request's. */
 interface ConversationScope {
@@ -362,9 +362,13 @@ export async function deleteConversationAs(
  */
 export async function conversationForTurnAs(
   deps: ConversationScope,
-  rawId: string | undefined
+  rawId: string | undefined,
+  /** `POST /api/chat/contexts/conversations/:id/…`: an ordinary chat is a 404 there. */
+  { aboutSomething = false }: { aboutSomething?: boolean } = {}
 ): Promise<ConversationRow> {
   const { db, tenantId, auth } = deps
   assertCan(auth.ability, 'update', 'Conversation')
-  return ownConversation(db, tenantId, auth.user.id, requireUuid(rawId, 'id'))
+  const row = await ownConversation(db, tenantId, auth.user.id, requireUuid(rawId, 'id'))
+  if (aboutSomething && !contextOf(row)) throw new NotFoundError('This chat is not about a page')
+  return row
 }

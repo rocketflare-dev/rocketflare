@@ -22,7 +22,9 @@
  *   answers it `cancelled`, and continuing streams the assistant's turn to `RUN_FINISHED`. An app
  *   that did not mount them fails here, where C8's 404 could not tell.
  * - C10 PROMISED: `openChatContextRoute` answers a kind no unit registers with its declared 404, and
- *   `createConversationRoute` with it opens no ordinary thread instead.
+ *   `createConversationRoute` with it opens no ordinary thread instead. `sendPageChatMessageRoute` and
+ *   `continuePageChatApprovalRoute` answer an ordinary thread of the caller's own with theirs, and no
+ *   reply is written.
  * - C11 PROMISED: `stopChatReplyRoute` answers `ended` for a reply that is over; another member's
  *   conversation is its declared 404.
  */
@@ -30,6 +32,7 @@ import {
   answerChatApprovalRoute,
   compactConversationRoute,
   continueChatApprovalRoute,
+  continuePageChatApprovalRoute,
   conversationStatsRoute,
   createConversationRoute,
   deleteConversationRoute,
@@ -38,6 +41,7 @@ import {
   listConversationsRoute,
   openChatContextRoute,
   sendMessageRoute,
+  sendPageChatMessageRoute,
   stopChatReplyRoute,
 } from '@rocketflare/kit-contracts/routes/chat'
 import { KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
@@ -223,6 +227,15 @@ export const describeChatRoutes = conformance(
       )
       const created = await callAs(host, createConversationRoute, owner, { body: nothing })
       expect(created.status).toBe(404)
+      const params = { id: await create(owner), approvalId: NO_SUCH_ID }
+      await expectRefusal(
+        await callAs(host, sendPageChatMessageRoute, owner, { params, body: { content: 'Hi' } }),
+        declared(sendPageChatMessageRoute, 404)
+      )
+      await expectRefusal(
+        await callAs(host, continuePageChatApprovalRoute, owner, { params }),
+        declared(continuePageChatApprovalRoute, 404)
+      )
     })
 
     it('C11 chat.conversations.stop: a finished reply has ended; another member’s thread is 404', async () => {
@@ -260,6 +273,10 @@ export const describeChatRoutes = conformance(
       itRequiresSignIn(host, route, unknown)
     }
     itRequiresSignIn(host, sendMessageRoute, () => ({ ...unknown(), body: { content: 'Hi' } }))
+    itRequiresSignIn(host, sendPageChatMessageRoute, () => ({
+      ...unknown(),
+      body: { content: 'Hi' },
+    }))
     const ask = () => ({ params: { id: NO_SUCH_ID, approvalId: NO_SUCH_ID } })
     itRequiresSignIn(host, getChatApprovalRoute, ask)
     itRequiresSignIn(host, answerChatApprovalRoute, () => ({
@@ -267,6 +284,7 @@ export const describeChatRoutes = conformance(
       body: { status: 'cancelled' },
     }))
     itRequiresSignIn(host, continueChatApprovalRoute, ask)
+    itRequiresSignIn(host, continuePageChatApprovalRoute, ask)
   },
   { unit: KIT_UNIT_IDS.chat }
 )

@@ -19,7 +19,7 @@
  *   after it and nothing is persisted.
  * - **Cancellation emits nothing at all**, not AG-UI 1.0's `RUN_FINISHED` `cancelled` outcome
  *   (a known gap, `docs/CONCEPTS.md` §9), so the contract is: *a run whose body closes with neither `RUN_FINISHED` nor `RUN_ERROR` was cancelled by the
- *   client.* It starts no further tool call. The abort is checked explicitly rather than swallowed, so a real write failure still
+ *   client.* It starts no further tool call, and what it used is counted like any reply's. The abort is checked explicitly rather than swallowed, so a real write failure still
  *   surfaces as `RUN_ERROR`.
  *
  * A person's **Stop** (`stopChatReplyAs`) is neither: the reply ends with what it has, saved, and
@@ -45,6 +45,7 @@ import {
   CHAT_HISTORY_MAX_MESSAGES,
   type ChatContextHint,
   CONVERSATION_TITLE_LENGTH,
+  type TokenUsage,
   type UnitChatCard,
 } from '@rocketflare/kit-contracts/ai/chat'
 import type { Database } from '@rocketflare/kit-core/db/client'
@@ -93,6 +94,7 @@ import { acts } from '../tool-loop/internal/governance'
 import { readOnlyBindings, readOnlyPlatform } from '../tool-loop/internal/read-only-platform'
 import { requesterUrlsFromTexts } from '../tool-loop/internal/requester-urls'
 import { withToolPerson } from '../tool-loop/internal/tool-person'
+import { cutText } from '../tool-loop/internal/untrusted'
 import {
   historyMessages,
   pendingCompaction,
@@ -122,14 +124,17 @@ import {
   claimApprovalContinuation,
   continuableApproval,
   notContinuable,
+  unknownOutcomes,
 } from './internal/approvals'
 import {
   chatMaxTurns,
   contextOf,
   contextTools,
   type OpenedChatContext,
+  offContext,
   openChatContext,
   withChatContext,
+  withPageData,
 } from './internal/contexts'
 
 interface ChatTurnParams {
@@ -226,6 +231,19 @@ export function streamChatTurn(c: AppContext, params: ChatTurnParams): Response 
     // A gated call the person was asked about: its approval card, in place of the tool's own.
     const asked = new Map<string, UnitChatCard>()
     let asks = 0
+    // What the model turns have used, for a reply that never gets to say it; null once it is recorded.
+    let spent: TokenUsage | null = null
+    const recordSpent = async (usage: TokenUsage) => {
+      spent = null
+      await recordUsage(sdb, {
+        tenantId,
+        userId: user.id,
+        feature: 'chat',
+        provider: resolved.provider,
+        model: resolved.model,
+        usage,
+      })
+    }
     // One card that never came: the next ones would each be waited for as long.
     let noMoreCards = false
     const toolEvents = aguiToolEvents(emit, text, call => {
@@ -333,10 +351,16 @@ export function streamChatTurn(c: AppContext, params: ChatTurnParams): Response 
               )
             },
             stop: { signal: stopping.signal, requested: stopRequested },
+            onUsage: total => {
+              spent = total
+            },
             // A gated call is stored and shown as a card; the person's Approve runs it later
             // (`answerChatApproval`), as them, after the tool is checked again.
             askApproval: async ({ tool, toolUseId, input }) => {
               if (++asks > MAX_ASKS_PER_REPLY) return { text: TOO_MANY_ASKS, isError: true }
+              const about = contextOf(conversation)
+              const elsewhere = offContext(tool, input, about)
+              if (elsewhere) return { text: elsewhere, isError: true }
               if (noMoreCards && tool.approvalCard) return { text: CARDS_TOO_SLOW, isError: true }
               const unit = unitOfTool(tool)
               let card: MadeCard | null
@@ -356,7 +380,7 @@ export function streamChatTurn(c: AppContext, params: ChatTurnParams): Response 
                 toolCallId: toolUseId,
                 input,
                 card,
-                about: contextOf(conversation),
+                about,
                 ttlSeconds: cfg.CHAT_APPROVAL_TTL_SECONDS,
               })
               asked.set(toolUseId, approvalCard(unit, row.id))
@@ -402,18 +426,11 @@ export function streamChatTurn(c: AppContext, params: ChatTurnParams): Response 
           provider: resolved.provider,
           model: resolved.model,
           ...(params.isFirstUserTurn && conversation.title === 'New conversation'
-            ? { title: content.slice(0, CONVERSATION_TITLE_LENGTH).trim() || conversation.title }
+            ? { title: cutText(content, CONVERSATION_TITLE_LENGTH).trim() || conversation.title }
             : {}),
         })
         .where(and(eq(conversations.id, conversation.id), eq(conversations.tenantId, tenantId)))
-      await recordUsage(sdb, {
-        tenantId,
-        userId: user.id,
-        feature: 'chat',
-        provider: resolved.provider,
-        model: resolved.model,
-        usage: result.usage,
-      })
+      await recordSpent(result.usage)
 
       const chatResult: ChatRunResult = {
         conversationId: conversation.id,
@@ -437,6 +454,9 @@ export function streamChatTurn(c: AppContext, params: ChatTurnParams): Response 
         ],
       })
     } catch (err) {
+      // Left half way or failed: what it used counts against the budget all the same.
+      if (spent)
+        await recordSpent(spent).catch(why => logger.warn({ err: why }, 'chat: usage lost'))
       // A cancelled run closes silently: the socket is gone, and a terminal frame would be a lie.
       if (abort.signal.aborted) return
       const aiError = err instanceof AiError ? err : normalizeAiError(err, resolved.provider)
@@ -557,7 +577,10 @@ export async function chatToolsFor(
   const thing = about && contextOf(about)
   const open =
     opened ??
-    (thing && (await openChatContext(chatContextReader(c, { db, auth }), thing, about.contextHint)))
+    (thing &&
+      (await openChatContext(chatContextReader(c, { db, auth }), thing, about.contextHint, {
+        stored: true,
+      })))
   const narrow = open ? (all: Tool[]) => contextTools(all, open) : undefined
   const tools = await toolsFor('chat', withToolPerson(ctx, { ...person, readOnly: false }), narrow)
   // A card is worked out by the same tools on a context that may only read (`Tool.approvalCard`).
@@ -614,7 +637,10 @@ interface PrepareChatTurnOptions {
   conversationId?: string
   lead?: KitAguiEvent[]
   runId?: string
-  /** What the person is looking at in the thing the thread is about (400 on an ordinary thread). */
+  /**
+   * What the person is looking at in the thing the thread is about (400 on an ordinary thread). A
+   * message without one says nothing is selected, and clears the last one; a continuation keeps it.
+   */
   hint?: ChatContextHint
   /** The caller already ran `assertChatBudget` (the AG-UI endpoint does, before it adopts a thread). */
   budgetChecked?: boolean
@@ -663,6 +689,7 @@ export async function prepareChatTurn(
     options.afterApprovalId === undefined
       ? undefined
       : requireUuid(options.afterApprovalId, 'approvalId')
+  const unknownOf = (conversationId: string) => unknownOutcomes(db, { tenantId, conversationId })
   const historyOf = (conversationId: string) =>
     db
       .select()
@@ -670,35 +697,41 @@ export async function prepareChatTurn(
       .where(and(eq(messages.conversationId, conversationId), eq(messages.tenantId, tenantId)))
       .orderBy(desc(messages.createdAt), desc(messages.id))
       .limit(HISTORY_FETCH_LIMIT)
-  const [conversation, answered, context, , resolved, system, recent, replayed] = await inOrder([
-    conversationRead,
-    afterApprovalId
-      ? conversationRead.then(row =>
-          continuableApproval(
-            db,
-            { tenantId, conversationId: row.id, userId: user.id },
-            afterApprovalId
+  const [conversation, answered, context, , resolved, system, recent, replayed, unknown] =
+    await inOrder([
+      conversationRead,
+      afterApprovalId
+        ? conversationRead.then(row =>
+            continuableApproval(
+              db,
+              { tenantId, conversationId: row.id, userId: user.id },
+              afterApprovalId
+            )
           )
-        )
-      : undefined,
-    conversationRead.then(row => {
-      const thing = contextOf(row)
-      if (!thing && options.hint)
-        throw new BadRequestError('This chat is not about a page', 'chat_context_invalid')
-      return thing && openChatContext(chatContextReader(c), thing, options.hint ?? row.contextHint)
-    }),
-    options.budgetChecked ? undefined : assertChatBudget(db, cfg, tenantId, user.id),
-    options.resolved ?? resolveChat(db, cfg, platformOf(c), tenantId, { promptKey: 'chat' }),
-    resolvePrompt(db, units, tenantId, 'chat', {
-      appName: cfg.APP_NAME,
-      tenantName: auth.tenant?.name ?? '',
-      userName: user.name,
-    }),
-    options.conversationId
-      ? historyOf(options.conversationId)
-      : conversationRead.then(row => historyOf(row.id)),
-    options.userMessage,
-  ])
+        : undefined,
+      conversationRead.then(row => {
+        const thing = contextOf(row)
+        if (!thing && options.hint)
+          throw new BadRequestError('This chat is not about a page', 'chat_context_invalid')
+        const stored = afterApprovalId !== undefined
+        const hint = stored ? row.contextHint : options.hint
+        return thing && openChatContext(chatContextReader(c), thing, hint, { stored })
+      }),
+      options.budgetChecked ? undefined : assertChatBudget(db, cfg, tenantId, user.id),
+      options.resolved ?? resolveChat(db, cfg, platformOf(c), tenantId, { promptKey: 'chat' }),
+      resolvePrompt(db, units, tenantId, 'chat', {
+        appName: cfg.APP_NAME,
+        tenantName: auth.tenant?.name ?? '',
+        userName: user.name,
+      }),
+      options.conversationId
+        ? historyOf(options.conversationId)
+        : conversationRead.then(row => historyOf(row.id)),
+      options.userMessage,
+      options.conversationId
+        ? unknownOf(options.conversationId)
+        : conversationRead.then(row => unknownOf(row.id)),
+    ])
   const history = recent.reverse()
   const earlier = replayed ? history.filter(m => m.id !== replayed.id) : history
   const isFirstUserTurn = !answered && !earlier.some(m => m.role === 'user')
@@ -734,11 +767,12 @@ export async function prepareChatTurn(
   const turnText = userMessage?.content ?? content
   const transcript = [...history]
   if (answered) await claimApprovalContinuation(db, answered)
-  if (options.hint) {
-    // For the turns that send none: this message's calls that act, an approval, its continuation.
+  const contextHint = answered ? conversation.contextHint : (options.hint ?? null)
+  if (contextHint !== conversation.contextHint) {
+    // For what follows this message and sends none: its calls that act, an approval, its continuation.
     await db
       .update(conversations)
-      .set({ contextHint: options.hint })
+      .set({ contextHint })
       .where(and(eq(conversations.id, conversation.id), eq(conversations.tenantId, tenantId)))
   }
   if (!userMessage) {
@@ -781,9 +815,9 @@ export async function prepareChatTurn(
 
   // A `tool` row (an approved or declined call's outcome) reads as the user's side; turns of one
   // role in a row are joined. A continuation adds no turn: the outcome row already ends the window.
-  const chatMessages: ChatMessage[] = answered
-    ? historyMessages(window)
-    : withUserTurn(historyMessages(window), turnText)
+  const past = historyMessages(window, unknown)
+  const spoken: ChatMessage[] = answered ? past : withUserTurn(past, turnText)
+  const chatMessages = context ? withPageData(spoken, context) : spoken
 
   return {
     conversation,
@@ -791,10 +825,14 @@ export async function prepareChatTurn(
     transcript,
     chatMessages,
     // The trimmed prefix comes back as the system prompt's volatile half, not as messages.
-    system: withSummary(context ? withChatContext(system, context) : system, conversation.summary),
+    system: withSummary(
+      context ? withChatContext(system, context) : system,
+      conversation.summary,
+      conversation.summarisedThroughId
+    ),
     resolved,
     buildTools: async (sdb, defer) => {
-      const about = { ...conversation, contextHint: options.hint ?? conversation.contextHint }
+      const about = { ...conversation, contextHint }
       // Opened a moment ago for the first list; again for each call that acts, for who they are then.
       let opened = context ?? undefined
       const tools = await toolsForTurn(c, sdb, auth, person => {

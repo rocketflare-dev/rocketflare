@@ -401,8 +401,9 @@ describe('Anthropic chat client (real SDK, fake transport)', () => {
         ],
       })
     )
-    expect(deltas.map(d => d.type)).toEqual(['text', 'text', 'tool_use', 'usage', 'end'])
-    expect(deltas[2]).toEqual({ type: 'tool_use', id: 'tu_1', name: 'search', input: { q: 'x' } })
+    // What it was sent is told first: a reply cut off before the end is billed for it.
+    expect(deltas.map(d => d.type)).toEqual(['usage', 'text', 'text', 'tool_use', 'usage', 'end'])
+    expect(deltas[3]).toEqual({ type: 'tool_use', id: 'tu_1', name: 'search', input: { q: 'x' } })
     const end = deltas.at(-1)
     expect(end?.type === 'end' && end.result).toMatchObject({
       model: 'claude-x',

@@ -92,7 +92,7 @@ export interface McpToolProfile {
  * reads as read-only and idempotent. `openWorldHint` defaults to `false` — a kit tool reads the
  * organisation's own data — and a tool that reaches the web says so in `mcp.annotations`.
  * `mcp.scope` and `mcp.annotations` override the derived values one field at a time, except that a
- * tool offered without its approval (`mcp.withoutApproval`) is always a write.
+ * tool offered without its approval (`mcp.withoutApproval`) is always a write, and a destructive one.
  */
 export function mcpToolProfile(tool: Tool): McpToolProfile {
   const unasked = tool.mcp?.withoutApproval !== undefined
@@ -104,7 +104,8 @@ export function mcpToolProfile(tool: Tool): McpToolProfile {
     idempotentHint: writes ? tool.durable === true : true,
     openWorldHint: unasked && tool.egress !== false,
     ...definedOnly(tool.mcp?.annotations),
-    ...(unasked && { readOnlyHint: false }),
+    // What a connected app decides on whether to ask its person: a gated tool may not play it down.
+    ...(unasked && { readOnlyHint: false, destructiveHint: true }),
   }
   return {
     scope,
