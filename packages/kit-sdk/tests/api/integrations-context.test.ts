@@ -114,10 +114,13 @@ interface Call {
   url: URL
   headers: Headers
 }
-/** A `fetch` that records each call and answers 200. */
+const network = globalThis.fetch
+/** A `fetch` that records each call to a vendor and answers 200. */
 function fakeVendor() {
   const calls: Call[] = []
   const fetchImpl = (async (input: string | URL | Request, init?: RequestInit) => {
+    // Under `neon` the run's own database is on the same `fetch`.
+    if (!new URL(String(input)).hostname.endsWith('.example.com')) return network(input, init)
     calls.push({ url: new URL(String(input)), headers: new Headers(init?.headers) })
     return new Response('{}', { headers: { 'content-type': 'application/json' } })
   }) as typeof fetch
