@@ -15,6 +15,10 @@ export interface NativeSignInApp {
   /**
    * An https app link, a scheme of the app's own (`acme://auth`), or `http://127.0.0.1/<path>` or
    * `http://[::1]/<path>`, written with no port and matched with any. No query, fragment or user.
+   *
+   * Only an https app link proves which app is asking: any app on the device can claim a scheme or
+   * listen on a port, start a sign-in under this name and receive the code. Prefer an app link on a
+   * phone, and declare loopback only for a real desktop app.
    */
   readonly redirectUri: string
   /** Counts only where `APP_ENV` is set to `development`. */

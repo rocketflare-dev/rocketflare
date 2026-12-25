@@ -158,6 +158,7 @@ export const confirmNativeSignInRoute = defineRoute({
       code: 'session_changed',
       when: 'the browser is now signed in as somebody else, or in another organisation',
     },
+    { status: 403, code: 'csrf_failed', when: "the request came from another site's page" },
     ...NOT_HANDED_ON,
     { status: 429, code: 'rate_limited', when: 'too many requests from one address' },
   ],

@@ -254,7 +254,8 @@ export interface ServerPlugin<S extends SharedPlugin = SharedPlugin> {
    * Phone or desktop apps that sign a person in through the system browser and get an ordinary
    * session (`/auth/native`). `redirectUri` is where the browser hands back a one-time code: an https
    * app link, a scheme of the app's own (`acme://auth`), or `http://127.0.0.1/<path>`, any port, for a
-   * desktop app. It is matched exactly. `name` is what the page that asks the person calls the app.
+   * desktop app. It is matched exactly. Prefer an app link on a phone: another app can claim the
+   * others (`NativeSignInApp`). `name` is what the page that asks the person calls the app.
    * `developmentOnly` counts only where `APP_ENV` is set to `development`. A redirect that could run
    * code, leave the device in the clear or belong to two apps stops the app when it is built. With
    * none declared the routes answer 404. Turned off for an organisation, the unit's apps sign nobody

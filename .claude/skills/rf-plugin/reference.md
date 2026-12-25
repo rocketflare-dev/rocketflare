@@ -318,6 +318,10 @@ browser. `name` is what the kit's page calls the app; the allowed redirects are 
 
 - `sso_required` and `sign_in_again` mean the browser must sign in again: start over from step 1.
 - The session ends when the browser's own bound does, and stays when the browser signs out.
+- Signing out in the app leaves the system browser signed in. The next person sees the page with the previous account
+  and must choose "Use a different account", so say so where the app signs out on a shared device.
+- **Only an https app link proves which app is asking.** Another app on the device can claim a custom scheme or a
+  loopback port. Prefer an app link on phones; declare loopback only for a real desktop app.
 - Nobody is handed on while visiting as support, under an external or confined role, or while your plugin is off for
   the organisation.
 

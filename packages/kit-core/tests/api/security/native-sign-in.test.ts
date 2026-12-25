@@ -8,6 +8,7 @@
  * security enforced and as one for a single organisation without it.
  */
 import { createApp } from '@kit-app/api/index'
+import { loadConfig } from '@kit-app/config'
 import {
   domainSettings,
   nativeSignInCodes,
@@ -36,6 +37,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { hashToken } from '../../../src/crypto/internal/hash'
 import { randomToken, toBase64Url } from '../../../src/crypto/internal/ids'
 import { createRouter } from '../../../src/http/router'
+import { applyIdentityEvent } from '../../../src/identity/idp/internal/idp-tenancy'
 import { createSiteSession } from '../../../src/identity/sessions/internal/site-sessions'
 import { pruneNativeSignInCodes } from '../../../src/identity/sign-in/native-sign-in'
 import { kitUnits } from '../external-people-fixture'
@@ -47,16 +49,23 @@ const LOOPBACK = 'http://127.0.0.1/callback'
 const NATIVE = 'native-fixture'
 const SSO_DOMAIN = '@native-sso.test'
 
+/** Runs once while a session is being checked: after it was read, before anything is written. */
+const DURING = vi.hoisted(() => ({ check: null as null | (() => Promise<unknown>) }))
+
 /** The fixture plugin's connection `conn-a` claims the domain. */
 const SSO = vi.hoisted(() => ({
   shared: { id: 'native-fixture' },
   loginMethods: () => [
     { id: 'sso', label: 'Acme SSO', startPath: '/api/hooks/native-fixture/sso' },
   ],
-  ssoPolicy: async (_db: unknown, email: string) =>
-    email.endsWith('@native-sso.test')
+  ssoPolicy: async (_db: unknown, email: string) => {
+    const check = DURING.check
+    DURING.check = null
+    await check?.()
+    return email.endsWith('@native-sso.test')
       ? { required: true as const, methodId: 'sso', connectionId: 'conn-a' }
-      : null,
+      : null
+  },
 }))
 
 vi.mock('@kit-app/units/sso', async () => {
@@ -596,6 +605,47 @@ describe.each([
     })
   })
 
+  describe('sessions ended while a request is being checked', () => {
+    const endAll = (p: Person) => () =>
+      db.delete(userSessions).where(eq(userSessions.userId, p.user.id))
+    const sessionsOf = (p: Person) =>
+      db.select().from(userSessions).where(eq(userSessions.userId, p.user.id))
+
+    it('redeem leaves no session and sets no cookie', async () => {
+      const p = await person()
+      const code = await codeFor(p)
+      DURING.check = endAll(p)
+      const res = await redeem(code)
+      expect(res.headers.getSetCookie()).toEqual([])
+      await expectRefused(res, 400, 'invalid_code')
+      expect(await sessionsOf(p)).toHaveLength(0)
+    })
+
+    it('redeem waits for a delete that has not committed', async () => {
+      const p = await person()
+      const code = await codeFor(p)
+      let ending: Promise<unknown> = Promise.resolve()
+      DURING.check = () =>
+        new Promise<void>(started => {
+          ending = db.transaction(async tx => {
+            await tx.delete(userSessions).where(eq(userSessions.userId, p.user.id))
+            started()
+            await new Promise(resolve => setTimeout(resolve, 400))
+          })
+        })
+      const res = await redeem(code)
+      await ending
+      await expectRefused(res, 400, 'invalid_code')
+      expect(await sessionsOf(p)).toHaveLength(0)
+    })
+
+    it('confirm answers as signed out', async () => {
+      const p = await person()
+      DURING.check = endAll(p)
+      await expectRefused(await confirm(p), 401, 'unauthorized')
+    })
+  })
+
   describe('what the page showed', () => {
     it('another account or organisation since is refused, not handed over', async () => {
       const p = await person()
@@ -717,6 +767,47 @@ describe.each([
       }
     )
 
+    it.runIf(mode.TENANCY_MODE === 'multi')(
+      'counts from the sign-in for a session handed on before managed tenancy, too',
+      async () => {
+        const p = await person()
+        await setSession(p, { createdAt: new Date(Date.now() - 10 * DAY) })
+        const token = cookieOf(await redeem(await codeFor(p))) as string
+        const handed = { ...p, token, cookie: sessionCookieHeader(token) }
+        const e = managed()
+        await expectRefused(await confirm(handed, {}, { env: e }), 403, 'sign_in_again')
+      }
+    )
+
+    it.runIf(mode.TENANCY_MODE === 'multi')(
+      'a suspension by the issuer that arrives late ends it with the browser',
+      async () => {
+        const e = managed()
+        const p = await person()
+        const other = await person()
+        for (const who of [p, other]) {
+          await setSession(who, {
+            createdAt: new Date(Date.now() - DAY),
+            maxExpiresAt: new Date(Date.now() + DAY),
+          })
+        }
+        await redeem(await codeFor(p, e), { env: e })
+        const left = (who: Person) =>
+          db.select().from(userSessions).where(eq(userSessions.userId, who.user.id))
+        expect(await left(p)).toHaveLength(2)
+        // Not handed on: what the event did before any of this.
+        for (const who of [p, other]) {
+          await applyIdentityEvent(db as never, loadConfig(e) as never, { units: kitUnits() }, {
+            id: uniqueId(),
+            type: 'person.suspended',
+            occurredAt: new Date(Date.now() - 10 * 60_000).toISOString(),
+            data: { personId: 'x', email: who.user.email },
+          } as never)
+          expect(await left(who)).toHaveLength(0)
+        }
+      }
+    )
+
     it('has no bound where the browser had none', async () => {
       const row = await sessionRow(cookieOf(await redeem(await codeFor(await person()))) as string)
       expect(row?.maxExpiresAt).toBeNull()
@@ -732,6 +823,11 @@ describe.each([
         const code = await codeFor(p)
         await expectRefused(await redeem(code, { headers: { Origin } }), 403, 'csrf_failed')
       }
+    })
+
+    it('a Bearer header does not take the check off the yes', async () => {
+      const headers = { Origin: 'https://evil.test', Authorization: 'Bearer x' }
+      await expectRefused(await confirm(await person(), {}, { headers }), 403, 'csrf_failed')
     })
 
     it('redeeming is limited for one address, in a bucket of its own', async () => {

@@ -29,6 +29,8 @@ export interface CreateSessionInput {
   maxAgeMs?: number
   /** A time it may not outlive either: the bound of the session it was handed on from. */
   endsBy?: Date | null
+  /** When the person signed in, for a session handed on from another (`created_at`); else now. */
+  signedInAt?: Date
   /** The plugin sign-in it came from (`user_sessions.sso_plugin_id`). */
   sso?: SessionSso | null
 }
@@ -66,6 +68,7 @@ export async function createSession(
       selectedTenantId: input.selectedTenantId ?? null,
       expiresAt,
       maxExpiresAt,
+      createdAt: input.signedInAt,
       ssoPluginId: input.sso?.pluginId ?? null,
       ssoConnectionId: input.sso?.connectionId ?? null,
       ip: input.ip ?? null,

@@ -62,7 +62,10 @@ nativeAuthRouter.post(
   validate('json', confirmNativeSignInRoute.body),
   async c => {
     const input = c.req.valid('json')
-    const body = await confirmNativeSignIn(nativeDeps(c), input, () => resolveCookieAuth(c))
+    const request = { url: c.req.url, headers: c.req.raw.headers }
+    const body = await confirmNativeSignIn(nativeDeps(c), request, input, () =>
+      resolveCookieAuth(c)
+    )
     return c.json(body satisfies RouteResponse<typeof confirmNativeSignInRoute>)
   }
 )

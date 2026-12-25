@@ -46,10 +46,15 @@ export const userSessions = pgTable(
     ssoConnectionId: text('sso_connection_id'),
     ip: text('ip'),
     userAgent: text('user_agent'),
+    /**
+     * When the person signed in. A session handed to a native app keeps that of the browser session
+     * it came from, so a suspension by the issuer, which ends the sessions older than itself, ends
+     * it too.
+     */
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   table => [
-    // "All sessions for this user" (logout everywhere) and expiry sweeps.
+    // "All sessions for this user" (a block, a suspension) and expiry sweeps.
     index('user_sessions_user_idx').on(table.userId, table.expiresAt),
     index('user_sessions_expires_idx').on(table.expiresAt),
   ]

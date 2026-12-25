@@ -13,7 +13,7 @@
  * **The new session is no better than the browser's.** Steps 2 and 3 ask the same questions
  * (`handedOn`) of the database, so what ended in between ends the hand-off. Signing the browser out
  * deletes its session row, and the code with it. The new session ends by the browser's own bound
- * (`max_expires_at`) and carries the SSO sign-in it came from.
+ * (`max_expires_at`) and carries the time of its sign-in and the SSO it came from.
  */
 
 import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
@@ -29,7 +29,7 @@ import type { CoreConfig } from '../../config'
 import { isIdpManaged } from '../../config'
 import { hashToken, safeEqual } from '../../crypto/internal/hash'
 import { randomToken, toBase64Url } from '../../crypto/internal/ids'
-import type { KitDatabase } from '../../db/client'
+import { type KitDatabase, pgErrorCode } from '../../db/client'
 import {
   ApiError,
   BadRequestError,
@@ -136,6 +136,7 @@ interface HandedOn {
   user: User
   tenant: { id: string; name: string }
   endsBy: Date | null
+  signedInAt: Date
   sso: SessionSso | null
 }
 
@@ -212,7 +213,13 @@ async function handedOn(
   if (endsBy && endsBy.getTime() <= Date.now()) {
     throw new ForbiddenError('Sign in again to continue', ERROR_CODES.signInAgain)
   }
-  return { user, tenant: { id: tenant.id, name: tenant.name }, endsBy, sso }
+  return {
+    user,
+    tenant: { id: tenant.id, name: tenant.name },
+    endsBy,
+    signedInAt: session.createdAt,
+    sso,
+  }
 }
 
 const actingSession = () =>
@@ -265,20 +272,30 @@ export async function nativeSignInDetails(
 /** `POST /auth/native/confirm`: the person's "yes", for the account and organisation they were shown. */
 export async function confirmNativeSignIn(
   deps: NativeSignInDeps,
+  request: { url: string; headers: Headers },
   input: NativeConfirmRequest,
   currentAuth: CurrentAuth
 ): Promise<NativeConfirmResponse> {
   const app = requireApp(deps, input.redirectUri)
+  // The CSRF middleware skips a request with a Bearer header, and this one reads only the cookie.
+  assertSameOrigin(deps.config, request.url, request.headers)
   const { sessionId, tenant } = await browserSession(deps, app, currentAuth, input)
   const code = randomToken(32)
-  await deps.db.insert(nativeSignInCodes).values({
+  const row = {
     codeHash: await hashToken(code),
     challenge: input.challenge,
     redirectUri: input.redirectUri,
     sessionId,
     selectedTenantId: tenant.id,
     expiresAt: new Date(Date.now() + NATIVE_CODE_TTL_MS),
-  })
+  }
+  try {
+    await deps.db.insert(nativeSignInCodes).values(row)
+  } catch (err) {
+    // A foreign key: the browser signed out, or the organisation was deleted, since the check.
+    if (pgErrorCode(err) === '23503') throw new UnauthorizedError('Authentication required')
+    throw err
+  }
   return {
     redirectTo: `${input.redirectUri}?${new URLSearchParams({ code, state: input.state })}`,
   }
@@ -319,10 +336,22 @@ export async function redeemNativeSignIn(
   const tenantId = code.selectedTenantId
   const from = await handedOn(deps, app, { sessionId: code.sessionId, tenantId })
   if (!from) throw invalid()
-  const { user, endsBy, sso } = from
+  const { user, endsBy, signedInAt, sso } = from
+  // Every session of the person may have been ended since `handedOn` read this one, too early to
+  // include the new one. The lock waits for a delete that is under way.
+  const stillStands = async () => {
+    const [browser] = await db
+      .select({ id: userSessions.id })
+      .from(userSessions)
+      .where(eq(userSessions.id, code.sessionId))
+      .for('share')
+    if (!browser) throw invalid()
+  }
   await establishSession({ db, config }, jar, loginRequestMeta(request.headers), user, tenantId, {
     endsBy,
+    signedInAt,
     sso,
+    stillStands,
   })
   deps.logger.info({ userId: user.id, tenantId, app: app.name }, 'Signed in to a native app')
 }
