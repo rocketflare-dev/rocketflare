@@ -123,6 +123,40 @@ describe('the chat approval card', () => {
     expect(screen.queryByRole('button')).toBeNull()
   })
 
+  it('tells its own words from a value’s, and shows spaces that matter', async () => {
+    const rows = [
+      { label: 'A', value: '(none)' },
+      { label: 'B', before: null, after: 'x  ' },
+      { label: 'C', before: 'a b', after: 'a  b' },
+      { label: 'D', before: 'a', after: 'b' },
+    ]
+    stubFetch({
+      [`GET ${PATH}`]: () => jsonResponse(approval({ card: { title: 'T', rows, undo: false } })),
+    })
+    render()
+    const [typed, own] = await screen.findAllByText('(none)')
+    expect(typed?.closest('.surface-inset')).not.toBeNull()
+    expect(own?.closest('.surface-inset')).toBeNull()
+    expect(screen.getByText(/^x/)).toHaveTextContent('x␣␣')
+    expect(screen.getAllByText('These two differ only in their spaces.')).toHaveLength(1)
+  })
+
+  it('says an approved call is running until its result comes, or is not coming', async () => {
+    const running = { status: 'resolved', failed: null, outcome: null }
+    let answer = approval({ ...running, answeredAt: new Date().toISOString() })
+    stubFetch({ [`GET ${PATH}`]: () => jsonResponse(answer) })
+    const view = render()
+    await screen.findByText('Approved. Running…')
+    expect(screen.queryByRole('button')).toBeNull()
+    answer = approval({ ...running, failed: false, outcome: 'Sent' })
+    await screen.findByText('Approved: Sent', undefined, { timeout: 4_000 })
+    view.unmount()
+
+    answer = approval({ ...running, answeredAt: '2026-12-22T10:01:00.000Z' })
+    render()
+    await screen.findByText(/its result is not known/)
+  })
+
   it('says how to undo it, where the tool’s card says so', async () => {
     const card = { title: 'Publish?', undo: 'Publish version 3 again.', altered: true }
     stubFetch({ [`GET ${PATH}`]: () => jsonResponse(approval({ card })) })

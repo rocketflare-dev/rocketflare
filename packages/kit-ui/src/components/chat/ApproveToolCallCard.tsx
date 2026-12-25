@@ -18,22 +18,35 @@ import {
   type IntegrationMcpServer,
   MCP_SERVER_SLUG_PATTERN,
 } from '@rocketflare/kit-contracts/integrations'
+import { useEffect, useState } from 'react'
 import { ApiError } from '../../api/api-client'
-import { useAnswerChatApproval, useChatApproval } from '../../hooks/useChatApproval'
+import {
+  APPROVED_RESULT_WAIT_MS,
+  awaitsResult,
+  useAnswerChatApproval,
+  useChatApproval,
+} from '../../hooks/useChatApproval'
 import { useIntegrationMcpServers } from '../../hooks/useMcpServers'
 import { useFeature } from '../../hooks/usePermissions'
 import { IntegrationMark } from '../integrations/IntegrationCards'
 import type { ChatCardProps } from '../plugins/plugin-slots'
-import { ToolApprovalCard } from './ToolApprovalCard'
+import { SENTENCE, ToolApprovalCard } from './ToolApprovalCard'
 
 /** The words for an answered (or lapsed) ask. Pure. */
 export function approvalOutcome(
   approval: Pick<ChatApproval, 'status' | 'failed'> & Partial<Pick<ChatApproval, 'outcome'>>,
-  current: boolean | undefined
+  current: boolean | undefined,
+  /** Approved so long ago that its result is not coming. */
+  lost = false
 ): string | null {
   const said = approval.outcome?.trim()
   switch (approval.status) {
     case 'resolved':
+      if (approval.failed === null) {
+        return lost
+          ? 'Approved, but its result is not known. Check whether it was done before you ask again.'
+          : 'Approved. Running…'
+      }
       if (approval.failed) {
         return said ? `Approved, but it did not work: ${said}` : 'Approved, but it did not work.'
       }
@@ -59,6 +72,20 @@ export function connectionForTool(
   servers: readonly IntegrationMcpServer[]
 ): IntegrationMcpServer | undefined {
   return servers.find(s => toolName.startsWith(`${s.slug}_`))
+}
+
+/** Turns true once an approved call has had {@link APPROVED_RESULT_WAIT_MS} and no result came. */
+function useResultLost(approval: ChatApproval | undefined): boolean {
+  const since = approval && awaitsResult(approval) ? approval.answeredAt?.valueOf() : undefined
+  const [lost, setLost] = useState(false)
+  useEffect(() => {
+    setLost(false)
+    if (since === undefined) return
+    const left = new Date(since).getTime() + APPROVED_RESULT_WAIT_MS - Date.now()
+    const timer = setTimeout(() => setLost(true), Math.max(0, left))
+    return () => clearTimeout(timer)
+  }, [since])
+  return lost
 }
 
 export default function ApproveToolCallCard(props: ChatCardProps) {
@@ -88,6 +115,7 @@ function ApprovalCard({
   const approval = useChatApproval(conversationId, approvalId)
   const answer = useAnswerChatApproval(conversationId, approvalId)
   const data = approval.data
+  const lost = useResultLost(data)
   const integrations = useFeature('integrations')
   const servers = useIntegrationMcpServers(integrations && couldBeConnectionTool(data?.toolName))
   const service = data ? connectionForTool(data.toolName, servers.data?.items ?? []) : undefined
@@ -98,7 +126,7 @@ function ApprovalCard({
       </div>
     ) : null
   }
-  const outcome = approvalOutcome(data, current)
+  const outcome = approvalOutcome(data, current, lost)
   const { card = null, cardDigest } = data
   const title = card?.title ?? data.message
   // Approved (and run) or declined: the assistant goes on from it by itself.
@@ -124,14 +152,12 @@ function ApprovalCard({
       {service ? (
         <div className="flex items-center gap-2">
           <IntegrationMark title={service.title} iconUrl={service.logo} small />
-          <p dir="auto" className="min-w-0 text-sm font-semibold [overflow-wrap:anywhere]">
+          <p className={`min-w-0 text-sm font-semibold [overflow-wrap:anywhere] ${SENTENCE}`}>
             {title}
           </p>
         </div>
       ) : (
-        <p dir="auto" className="text-sm font-semibold [overflow-wrap:anywhere]">
-          {title}
-        </p>
+        <p className={`text-sm font-semibold [overflow-wrap:anywhere] ${SENTENCE}`}>{title}</p>
       )}
       {card && <ToolApprovalCard card={card} />}
       {!card && data.fields.length > 0 && (

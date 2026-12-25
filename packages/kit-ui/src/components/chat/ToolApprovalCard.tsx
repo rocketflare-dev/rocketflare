@@ -14,6 +14,8 @@ type Card = NonNullable<ChatApproval['card']>
 type Row = NonNullable<Card['rows']>[number]
 
 const TEXT = 'min-w-0 [overflow-wrap:anywhere]'
+/** Text the kit draws with no box of its own: read in the direction of its own words, names set apart. */
+export const SENTENCE = '[unicode-bidi:plaintext]'
 const BOX = 'surface-inset min-w-0 px-2 py-1'
 
 export function ToolApprovalCard({ card }: { card: Card }) {
@@ -55,9 +57,7 @@ export function ToolApprovalCard({ card }: { card: Card }) {
                 {rows.map((row, i) => (
                   // biome-ignore lint/suspicious/noArrayIndexKey: fixed data, never reordered
                   <div key={i} className="space-y-1">
-                    <dt dir="auto" className={`text-xs text-muted ${TEXT}`}>
-                      {row.label}
-                    </dt>
+                    <dt className={`text-xs text-muted ${SENTENCE} ${TEXT}`}>{row.label}</dt>
                     <RowValue row={row} />
                   </div>
                 ))}
@@ -92,6 +92,9 @@ function RowValue({ row }: { row: Row }) {
       <>
         <Value lead="Now" text={row.before} />
         <Value lead="After" text={row.after} />
+        {onlySpaces(row.before, row.after) && (
+          <dd className="text-xs text-muted">These two differ only in their spaces.</dd>
+        )}
       </>
     )
   }
@@ -115,31 +118,50 @@ function Value({ lead, text }: { lead?: string; text: string | null }) {
   return (
     <dd className="flex items-baseline gap-2">
       {lead && <span className="w-9 shrink-0 text-xs text-muted">{lead}</span>}
-      <span className={`flex-1 ${BOX}`}>
-        <Words text={text} />
-      </span>
+      {text === null ? (
+        <Words text={null} />
+      ) : (
+        <span className={`flex-1 ${BOX}`}>
+          <Words text={text} />
+        </span>
+      )}
     </dd>
   )
 }
 
-/** One text as it was written, a mark where each of its lines ends. `null`: there is none. */
+/** Do both say the same but for spaces and line breaks? */
+function onlySpaces(before: string | null, after: string | null): boolean {
+  if (before === null || after === null || before === after) return false
+  return before.replace(/\s+/g, ' ').trim() === after.replace(/\s+/g, ' ').trim()
+}
+
+/** Something the kit marks in a text, which is no part of it. */
+const Mark = ({ children }: { children: string }) => (
+  <span className="select-none text-muted" aria-hidden="true">
+    {children}
+  </span>
+)
+
+/**
+ * One text as it was written, a mark where each of its lines ends and for each space at the end of
+ * one. `null`: there is none, said in no box, where no text of a tool's stands.
+ */
 function Words({ text }: { text: string | null }) {
   if (!text?.trim()) {
     const nothing = text === null ? '(none)' : text === '' ? '(empty)' : '(only spaces)'
-    return <span className="text-muted">{nothing}</span>
+    return <span className="text-muted italic">{nothing}</span>
   }
   const lines = text.split('\n')
   return (
-    <bdi className={`block whitespace-pre-wrap ${TEXT}`}>
+    <bdi className={`block ${SENTENCE} whitespace-pre-wrap ${TEXT}`}>
       {lines.map((line, i) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: fixed data, never reordered
         <Fragment key={i}>
-          {line}
+          {line.trimEnd()}
+          <Mark>{'␣'.repeat(line.length - line.trimEnd().length)}</Mark>
           {i < lines.length - 1 && (
             <>
-              <span className="select-none text-muted" aria-hidden="true">
-                {'\u00a0↵'}
-              </span>
+              <Mark>{'\u00a0↵'}</Mark>
               {'\n'}
             </>
           )}

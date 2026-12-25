@@ -15,6 +15,13 @@ import { ApiError } from '../api/api-client'
 import { queryKeys } from '../api/query-keys'
 import { callRoute } from '../api/route-call'
 
+/** How long an approved call's result is waited for: past it, what ran it is taken to have died. */
+export const APPROVED_RESULT_WAIT_MS = 120_000
+
+/** Approved, and its call has not said how it went. */
+export const awaitsResult = (approval: Pick<ChatApproval, 'status' | 'failed'>) =>
+  approval.status === 'resolved' && approval.failed === null
+
 export function useChatApproval(conversationId: string | undefined, approvalId: string) {
   return useQuery({
     queryKey: queryKeys.chat.conversations.approval(conversationId ?? '', approvalId),
@@ -23,6 +30,12 @@ export function useChatApproval(conversationId: string | undefined, approvalId: 
         params: { id: conversationId ?? '', approvalId },
       }) as Promise<ChatApproval>,
     enabled: Boolean(conversationId),
+    // Approved in another tab, or before a reload: its result is on its way.
+    refetchInterval: ({ state: { data } }) => {
+      if (!data || !awaitsResult(data) || !data.answeredAt) return false
+      const waited = Date.now() - new Date(data.answeredAt).getTime()
+      return waited < APPROVED_RESULT_WAIT_MS ? 2_000 : false
+    },
   })
 }
 
