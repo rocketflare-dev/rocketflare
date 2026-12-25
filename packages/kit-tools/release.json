@@ -159,7 +159,7 @@
     "kit-ai": {
       "name": "@rocketflare/kit-ai",
       "version": "1.16.1",
-      "digest": "74650899948b36b5e48e6700b44c4613e597e85ba2e4bae4c7ff5e385836158c",
+      "digest": "b429a5b296f8ba5532df3b3a2a73f4fbbb678382b8f358b0ddc6994fa2d6cbce",
       "dependencies": {
         "@ag-ui/encoder": "1.0.4",
         "@anthropic-ai/sdk": "1.23.0",
@@ -294,7 +294,7 @@
         "src/spend/usage.ts": "66c58d075c2c9fe12d312eaf77bd96e5d79f76f3a1cae06b640261c0ece5c5b7",
         "src/tool-loop/CLAUDE.md": "1e2727aa678c5afc64bd861494a30ce22fde60585096a899092db3ecf4807d4f",
         "src/tool-loop/README.md": "d8d3e0c3cd02ed4c287e02a84109911b3b7eb1d4f2422ea2d3d16f8e1f8b2606",
-        "src/tool-loop/agent-loop.ts": "e0bbc8446aa1759771873817b1ddd5ead0932d143feb39ff080cb5d9c5062443",
+        "src/tool-loop/agent-loop.ts": "ca87937e87dd1f5d2b6c897827b3b2755fab8f2003514e547e5fa398e0e1e297",
         "src/tool-loop/internal/chat-person.ts": "0000e28f34a1c3582d4ee504d238088087893d19ad4f0b9d34858b709b327945",
         "src/tool-loop/internal/context.ts": "7d09db4e41e35f39060ca23417cd8494d156273df9f800a564ad91ce0b07dce6",
         "src/tool-loop/internal/egress-guard.ts": "465aad535f335af7d8cea5d9106a62453044a7bb68f328ed0e83b7d1ca568f8b",
@@ -382,7 +382,7 @@
         "tests/api/security/unpriced-model-under-cost-cap.test.ts": "7bce2d5d6853833485ff3bcb12af9e9ffc704b31ee367392d5ae26ba782f5787",
         "tests/api/tool-actor.test.ts": "90fb16cd156f62a2aef869ba1d9e4a97be460c69456ec08a031d3491ab1888b3",
         "tests/config/agent-concurrent-tools.test.ts": "0a49ef875831d9b6fbfa709817ca4347c8d3fdd5bea76624e527cd6aa2e466b8",
-        "tests/config/agent-loop.test.ts": "c05154b9e84bd5b991dfeaa57b9e0e298654375237ae911b8b5f13ba05c10d56",
+        "tests/config/agent-loop.test.ts": "62c0233d8207e4a4914d2d5bada7ce7a23a09c37644166ecae6203b6b26405f2",
         "tests/config/agent-policy.test.ts": "5c8347c6a532d20fe1aa51452f6eb2e9e2c26fe10f51535350cf9eca70db5e96",
         "tests/config/agent-tool-loop-interrupt.test.ts": "e92e53213958a6ae1593e7425a85440a205817709e0fe6c13526e871e841d825",
         "tests/config/agui-contract.test.ts": "10871c5bda670369bdc5491ded4020e7ac18ccf16617da6fe27c92f4799e8339",
@@ -2459,7 +2459,7 @@
     "kit-ui": {
       "name": "@rocketflare/kit-ui",
       "version": "1.16.1",
-      "digest": "a9f695d1cbaf75b3c345d9541effc37e66e5cd282fad57f3bec4c77bf8ccf55d",
+      "digest": "508bdbb72977f6e29429310c34b139aeb0b31037e5457b4ef2a3be59ddd83e28",
       "dependencies": {
         "@casl/ability": "7.1.1",
         "@heroicons/react": "2.2.0",
@@ -2527,7 +2527,7 @@
         "src/components/chat/ChatPanel.tsx": "a5765a8d484ebc60c94f5febed8da3218a83ae88f7f19b391cf8f1c83a1d92db",
         "src/components/chat/ChatPanelBody.tsx": "b7a033505f2a2cce3128f941aaea1c4ba578a325896aae29bcc7a00586b043c7",
         "src/components/chat/ChatStatsPanel.tsx": "554e8b9d5b557274d8cd96dced8281ca78c4ee542756f6c9c993b9b3aec418bc",
-        "src/components/chat/ChatThread.tsx": "8e506a8e4089f8a8a7bf3c355d55f41dc05f2eb5a2b92946874a3311fc010721",
+        "src/components/chat/ChatThread.tsx": "4c693de7b6eb4b6899b062b4231455e499e8165afa5d2ace024a1f23f623fa52",
         "src/components/chat/FeedbackThumbs.tsx": "0326d41d3d006f4e5d0d8adbbc086e582af9d004d7f36133336025f158a938e2",
         "src/components/chat/Markdown.tsx": "9a8e827d054aa0ff35f2dc95564d70beb224e4219f47c1624a6ea803c8293ff7",
         "src/components/chat/StatRows.tsx": "621cd9fdfda4325ebf12472a2e043726669cb99cfc22db0632ba78e5d9840877",
@@ -2730,7 +2730,7 @@
         "tests/ui/auth-brand.test.tsx": "29997d84e7be251668cf04c31769d86c56a7642d5cee1712ee709bf65f2f5416",
         "tests/ui/chat-continue.test.tsx": "0de317d560687963398ab7ba6fbc5576d274cee8d3d8f6469affc7312fbf0fc1",
         "tests/ui/chat-hand-over.test.tsx": "3d90abac64a6a6814eda0df0b4065f1d53d068bdbc547618c109b37ff93312e7",
-        "tests/ui/chat-panel.test.tsx": "d40cce5ff5d8091ea53bb32da924ae11d33d51878db01bf62a6e5320ad466bf6",
+        "tests/ui/chat-panel.test.tsx": "0fe799ca4a2d2d6fdeeb0712de0644e8a4f181cc5e10c5016e04a1c05f314003",
         "tests/ui/chat-stats-panel.test.tsx": "1034c65760691868cc5d883a6bca88d9739b02ca32a146a23b862570fb2e1785",
         "tests/ui/chat-tool-labels.test.tsx": "0fbb7686cee4e1d69d8a422eae05d6850ee8e9746fb438bc50894dbb3933bfad",
         "tests/ui/confirm-modal-focus.test.tsx": "646a35c9975fa8371a4d98db62f9eefac5221c34fcf61d6a14d50cfe74c9ca0e",

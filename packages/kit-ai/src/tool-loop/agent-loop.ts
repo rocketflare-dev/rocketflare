@@ -2107,6 +2107,8 @@ export async function runStreamingChat(
         signal,
         ...modelCallParams(opts),
       })) {
+        // A client that is slow to act on its signal does not hold a stopped reply open.
+        if (stop?.signal.aborted && delta.type !== 'end') break
         if (delta.type === 'text') {
           turnText += delta.text
           await opts.onDelta(delta.text)

@@ -8,6 +8,7 @@ import { EXAMPLE_HR_FLAG } from '@rocketflare/kit-examples/example-hr/shared'
 import {
   EXAMPLE_SALES_FLAG,
   EXAMPLE_SALES_LEAD_CHAT,
+  EXAMPLE_SALES_LEADS_ENTITY,
   EXAMPLE_SALES_MOVE_LEAD_TOOL,
   LEAD_ACTIVITY,
 } from '@rocketflare/kit-examples/example-sales/shared'
@@ -15,6 +16,7 @@ import { allTables } from '@rocketflare/kit-sdk/db'
 import { FakeChatClient, scriptChatClient } from '@rocketflare/kit-testkit/fixtures/ai'
 import {
   callMcpTool,
+  createTestEnv,
   createTestSession,
   createTestTenant,
   createTestUser,
@@ -23,6 +25,7 @@ import {
   request,
   sessionCookieHeader,
   setupTestDatabase,
+  stubs,
   withKitDefaultRoles,
 } from '@rocketflare/kit-testkit/integration'
 import { eq } from 'drizzle-orm'
@@ -54,9 +57,10 @@ async function org(role: 'member' | 'support' = 'member') {
   }
   const stage = async (id: string) =>
     (await db.select().from(exampleLeads).where(eq(exampleLeads.id, id)))[0]?.stage
+  const env = createTestEnv()
   const post = (path: string, body: object) =>
-    request(path, { method: 'POST', headers }, { json: body })
-  return { tenantId, userId: user.id, lead, stage, post, db }
+    request(path, { method: 'POST', headers }, { json: body, env })
+  return { tenantId, userId: user.id, lead, stage, post, env, db }
 }
 
 const about = (leadId: string) => ({ context: { kind: EXAMPLE_SALES_LEAD_CHAT, ref: { leadId } } })
@@ -90,6 +94,13 @@ describe('the chat on a lead’s page', () => {
     expect(JSON.stringify(client.calls[0]?.system)).toContain('Asked for a quote')
     expect(await o.stage(ada)).toBe('contacted')
     expect(await o.stage(bob)).toBe('new')
+    // The page behind the chat is told, as after any other change.
+    const nudged = stubs(o.env).hub.broadcasts.map(b => {
+      const event = b.args.at(-1) as { payload?: { entity?: string; id?: string } }
+      return event.payload?.entity === EXAMPLE_SALES_LEADS_ENTITY && event.payload.id
+    })
+    expect(nudged).toContain(ada)
+    expect(nudged).not.toContain(bob)
   })
 
   it('opens for nobody outside the organisation, nor without the domain', async () => {

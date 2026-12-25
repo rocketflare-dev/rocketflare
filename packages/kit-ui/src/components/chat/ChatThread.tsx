@@ -161,7 +161,8 @@ export function ChatThread({
   // biome-ignore lint/correctness/useExhaustiveDependencies: each ask is taken once
   useEffect(() => {
     if (!ask || taken.current === ask) return
-    if (ask.send && (isStreaming || !ready)) return
+    // The box takes no focus until it may be written in.
+    if (!ready || (ask.send && isStreaming)) return
     taken.current = ask
     if (ask.send) void send(ask.message)
     else {

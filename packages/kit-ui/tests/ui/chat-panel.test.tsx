@@ -402,6 +402,7 @@ describe('at the side', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Ask about this' }))
     const box = await screen.findByRole('textbox', { name: 'Message' })
     await waitFor(() => expect(box).toHaveValue('What is this?'))
+    expect(box).toHaveFocus()
     expect(s.calls).not.toContain(`${THREAD}/messages`)
     fireEvent.click(screen.getByRole('button', { name: 'Summarise' }))
     await waitFor(() => expect(s.bodies[`${THREAD}/messages`]).toEqual({ content: 'Summarise it' }))
