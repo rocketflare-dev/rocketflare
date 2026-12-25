@@ -1496,7 +1496,7 @@
     "kit-sdk": {
       "name": "@rocketflare/kit-sdk",
       "version": "1.16.1",
-      "digest": "d65bf09fe9cba796fd88a0d711e5d4a8dd39ff8fb8ec993a0daa539f9b293eda",
+      "digest": "afa8a6d588619e876c0a4daa32257ec2790e7c8854b722e4029d3925dfcd0864",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "hono": "4.13.16",
@@ -1550,7 +1550,7 @@
         "src/uploads.ts": "0fe4ac9b4047272fbcd705cf83698dc4adcfbeb87d86c512d00a9c938a01c3d3",
         "src/workflow.ts": "e25277e85dfe6292c614007c0a3bf1b9c16ec0f14dfc85ff9dd655904454f79d",
         "tests/api/agent-ingest.test.ts": "c66ee089d9e5536a049b3096d7281fadfe4ef544407f77473564fd51dea00a46",
-        "tests/api/approval-card.test.ts": "13f843813e6af9792b91373f234fc32389abe5558bfde0903c3b945370630671",
+        "tests/api/approval-card.test.ts": "60b8b138eced4bb59b6cd67b399e626079e9735eeabfddc2d4cd7a7a74787a4a",
         "tests/api/chat-turn-person.test.ts": "ec6a470f89a0bf825bff4028ad7147178b8de8955e8bf3329a3af3435976d443",
         "tests/api/context-forms.test.ts": "9fedc5d2db46c93be25b30f756996649c8fe4a45c819cb81608813594f1aca7b",
         "tests/api/external-people.test.ts": "2a382fc58240057b21deeccee7f198790abe0918b34c622742540ab9ea8c5bad",

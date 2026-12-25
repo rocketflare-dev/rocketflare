@@ -311,9 +311,10 @@ describe('making a card', () => {
   const writes: Record<string, (ctx: ToolCtx) => unknown> = {
     'the person’s database': ctx => ctx.asPerson().db.insert(groupTypes).values(own(ctx)),
     'the tool’s own database': ctx => ctx.db.insert(groupTypes).values(own(ctx)),
-    'the tool’s own store': ctx => ctx.storage().put(`tenants/${ctx.tenantId}/x`, 'x'),
+    'the tool’s own store': ctx =>
+      ctx.storage().put(`tenants/${ctx.tenantId}/x`, 'x', { contentType: 'text/plain' }),
     'an event': ctx => ctx.asPerson().emit('kit.member.left' as never, {} as never),
-    'a live refresh': ctx => ctx.asPerson().nudge('Group' as never, ctx.tenantId),
+    'a live refresh': ctx => ctx.asPerson().nudge('Group' as never),
   }
   it.each(Object.entries(writes))('changes nothing through %s', async (_, write) => {
     state.card = async ctx => {
