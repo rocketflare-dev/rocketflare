@@ -48,7 +48,7 @@ The names units import and the guides name, by package and subpath (generated). 
 |root: docs/kit-sdk (@rocketflare/kit-sdk)
 |access:{sharedWithMyGroups}
 |agent-runs:{eventBinding,eventTrigger,settleAgentRun}
-|ai:{AgentContext,agentCtx,AgentCtx,AgentToolContext,ChatMessage,defineTool,isolateName,PersonCtx,PluginAgent,sameApprovalState,Tool,toolCtx,ToolCtx}
+|ai:{AgentContext,agentCtx,AgentCtx,AgentToolContext,ChatContextInput,ChatMessage,defineChatContext,defineTool,isolateName,PersonCtx,PluginAgent,sameApprovalState,Tool,toolCtx,ToolCtx}
 |assembly:{withPages,withRoutes}
 |auth:{AbilityCheck,definePublic,definePublicSql,DomainUnavailableError,hasFeature,isExternalRole,isOwnerLevel,requireFeature,seesAllRows,staffOnly,User}
 |chat:{streamChat}
@@ -68,6 +68,7 @@ The names units import and the guides name, by package and subpath (generated). 
 |schema-symbols:{activityEvents,agentRuns,documents,groups,integrationConnections,tenantIsolation,tenantRef,tenants,tenantUsers,timestamps,users}
 |secrets:{openSecret,sealSecret,signState,verifyState}
 |types:{Database,KitConfig,KitSchema,PluginConfig,PluginContext}
+|ui-chat:{ChatPanel,ChatPanelProps}
 |ui-kit:{AccessBadge,AccessPicker,api,ApiError,Avatar,ChatCardProps,ConfirmModal,EmptyState,FieldError,fieldErrorFor,formatDateTime,Markdown,Modal,notifyUnauthorized,PageHeader,PaginationControls,Provenance,SearchInput,SectionPanel,SectionPanelSkeleton,showToast,SideNav,SkeletonRows,timeAgo,UnitSectionProps,UnitSections,UpdateBanner,useAuth,useCitationSources,useFeature,useNavigationEntries,usePermissions,useRoleLabel,useTenancyMode,useUiExtensions,VisibilityModal}
 |ui-runs:{runOwesAnswer,RunStatusBadge,RunTimeline,useAgentRun,useLiveRun}
 |ui-wiring:{AgentForm,AgentFormProps,AgentOutput,AgentOutputProps,defineDomainUi,NavGuard,UiPlugin,withPages}

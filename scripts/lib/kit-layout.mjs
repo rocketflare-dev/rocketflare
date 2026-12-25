@@ -712,6 +712,11 @@ export const LAYOUT = Object.freeze({
       'chat/relations.ts': "the chat unit's relation part",
       'chat/tables/tool-approvals.ts':
         'new in 1.x: a tool call chat asked a person to approve, until they answer',
+      'chat/tables/runs.ts':
+        'new in 1.x: a chat reply being written, so a Stop reaches the Worker that writes it',
+      'chat/chat-runs.ts': 'new in 1.x: a chat reply being written: started, asked to stop, ended',
+      'chat/internal/contexts.ts':
+        "new in 1.x: what a chat on a page is about, opened for the person, and the tools it narrows to, kit-internal: the turn and kit-agents' answer",
       'chat/internal/approvals.ts':
         "new in 1.x: chat's half of asking a person about a tool call: the ask, its card and what the person is shown",
       'knowledge/unit.ts':
@@ -1170,6 +1175,17 @@ export const LAYOUT = Object.freeze({
         'the output view a unit registers for its agent (`agentOutputs`): the twin of `forms/`, named as it is',
     },
     added: {
+      'hooks/useChatPanel.ts':
+        'which chat panel is open, and what a page’s own button asks of it: light, so a page imports it without the chat',
+      'components/chat/ChatThread.tsx':
+        'one conversation, live: what the app’s chat page held, shared with every chat on a page',
+      'components/chat/ChatComposer.tsx': 'the message box of `ChatThread`, private',
+      'components/chat/ChatNotConfigured.tsx':
+        'what a chat says with no provider: the chat page’s and the panel’s alike',
+      'components/chat/ChatPanel.tsx':
+        'a chat about what a page shows, inline or at the side: the light half, which loads the rest',
+      'components/chat/ChatPanelBody.tsx':
+        'what `ChatPanel` loads when it is first shown, private: it carries the markdown renderer',
       'hooks/useChatApproval.ts':
         'a chat approval card’s read and answer: a new route, so no 0.x path places it',
       'components/chat/ToolApprovalCard.tsx':
@@ -1283,6 +1299,8 @@ export const LAYOUT = Object.freeze({
         "putting a plugin together, public: `withRoutes` and `withPages`, which a plugin's scaffold calls to attach its routes and pages to its engine, so the engine never imports them",
       'units.ts':
         '`ctx.units` as a unit reads it, public: `extensions(ctx, key)` and `extensionSources(ctx, key)`, the forms of the app-written `@/plugins/api/peers` members a sealed plugin cannot import',
+      'ui-chat.ts':
+        'a chat about what a page shows, public: `ChatPanel` and `useChatPanel`, light, so any page may import it',
       'ui-runs.ts':
         "one agent run shown live on a unit's page, public: `useAgentRun`, `useLiveRun`, `RunTimeline` and `RunStatusBadge`, apart from `ui-kit` because the timeline carries the markdown renderer",
       'person.ts':

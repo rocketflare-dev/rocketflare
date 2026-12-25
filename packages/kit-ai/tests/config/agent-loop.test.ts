@@ -410,4 +410,26 @@ describe('runStreamingChat', () => {
     ])
     expect(result.usage).toEqual({ inputTokens: 20, outputTokens: 10 })
   })
+
+  it('ends a stopped reply at the next words, though the client goes on', async () => {
+    const stop = new AbortController()
+    const seen: string[] = []
+    const client = new FakeChatClient([{ text: 'One two three four.' }])
+    client.stream = async function* () {
+      for (const text of ['One ', 'two ', 'three ']) yield { type: 'text' as const, text }
+      throw new Error('read past the stop')
+    }
+    const result = await runStreamingChat(client, {
+      model: 'm',
+      system: 's',
+      messages: [{ role: 'user', content: 'hi' }],
+      stop: { signal: stop.signal, requested: async () => stop.signal.aborted },
+      onDelta: t => {
+        seen.push(t)
+        if (seen.length === 2) stop.abort()
+      },
+    })
+    expect(seen).toEqual(['One ', 'two '])
+    expect(result).toMatchObject({ text: 'One two', stopReason: 'stopped' })
+  })
 })

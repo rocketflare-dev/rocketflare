@@ -8,6 +8,7 @@
 
 import type Anthropic from '@anthropic-ai/sdk'
 import {
+  type ChatContextRef,
   type TokenUsage,
   tokenUsageSchema,
   type UnitChatCard,
@@ -258,10 +259,14 @@ export interface Tool<Input = unknown> {
    *   `ctx.env` its bindings, and `ctx.integrations` any request but GET and HEAD, and calling an
    *   MCP tool. The global `fetch` is the tool's own to leave alone.
    * - Nothing in it is redacted: never put a credential in it. The model never sees it.
+   * - `call.context` is what a chat on a page is about, as in the handler.
    *
    * Chat only: an agent run's ask shows `approvalMessage` and the input.
    */
-  approvalCard?(input: Input): Promise<ToolApprovalCard> | ToolApprovalCard
+  approvalCard?(
+    input: Input,
+    call?: Pick<ToolCallInfo, 'context'>
+  ): Promise<ToolApprovalCard> | ToolApprovalCard
   /** May the approver change the arguments before approving? The route re-validates the edit. */
   allowEdits?: boolean
   /** What a rejection does. Defaults to `INTERRUPT_REJECTION.approval` (`cancel_run`). */
@@ -371,6 +376,13 @@ export interface ToolCallInfo {
    * an agent run, a connected app's call, a handler run by hand). It is never the model's or the client's to set.
    */
   approvedState?: ApprovalCardState
+  /**
+   * What the chat this call was made in is about, for a chat on a page (`defineChatContext`): its kind
+   * and ref, from the thread's own row, never the model's or the client's to set. The same when an
+   * approval is answered later. A tool that must keep to the open record compares its input with it.
+   * Absent in ordinary chat, in an agent run and over MCP.
+   */
+  context?: ChatContextRef
 }
 
 /**
@@ -2014,6 +2026,8 @@ export interface RunStreamingChatOptions extends ModelCallOptions {
     name: string
     result: string
     isError: boolean
+    /** Its handler was called: not refused by its source rule, nor waiting for the person. */
+    ran: boolean
   }) => void | Promise<void>
   /**
    * Where URLs came from before this turn's transcript: the person's own words and the earlier
@@ -2022,6 +2036,13 @@ export interface RunStreamingChatOptions extends ModelCallOptions {
    * this turn's results count.
    */
   egress?: EgressProvenance
+  /**
+   * The person's Stop. `requested` is asked before each model turn after the first and before each
+   * tool call, so nothing starts once it says yes; `signal` ends a model turn under way. The reply
+   * then ends with what it has (`stopReason: 'stopped'`). Not `signal` above: that is the reader
+   * having gone, which throws.
+   */
+  stop?: { signal: AbortSignal; requested: () => Promise<boolean> }
 }
 
 interface StreamingChatResult {
@@ -2029,7 +2050,7 @@ interface StreamingChatResult {
   text: string
   toolCalls: StreamingToolCall[]
   usage: TokenUsage
-  stopReason: StopReason | 'max_turns'
+  stopReason: StopReason | 'max_turns' | 'stopped'
 }
 
 /**
@@ -2057,27 +2078,50 @@ export async function runStreamingChat(
   const toolCalls: StreamingToolCall[] = []
   let usage = ZERO_USAGE
   let carried = ''
+  const { stop } = opts
+  const signals = [opts.signal, stop?.signal].filter(s => s !== undefined)
+  const signal = signals.length > 1 ? AbortSignal.any(signals) : signals[0]
+  const stopped = (unfinished = ''): StreamingChatResult => ({
+    text: (carried + unfinished).trimEnd(),
+    toolCalls,
+    usage,
+    stopReason: 'stopped',
+  })
+  const readerGone = () => {
+    if (opts.signal?.aborted) throw new AiError('unavailable', client.provider, 'Chat cancelled')
+  }
 
   for (let turn = 0; turn < maxTurns; turn++) {
-    if (opts.signal?.aborted) throw new AiError('unavailable', client.provider, 'Chat cancelled')
+    readerGone()
+    if (turn > 0 && (await stop?.requested())) return stopped()
     let turnText = ''
     let result: Awaited<ReturnType<ChatClient['complete']>> | undefined
-    for await (const delta of client.stream({
-      model: opts.model,
-      maxTokens: opts.maxTokens ?? 4096,
-      system,
-      messages,
-      tools: definitions.length > 0 ? definitions : undefined,
-      toolChoice: definitions.length > 0 ? { type: 'auto' } : undefined,
-      signal: opts.signal,
-      ...modelCallParams(opts),
-    })) {
-      if (delta.type === 'text') {
-        turnText += delta.text
-        await opts.onDelta(delta.text)
-      } else if (delta.type === 'end') {
-        result = delta.result
+    try {
+      for await (const delta of client.stream({
+        model: opts.model,
+        maxTokens: opts.maxTokens ?? 4096,
+        system,
+        messages,
+        tools: definitions.length > 0 ? definitions : undefined,
+        toolChoice: definitions.length > 0 ? { type: 'auto' } : undefined,
+        signal,
+        ...modelCallParams(opts),
+      })) {
+        // A client that is slow to act on its signal does not hold a stopped reply open.
+        if (stop?.signal.aborted && delta.type !== 'end') break
+        if (delta.type === 'text') {
+          turnText += delta.text
+          await opts.onDelta(delta.text)
+        } else if (delta.type === 'end') {
+          result = delta.result
+        }
       }
+    } catch (err) {
+      if (!stop?.signal.aborted || opts.signal?.aborted) throw err
+    }
+    if (!result && stop?.signal.aborted) {
+      readerGone()
+      return stopped(turnText)
     }
     if (!result)
       throw new AiError('unavailable', client.provider, 'The stream ended without a result')
@@ -2104,6 +2148,9 @@ export async function runStreamingChat(
     // `InterruptRequested` in a chat is a BUG, and `runHandler` turning it into an `isError` result
     // is what we want to see: a visible wrong answer rather than a stream that never terminates.
     for (const block of toolUses) {
+      // A reader who left, or a person who stopped the reply, starts no further call.
+      readerGone()
+      if (await stop?.requested()) return stopped()
       const tool = byName.get(block.name)
       await opts.onToolStart?.({
         toolUseId: block.id,
@@ -2127,15 +2174,20 @@ export async function runStreamingChat(
           : null
       // Refused by the source rule: a typed result the model reads, the handler never run. A gated
       // call that passes it asks the person, the handler never run either.
-      const { text, isError } =
-        tool && verdict && !verdict.ok
-          ? { text: egressRefusalResult(tool, verdict), isError: false }
-          : tool && askApproval && gated?.success
-            ? askedResult(await askApproval({ tool, toolUseId: block.id, input: gated.data }))
-            : await runHandler(tool, block.name, block.input, block.id, { surface: 'chat' })
+      let ran = false
+      let outcome: { text: string; isError: boolean }
+      if (tool && verdict && !verdict.ok) {
+        outcome = { text: egressRefusalResult(tool, verdict), isError: false }
+      } else if (tool && askApproval && gated?.success) {
+        outcome = askedResult(await askApproval({ tool, toolUseId: block.id, input: gated.data }))
+      } else {
+        ran = true
+        outcome = await runHandler(tool, block.name, block.input, block.id, { surface: 'chat' })
+      }
+      const { text, isError } = outcome
       toolCalls.push({ id: block.id, name: block.name, input: block.input, result: text, isError })
       results.push({ type: 'tool_result', toolUseId: block.id, content: text, isError })
-      await opts.onToolEnd?.({ toolUseId: block.id, name: block.name, result: text, isError })
+      await opts.onToolEnd?.({ toolUseId: block.id, name: block.name, result: text, isError, ran })
     }
     messages.push({ role: 'user', content: results })
   }

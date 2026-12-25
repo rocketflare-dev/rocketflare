@@ -102,6 +102,7 @@ export const LEDGER_ENTRIES = [
   { import: '@rocketflare/kit-sdk/secrets', file: `${PACKAGES_DIR}/kit-sdk/src/secrets.ts` },
   { import: '@rocketflare/kit-sdk/types', file: `${PACKAGES_DIR}/kit-sdk/src/types.ts` },
   { import: '@rocketflare/kit-sdk/ui-kit', file: `${PACKAGES_DIR}/kit-sdk/src/ui-kit.ts` },
+  { import: '@rocketflare/kit-sdk/ui-chat', file: `${PACKAGES_DIR}/kit-sdk/src/ui-chat.ts` },
   { import: '@rocketflare/kit-sdk/ui-runs', file: `${PACKAGES_DIR}/kit-sdk/src/ui-runs.ts` },
   { import: '@rocketflare/kit-sdk/ui-wiring', file: `${PACKAGES_DIR}/kit-sdk/src/ui-wiring.ts` },
   { import: '@rocketflare/kit-sdk/units', file: `${PACKAGES_DIR}/kit-sdk/src/units.ts` },

@@ -204,6 +204,15 @@ the model's text or another tool. A finding if:
 - the chat renderer loads a remote resource the model chose: model-written images render as links
 - a kit tool's `egress` answer is wrong (a `fetch`, an email, a webhook or a publish answered `false`)
 
+**A chat on a page** (`chatContexts`) is opened for the person by its unit before every message, before each call
+that acts, on Approve and on the continuation. It narrows ordinary chat's tools and adds none. A finding if:
+
+- a message, a hint, a model or a tool input changes which record a thread is about, or reaches the prompt as an
+  instruction
+- a tool outside the context's set is described to the model, or runs, on any of those paths
+- a refusal, an unknown kind or a closed unit falls back to ordinary chat
+- an approval given in one record's chat runs for another
+
 **The audit record** (`audit_events`, kept 190 days by default) holds run settles, decisions, tool calls,
 approvals, and admin changes to grants, access, the kill switch, budgets and autonomy limits. A tool call is
 recorded BEFORE its handler runs, and does not run if the row fails. An admin change is recorded in its own

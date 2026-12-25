@@ -60,7 +60,7 @@ editing `buildAgentTools`. MCP's known gaps: `docs/CONCEPTS.md` §19; trying it 
   gives it at most 30 seconds from then (`waitUntil`), shared with all else the request deferred, and
   then stops it half way. Longer work is a job or an agent run that the handler starts
 - **A gated tool that names records by id, or whose effect depends on what is there now, writes
-  `approvalCard(input)`**: otherwise the person approves raw field names and values cut at 280
+  `approvalCard(input, call)`**: otherwise the person approves raw field names and values cut at 280
   characters. Work the card and the handler out with one function, and put in `state` what the card does
   not print (a version, the ids), as plain JSON or dates. It runs again on Approve and must answer the
   same, so no clock, random value or model in it. Refuse with an `ApiError` (`me.badRequest('…')`): the
@@ -124,8 +124,35 @@ ctx.journal`.
 - **A dead end is an answer**: `{ error: '<stable_code>', hint }`. For a refusal throw an error from
   `@rocketflare/kit-sdk/errors`; its message is client text. Anything else becomes `tool_failed`
 - No unbounded loop of model or embedding calls: MCP limits calls, not spend
-- A chat turn stops after six model turns, whatever `AGENT_MAX_TURNS` says: work that needs more calls is an
-  agent run
+- A chat reply stops after six model turns, whatever `AGENT_MAX_TURNS` says, and offers Continue. A chat on
+  a page may ask for up to 20 (`maxTurns`). Work that needs more calls is an agent run
+
+## A chat on a page
+
+Any page can offer a chat about what it shows: register a chat context and render `<ChatPanel>`. Copy
+`packages/kit-examples/src/example-sales/web/server/lead-chat.ts` and its `ui/pages/LeadPage.tsx`; every
+field is documented on `ChatContextInput` and `ChatPanelProps`.
+
+- `open(me, ref, hint)` runs before every message: read what the page's route reads and refuse as it does.
+  Its text reaches the model as data. The ref is fixed when the conversation starts; the hint comes with
+  each message and grants nothing
+- `tools` is a list of names, `'all'`, or absent: the unit's own tools and knowledge search. A chat that
+  only answers questions says `readOnly: true`. A list only narrows, and a tool outside it can be neither
+  seen nor called. The gate fails on a name no installed unit has
+- **A list picks tools; "only the open record" is the tool's rule.** The kit tells the handler and
+  `approvalCard` which record the chat is about, in `call.context`. It is absent in ordinary chat, on MCP
+  and in an agent run:
+
+  ```ts
+  handler: async ({ id, stage }, call) => {
+    if (call?.context?.kind === LEAD_CHAT && call.context.ref.leadId !== id) {
+      return me.badRequest('This chat is about another lead. Ask the person to open that one.')
+    }
+    // …
+  }
+  ```
+- A tool that starts an agent run hands over to that agent, which has its own tools, not the chat's
+- External people have no chat, on a page or elsewhere
 
 ## Tests you owe
 

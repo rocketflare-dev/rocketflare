@@ -282,8 +282,9 @@ export async function tenantInventory(
  * tool whose `mcp.withoutApproval` does not hold.
  */
 interface GovernanceFinding {
-  kind: 'trifecta' | 'autonomy' | 'mcp_approval'
-  /** The tool, for an `mcp_approval` finding. */
+  /** `chat_context` is kit-tools' own: a chat context whose kind or tools nothing answers to. */
+  kind: 'trifecta' | 'autonomy' | 'mcp_approval' | 'chat_context'
+  /** The tool, for an `mcp_approval` or `chat_context` finding. */
   tool?: string
   /** The unit, or `chat` / `agents` for a surface's whole set. */
   unit: string

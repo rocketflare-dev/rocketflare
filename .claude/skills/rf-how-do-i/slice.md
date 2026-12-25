@@ -40,6 +40,7 @@ A domain and a plugin fill the same slots. The last column is for something that
 | route | `mounts`; `publicMounts` and `outsideMounts` without a session | `apps/web/src/api/routes/`, mounted in `apps/web/src/api/index.ts` |
 | agent | `agentKeys`, `agents`, `prompts` | `apps/web/src/api/services/agents/registry.ts` |
 | tool for chat, agents and MCP | `tools` (`.claude/rules/kit/tools.md`) | a domain's |
+| chat about what a page shows | `chatContexts`, and `<ChatPanel>` on the page (`.claude/rules/kit/tools.md`, "A chat on a page") | a domain's |
 | starting work when something happens | `events`, `eventHandlers` | a domain's |
 | cron | `scheduledTasks`, under an expression both tomls hold | a domain's |
 | upload | `uploadTargets` | a domain's |
@@ -95,5 +96,7 @@ Chat answers from general knowledge unless it is told where the organisation's r
    and which questions they answer ("Leases for each property this organisation manages: rent, dates, break
    clauses, tenants."). The kit adds it to chat's prompt whenever search is offered, for people who may open the
    domain. Your own search tool's `promptHint` tells chat when to call it
-3. **Test it** with a scripted model: assert the chat turn's request carries the tool, and the sentence
+3. **Put a chat on the record's page**, if people will ask while looking at it: a chat context names the record and the
+   few tools its assistant has (`.claude/rules/kit/tools.md`, "A chat on a page")
+4. **Test it** with a scripted model: assert the chat turn's request carries the tool, and the sentence
 

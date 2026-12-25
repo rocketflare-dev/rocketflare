@@ -54,6 +54,8 @@ The one name to import for each job. A dotted name is a member of a context type
 | Call a route's service from a tool, as the person asking | `ToolCtx.asPerson` | `@rocketflare/kit-sdk/ai` |
 | Say what a gated tool will do, on the card the person approves in chat | `Tool.approvalCard`, `ToolApprovalCard` | `@rocketflare/kit-sdk/ai` |
 | Offer a tool that asks for approval to MCP clients, whose app does the asking | `ToolMcpOptions.withoutApproval`, `ToolCallInfo.surface` | `@rocketflare/kit-sdk/ai` |
+| Say what a chat on your page is about, and which tools it has | `defineChatContext` | `@rocketflare/kit-sdk/ai` |
+| Put that chat on the page | `ChatPanel` | `@rocketflare/kit-sdk/ui-chat` |
 | Write a service a route and a tool both call | `PersonCtx` | `@rocketflare/kit-sdk/http` |
 | Write an agent | `AgentCtx` | `@rocketflare/kit-sdk/ai` |
 | Make a side effect happen once per run | `AgentCtx.once` | `@rocketflare/kit-sdk/ai` |
@@ -136,7 +138,7 @@ example is `packages/plugin-example-feature/plugin.json`. Namespacing by id:
 
 ### A Vite plugin for the browser's files
 
-`dev.browserPlugins` names functions the package exports from `./build` (`src/build.ts`), for a plugin that must change its
+`dev.browserPlugins` names functions the package exports from `./build` (`build.ts` in its `src/`), for a plugin that must change its
 own files on their way to the browser. Each gets `{ webDir }` and returns one Vite plugin. The kit runs it in `pnpm dev` and
 `pnpm build`, for the browser only: it refuses a hook that would reach the Worker's build (`config`, `configureServer`…), and
 names the ones it takes. `./build` runs in Node: no UI or Worker entry imports it. `plugin check` fails on a name that is not

@@ -316,14 +316,14 @@ describe('Chat page', () => {
     mount({
       [`/api/chat/conversations/${CONV}`]: { ...conversation, messages: [] },
       [`POST /api/chat/conversations/${CONV}/messages`]: () =>
-        sseResponse([
+        hangingSseResponse([
           ...run({ text: ['Answer.'], unterminated: true }),
           {
             type: AguiEventType.CUSTOM,
             name: KIT_CUSTOM_EVENTS.notice,
             value: { code: 'workers_ai_no_token_streaming' },
           },
-        ]),
+        ]).response,
     })
     await typeAndSend('Anything indexed?')
     await waitFor(() =>

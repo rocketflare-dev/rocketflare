@@ -36,7 +36,7 @@ exports:
 
 A tool that asks before it runs can write the card the person approves in chat, worked out on the server.
 
-- `Tool.approvalCard(input)` returns a question, labelled rows, before and after values, warnings, how to undo it and the
+- `Tool.approvalCard(input, call)` returns a question, labelled rows, before and after values, warnings, how to undo it and the
   button's words. It may only read. The kit makes the card again on Approve; if it differs, nothing runs and the ask is
   over. Its limits: `APPROVAL_CARD_LIMITS` in `@rocketflare/kit-sdk/ai`
 - Approving an ask that has a card must send back the `cardDigest` read with it, or it is 409 `approval_unavailable`

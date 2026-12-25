@@ -29,6 +29,7 @@ Read the file you need, never the whole folder. `example-hr` is the small one. T
 | service, tenant-scoped | `packages/kit-examples/src/example-hr/web/server/leave-actions.ts` |
 | routes | `packages/kit-examples/src/example-hr/web/server/routes.ts` |
 | tool for chat and MCP | `packages/kit-examples/src/example-hr/web/server/tools.ts` |
+| chat on a record's page, its tools chosen | `packages/kit-examples/src/example-sales/web/server/lead-chat.ts`, `ui/pages/LeadPage.tsx` |
 | seed | `packages/kit-examples/src/example-hr/web/server/seed.ts` |
 | UI half, nav, query keys | `packages/kit-examples/src/example-hr/web/ui/index.ts`, `ui/query-keys.ts` |
 | page with its queries | `packages/kit-examples/src/example-hr/web/ui/pages/LeavePage.tsx` |

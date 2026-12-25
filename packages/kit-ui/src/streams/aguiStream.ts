@@ -21,7 +21,7 @@ import {
   kitAguiEventSchema,
   parseKitCustom,
 } from '@rocketflare/kit-contracts/ai/agui'
-import type { TokenUsage } from '@rocketflare/kit-contracts/ai/chat'
+import type { ChatContextHint, TokenUsage } from '@rocketflare/kit-contracts/ai/chat'
 import type { DocumentCard } from '@rocketflare/kit-contracts/ai/embeddings'
 import type { ApiErrorBody } from '@rocketflare/kit-contracts/errors'
 import { continueChatApprovalRoute, sendMessageRoute } from '@rocketflare/kit-contracts/routes/chat'
@@ -56,6 +56,8 @@ interface RunChatTurnOptions {
    * (`POST …/approvals/:approvalId/continue`), with no user message added.
    */
   afterApprovalId?: string
+  /** On a thread about something: what the person is looking at in it. */
+  hint?: ChatContextHint
   onEvent: (event: KitAguiEvent) => void
   signal?: AbortSignal
 }
@@ -77,6 +79,8 @@ export interface ChatTurnResult {
    * in arrival order. Empty for a turn that called no knowledge tool.
    */
   documents: DocumentCard[]
+  /** Why the reply ended, from `RUN_FINISHED`: `max_turns` and `stopped` ended it early. */
+  stopReason?: string
   /** `RUN_FINISHED` arrived — the assistant message is persisted. */
   completed: boolean
   /**
@@ -102,6 +106,7 @@ export async function runChatTurn({
   conversationId,
   content,
   afterApprovalId,
+  hint,
   onEvent,
   signal,
 }: RunChatTurnOptions): Promise<ChatTurnResult> {
@@ -118,7 +123,7 @@ export async function runChatTurn({
     : [
         routeUrl(sendMessageRoute, { params: { id: conversationId } }),
         sendMessageRoute.method,
-        JSON.stringify({ content: content ?? '' }),
+        JSON.stringify({ content: content ?? '', ...(hint && { hint }) }),
       ]
   let response: Response
   try {
@@ -184,6 +189,7 @@ export async function runChatTurn({
           if (parsed.success) {
             result.messageId = parsed.data.messageId
             result.usage = parsed.data.usage
+            result.stopReason = parsed.data.stopReason
           }
           break
         }

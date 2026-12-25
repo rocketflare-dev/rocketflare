@@ -8,6 +8,7 @@ import {
   CHAT_APPROVAL_CARD,
   type ChatApproval,
   type ChatApprovalCardValue,
+  type ChatContextRef,
   type UnitChatCard,
 } from '@rocketflare/kit-contracts/ai/chat'
 import { aguiReasonFor } from '@rocketflare/kit-contracts/ai/interrupts'
@@ -21,8 +22,12 @@ import { messages } from '../tables/messages'
 import { type ChatToolApprovalRow, chatToolApprovals } from '../tables/tool-approvals'
 import { asStoredJson, jsonDigest, type MadeCard, plainText } from './approval-card'
 
-/** The digest an ask keeps of the call's input. */
-export const approvalInputDigest = jsonDigest
+/**
+ * The digest an ask keeps of what it is for: the call's input and, in a chat on a page, the thing the
+ * chat is about.
+ */
+export const approvalInputDigest = (input: unknown, about?: ChatContextRef | null) =>
+  jsonDigest(about ? { input, about } : input)
 
 /** What the person is asked: the tool's own question, else its words for the call, else its name. */
 export function approvalMessageOf(tool: Pick<Tool, 'name' | 'approvalMessage' | 'label'>): string {
@@ -63,6 +68,8 @@ export async function askChatApproval(
     input: unknown
     /** What `makeApprovalCard` answered for this input: a tool with a card asked without it never runs. */
     card?: MadeCard | null
+    /** What the conversation is about, when it is about something (`contextOf`). */
+    about?: ChatContextRef | null
     ttlSeconds: number
   }
 ): Promise<ChatToolApprovalRow> {
@@ -77,7 +84,7 @@ export async function askChatApproval(
     reason: aguiReasonFor('approval', ask.toolCallId),
     message: approvalMessageOf(ask.tool),
     input,
-    inputDigest: await approvalInputDigest(input),
+    inputDigest: await approvalInputDigest(input, ask.about),
     card: ask.card?.card ?? null,
     cardState: ask.card?.stateDigest ?? null,
     expiresAt: new Date(Date.now() + ask.ttlSeconds * 1000),

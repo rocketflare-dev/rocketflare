@@ -110,6 +110,8 @@ interface ChatCardContext
 - `readonly conversationId?: string`
 - `readonly current?: boolean`
 - `readonly continueAfterApproval?: (approvalId: string) => void` — The person answered a chat approval card (`<unit id>.approve-tool-call`).
+- `readonly beforeApproval?: () => void | Promise<void>` — Awaited before an approval is sent.
+- `readonly onApproval?: (answered: ChatApproval | null | undefined) => void` — An answer went out (`null`), then came back.
 
 ## ChatCardProps
 

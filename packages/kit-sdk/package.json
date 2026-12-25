@@ -30,6 +30,7 @@
     "./schema-symbols": "./src/schema-symbols.ts",
     "./secrets": "./src/secrets.ts",
     "./types": "./src/types.ts",
+    "./ui-chat": "./src/ui-chat.ts",
     "./ui-kit": "./src/ui-kit.ts",
     "./ui-runs": "./src/ui-runs.ts",
     "./ui-wiring": "./src/ui-wiring.ts",

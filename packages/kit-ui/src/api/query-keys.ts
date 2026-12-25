@@ -235,6 +235,8 @@ const CORE_QUERY_KEYS = {
   /** `/api/chat/*` — MY conversations (the route filters by user) and their messages */
   chat: {
     all: ['chat'] as const,
+    /** What a chat on a page is about, and the caller's thread on it. */
+    context: (context: object) => ['chat', 'context', context] as const,
     conversations: {
       all: ['chat', 'conversations'] as const,
       list: (filters: object = {}) => ['chat', 'conversations', 'list', filters] as const,

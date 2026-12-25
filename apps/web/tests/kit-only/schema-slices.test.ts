@@ -86,6 +86,7 @@ interface Before {
  * type of a `files` row's scope (a kit scope or a unit target's id).
  */
 const ADDED_SINCE = new Set([
+  'chatRuns const',
   'AGENTS_SQL_SUPPLEMENTS const',
   'AI_USAGE_AGENT_RUN_FK const',
   'DEPARTURE_KINDS const',
@@ -136,8 +137,9 @@ const KIT_ADDED_SINCE = new Set([
   'integrationInstallations const',
 ])
 
-/** Tables the barrel gained after the split, by their export name: kit-core's outbox and departures. */
+/** Tables the barrel gained after the split, by their export name: chat's replies under way, kit-core's outbox and departures. */
 const TABLES_ADDED_SINCE = new Set([
+  'chatRuns',
   'emailOutbox',
   'integrationActAsConsents',
   'integrationConnections',

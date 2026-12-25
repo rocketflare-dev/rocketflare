@@ -149,7 +149,8 @@ describe('chat with the knowledge tools', () => {
       'TOOL_CALL_ARGS',
       'TOOL_CALL_END',
       'TOOL_CALL_RESULT',
-      // `CUSTOM kit.document` follows the result it was derived from.
+      // `CUSTOM kit.document` follows the result it was derived from, then `kit.tool.finished`.
+      'CUSTOM',
       'CUSTOM',
       'TEXT_MESSAGE_START',
       'TEXT_MESSAGE_CONTENT',

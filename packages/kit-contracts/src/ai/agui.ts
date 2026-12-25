@@ -115,6 +115,8 @@ export const KIT_CUSTOM_EVENTS = {
   agentStep: 'kit.agent.step',
   /** An agent-run attempt failed and the Workflow will retry it; the run is NOT terminal. */
   agentRetry: 'kit.agent.retry',
+  /** A tool call ended: did it fail, and did it change something (see `kitToolFinishedSchema`). */
+  toolFinished: 'kit.tool.finished',
   /** Something the reader should know about this run that is not an error (see `KIT_NOTICE_CODES`). */
   notice: 'kit.notice',
   /**
@@ -190,6 +192,18 @@ const kitChatIdsSchema = z.object({
   model: z.string(),
 })
 
+/**
+ * A tool call that ended, after its `TOOL_CALL_RESULT` (which has no error flag). `changed`: a tool
+ * that changes something ran and did not fail; false for one that only reads, was refused, or is
+ * waiting for the person to approve it.
+ */
+const kitToolFinishedSchema = z.object({
+  toolCallId: z.string(),
+  name: z.string(),
+  isError: z.boolean(),
+  changed: z.boolean(),
+})
+
 const kitUsageSchema = z.object({ usage: tokenUsageSchema })
 
 const kitAgentStepSchema = z.object({
@@ -235,6 +249,7 @@ export const kitCustomPayloadSchema = {
   [KIT_CUSTOM_EVENTS.usage]: kitUsageSchema,
   [KIT_CUSTOM_EVENTS.agentStep]: kitAgentStepSchema,
   [KIT_CUSTOM_EVENTS.agentRetry]: kitAgentRetrySchema,
+  [KIT_CUSTOM_EVENTS.toolFinished]: kitToolFinishedSchema,
   [KIT_CUSTOM_EVENTS.notice]: kitNoticeSchema,
   [KIT_CUSTOM_EVENTS.document]: kitDocumentSchema,
   [KIT_CUSTOM_EVENTS.entity]: kitEntitySchema,

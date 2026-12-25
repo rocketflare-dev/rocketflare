@@ -6,6 +6,82 @@ Agent tools and agents, as a plugin writes them.
 
 The contents are in [`@rocketflare/kit-sdk/ai`](ai.md).
 
+## ImageMediaType
+
+type. Declared in `packages/kit-ai/src/models/types.ts`.
+
+The image types every adapter accepts (`IMAGE_MEDIA_TYPES`); anything else is refused.
+
+```ts
+type ImageMediaType = 'image/png' | 'image/jpeg' | 'image/webp' | 'image/gif'
+```
+
+## InterruptRequest
+
+interface. Declared in `packages/kit-ai/src/tool-loop/agent-loop.ts`.
+
+One question the loop needs answered before it can go on.
+
+```ts
+interface InterruptRequest
+```
+
+- `key: string` — Stable across attempts.
+- `spec: AgentInterruptSpec`
+- `toolCallId?: string` — The model's id for the call this ask gates, when it gates one.
+
+## isolateName
+
+function. Declared in `packages/kit-ai/src/chat/internal/approval-card.ts`.
+
+`name` for the middle of a sentence on a card (its title, a label, a warning, how to undo it).
+
+```ts
+function isolateName(name: string): string
+```
+
+## isRetryableAiError
+
+function. Declared in `packages/kit-ai/src/models/internal/errors.ts`.
+
+A provider failure that a later attempt may not meet.
+
+```ts
+function isRetryableAiError(err: unknown): boolean
+```
+
+## jobAi
+
+function.
+
+`ctx.ai` for a job.
+
+```ts
+function jobAi(deps: UnitAiDeps): JobAi
+```
+
+## JobAi
+
+interface.
+
+`ctx.ai` in a job.
+
+```ts
+interface JobAi
+```
+
+- `structured<S extends ZodType>( options: StructuredCallOptions<S> & { tenantId: string } ): Promise<z.infer<S>>` — As `UnitAi.structured`, in `tenantId` — which a job acting for a person must share with them.
+
+## listAgents
+
+function.
+
+Every agent of the app — the kit's and every installed unit's — as `{ key, title, description }`, the same catalogue `GET /api/agents` serves, read from the context's units.
+
+```ts
+async function listAgents( ctx: Pick<PluginContext, 'units'> ): Promise<readonly AgentSummary[]>
+```
+
 ## listBindableAgents
 
 function.
@@ -385,7 +461,7 @@ interface Tool<Input = unknown>
 - `requiresApproval?: boolean` — Gate this call on a person.
 - `requiresApprovalWhen?(input: Input): boolean` — Gate only the calls that matter (`input => input.recipients.length > 10`), overriding Tool.requiresApproval.
 - `approvalMessage?: string` — The question a person is asked.
-- `approvalCard?(input: Input): Promise<ToolApprovalCard> | ToolApprovalCard` — **What the person reads before they approve this call in chat**, worked out here from the parsed input.
+- `approvalCard?( input: Input, call?: Pick<ToolCallInfo, 'context'> ): Promise<ToolApprovalCard> | ToolApprovalCard` — **What the person reads before they approve this call in chat**, worked out here from the parsed input.
 - `allowEdits?: boolean` — May the approver change the arguments before approving? The route re-validates the edit.
 - `onReject?: 'cancel_run' | 'tell_model'` — What a rejection does.
 - `surfaces?: readonly ToolSurface[]` — Where the tool is offered.
@@ -451,28 +527,4 @@ interface ToolCallInfo
 - `toolCallId?: string` — The model's id for this call; absent only when a handler is run outside a loop.
 - `idempotencyKey?: string` — Stable across every attempt of the run — the same call re-run after a crash carries the same key.
 - `approvedState?: ApprovalCardState` — The `state` of the card the person approved this call by (Tool.approvalCard), as JSON (a date is its ISO string).
-
-## ToolCallToAuthorize
-
-interface. Declared in `packages/kit-ai/src/tool-loop/agent-loop.ts`.
-
-What RunToolLoopOptions.authorizeTool is asked about.
-
-```ts
-interface ToolCallToAuthorize
-```
-
-- `name: string`
-- `input: unknown`
-- `toolUseId: string`
-- `turn: number`
-
-## toolCtx
-
-function.
-
-Adapt the runtime's tool context.
-
-```ts
-function toolCtx(ctx: AgentToolContext): ToolCtx
-```
+- `context?: ChatContextRef` — What the chat this call was made in is about, for a chat on a page (`defineChatContext`).

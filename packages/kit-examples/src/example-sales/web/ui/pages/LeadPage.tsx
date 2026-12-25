@@ -1,11 +1,16 @@
 /**
  * `/example-sales/:id` — one lead, as a page: its details (edited in place), its owner and whether
- * HR has them away, the qualify agent run live from here, and its history. Delete sits behind a
+ * HR has them away, the qualify agent run live from here, its history, and a chat about the lead at
+ * the side, whose changes reach the page as anyone else's do (the leads' nudge). Delete sits behind a
  * confirmation, offered to the lead's owner and to admins.
  */
 
 import { BriefcaseIcon, TrashIcon } from '@heroicons/react/24/outline'
-import type { LeadDetail } from '@rocketflare/kit-examples/example-sales/shared'
+import {
+  EXAMPLE_SALES_LEAD_CHAT,
+  type LeadDetail,
+} from '@rocketflare/kit-examples/example-sales/shared'
+import { ChatPanel } from '@rocketflare/kit-sdk/ui-chat'
 import {
   ConfirmModal,
   EmptyState,
@@ -88,16 +93,23 @@ function LeadWorkspace({
         description={lead.company || 'No company'}
         badge={<StageBadge stage={lead.stage} />}
         actions={
-          rights.remove && (
-            <button
-              type="button"
-              className="btn btn-ghost btn-sm pointer-coarse:min-h-11"
-              onClick={() => setConfirming(true)}
-            >
-              <TrashIcon className="h-4 w-4" aria-hidden="true" />
-              Delete
-            </button>
-          )
+          <>
+            <ChatPanel
+              context={{ kind: EXAMPLE_SALES_LEAD_CHAT, ref: { leadId: lead.id } }}
+              placement="side"
+              label="Ask about this lead"
+            />
+            {rights.remove && (
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm pointer-coarse:min-h-11"
+                onClick={() => setConfirming(true)}
+              >
+                <TrashIcon className="h-4 w-4" aria-hidden="true" />
+                Delete
+              </button>
+            )}
+          </>
         }
       />
       <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">

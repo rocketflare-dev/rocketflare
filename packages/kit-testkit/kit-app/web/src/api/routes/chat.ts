@@ -30,7 +30,12 @@ import {
   answerChatApproval,
   getChatApprovalAs,
 } from '@rocketflare/kit-agents/interrupts/chat-approvals'
-import { chatToolsFor, prepareChatTurn, streamChatTurn } from '@rocketflare/kit-ai/chat/chat-turn'
+import {
+  chatContextReader,
+  chatToolsFor,
+  prepareChatTurn,
+  streamChatTurn,
+} from '@rocketflare/kit-ai/chat/chat-turn'
 import {
   compactConversationAs,
   conversationForTurnAs,
@@ -39,12 +44,16 @@ import {
   deleteConversationAs,
   getConversationAs,
   listConversationsAs,
+  openChatContextAs,
+  stopChatReplyAs,
 } from '@rocketflare/kit-ai/chat/conversations'
 import {
   answerChatApprovalRequestSchema,
   conversationListQuerySchema,
   createConversationRequestSchema,
+  openChatContextRequestSchema,
   sendMessageRequestSchema,
+  stopChatReplyRequestSchema,
 } from '@rocketflare/kit-contracts/ai/chat'
 import { hostOf } from '@rocketflare/kit-core/http/middleware/host'
 import { platformOf } from '@rocketflare/kit-core/http/middleware/platform'
@@ -65,10 +74,17 @@ chatRouter.get('/conversations', validate('query', conversationListQuerySchema),
 chatRouter.post('/conversations', validate('json', createConversationRequestSchema), async c => {
   const { db, tenantId, auth, cfg, defer } = withAuthAndDb(c)
   const conversation = await createConversationAs(
-    { db, tenantId, auth, cfg, platform: platformOf(c), defer },
+    { db, tenantId, auth, cfg, platform: platformOf(c), defer, reader: () => chatContextReader(c) },
     c.req.valid('json')
   )
   return c.json(conversation, 201)
+})
+
+// A chat on a page (`ChatPanel`): what it is about, opened as the caller, and their thread on it.
+chatRouter.post('/contexts/open', validate('json', openChatContextRequestSchema), async c => {
+  const { db, tenantId, auth, cfg } = withAuthAndDb(c)
+  const deps = { db, tenantId, auth, cfg, reader: () => chatContextReader(c) }
+  return c.json(await openChatContextAs(deps, c.req.valid('json')))
 })
 
 chatRouter.get('/conversations/:id', async c => {
@@ -112,8 +128,20 @@ chatRouter.post(
   async c => {
     const { db, tenantId, auth } = withAuthAndDb(c)
     const conversation = conversationForTurnAs({ db, tenantId, auth }, c.req.param('id'))
-    const params = await prepareChatTurn(c, conversation, c.req.valid('json').content)
-    return streamChatTurn(c, params)
+    const { content, hint } = c.req.valid('json')
+    return streamChatTurn(c, await prepareChatTurn(c, conversation, content, { hint }))
+  }
+)
+
+// Ends a reply that is being written, and answers once it is over.
+chatRouter.post(
+  '/conversations/:id/stop',
+  validate('json', stopChatReplyRequestSchema),
+  async c => {
+    const { db, tenantId, auth } = withAuthAndDb(c)
+    return c.json(
+      await stopChatReplyAs({ db, tenantId, auth }, c.req.param('id'), c.req.valid('json'))
+    )
   }
 )
 
@@ -129,7 +157,8 @@ chatRouter.post(
   validate('json', answerChatApprovalRequestSchema),
   async c => {
     const { db, tenantId, auth, cfg, logger, tracer, defer } = withAuthAndDb(c)
-    const buildTools = () => chatToolsFor(c, db)
+    const buildTools = (conversation: Parameters<typeof chatToolsFor>[5]) =>
+      chatToolsFor(c, db, undefined, undefined, undefined, conversation)
     const { signal } = c.req.raw
     return c.json(
       await answerChatApproval(

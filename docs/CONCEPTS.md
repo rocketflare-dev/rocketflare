@@ -209,9 +209,12 @@ tables rebuilt by cron. The kit owns `activity_events` only.
 `kit-ai` holds models, chat, knowledge and prompts; `kit-agents` holds agent runs, budgets and the audit record.
 `kit:ai`, `kit:chat` and `kit:knowledge` are separate units an app may leave out. One resolver picks every model: the
 prompt's, the organisation's, the platform key's, Workers AI, else 503. Chat streams AG-UI and calls tools, for at
-most six turns; a tool that asks first shows the person a card with every field the call runs with (its input as the
+most six turns (then it offers to continue); a tool that asks first shows the person a card with every field the call runs with (its input as the
 tool's schema parsed it), or the tool's own `approvalCard`, worked out on the server and again on Approve, and Approve and Cancel, and runs only on Approve, re-checked then (`chat_tool_approvals`); once answered, the card says what happened and the assistant goes on by itself,
-once, with no message of the person's. One tool list serves chat, agents and MCP, each tool declaring whether it can send data out; the
+once, with no message of the person's. A page can carry a chat about what it shows: a unit registers a "Chat context"
+(`chatContexts`: what the record is, read as the person before every message; which tools; how many turns, up to 20)
+and the page renders `ChatPanel`. Its threads are the person's own, one per record until they start another, listed in
+the Chat page under the record's kind with the same tools there. One tool list serves chat, agents and MCP, each tool declaring whether it can send data out; the
 "Autonomy tier" of a set is computed (the unit inventory, Settings → Domains, lists it), and "The trifecta" (a tool
 that reads content beside one that can send it out) is refused everywhere. An agent run is a row, then a durable
 Workflow instance that can ask a person, decide, spawn children and be replayed; a run whose requester was removed or
@@ -225,6 +228,7 @@ facts" are typed facts read from them. Every call writes usage, a span and, for 
 - Writing an agent, "Per-call model options", "Budgets", asking a person, decisions, children, versions:
   `.claude/rules/kit/agents.md`; the app's agent list, `apps/web/src/api/services/agents/KIT.md`
 - Writing a tool, "The trifecta", "Autonomy tier", "An organisation may tighten a tier": `.claude/rules/kit/tools.md`
+- A chat on a page: `.claude/rules/kit/tools.md`, "A chat on a page"
 - Planning a slice with AI in it: `.claude/skills/rf-how-do-i/ai-traps.md`
 - Changing the engines: `packages/kit-ai/README.md` and `packages/kit-agents/README.md`, which name their area guides.
   "Knowledge facts": `packages/kit-ai/src/knowledge/facts/README.md`
@@ -236,7 +240,8 @@ facts" are typed facts read from them. Every call writes usage, a span and, for 
 **Known gaps**
 - **Models**: what each model accepts is parsed from its id and kept by hand; Haiku 5.5's price above 100k tokens is
   not modelled; a decision on TypeSafe is unpriced
-- **Chat**: no images and no frontend tools; the history
+- **Chat**: no images and no frontend tools; a chat on a page has no model of its own and external people have none; Stop
+  is seen between model calls and text, so a tool already running ends first; the history
   budget counts characters; a reloaded thread's past tool calls are not relabelled; no prompt versioning
 - **Governance**: an agent's own tools are invisible to the gate and the inventory, so only the run refuses them; an
   agent limit does not reach chat or MCP; chat's and MCP's tool calls are not in the audit record (an approved one, an
