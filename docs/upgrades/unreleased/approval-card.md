@@ -14,6 +14,8 @@ exports:
     change: compatible
   - row: kit-ai/./tool-loop/agent-loop#Tool
     change: compatible
+  - row: kit-contracts/./ai/chat#answerChatApprovalRequestSchema
+    change: compatible
   - row: kit-contracts/./ai/chat#chatApprovalSchema
     change: compatible
   - row: kit-contracts/./routes/chat#answerChatApprovalRoute
