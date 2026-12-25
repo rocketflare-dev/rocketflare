@@ -404,6 +404,7 @@ describe('approving a card', () => {
     })
     await t.start()
     expect((await t.answer()).status).toBe(200)
+    expect(state.told[0]?.surface).toBe('chat')
     expect(state.told[0]?.approvedState).toEqual({ version: 1, at: '1970-01-01T00:00:00.000Z' })
     expect(await t.modelRead()).not.toContain('1970-01-01')
   })

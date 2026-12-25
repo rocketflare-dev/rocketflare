@@ -106,6 +106,11 @@ What `/mcp` and `/oauth/*` hold (`docs/CONCEPTS.md` §19). Each is a finding if 
 - A token is accepted only on the URL its grant was made for (`/mcp` or `/mcp/t/<slug>`).
 - Visibility (groups) and CASL are identical to the HTTP routes'; an unexposed tool cannot be
   called; a write tool needs `mcp:write` as well as the person's own permission.
+- A tool that asks a person elsewhere is unknown to MCP unless its author wrote why it may run there
+  (`mcp.withoutApproval`). The kit asks nobody then, by design: the connected app decides whether to ask. Such a tool
+  is always a write, never lists as read-only, is refused under either autonomy limit on its unit, is told the call is
+  over MCP and never that it was approved, and does not run unless its audit row is written first. The gate fails a
+  reason that is blank or contradicts the tool.
 - Rate limits (per connection, per person and per organisation) and the organisation's cost caps hold over MCP.
 - Nothing a client or person sees names the product: `APP_NAME` and the organisation only.
 

@@ -121,7 +121,14 @@ function auditDetail(event: AuditEvent): string {
     case 'run.settled':
       return str(d.status)
     case 'tool.called':
-      return [str(d.tool), str(d.outcome), d.approval ? 'approved' : ''].filter(Boolean).join(' ')
+      return [
+        str(d.tool),
+        str(d.outcome),
+        d.approval ? 'approved' : '',
+        d.surface === 'mcp' ? 'over MCP' : '',
+      ]
+        .filter(Boolean)
+        .join(' ')
     case 'decision.made':
       return [str(d.key), str(d.model)].filter(Boolean).join(' ')
     case 'approval.settled':

@@ -114,6 +114,7 @@ interface ToolMcpOptions
 - `annotations?: McpToolAnnotations` — Merged over the defaults derived from `sideEffects`.
 - `outputSchema?: ZodType<unknown>` — The shape of the JSON the handler answers, when it is stable enough to promise.
 - `scope?: McpToolScope` — Overrides the scope derived from `sideEffects`.
+- `withoutApproval?: string` — **Offers a tool with an approval gate on MCP, where the kit asks nobody**.
 
 ## ToolRequester
 

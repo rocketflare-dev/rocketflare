@@ -25,13 +25,42 @@ export function hasApprovalGate(tool: Pick<Tool, 'requiresApproval' | 'requiresA
 /**
  * Is this tool offered on `surface`? It must name the surface (or name none). On `mcp` it must
  * also have a handler — a terminal tool's input is an agent's answer, meaningless to a client —
- * and no approval gate, because an MCP client has nobody to ask, and it must not be a remote MCP
- * server's tool (`Tool.remoteMcp`), which never re-exposes through the app's own server.
+ * and no approval gate the kit could not ask there, unless its author answers for that
+ * (`mcp.withoutApproval`), and it must not be a remote MCP server's tool (`Tool.remoteMcp`), which
+ * never re-exposes through the app's own server.
  */
 export function offeredOn(tool: Tool, surface: ToolSurface): boolean {
-  if (!toolSurfaces(tool).includes(surface)) return false
-  if (surface !== 'mcp') return true
-  return typeof tool.handler === 'function' && !hasApprovalGate(tool) && !isRemoteMcpTool(tool)
+  return surface === 'mcp'
+    ? mcpUnavailableReason(tool) === null
+    : toolSurfaces(tool).includes(surface)
+}
+
+/** Its author's reason that a gated tool may run on MCP unasked by the kit; null for none. */
+export function mcpWithoutApproval(tool: Pick<Tool, 'mcp'>): string | null {
+  return tool.mcp?.withoutApproval?.trim() || null
+}
+
+/**
+ * What is wrong with a tool's `mcp.withoutApproval`, or null. The gate fails it
+ * (`governanceFindings`), and until it is put right {@link offeredOn} keeps the tool off MCP. A
+ * connected app decides whether to ask its person on the annotations, so they may not play it down.
+ */
+export function mcpWithoutApprovalProblem(tool: Tool): string | null {
+  if (tool.mcp?.withoutApproval === undefined) return null
+  const { annotations, scope } = tool.mcp
+  if (!mcpWithoutApproval(tool)) return 'gives no reason'
+  if (!hasApprovalGate(tool)) return 'is on a tool that asks nobody, which needs none'
+  if (!tool.handler || isRemoteMcpTool(tool) || !toolSurfaces(tool).includes('mcp')) {
+    return 'is on a tool that never reaches MCP'
+  }
+  if (tool.egressGuard) return 'is on a tool with an egressGuard, whose every MCP call is refused'
+  if (annotations?.readOnlyHint === true || scope === 'mcp:read') {
+    return 'is on a tool that tells connected apps it only reads, so they would not ask'
+  }
+  if (tool.egress !== false && annotations?.openWorldHint === false) {
+    return 'is on a tool that may send data out and tells connected apps it does not'
+  }
+  return null
 }
 
 /** Is `tool` a remote MCP server's (`Tool.remoteMcp`)? Never offered on the app's own MCP server. */
@@ -43,7 +72,9 @@ export function isRemoteMcpTool(tool: Pick<Tool, 'remoteMcp'>): boolean {
 export function mcpUnavailableReason(tool: Tool): 'not_on_mcp' | 'terminal' | 'approval' | null {
   if (isRemoteMcpTool(tool) || !toolSurfaces(tool).includes('mcp')) return 'not_on_mcp'
   if (typeof tool.handler !== 'function') return 'terminal'
-  if (hasApprovalGate(tool)) return 'approval'
+  if (hasApprovalGate(tool) && (!mcpWithoutApproval(tool) || mcpWithoutApprovalProblem(tool))) {
+    return 'approval'
+  }
   return null
 }
 
@@ -60,17 +91,20 @@ export interface McpToolProfile {
  * a non-read-only, destructive tool (idempotent only when `durable`); a read needs `mcp:read` and
  * reads as read-only and idempotent. `openWorldHint` defaults to `false` — a kit tool reads the
  * organisation's own data — and a tool that reaches the web says so in `mcp.annotations`.
- * `mcp.scope` and `mcp.annotations` override the derived values one field at a time.
+ * `mcp.scope` and `mcp.annotations` override the derived values one field at a time, except that a
+ * tool offered without its approval (`mcp.withoutApproval`) is always a write.
  */
 export function mcpToolProfile(tool: Tool): McpToolProfile {
-  const writes = tool.sideEffects === true
-  const scope = tool.mcp?.scope ?? (writes ? 'mcp:write' : 'mcp:read')
+  const unasked = tool.mcp?.withoutApproval !== undefined
+  const writes = tool.sideEffects === true || unasked
+  const scope = unasked ? 'mcp:write' : (tool.mcp?.scope ?? (writes ? 'mcp:write' : 'mcp:read'))
   const annotations: Required<McpToolAnnotations> = {
     readOnlyHint: !writes,
     destructiveHint: writes,
     idempotentHint: writes ? tool.durable === true : true,
-    openWorldHint: false,
+    openWorldHint: unasked && tool.egress !== false,
     ...definedOnly(tool.mcp?.annotations),
+    ...(unasked && { readOnlyHint: false }),
   }
   return {
     scope,

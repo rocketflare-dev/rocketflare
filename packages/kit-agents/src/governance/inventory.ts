@@ -24,7 +24,11 @@ import {
   assessToolSet,
   surfaceToolSet,
 } from '@rocketflare/kit-ai/tool-loop/internal/governance'
-import { hasApprovalGate } from '@rocketflare/kit-ai/tool-loop/internal/surfaces'
+import {
+  hasApprovalGate,
+  mcpWithoutApproval,
+  mcpWithoutApprovalProblem,
+} from '@rocketflare/kit-ai/tool-loop/internal/surfaces'
 import type {
   AutonomyLimit,
   InventoryAgent,
@@ -57,6 +61,8 @@ export function inventoryTool(tool: Tool): InventoryTool {
       ? { urlInput: tool.egressGuard.urlInput, urlFrom: [...tool.egressGuard.urlFrom] }
       : null,
     egressAccepted: egressAcceptedReason(tool),
+    mcpWithoutApproval: mcpWithoutApproval(tool),
+    mcpWithoutApprovalProblem: mcpWithoutApprovalProblem(tool),
     surfaces: TOOL_SURFACES.filter(s => surfaceToolSet([tool], s).length > 0) as InventorySurface[],
   }
 }
@@ -271,9 +277,14 @@ export async function tenantInventory(
   })
 }
 
-/** What the gate reports for one finding — a set that breaks the trifecta or an agent's ceiling. */
+/**
+ * What the gate reports for one finding: a set that breaks the trifecta, an agent's ceiling, or a
+ * tool whose `mcp.withoutApproval` does not hold.
+ */
 interface GovernanceFinding {
-  kind: 'trifecta' | 'autonomy'
+  kind: 'trifecta' | 'autonomy' | 'mcp_approval'
+  /** The tool, for an `mcp_approval` finding. */
+  tool?: string
   /** The unit, or `chat` / `agents` for a surface's whole set. */
   unit: string
   unitKind?: InventoryUnit['kind']
@@ -306,10 +317,17 @@ export function governanceFindings(inventory: UnitInventoryResponse): Governance
     })
   }
   for (const u of inventory.units) trifectaOf(u)
+  for (const u of inventory.units) {
+    for (const { name, mcpWithoutApprovalProblem: problem } of u.tools) {
+      if (!problem) continue
+      const message = `${u.kind} ${u.id}'s tool ${name}: its mcp.withoutApproval ${problem}`
+      out.push({ kind: 'mcp_approval', unit: u.id, unitKind: u.kind, tool: name, message })
+    }
+  }
   // Across units: chat's and the agents' sets join every unit's tools, so an egress tool meets
   // the core knowledge tools there. Reported against the unit that owns the egress tool, once.
   const owner = new Map(inventory.units.flatMap(u => u.tools.map(t => [t.name, u] as const)))
-  const reported = new Set(out.map(f => f.unit))
+  const reported = new Set(out.filter(f => f.kind === 'trifecta').map(f => f.unit))
   for (const [surface, a] of Object.entries(inventory.surfaces)) {
     if (!a.trifecta.violated) continue
     for (const tool of a.trifecta.egress) {

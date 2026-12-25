@@ -76,7 +76,7 @@ function providerLabel(provider: string): string {
 const UNAVAILABLE_TEXT: Record<NonNullable<McpToolListing['unavailableReason']>, string> = {
   not_on_mcp: 'Its provider keeps it off MCP.',
   terminal: 'Ends an agent run; never offered to clients.',
-  approval: 'Needs an approval, which MCP clients cannot give yet.',
+  approval: 'Needs an approval, which this app asks for only in chat and agent runs.',
 }
 
 const EXPOSURE_OPTIONS: { value: McpExposure; label: string; description: string }[] = [
@@ -348,11 +348,19 @@ function ToolRow({
           {a.destructiveHint && <Badge>destructive</Badge>}
           {a.idempotentHint && !tool.readOnly && <Badge>idempotent</Badge>}
           {a.openWorldHint && <Badge>reaches outside services</Badge>}
+          {!unavailable && tool.withoutApproval && <Badge tone="warning">no approval here</Badge>}
           {!unavailable && tool.exposed && <Badge>exposed</Badge>}
         </div>
         <p className="text-sm text-secondary mt-0.5 line-clamp-2">
           <DescriptionText text={tool.description} />
         </p>
+        {!unavailable && tool.withoutApproval && (
+          <p className="text-sm mt-1">
+            In this app, it asks a person to approve before it runs. A connected app runs it without
+            that; whether to ask is up to the app and its settings. The reason given:{' '}
+            <q>{tool.withoutApproval}</q>
+          </p>
+        )}
         {unavailable && tool.unavailableReason && (
           <p className="text-xs text-muted mt-0.5">{UNAVAILABLE_TEXT[tool.unavailableReason]}</p>
         )}
@@ -458,7 +466,7 @@ function ExposureSection() {
       <ConfirmModal
         isOpen={confirmAll}
         title="Enable every tool?"
-        message="Connected clients will be able to make changes as the people who connected them, through every tool that writes, including tools added later. Each person still has to grant a client the permission to make changes."
+        message="Connected clients will be able to make changes as the people who connected them, through every tool that writes, including tools added later and those that ask for approval first in this app and say they need not here. Each person still has to grant a client the permission to make changes."
         confirmText="Enable all"
         confirmButtonClass="btn-warning"
         isLoading={update.isPending}

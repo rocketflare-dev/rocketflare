@@ -1,6 +1,6 @@
 /**
  * Plugin check's governance half (`../../src/plugins/internal/plugin-lib.mjs`): the trifecta
- * (`fail`) and an agent's ceiling (`warn`) under the ids the plugin matrix counts, and the trifecta
+ * (`fail`), an `mcp.withoutApproval` that does not hold (`fail`) and an agent's ceiling (`warn`) under the ids the plugin matrix counts, and the trifecta
  * read statically from the `defineTool` calls of a builder the stub context could not call.
  */
 
@@ -17,11 +17,13 @@ describe('plugin check — governance', () => {
       governance: [
         { kind: 'trifecta', unit: 'web', unitKind: 'plugin', message: 'm' },
         { kind: 'autonomy', unit: 'sales', unitKind: 'domain', agent: 'sales.q', message: 'n' },
+        { kind: 'mcp_approval', unit: 'web', unitKind: 'plugin', tool: 'post', message: 'o' },
       ],
     })
     expect(problems.map(p => [p.severity, p.id, p.file])).toEqual([
       ['fail', 'web:trifecta', 'apps/web/src/plugins/web/'],
       ['warn', 'sales:autonomy:sales.q', 'apps/web/src/sales/'],
+      ['fail', 'web:mcp-approval:post', 'apps/web/src/plugins/web/'],
     ])
     expect(governanceProblems(null)).toEqual([])
   })

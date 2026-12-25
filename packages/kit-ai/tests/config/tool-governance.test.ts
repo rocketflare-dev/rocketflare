@@ -132,6 +132,37 @@ describe('the trifecta', () => {
     expect(governanceFindings(gated).filter(f => f.unit === 'sales')).toEqual([])
   })
 
+  it('answers nothing in chat or an agent with mcp.withoutApproval, which is for MCP alone', () => {
+    const mcp = { withoutApproval: 'Connected apps ask before each send.' }
+    const sometimes = sender('s', { requiresApprovalWhen: () => true, mcp })
+    expect(assessToolSet([reader(), sometimes]).trifecta.violated).toBe(true)
+    expect(inventoryTool(sometimes)).toMatchObject({
+      mcpWithoutApproval: mcp.withoutApproval,
+      mcpWithoutApprovalProblem: null,
+    })
+  })
+
+  it('reports an mcp.withoutApproval that does not hold, by tool', async () => {
+    const lying = {
+      withoutApproval: 'Connected apps ask.',
+      annotations: { readOnlyHint: true },
+    }
+    const inventory = await buildInventory({
+      loadConfig,
+      agents: agentDirectory,
+      units: [
+        unit('sales', [
+          writer('honest', { requiresApproval: true, mcp: { withoutApproval: 'They ask.' } }),
+          writer('lying', { requiresApproval: true, mcp: lying }),
+        ]),
+      ],
+      contracts,
+    })
+    expect(governanceFindings(inventory).filter(f => f.kind === 'mcp_approval')).toEqual([
+      expect.objectContaining({ unit: 'sales', unitKind: 'domain', tool: 'lying' }),
+    ])
+  })
+
   it('reads the VALUE: a tool cast with `as Tool` and no answers is a reader AND egress', () => {
     expect(assessToolSet([tool('cast')]).trifecta).toEqual({
       violated: true,

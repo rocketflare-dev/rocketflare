@@ -221,7 +221,8 @@ export interface Tool<Input = unknown> {
    * `resolved` answer. Enforced by {@link runToolLoop}, never by the handler — a handler that
    * checks for itself is a handler that has already run. In the kit's chat the call is stored and
    * the person shown a card ({@link RunStreamingChatOptions.askApproval}); the handler runs only
-   * when they approve it. Never offered on MCP, which has nobody to ask.
+   * when they approve it. Kept off MCP, where the kit has nobody to ask, unless the tool's author
+   * answers for that ({@link ToolMcpOptions.withoutApproval}).
    */
   requiresApproval?: boolean
   /**
@@ -289,8 +290,8 @@ export interface Tool<Input = unknown> {
   /**
    * How the tool reads to an MCP client. Everything is optional and defaults from the tool
    * itself (`mcpToolProfile`): the scope and annotations from {@link Tool.sideEffects}. A tool
-   * with no handler, or with an approval gate, is never offered on `mcp` whatever this says — an
-   * MCP client has no way to ask a person.
+   * with no handler is never offered on `mcp`; one with an approval gate only with
+   * {@link ToolMcpOptions.withoutApproval}.
    */
   mcp?: ToolMcpOptions
   /**
@@ -327,10 +328,32 @@ export interface ToolMcpOptions {
   outputSchema?: ZodType<unknown>
   /** Overrides the scope derived from `sideEffects`. */
   scope?: McpToolScope
+  /**
+   * **Offers a tool with an approval gate on MCP, where the kit asks nobody**: why it may run there
+   * on the connected app's own question to its person (`'Claude asks before each change; an undo is
+   * one click'`). Absent, such a tool never reaches MCP. The gate stays in chat and in agent runs.
+   *
+   * It is then a write whatever else it says: only a connection with `mcp:write`, in an organisation
+   * that exposes writes, reaches it, and it lists as not read-only, destructive unless
+   * `annotations` says otherwise, and reaching outside where {@link Tool.egress} is true. The gate
+   * refuses one that says it only reads. An organisation's autonomy limit on the unit still refuses
+   * it. If it sends data out, the reason must say to whom: it answers for that on MCP alone, never
+   * for chat or an agent. An admin reads the reason in Settings → MCP server.
+   *
+   * No card is made for such a call, so its handler has no `approvedState`: see
+   * {@link ToolCallInfo.surface}.
+   */
+  withoutApproval?: string
 }
 
 /** What a handler is told about the call it is answering. */
 export interface ToolCallInfo {
+  /**
+   * Where the call came from, always the kit's own word: `chat` (a call a person approved
+   * included), `agents` (a run) or `mcp` (a connected app). On `mcp` nobody approved it in this app
+   * and {@link approvedState} is absent. Absent only when a handler is run outside the kit.
+   */
+  surface?: ToolSurface
   /** The model's id for this call; absent only when a handler is run outside a loop. */
   toolCallId?: string
   /**
@@ -345,7 +368,7 @@ export interface ToolCallInfo {
    * (`sameApprovalState`): something can still change between the kit's check and the handler.
    *
    * Absent: nobody approved a card with a state for this call (no card, a call the gate let through,
-   * an agent run, a handler run by hand). It is never the model's or the client's to set.
+   * an agent run, a connected app's call, a handler run by hand). It is never the model's or the client's to set.
    */
   approvedState?: ApprovalCardState
 }
@@ -1119,14 +1142,14 @@ function runHandler(
   tool: Tool | undefined,
   name: string,
   input: unknown,
-  toolUseId?: string,
-  approved?: Pick<ToolCallInfo, 'approvedState'>
+  toolUseId: string | undefined,
+  from: Pick<ToolCallInfo, 'surface' | 'approvedState'>
 ): Promise<{ text: string; isError: boolean }> {
   return traceToolCall(name, toolUseId, input, () =>
     executeHandler(tool, name, input, {
       toolCallId: toolUseId,
       idempotencyKey: toolUseId,
-      ...approved,
+      ...from,
     })
   )
 }
@@ -1170,7 +1193,7 @@ export function runApprovedToolCall(
   /** The state of the card it was approved by, where it had one ({@link ToolCallInfo.approvedState}). */
   approved?: Pick<ToolCallInfo, 'approvedState'>
 ): Promise<{ text: string; isError: boolean }> {
-  return runHandler(tool, tool.name, input, toolCallId, approved)
+  return runHandler(tool, tool.name, input, toolCallId, { ...approved, surface: 'chat' })
 }
 
 /**
@@ -1595,13 +1618,13 @@ export async function runToolLoop(
             }
           }
         }
-        return runHandler(tool, block.name, input, block.id)
+        return runHandler(tool, block.name, input, block.id, { surface: 'agents' })
       }
       return opts.runApproved
         ? await opts.runApproved(`tool:${approval.interruptId}`, run)
         : await run()
     }
-    return await runHandler(tool, block.name, block.input, block.id)
+    return await runHandler(tool, block.name, block.input, block.id, { surface: 'agents' })
   }
 
   /**
@@ -2109,7 +2132,7 @@ export async function runStreamingChat(
           ? { text: egressRefusalResult(tool, verdict), isError: false }
           : tool && askApproval && gated?.success
             ? askedResult(await askApproval({ tool, toolUseId: block.id, input: gated.data }))
-            : await runHandler(tool, block.name, block.input, block.id)
+            : await runHandler(tool, block.name, block.input, block.id, { surface: 'chat' })
       toolCalls.push({ id: block.id, name: block.name, input: block.input, result: text, isError })
       results.push({ type: 'tool_result', toolUseId: block.id, content: text, isError })
       await opts.onToolEnd?.({ toolUseId: block.id, name: block.name, result: text, isError })

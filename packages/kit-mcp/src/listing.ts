@@ -17,6 +17,7 @@ import {
   isRemoteMcpTool,
   mcpToolProfile,
   mcpUnavailableReason,
+  mcpWithoutApproval,
 } from '@rocketflare/kit-ai/tool-loop/internal/surfaces'
 import type { McpSettings, McpToolListing } from '@rocketflare/kit-contracts/mcp'
 import { and, count, eq, gte } from 'drizzle-orm'
@@ -76,6 +77,7 @@ export function toToolListing(
     readOnly: isReadOnlyTool(tool),
     annotations: profile.annotations,
     unavailableReason: mcpUnavailableReason(tool),
+    withoutApproval: mcpWithoutApproval(tool),
     exposed: exposedOverMcp(tool, settings),
     calls30d,
   }

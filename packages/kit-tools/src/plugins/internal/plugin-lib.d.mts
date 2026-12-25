@@ -670,7 +670,9 @@ export function egressProblems(
 ): EgressProblem[]
 /** One finding of the value check's `governance` list (`inventory.ts`, `governanceFindings`). */
 export interface GovernanceFinding {
-  kind: 'trifecta' | 'autonomy'
+  kind: 'trifecta' | 'autonomy' | 'mcp_approval'
+  /** The tool, for an `mcp_approval` finding. */
+  tool?: string
   unit: string
   unitKind?: 'core' | 'plugin' | 'domain'
   agent?: string

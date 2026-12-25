@@ -57,7 +57,7 @@ export async function toolEgressReport(app: ToolEgressApp) {
 /** One problem `pnpm plugin check` raises over the app's tools: `fail` fails the check. */
 export interface ToolProblem {
   readonly severity: 'fail' | 'warn'
-  /** `<unit>:egress:<tool>`, `<unit>:trifecta` or `<unit>:autonomy:<agent>`, as the check prints it. */
+  /** `<unit>:egress:<tool>`, `<unit>:trifecta`, `<unit>:mcp-approval:<tool>` or `<unit>:autonomy:<agent>`, as the check prints it. */
   readonly id: string
   /** The unit's source, where the fix goes. */
   readonly file: string
@@ -68,7 +68,7 @@ export interface ToolProblem {
 /**
  * The tool problems `pnpm plugin check` raises, read in-process over the app its caller hands in:
  * `egress`, each tool with no `egress` answer (`fail`); `governance`, each tool set that breaks the
- * trifecta (`fail`) and each agent whose `maxAutonomy` is below the tools it is offered (`warn`).
+ * trifecta or whose `mcp.withoutApproval` does not hold (`fail`), and each agent whose `maxAutonomy` is below the tools it is offered (`warn`).
  * Both read the values each unit's `tools(ctx)` returns and, for a builder the stub context could
  * not call (`unreadable`), the plugin's or domain's own `defineTool` calls under `repoRoot`. What an
  * app's conformance tests assert empty, so the gate fails where the check would.

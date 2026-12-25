@@ -26,10 +26,11 @@ import { isGovernedUnit, KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
 import type { Tool, ToolSurface } from '../../tool-loop/agent-loop'
 import type { AgentToolContext, ToolSourceUnit } from '../../tool-loop/internal/context'
 import { refuseUnansweredEgress } from '../../tool-loop/internal/egress-required'
-import { acts, refuseChatTrifecta } from '../../tool-loop/internal/governance'
+import { refuseChatTrifecta } from '../../tool-loop/internal/governance'
 import {
   guardMcpEgress,
   limitSurfaceTools,
+  mayBeLimited,
   unitAutonomyLimits,
 } from '../../tool-loop/internal/surface-limits'
 import { hasApprovalGate, offeredOn } from '../../tool-loop/internal/surfaces'
@@ -206,7 +207,7 @@ export function knowledgeRegistered(units: readonly { readonly id: string }[]): 
  * (a gated one too: chat asks about it, and `suggest` refuses it there). With none, the limits are
  * not read.
  */
-const mayBeLimited = (tool: Tool) => !!tool.handler && acts(tool)
+const limitable = (tool: Tool) => !!tool.handler && mayBeLimited(tool)
 
 /** The unit each built tool came from, by object identity (a filter keeps it). */
 const toolOwners = new WeakMap<Tool, string>()
@@ -287,7 +288,7 @@ export function admittedPluginTools(
 /**
  * The tools offered on `surface` — chat, an agent run's `ctx.tools`, or the MCP server — from the
  * one list {@link buildAgentTools} builds. A tool names its surfaces (`Tool.surfaces`, absent =
- * all); on `mcp` a terminal tool and an approval-gated one are never offered. What a TENANT
+ * all); on `mcp` a terminal tool never is, nor an approval-gated one without `mcp.withoutApproval`. What a TENANT
  * exposes over MCP, and what a token's scopes allow, is the MCP server's filter on top of this.
  */
 export async function toolsFor(surface: ToolSurface, ctx: AgentToolContext): Promise<Tool[]> {
@@ -303,7 +304,7 @@ export async function toolsFor(surface: ToolSurface, ctx: AgentToolContext): Pro
       : started(unitAutonomyLimits(ctx.db, ctx.scope.tenantId))
   const offered = (await buildAgentTools(ctx)).filter(tool => offeredOn(tool, surface))
   const tools =
-    surface === 'agents' || !offered.some(mayBeLimited)
+    surface === 'agents' || !offered.some(limitable)
       ? offered
       : limitSurfaceTools(
           offered,

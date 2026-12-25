@@ -165,7 +165,7 @@ export {
  * `callMcpTool(db, tool, { as, tenant, args?, scopes?, exposure? })` turns the organisation's MCP
  * switch on, writes a connection for `as` exactly as the consent screen would, lists the tools and —
  * only when this one is listed — calls it. `listed: false` is the answer for a tool the client is
- * never offered (unexposed, approval-gated, chat-only, its flag off); a listed one carries its
+ * never offered (unexposed, approval-gated with no `mcp.withoutApproval`, chat-only, its flag off); a listed one carries its
  * `listing` (title, annotations) and answers
  * `{ isError, text, json, structured }`. **A plugin proves its tool's scoping here**: call it as a
  * member of a second organisation, or as somebody outside a group, and assert the rows are absent —

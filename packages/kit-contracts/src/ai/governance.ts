@@ -98,7 +98,11 @@ const inventoryToolSchema = z.object({
     .default(null),
   /** The recorded acceptance of its egress (`egressAccepted`), with its reason. Null: none. */
   egressAccepted: z.string().nullable().default(null),
-  /** Where it is offered: chat drops approval-gated tools, MCP drops those and terminal ones. */
+  /** Why it runs on MCP without its approval (`mcp.withoutApproval`). Null: it does not. */
+  mcpWithoutApproval: z.string().nullable().default(null),
+  /** What is wrong with that answer, which keeps the tool off MCP and fails the gate. */
+  mcpWithoutApprovalProblem: z.string().nullable().default(null),
+  /** Where it is offered: MCP drops terminal tools, and approval-gated ones without `mcp.withoutApproval`. */
   surfaces: z.array(inventorySurfaceSchema),
 })
 export type InventoryTool = z.infer<typeof inventoryToolSchema>

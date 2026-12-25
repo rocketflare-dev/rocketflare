@@ -3085,6 +3085,17 @@ export function governanceProblems(report, declarations = []) {
           '`egress: false` where the handler really returns no organisation text / sends ' +
           'nothing out (.claude/rules/kit/tools.md)',
       })
+    } else if (f.kind === 'mcp_approval') {
+      out.push({
+        severity: 'fail',
+        id: `${f.unit}:mcp-approval:${f.tool}`,
+        file: fileOf(f),
+        problem: f.message,
+        fix:
+          'write why a connected app may run it without this approval, on a gated tool that lists ' +
+          'as the write it is, or leave `mcp.withoutApproval` out: the tool then stays off MCP ' +
+          '(.claude/rules/kit/tools.md)',
+      })
     } else if (f.kind === 'autonomy') {
       out.push({
         severity: 'warn',

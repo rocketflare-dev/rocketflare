@@ -266,7 +266,14 @@ function UnitTables({ unit }: { unit: InventoryUnit }) {
                     {egressLabel(t)}
                     <EgressAnswer t={t} />
                   </td>
-                  <td className="text-secondary">{APPROVAL_LABELS[t.approval]}</td>
+                  <td className="text-secondary">
+                    {APPROVAL_LABELS[t.approval]}
+                    {t.surfaces.includes('mcp') && t.mcpWithoutApproval && (
+                      <span className="block text-xs text-muted">
+                        Not over MCP: {t.mcpWithoutApproval}
+                      </span>
+                    )}
+                  </td>
                   <td className="text-secondary">
                     {t.surfaces.length > 0 ? t.surfaces.join(', ') : 'Nowhere'}
                   </td>

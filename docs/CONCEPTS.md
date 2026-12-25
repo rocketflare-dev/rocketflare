@@ -239,8 +239,8 @@ facts" are typed facts read from them. Every call writes usage, a span and, for 
 - **Chat**: no images and no frontend tools; the history
   budget counts characters; a reloaded thread's past tool calls are not relabelled; no prompt versioning
 - **Governance**: an agent's own tools are invisible to the gate and the inventory, so only the run refuses them; an
-  agent limit does not reach chat or MCP; chat's tool calls are not in the audit record (an approved one and an
-  integration's are), nor a handler an agent calls
+  agent limit does not reach chat or MCP; chat's and MCP's tool calls are not in the audit record (an approved one, an
+  integration's, and one MCP runs without its approval are), nor a handler an agent calls
   directly; the record is append-only by convention, not tamper-evident
 - **Budgets** are counted, not locked: a burst can overshoot the run cap, and a run overshoots by the calls in flight.
   An override reaches only runs that start after it, and a day is a UTC day
@@ -482,7 +482,8 @@ open to the person adds its prompts (slash commands, `mcpPrompts`) and a line to
 - A call refused before the handler (bad arguments, an unknown tool) is not logged
 - ChatGPT cannot connect to a local dev server
 - A public host name pointing at a private address is stopped by the platform, not the document fetch
-- No resources, approval tools or agents
+- No resources or agents. The kit cannot ask for an approval here: a tool that needs one is offered only if its
+  author says why it may run without (`mcp.withoutApproval`), and then asking is up to the connected app
 - A read-only connection holds what a tool does through `ctx.asPerson()`. A tool that writes through its own `ctx.db`
   or `ctx.env`, calls out with `fetch`, or ends the transaction in raw SQL is held only by what it declares
 

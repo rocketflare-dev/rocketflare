@@ -424,7 +424,8 @@ export type DefinedTool<Input> = Tool<Input> & { egress: boolean }
  * stops when the model calls it.
  *
  * **Where it is offered**: `surfaces` (`'chat' | 'agents' | 'mcp'`, absent = all). On the MCP
- * server a tool needs a handler and no approval gate, and `mcp` shapes how a client sees it:
+ * server a tool needs a handler and no approval gate (or `mcp.withoutApproval`, its author's reason
+ * to run there without one), and `mcp` shapes how a client sees it:
  * `scope` (`mcp:read`, or `mcp:write` for a `sideEffects` tool), `annotations` (defaulted from
  * `sideEffects`/`durable`), `title`, `outputSchema`. Whether a tenant exposes it is the tenant's.
  *

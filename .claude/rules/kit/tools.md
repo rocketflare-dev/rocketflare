@@ -46,8 +46,15 @@ editing `buildAgentTools`. MCP's known gaps: `docs/CONCEPTS.md` §19; trying it 
   `false` to silence an error. A terminal tool answers `false`
 - **`readsContent: false`** only if it returns no organisation text (a count, an id)
 - **`durable: true`** only if the handler passes `call.idempotencyKey` to a system that deduplicates
-- `surfaces` limits where it is offered (absent: all). Terminal and approval-gated tools never reach MCP.
-  In chat a gated call never runs in the turn: the person gets a card with Approve and Cancel, and Approve
+- `surfaces` limits where it is offered (absent: all). A terminal tool never reaches MCP
+- **A gated tool reaches MCP only with `mcp: { withoutApproval: '<why it may run there on the connected
+  app's own question to its person>' }`.** Nobody approves it in this app then, so its own checks and its
+  undo must be enough. It is a write: never on a read-only exposure or without `mcp:write`, and its
+  annotations may not call it a read. If it sends data out, the reason says to whom, and answers the
+  trifecta neither in chat nor in a run, where the gate stays. Its handler sees `call.surface === 'mcp'`
+  and no `approvedState`: skip that comparison there, and if a stale write matters take the version the
+  caller read as an input
+- In chat a gated call never runs in the turn: the person gets a card with Approve and Cancel, and Approve
   rebuilds the tool for them and checks it again before the handler runs once. Never ask in the handler
 - **An approved chat call must be short.** It goes on when its person reloads or leaves, but a Worker
   gives it at most 30 seconds from then (`waitUntil`), shared with all else the request deferred, and
@@ -96,8 +103,9 @@ time: a planted instruction could send a document out. Answer each egress tool o
 - **Anything else**: `requiresApproval: true`. `requiresApprovalWhen` does not count
 
 The autonomy tier is computed from these answers; an agent may assert `meta.maxAutonomy`. **An
-organisation may tighten a tier**: under its limit a write tool is refused on MCP, and on chat unless it
-asks on every call (`requiresApproval: true`) and the limit is `approve`. A tool whose `egressGuard` cannot answer never reaches MCP.
+organisation may tighten a tier**: under its limit a write tool, `mcp.withoutApproval` included, is refused
+on MCP, and on chat unless it asks on every call (`requiresApproval: true`) and the limit is `approve`. A
+tool whose `egressGuard` cannot answer never reaches MCP.
 Never check an autonomy limit in a handler. A loop passes `admission: ctx.admission` and `journal:
 ctx.journal`.
 

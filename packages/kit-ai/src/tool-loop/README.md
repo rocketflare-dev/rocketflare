@@ -35,7 +35,8 @@ approvals): `.claude/rules/kit/agents.md`.
   results, never the guarded tool's own. Text that arrived from elsewhere is not the person's:
   `requester-urls.ts` decides what is
 - MCP has no transcript of ours to trace a URL to, so a tool with a source rule is refused there
-- Terminal and approval-gated tools never reach MCP (`surfaces.ts`)
+- A terminal tool never reaches MCP, nor an approval-gated one unless its author wrote `mcp.withoutApproval`. That
+  field answers for MCP alone: chat, agent runs and the trifecta never read it (`surfaces.ts`)
 - Under an organisation's autonomy limit, a write or egress tool asks a person in a run and is refused in
   chat and on MCP, where nobody can be asked. Every write of a limit calls
   `forgetUnitAutonomyLimits`

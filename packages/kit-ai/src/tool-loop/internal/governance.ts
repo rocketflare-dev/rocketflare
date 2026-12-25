@@ -17,7 +17,8 @@
  *   at the gate, in `pnpm plugin check`, and at run time (an agent loop fails before its first
  *   turn; chat's refused tools answer `trifecta_refused`). There is no switch to make it a
  *   warning again: the fix is one line on the tool. MCP is never judged here: a remote client
- *   runs its own loop.
+ *   runs its own loop. So `mcp.withoutApproval`, which answers for a gated tool there, answers
+ *   nothing here: a set chat or an agent holds is judged as if it were not written.
  */
 import {
   type AutonomyTier,
@@ -104,8 +105,8 @@ export function assessToolSet(
 
 /**
  * The tools a surface really runs, from the one unfiltered list: what `toolsFor` offers there. A
- * gated tool is on chat's (the kit's chat asks the person with a card) and never on MCP's
- * (`offeredOn`).
+ * gated tool is on chat's (the kit's chat asks the person with a card) and on MCP's only where its
+ * author answers for that (`offeredOn`).
  */
 export function surfaceToolSet(tools: readonly Tool[], surface: ToolSurface): Tool[] {
   return tools.filter(tool => offeredOn(tool, surface))

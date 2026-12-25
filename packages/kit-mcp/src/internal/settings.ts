@@ -119,7 +119,7 @@ export function isReadOnlyConnection(caller: {
 
 /**
  * Would a client see `tool` under `settings`? Never one that cannot reach MCP at all (not on the
- * surface, terminal, approval-gated); otherwise the exposure mode decides. A write tool that is
+ * surface, terminal, approval-gated with no `mcp.withoutApproval`); otherwise the exposure mode decides. A write tool that is
  * exposed is still listed to a read-only token — calling it answers 403 `insufficient_scope`,
  * which is how a client learns to ask for `mcp:write`.
  */
