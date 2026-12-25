@@ -153,6 +153,7 @@ interface Realtime
 
 - `defer: Defer`
 - `hub: RealtimeHub | null`
+- `announceNotifications?: AnnounceNotifications` — Tell the units that subscribe to `kit.notification.created` about new rows, committed ones only (`notificationAnnouncer`, `events/internal/notification-events.ts`).
 
 ## realtimeEvent
 

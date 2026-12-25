@@ -8,9 +8,8 @@
 
 import { NotFoundError, UnauthorizedError } from '@rocketflare/kit-core/http/errors'
 import { resolveCookieAuth } from '@rocketflare/kit-core/http/middleware/auth'
-import { platformOf } from '@rocketflare/kit-core/http/middleware/platform'
 import { requestRoles } from '@rocketflare/kit-core/http/middleware/units'
-import { makeDefer } from '@rocketflare/kit-core/http/route-helpers'
+import { requestRealtime } from '@rocketflare/kit-core/http/route-helpers'
 import { createRouter } from '@rocketflare/kit-core/http/router'
 import { buildSessionResponse } from '@rocketflare/kit-core/identity/admission'
 import { acceptInvitation, getInvitationDetails } from '@rocketflare/kit-core/org/invitations'
@@ -34,7 +33,7 @@ inviteRouter.post('/:token/accept', async c => {
     sessionId: auth.session.id,
     actor: auth.actor,
     roles: requestRoles(c),
-    realtime: { defer: makeDefer(c), hub: platformOf(c).realtime },
+    realtime: requestRealtime(c),
     maxOwnedTenants: cfg.MAX_OWNED_TENANTS_PER_USER,
     emailDomains: cfg,
   })

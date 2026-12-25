@@ -212,10 +212,10 @@ nudge events:106-115 function — Tenant-wide nudge (member / invitation / tenan
 nudgeEntity events:116-125 function — Nudge every socket in one tenant that a family of rows moved.
 nudgeUser events:126-135 function — One user's sockets in the tenant (their notifications).
 nudgeUsers events:136-143 function
-Realtime events:144-156 interface — Everything a service needs to nudge.
-realtimeEvent events:157-164 function
-recordActivityAs events:165-174 function — Append one row to the tenant's activity log, written as `actor`.
-rewordNotificationsByData events:175-183 function — Reword every unread notification of `type` whose `data[key]` is one of `values`.
+Realtime events:144-157 interface — Everything a service needs to nudge.
+realtimeEvent events:158-165 function
+recordActivityAs events:166-175 function — Append one row to the tenant's activity log, written as `actor`.
+rewordNotificationsByData events:176-184 function — Reword every unread notification of `type` whose `data[key]` is one of `values`.
 AppRouter http:13-20 type
 clearFlowCookie http:21-30 function — Clear a unit's own flow cookie (`setFlowCookie` says which names).
 cookieJar http:31-40 function — The request's cookies and the response's `Set-Cookie`, scoped to the unit whose mount is answering (a domain's, a plugin's, its public or outside mount).

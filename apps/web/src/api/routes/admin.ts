@@ -83,12 +83,13 @@ adminRouter.post(
     )
   ),
   async c => {
-    const { db, cfg, logger, auth } = withAuth(c)
+    const { db, cfg, logger, auth, realtime } = withAuth(c)
     const deps = {
       db,
       cfg,
       logger,
       auth,
+      realtime,
       jobs: platformOf(c).jobs,
       ...hostOf(c),
     }

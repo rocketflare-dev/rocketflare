@@ -17,6 +17,7 @@
  */
 
 import type { RealtimeEvent } from '@rocketflare/kit-contracts/registry/realtime'
+import { notificationAnnouncer } from '@rocketflare/kit-core/events/internal/notification-events'
 import type { RealtimeHub } from '@rocketflare/kit-core/platform/types'
 import type { Realtime } from '@rocketflare/kit-core/realtime/internal/realtime'
 import {
@@ -25,6 +26,7 @@ import {
   nudgeUsers,
   realtimeEvent,
 } from '@rocketflare/kit-core/realtime/internal/realtime'
+import type { PluginContext } from './types'
 
 export interface StepRealtime {
   /** The `Realtime` a core-shaped service takes as its trailing optional argument. */
@@ -37,14 +39,21 @@ export interface StepRealtime {
   sendToUsers(userIds: string[], event: RealtimeEvent): Promise<void>
 }
 
-/** A collecting `Realtime` over a hub (`null`: every nudge a no-op). */
-export function stepRealtime(hub: RealtimeHub | null): StepRealtime {
+/**
+ * A collecting `Realtime` over a hub (`null`: every nudge a no-op). Pass the context too where
+ * `notify` takes its `realtime`, so that the notification is announced (`kit.notification.created`).
+ */
+export function stepRealtime(
+  hub: RealtimeHub | null,
+  ctx?: Pick<PluginContext, 'db' | 'platform' | 'units' | 'logger'>
+): StepRealtime {
   const pending: Promise<unknown>[] = []
   const realtime: Realtime = {
     defer: fn => {
       pending.push(fn().catch(() => {}))
     },
     hub,
+    ...(ctx && { announceNotifications: notificationAnnouncer(() => ctx) }),
   }
   const settle = async () => {
     const batch = pending.splice(0, pending.length)

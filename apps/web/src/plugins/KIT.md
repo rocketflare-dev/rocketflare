@@ -60,7 +60,8 @@ name. Everything carries it:
 | subjects, prompts, agents, feature keys | prefixed with the id |
 | roles it offers | `<id>_<name>` |
 
-Never `kit.`, the core's namespace.
+Never `kit.`, the core's namespace. A plugin may subscribe to the kit's events, `kit.notification.created` among
+them: `.claude/skills/rf-plugin/reference.md`, "Events and agent triggers".
 
 ## What a plugin owns
 

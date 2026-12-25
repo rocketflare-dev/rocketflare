@@ -13,12 +13,14 @@
  * `waitUntil` (awaited inline when there is no ExecutionContext — tests, Node tooling) and logs
  * instead of throwing, so an email or activity write can never fail the response. `realtime`
  * bundles that `defer` with the platform's hub for `realtime/internal/realtime.ts` nudges — routes
- * pass it to services, never address the hub themselves. `tracer` is the request's
+ * pass it to services, never address the hub themselves; a route with no `withAuth` builds the same
+ * handle with `requestRealtime(c)`. `tracer` is the request's
  * Langfuse batcher (or the no-op) for `withAgentTrace` / `traceChatClient`.
  */
 import type { PinoLogger } from 'hono-pino'
 import type { AppConfig } from '../config/registry'
 import { type Database, type DatabaseHandle, ownerDatabase } from '../db/client'
+import { notificationAnnouncer } from '../events/internal/notification-events'
 import { assertAccountSession } from '../identity/api-keys/internal/api-key-session'
 import { noopTracer, type Tracer } from '../observability/internal/tracer'
 import { requireUuid } from '../permissions/internal/assert-can'
@@ -28,6 +30,7 @@ import type { User } from '../schema'
 import { deferOrAwait } from './middleware/database'
 import { noTenantError, requireAuth } from './middleware/internal/permissions'
 import { platformOf } from './middleware/platform'
+import { unitsOf } from './middleware/units'
 import type { AppContext, AuthContext } from './types'
 
 export type { Defer } from '../platform/types'
@@ -60,6 +63,24 @@ export function makeDefer(c: AppContext): Defer {
   }
 }
 
+/**
+ * The request's `Realtime`: nudges through the platform's hub, notifications announced to the units
+ * that subscribe. For a route that reads its session itself (`/auth`, an invitation's accept); every
+ * other one has it as `withAuth(c).realtime`.
+ */
+export function requestRealtime(c: AppContext, defer: Defer = makeDefer(c)): Realtime {
+  return {
+    defer,
+    hub: platformOf(c).realtime,
+    announceNotifications: notificationAnnouncer(() => ({
+      db: c.get('db'),
+      platform: platformOf(c),
+      units: unitsOf(c),
+      logger: c.get('logger'),
+    })),
+  }
+}
+
 export function withAuth(c: AppContext): TenantFreeRouteContext {
   const auth = requireAuth(c)
   const defer = makeDefer(c)
@@ -71,7 +92,7 @@ export function withAuth(c: AppContext): TenantFreeRouteContext {
     cfg: c.get('config'),
     logger: c.get('logger'),
     defer,
-    realtime: { defer, hub: platformOf(c).realtime },
+    realtime: requestRealtime(c, defer),
     tracer: safeTracer(c),
   }
 }

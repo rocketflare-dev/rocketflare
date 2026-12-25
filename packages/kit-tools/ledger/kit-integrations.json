@@ -220,7 +220,7 @@
     "kit-integrations/./outbound#toDelivery": { "kind": "function", "tier": "public", "hash": "141db521b54a", "refs": ["IntegrationOutboundDelivery"] },
     "kit-integrations/./outbound#updateOutboundAs": { "kind": "function", "tier": "public", "hash": "2b20b9bde31b", "refs": ["IntegrationOutbound","IntegrationsScope","UpdateIntegrationOutboundRequest"] },
     "kit-integrations/./outbound-job#OUTBOUND_MAX_TRIES": { "kind": "const", "tier": "public", "hash": "2f8c7c7f608d", "refs": [] },
-    "kit-integrations/./outbound-job#OutboundEnv": { "kind": "interface", "tier": "public", "hash": "e77a06c527b2", "refs": ["Actor","ClientEnv","IntegrationUnit","IntegrationsConfig","IntegrationsDatabase","Logger","RoleMatrix","Tracer","ValidatedJobs"] },
+    "kit-integrations/./outbound-job#OutboundEnv": { "kind": "interface", "tier": "public", "hash": "b8457142ddc1", "refs": ["Actor","ClientEnv","IntegrationUnit","IntegrationsConfig","IntegrationsDatabase","Logger","Realtime","RoleMatrix","Tracer","ValidatedJobs"] },
     "kit-integrations/./outbound-job#OutboundOutcome": { "kind": "type", "tier": "public", "hash": "642a3ad063f2", "refs": [] },
     "kit-integrations/./outbound-job#handleIntegrationsOutbound": { "kind": "const", "tier": "public", "hash": "7a25d97b244b", "refs": ["JobHandler"] },
     "kit-integrations/./outbound-job#mayDeliver": { "kind": "function", "tier": "public", "hash": "e97b847b9a58", "refs": ["OutboundEnv","RegisteredIntegration"] },

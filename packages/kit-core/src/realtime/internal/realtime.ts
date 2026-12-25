@@ -12,11 +12,29 @@ import type { Defer, RealtimeHub } from '../../platform/types'
 
 export type { Broadcaster, BroadcastResult, RealtimeHub } from '../../platform/types'
 
+/** One notification row, as it is announced: ids and its type, never what it says. */
+export interface CreatedNotification {
+  notificationId: string
+  userId: string
+  type: string
+}
+
 /** Everything a service needs to nudge: how to defer, and the hub (`null`: nudges are no-ops). */
 export interface Realtime {
   defer: Defer
   hub: RealtimeHub | null
+  /**
+   * Tell the units that subscribe to `kit.notification.created` about new rows, committed ones only
+   * (`notificationAnnouncer`, `events/internal/notification-events.ts`). Never throws. A handle without it
+   * nudges and announces nothing.
+   */
+  announceNotifications?: AnnounceNotifications
 }
+
+export type AnnounceNotifications = (
+  tenantId: string,
+  created: readonly CreatedNotification[]
+) => Promise<void>
 
 export function realtimeEvent(
   type: RealtimeEventType,
@@ -58,10 +76,14 @@ export function nudgeAudience(
 }
 
 /** Where a closing RPC cannot wait for `waitUntil`: run it and let the caller await `flush`. */
-export function collectingRealtime(hub: RealtimeHub | null): Realtime & { flush(): Promise<void> } {
+export function collectingRealtime(
+  hub: RealtimeHub | null,
+  announceNotifications?: AnnounceNotifications
+): Realtime & { flush(): Promise<void> } {
   const pending: Promise<unknown>[] = []
   return {
     hub,
+    ...(announceNotifications && { announceNotifications }),
     defer: work => pending.push(work()),
     flush: async () => {
       await Promise.allSettled(pending)

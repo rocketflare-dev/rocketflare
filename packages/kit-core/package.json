@@ -35,6 +35,7 @@
     "./email/internal/outbox": "./src/email/internal/outbox.ts",
     "./email/outgoing": "./src/email/outgoing.ts",
     "./events/internal/emit": "./src/events/internal/emit.ts",
+    "./events/internal/notification-events": "./src/events/internal/notification-events.ts",
     "./events/internal/registry": "./src/events/internal/registry.ts",
     "./events/internal/subscribers": "./src/events/internal/subscribers.ts",
     "./events/internal/tables/plugin-events": "./src/events/internal/tables/plugin-events.ts",

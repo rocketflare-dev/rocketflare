@@ -325,6 +325,15 @@ from a key in a request.
 - **Subscribe**: `eventHandlers: [{ event, name, handle: (e, ctx) => mine(e, eventCtx(ctx)) }]`,
   idempotent on `e.id`. An agent subscribes itself:
   `triggers: [eventTrigger(event, { where?, input })]`.
+- **The kit's events**: `kit.agent-run.settled`, `kit.member.joined`, `kit.member.left` and
+  `kit.notification.created` (`KIT_EVENTS` in `packages/kit-contracts/src/registry/agents.ts` has the payloads).
+- **`kit.notification.created`** follows the commit of every in-app notification, once per person, best effort:
+  `{ notificationId, userId, type }`. Read the text by its id when you need it. It reaches `eventHandlers` only,
+  never an agent's `triggers` or an integration's webhook. A handler that itself notifies hears its own: filter on
+  `type`.
+- **Your own `notify`** sends it when it is given a realtime handle: `ctx.realtime` in a route or a tool,
+  `ctx.realtime.realtime` in a Workflow step, and in a job, cron task or event handler
+  `const step = stepRealtime(ctx.platform.realtime, ctx)`, then `step.realtime` and `await step.settle()`.
 - **A picker** ("on submit, start …"): the agent opts in with `bindable: [eventBinding(event, { input })]`;
   the editor lists `GET /api/agents/bindable?event=` (or `listBindableAgents(ctx, event)`); the plugin's
   own handler reads the STORED choice and calls `eventCtx(ctx).startBoundAgent(key)`, which answers 403

@@ -34,6 +34,7 @@ import type { Actions, Subjects } from '@rocketflare/kit-contracts/registry/perm
 import type { RegisteredRole } from '@rocketflare/kit-contracts/registry/registry'
 import type { AppConfig } from '@rocketflare/kit-core/config/registry'
 import type { Database } from '@rocketflare/kit-core/db/client'
+import { notificationAnnouncer } from '@rocketflare/kit-core/events/internal/notification-events'
 import {
   BadRequestError,
   ConflictError,
@@ -356,7 +357,11 @@ export function makeRequestCtx(options: RequestCtxOptions): FakeRequestCtx {
   // The platform the app would build from these bindings (`kit.platform`): a test reading
   // `stubs(env).hub` sees the nudges a handler sent, `stubs(env).files` what it stored.
   const platform = testHost.platform(env, config)
-  const realtime = { defer, hub: platform.realtime }
+  const realtime = {
+    defer,
+    hub: platform.realtime,
+    announceNotifications: notificationAnnouncer(() => ({ db, platform, units, logger })),
+  }
 
   const scope: AccessScope = {
     tenantId: options.tenantId,

@@ -34,6 +34,12 @@ export interface EventSubscriber {
   deliver(event: DeliveredEvent, ctx: JobContext): Promise<void>
 }
 
+const HANDLER_ID_PREFIX = 'handler:'
+
+/** Is this a unit's own `eventHandlers` entry, not a subscriber derived from an agent or webhook? */
+export const isUnitHandler = (subscriber: EventSubscriber): boolean =>
+  subscriber.id.startsWith(HANDLER_ID_PREFIX)
+
 function handlerSubscriber(
   prefix: string,
   handler: EventHandler,
@@ -54,7 +60,7 @@ export function eventSubscribersOf(units: readonly CoreUnit[]): readonly EventSu
   return [
     ...units.flatMap(unit =>
       (unit.eventHandlers ?? []).map(h =>
-        handlerSubscriber(`handler:${unit.id}`, h, unit.id, ownerUnitId(unit))
+        handlerSubscriber(`${HANDLER_ID_PREFIX}${unit.id}`, h, unit.id, ownerUnitId(unit))
       )
     ),
     ...units.flatMap(unit => unit.eventSubscribers?.(units) ?? []),

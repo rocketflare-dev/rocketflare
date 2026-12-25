@@ -415,11 +415,30 @@ export const memberLeftPayloadSchema = z.object({
 })
 export type MemberLeftPayload = z.infer<typeof memberLeftPayloadSchema>
 
+/**
+ * Emitted by the kit, after the commit and best effort, for every notification put in a person's
+ * inbox: one event per person. Identifiers only, as above: a subscriber reads what the notification
+ * says by its id, for the person it is for. Delivered to `eventHandlers` alone, never to an agent's
+ * `triggers`: a run may ask a person something, which is a notification. A handler that itself
+ * notifies hears its own, so it filters on `type`.
+ */
+export const KIT_NOTIFICATION_CREATED_EVENT = 'kit.notification.created'
+
+export const notificationCreatedPayloadSchema = z.object({
+  notificationId: z.string().uuid(),
+  /** Whose inbox it is in. */
+  userId: z.string().uuid(),
+  /** The notification's type (`agent_run_awaiting_input`), what a subscriber filters on. */
+  type: z.string().min(1),
+})
+export type NotificationCreatedPayload = z.infer<typeof notificationCreatedPayloadSchema>
+
 /** Every event the kit emits, name → payload schema: the `kit.` namespace's whole content. */
 export const KIT_EVENTS = {
   [KIT_RUN_SETTLED_EVENT]: runSettledPayloadSchema,
   [KIT_MEMBER_JOINED_EVENT]: memberJoinedPayloadSchema,
   [KIT_MEMBER_LEFT_EVENT]: memberLeftPayloadSchema,
+  [KIT_NOTIFICATION_CREATED_EVENT]: notificationCreatedPayloadSchema,
 } as const
 
 // ---- Bindable agents -------------------------------------------------------------------------

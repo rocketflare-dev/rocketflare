@@ -81,6 +81,7 @@ import { unitEntityProblem } from '@rocketflare/kit-contracts/registry/realtime'
 import { asAppConfig } from '@rocketflare/kit-core/config/registry'
 import { asAppDatabase } from '@rocketflare/kit-core/db/client'
 import { started } from '@rocketflare/kit-core/db/internal/in-order'
+import { notificationAnnouncer } from '@rocketflare/kit-core/events/internal/notification-events'
 import { classifyInfrastructureError } from '@rocketflare/kit-core/http/errors'
 import { platformActingAs } from '@rocketflare/kit-core/jobs/internal/job-actor'
 import { ATTR, rootAttributes } from '@rocketflare/kit-core/observability/internal/genai-attributes'
@@ -99,6 +100,7 @@ import { runRequester } from '@rocketflare/kit-core/permissions/internal/member-
 import type { RoleMatrix } from '@rocketflare/kit-core/permissions/roles'
 import type { Platform, RealtimeHub } from '@rocketflare/kit-core/platform/types'
 import {
+  type AnnounceNotifications,
   nudge,
   type Realtime,
   realtimeEvent,
@@ -236,10 +238,16 @@ export interface ExecuteOutcome {
  * A `Realtime` for a Workflow step: nudges are collected and awaited by `settle()` at the end of
  * the step (everything in a step is awaited; there is no `waitUntil`). A failed nudge is logged.
  */
-export function createStepRealtime(hub: RealtimeHub | null | undefined, logger: Logger) {
+export function createStepRealtime(
+  hub: RealtimeHub | null | undefined,
+  logger: Logger,
+  /** Given by a step that may notify (`notificationAnnouncer`): sent before the step returns too. */
+  announceNotifications?: AnnounceNotifications
+) {
   const pending: Promise<unknown>[] = []
   const realtime: Realtime = {
     hub: hub ?? null,
+    ...(announceNotifications && { announceNotifications }),
     defer: fn => {
       pending.push(fn().catch(err => logger.warn({ err }, 'agent-run: nudge failed')))
     },
@@ -552,7 +560,11 @@ export async function executeRun(
   // A key no installed unit declares (a removed plugin's run) fails the run inside the `try`
   // below, on its first read of `agent.meta`, as it always has.
   const agent = agents.get(run.agentKey) as AnyAgentDefinition
-  const { realtime, settle } = createStepRealtime(options.platform.realtime, logger)
+  const { realtime, settle } = createStepRealtime(
+    options.platform.realtime,
+    logger,
+    notificationAnnouncer(() => ({ db, platform: options.platform, units, logger }))
+  )
   // The gates' reads start together, with the emitter's sequence read, and are judged below in
   // the order they have always run (the tenant, the unit, a cancel). Each is `started`, so a gate
   // that settles the run first leaves no rejection unhandled. The status and the unit's settings

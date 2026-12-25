@@ -11,7 +11,8 @@
  *
  * `plugins.test.ts` (`eventDeclarationIssues`) and `pnpm plugin check` refuse a name that is not
  * `<plugin id>.<name>`, sits in `kit.`, or is declared twice; at runtime the first declaration wins.
- * The kit's own events (`KIT_EVENTS`: a run settled, a member joined or left) are in the table first, so a unit subscribes
+ * The kit's own events (`KIT_EVENTS`: a run settled, a member joined or left, a notification
+ * created) are in the table first, so a unit subscribes
  * to them like any other; only the kit emits one (`emitKitEvent`).
  */
 
@@ -25,7 +26,7 @@ import {
   eventNameProblem,
   type SharedPlugin,
 } from '@rocketflare/kit-contracts/plugins/types'
-import { KIT_EVENTS } from '@rocketflare/kit-contracts/registry/agents'
+import { KIT_EVENTS, KIT_RUN_SETTLED_EVENT } from '@rocketflare/kit-contracts/registry/agents'
 import type { RegisteredUnits } from '@rocketflare/kit-contracts/registry/registry'
 import type { ZodTypeAny } from 'zod'
 
@@ -36,7 +37,7 @@ type InstalledShared = Extract<RegisteredUnits[number], SharedPlugin>
 const KIT_EVENT_SOURCE = { id: 'kit', label: 'Kit', events: KIT_EVENTS }
 /** The id `plugin_events.source` records for an event the kit emits about a run. */
 export const KIT_EVENT_SOURCE_ID = 'kit:agents'
-/** The same for the events kit-core emits, about a member. */
+/** The same for the events kit-core emits: about a member, or a notification. */
 const CORE_EVENT_SOURCE_ID = 'kit:core'
 
 /** The kit's event names: subscribed to like any other, emitted only by the kit. */
@@ -92,7 +93,7 @@ export function eventDefinitions(
   if (cached) return cached
   const table = new Map<string, EventDefinition>()
   for (const [name, schema] of Object.entries(KIT_EVENT_SOURCE.events)) {
-    const source = name.startsWith('kit.member.') ? CORE_EVENT_SOURCE_ID : KIT_EVENT_SOURCE_ID
+    const source = name === KIT_RUN_SETTLED_EVENT ? KIT_EVENT_SOURCE_ID : CORE_EVENT_SOURCE_ID
     table.set(name, { name, source, schema })
   }
   for (const unit of units) {

@@ -60,7 +60,7 @@ import { resolvePublicSiteTenant } from '../../org/internal/public-site-tenant'
 import type { Realtime } from '../../realtime/internal/realtime'
 import { ApiError, RateLimitedError } from '../errors'
 import type { PublicSiteBinding } from '../internal/public-site-hosts'
-import { makeDefer } from '../route-helpers'
+import { makeDefer, requestRealtime } from '../route-helpers'
 import type { AppContext } from '../types'
 import { SITE_AUTH_PATHS } from './internal/public-site-paths'
 import type { PublicSitesDeclaration, VisitorPageContent } from './internal/public-types'
@@ -196,7 +196,7 @@ function depsOf(c: AppContext): SiteVisitorDeps & { realtime: Realtime } {
     platform,
     defer,
     ip: clientIp(c.req.raw.headers),
-    realtime: { defer, hub: platform.realtime },
+    realtime: requestRealtime(c, defer),
     sso: emails =>
       evaluateSsoPolicyForAll(
         units.filter((u): u is typeof u & { shared: { id: string } } => 'shared' in u),

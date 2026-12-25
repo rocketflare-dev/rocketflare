@@ -18,10 +18,12 @@
 
 import type { ToolSourceUnit } from '@rocketflare/kit-ai/tool-loop/internal/context'
 import type { CoreJobType } from '@rocketflare/kit-contracts/registry/jobs'
+import { notificationAnnouncer } from '@rocketflare/kit-core/events/internal/notification-events'
 import type { JobHandler } from '@rocketflare/kit-core/jobs/internal/consumer'
 import { KIT_HOURLY_CRON } from '@rocketflare/kit-core/jobs/internal/scheduled'
 import { iterateTenants } from '@rocketflare/kit-core/jobs/internal/tenant-tasks'
 import { roleMatrixOf } from '@rocketflare/kit-core/permissions/internal'
+import { collectingRealtime } from '@rocketflare/kit-core/realtime/internal/realtime'
 import { type CoreUnit, KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
 import { eq } from 'drizzle-orm'
 import { integrationTools } from './client/tools'
@@ -80,12 +82,17 @@ export const integrationsHealthTask = iterateTenants(
   async ({ db, config, logger, tenantId, units, platform, actor }) => {
     const roles = roleMatrixOf(units)
     const integrationUnits = units as unknown as readonly IntegrationUnit[]
+    const realtime = collectingRealtime(
+      platform.realtime,
+      notificationAnnouncer(() => ({ db, platform, units, logger }))
+    )
     const notices = {
       db,
       cfg: config,
       units: integrationUnits,
       roles,
       jobs: platform.jobs,
+      realtime,
       logger,
     }
     const onStateChange = stateChangeNotifier(notices)
@@ -95,32 +102,36 @@ export const integrationsHealthTask = iterateTenants(
       probeConnection({ db, cfg: config, units: integrationUnits, onStateChange }, row, {
         scheduled: actor,
       })
-    const open = await db
-      .select()
-      .from(integrationConnections)
-      .where(eq(integrationConnections.tenantId, tenantId))
-    let moved = 0
-    for (const row of open) if (await settleFromCounters(env, row)) moved++
-    const probe = await probeIdleConnections(env, tenantId, runHealth)
-    // The vendor's webhook subscriptions: a lapsing one renewed, a failed first one tried again.
-    const subscriptions = await renewDueSubscriptions(
-      { db, cfg: config, units: integrationUnits, actor, logger, onStateChange },
-      tenantId
-    )
-    const reminders = await sendExpiryNotices(notices, tenantId)
-    if (moved + probe.changed + reminders + subscriptions.renewed + subscriptions.failed > 0) {
-      logger.info(
-        {
-          tenantId,
-          settled: moved,
-          probed: probe.probed,
-          changed: probe.changed,
-          reminders,
-          renewed: subscriptions.renewed,
-          renewalsFailed: subscriptions.failed,
-        },
-        'integrationsHealth: connections moved or people reminded'
+    try {
+      const open = await db
+        .select()
+        .from(integrationConnections)
+        .where(eq(integrationConnections.tenantId, tenantId))
+      let moved = 0
+      for (const row of open) if (await settleFromCounters(env, row)) moved++
+      const probe = await probeIdleConnections(env, tenantId, runHealth)
+      // The vendor's webhook subscriptions: a lapsing one renewed, a failed first one tried again.
+      const subscriptions = await renewDueSubscriptions(
+        { db, cfg: config, units: integrationUnits, actor, logger, onStateChange },
+        tenantId
       )
+      const reminders = await sendExpiryNotices(notices, tenantId)
+      if (moved + probe.changed + reminders + subscriptions.renewed + subscriptions.failed > 0) {
+        logger.info(
+          {
+            tenantId,
+            settled: moved,
+            probed: probe.probed,
+            changed: probe.changed,
+            reminders,
+            renewed: subscriptions.renewed,
+            renewalsFailed: subscriptions.failed,
+          },
+          'integrationsHealth: connections moved or people reminded'
+        )
+      }
+    } finally {
+      await realtime.flush()
     }
   },
   { feature: 'integrations', candidates: ({ db }) => tenantsWithConnections(db as never) }

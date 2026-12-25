@@ -42,7 +42,12 @@ import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
 import { FIXTURE_AGENT } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
 import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
+import {
+  announcedTo,
+  notificationListener,
+} from '@rocketflare/kit-testkit/internal/notification-listener'
 import { itSweeps } from '@rocketflare/kit-testkit/internal/sweeps'
+import { makeCronCtx } from '@rocketflare/kit-testkit/unit'
 import { and, eq } from 'drizzle-orm'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
@@ -51,6 +56,7 @@ import { askTiming, TIMEOUT_REJECTION_NOTE } from '../../src/interrupts/internal
 import { listInterrupts, requestInterrupt } from '../../src/interrupts/internal/interrupts'
 import { enqueueRun, getRun, parkRun } from '../../src/runs/internal/runs'
 import { runSendReminders, runSweepLostRuns, SWEEP_STALE_MS } from '../../src/runs/sweeps'
+import { createKitAgentsUnit } from '../../src/unit'
 
 const db = setupTestDatabase()
 // The two timeout cases backdate a park and sweep: one sweep at a time across files.
@@ -239,6 +245,33 @@ describe('reminders', () => {
       .where(and(eq(notifications.tenantId, tenant.id), eq(notifications.userId, assignee.user.id)))
     expect(sent).toHaveLength(1)
     expect(sent[0]?.title).toMatch(/^Reminder:/)
+  })
+})
+
+describe('the hourly task', () => {
+  it('nudges the person it reminds and announces the reminder', async () => {
+    const env = createTestEnv()
+    const { tenant, requester } = await parkedOn(
+      env,
+      { kind: 'approval', message: 'Still there?' },
+      { remindAt: new Date(Date.now() - 1000) }
+    )
+    const { scheduledTasks } = createKitAgentsUnit(agentDirectory)
+    const task = Object.values(scheduledTasks)
+      .flat()
+      .find(t => t.name === 'sendReminders')
+    const units = [...testHost.units, notificationListener()]
+    await task?.run({ ...makeCronCtx({ db, env }), units } as never)
+
+    const [bell] = await db
+      .select()
+      .from(notifications)
+      .where(eq(notifications.tenantId, tenant.id))
+    expect((await announcedTo(db, tenant.id)).map(e => e.payload)).toEqual([
+      { notificationId: bell?.id, userId: requester.user.id, type: 'agent_run_awaiting_input' },
+    ])
+    const nudged = stubs(env).hub.broadcasts.filter(b => b.tenantId === tenant.id)
+    expect(JSON.stringify(nudged)).toContain('"notification.created"')
   })
 })
 

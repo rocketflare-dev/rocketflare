@@ -301,7 +301,7 @@
     "kit-agents/./runtime/internal/runtime#RuntimeEnv": { "kind": "type", "tier": "kit-internal", "hash": "728750db1c1d", "refs": ["AgentRunEnv"] },
     "kit-agents/./runtime/internal/runtime#claimStep": { "kind": "function", "tier": "kit-internal", "hash": "889448cc61b1", "refs": ["AgentRunParams","AgentsConfig","AgentsDatabase","Logger","Platform","RoleMatrix"] },
     "kit-agents/./runtime/internal/runtime#createEmitter": { "kind": "function", "tier": "kit-internal", "hash": "95f60a7f5881", "refs": ["AgentEvent","AgentRunParams","AgentsDatabase","Logger","Realtime"] },
-    "kit-agents/./runtime/internal/runtime#createStepRealtime": { "kind": "function", "tier": "kit-internal", "hash": "b3847c6e8d77", "refs": ["Logger","Realtime","RealtimeHub"] },
+    "kit-agents/./runtime/internal/runtime#createStepRealtime": { "kind": "function", "tier": "kit-internal", "hash": "d98ba8fab7fe", "refs": ["AnnounceNotifications","Logger","Realtime","RealtimeHub"] },
     "kit-agents/./runtime/internal/runtime#describeRunError": { "kind": "function", "tier": "kit-internal", "hash": "073360756d39", "refs": [] },
     "kit-agents/./runtime/internal/runtime#executeRun": { "kind": "function", "tier": "kit-internal", "hash": "37f596bc602c", "refs": ["AgentDirectory","AgentRunParams","AgentsConfig","AgentsDatabase","AnyAgentDefinition","CoreUnit","ExecuteOutcome","KitContracts","Logger","RunPlatform","RuntimeEnv"] },
     "kit-agents/./runtime/internal/runtime#finishStep": { "kind": "function", "tier": "kit-internal", "hash": "f5c826c29e9b", "refs": ["AgentRunParams","AgentsConfig","AgentsDatabase","ExecuteOutcome","Logger","ModelPrivacy","Platform","RoleMatrix"] },

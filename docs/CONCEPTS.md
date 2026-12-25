@@ -139,18 +139,22 @@ many organisations. Each checkout has its own development and test database.
 A route never runs long work: under 30 seconds is a job on the one queue, several steps an agent run on the Workflow,
 and cron only dispatches, hourly at most by default. Every job runs as an actor: the person who enqueued it, checked
 again when it runs, or a unit's system actor. Realtime is one `NotificationsHub` Durable Object per tenant: the
-database is the truth and the WebSocket a nudge. Kit code reaches the runtime through `Platform`, never a binding.
+database is the truth and the WebSocket a nudge. An in-app notification is a row, a nudge and, for the units that
+subscribe, the event `kit.notification.created`. Kit code reaches the runtime through `Platform`, never a binding.
 
 **Read**
 - Choosing job, run or cron, enqueueing, the actor: `.claude/rules/kit/api.md`, "Background work"
 - A unit's jobs, events, cron tasks and the handler contract: `.claude/rules/kit/plugin-server.md`, "Agents, events
   and jobs"
+- The kit's own events, and notifying from a unit: `.claude/skills/rf-plugin/reference.md`, "Events and agent
+  triggers"
 - The consumer, the actor stamp, the dead-letter queue: `packages/kit-core/src/jobs/README.md`
 - Queues, Workflows, the relay, and what each `Platform` member does without its binding:
   `.claude/rules/kit/cloudflare.md`
 - Nudges in the UI: `.claude/rules/kit/ui.md`, "Realtime and streams"
 
-**Known gaps:** nothing reads, replays or alerts on the dead-letter queue; an `/api/admin` change nudges nobody, but
+**Known gaps:** nothing reads, replays or alerts on the dead-letter queue; `kit.notification.created` is best effort,
+so one lost to a failed queue is logged and not sent again; an `/api/admin` change nudges nobody, but
 for a flag override and a withdrawn invitation; a job refused for lost access is only logged when it names no tenant;
 an inbound email runs where Cloudflare starts it, and a relayed cron tick has a request's CPU limit; residency pins
 storage, never processing, and a plugin's own Durable Object is not placed by it; an inbound email handler is typed

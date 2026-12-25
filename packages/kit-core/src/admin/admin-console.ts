@@ -149,11 +149,13 @@ export async function decideAccessRequestAs(
     units: readonly CoreUnit[]
     /** The app's contracts (`contractsOf(c)`): the new organisation's features resolve over them. */
     contracts: KitContracts
+    /** Tells the requester's bell, and the units that hear of notifications. Omitted: neither. */
+    realtime?: Realtime
   },
   requestId: string | undefined,
   decision: DecideAccessRequest
 ): Promise<AccessRequest> {
-  const { db, cfg, logger, jobs, auth, units, contracts } = deps
+  const { db, cfg, logger, jobs, auth, units, contracts, realtime } = deps
   assertGlobalAdmin(auth)
   if (decision.decision === 'approve' && decision.approve.mode === 'new_org') {
     requireMultiTenant(cfg)
@@ -166,6 +168,7 @@ export async function decideAccessRequestAs(
     actor: auth.actor,
     units,
     contracts,
+    realtime,
   })
 }
 

@@ -9,6 +9,7 @@ import { affected } from '@rocketflare/kit-core/db/client'
 import type { Logger } from '@rocketflare/kit-core/observability/logger'
 import { roleMatrixOf } from '@rocketflare/kit-core/permissions/internal/abilities'
 import type { RoleMatrix } from '@rocketflare/kit-core/permissions/roles'
+import type { Realtime } from '@rocketflare/kit-core/realtime/internal/realtime'
 import { and, asc, eq, exists, inArray, isNull, lt, sql } from 'drizzle-orm'
 import type { AgentDirectory } from '../definition'
 import type { AgentsDatabase } from '../internal/database'
@@ -113,13 +114,15 @@ export const REMIND_BATCH = 100
  * (`meta.hitl.remindAfter`) — ONCE: `claimReminder` is a compare-and-set on `reminded_at`. Across
  * every tenant, which is why it runs from the cron; each reminder then goes through the tenant-scoped
  * `notifyApprovers`. An ask of an agent no longer registered is reminded under `requester`.
+ * `realtime` takes the nudges and announcements; the caller awaits what it collected.
  */
 export async function runSendReminders(
   db: AgentsDatabase,
   agents: AgentDirectory,
   matrix: RoleMatrix<string>,
   logger: Logger,
-  now = new Date()
+  now = new Date(),
+  realtime?: Realtime
 ) {
   const due = await db
     .select({ ask: agentRunInterrupts, run: agentRuns })
@@ -145,7 +148,7 @@ export async function runSendReminders(
         meta?.title ?? run.agentKey,
         meta?.approvers ?? 'requester',
         ask,
-        undefined,
+        realtime,
         matrix,
         {
           reminder: true,

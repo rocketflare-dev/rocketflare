@@ -31,6 +31,7 @@ import {
 import type { AgentInterruptSpec } from '@rocketflare/kit-contracts/ai/interrupts'
 import type { Logger } from '@rocketflare/kit-core/observability/logger'
 import { kitRoles } from '@rocketflare/kit-core/permissions/roles'
+import type { CoreUnit } from '@rocketflare/kit-core/units/units'
 import {
   createTestEnv,
   stubs,
@@ -43,6 +44,10 @@ import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
 import { FIXTURE_AGENT } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
 import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
+import {
+  announcedTo,
+  notificationListener,
+} from '@rocketflare/kit-testkit/internal/notification-listener'
 import { eq } from 'drizzle-orm'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
@@ -156,7 +161,7 @@ async function claimedRun(env: TestEnv, role: 'owner' | 'member' = 'member') {
   return { run, user, tenant }
 }
 
-function execute(env: TestEnv, runId: string, tenantId: string) {
+function execute(env: TestEnv, runId: string, tenantId: string, extra: CoreUnit[] = []) {
   return executeRun(
     db,
     loadConfig(env),
@@ -164,7 +169,7 @@ function execute(env: TestEnv, runId: string, tenantId: string) {
     fakeLogger(),
     { runId, tenantId },
     {
-      units: testHost.units,
+      units: [...testHost.units, ...extra],
       contracts: testHost.contracts,
       platform: testPlatform(env),
       agents: agentDirectory,
@@ -215,6 +220,26 @@ describe('ctx.interrupt parks the run', () => {
     expect(bell[0]).toMatchObject({ type: 'agent_run_awaiting_input' })
     expect(bell[0]?.data).toMatchObject({ runId: run.id, interruptId: interrupt?.id })
     expect(stubs(env).hub.broadcasts.length).toBeGreaterThan(0)
+  })
+
+  it('announces the ask to the units that hear of notifications, before the step returns', async () => {
+    const env = createTestEnv()
+    installAgent(async ctx => {
+      await ctx.interrupt({ key: 'confirm-send', spec: APPROVAL })
+      return { never: true }
+    })
+    const { run, tenant, user } = await claimedRun(env)
+    await execute(env, run.id, tenant.id, [notificationListener()])
+
+    const [bell] = await db.select().from(notifications).where(eq(notifications.userId, user.id))
+    const events = await announcedTo(db, tenant.id)
+    expect(events.map(e => e.payload)).toEqual([
+      { notificationId: bell?.id, userId: user.id, type: 'agent_run_awaiting_input' },
+    ])
+    expect(events[0]?.dispatchedAt).toBeInstanceOf(Date)
+    expect(stubs(env).queue.messages.map(m => (m.body as { type: string }).type)).toEqual([
+      'event.deliver',
+    ])
   })
 
   it('T2: a re-entered execute finds its own earlier ask rather than creating a second', async () => {

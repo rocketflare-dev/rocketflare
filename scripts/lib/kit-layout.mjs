@@ -498,6 +498,8 @@ export const LAYOUT = Object.freeze({
         "an invitation's lifetime, cooldown and daily counters, private: the organisation's invitations and an external person's share them",
       'events/member-events.ts':
         '`kit.member.joined` and `kit.member.left`, private: emitted after the commit that joined or ended',
+      'events/internal/notification-events.ts':
+        '`kit.notification.created`, kit-internal: what a `Realtime` announces a committed notification through, given by every package that builds one',
       'http/lazy-router.ts':
         'a mount whose router is a loader, loaded on its first request and dispatched in the same context, public: the app mounts with it (worker-startup plan §2.4)',
       'http/outside-mounts.ts':
@@ -1770,6 +1772,8 @@ export const LAYOUT = Object.freeze({
     added: {
       'integrations.ts':
         'new in 1.x: `@testkit/integrations`: a fake vendor that asserts host pinning and records who each call ran as, `connectAs`, and the copyable tenant-isolation and over-MCP cases',
+      'internal/notification-listener.ts':
+        "a unit that subscribes to `kit.notification.created`, and the events recorded for one organisation, kit-internal: every producer's test reads it",
       'fixtures/outbound-vendor.ts':
         'a fixture integration with one outbound webhook to the admin-entered address, signed with Standard Webhooks, on the kit’s own run-settled event: what a test of outbound webhooks installs',
       'fixtures/per-app-vendor.ts':
