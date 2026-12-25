@@ -151,6 +151,47 @@ describe('the same version cut again', () => {
   })
 })
 
+describe('--base: an app that holds an unreleased kit', () => {
+  const ALPHA = 'packages/kit-alpha/src/alpha.ts'
+  /** The app says 1.0.0 and holds the kit at a commit after it; then 1.0.1 changes the same line. */
+  function ahead() {
+    const { kit, copy } = scene()
+    const line = (n: string) => kit.read(ALPHA).replace(/^.*\n/, `export const line1 = '${n}'\n`)
+    const [between, released] = [line('unreleased'), line('released')]
+    const commit = kit.release('1.0.9', { [ALPHA]: between })
+    gitIn(kit.dir, 'tag', '-d', '1.0.9')
+    copy.write(ALPHA, between)
+    copy.commit('take the unreleased kit')
+    kit.release('1.0.1', { [ALPHA]: released })
+    return { kit, copy, commit, released }
+  }
+
+  it('merges from the commit named, where the release recorded conflicts', () => {
+    const { copy, commit, released } = ahead()
+    const stamped = upgrade(copy, ['--to', '1.0.1'])
+    expect(stamped.plan.packages.conflicts.map((c: { path: string }) => c.path)).toEqual([ALPHA])
+    const named = upgrade(copy, ['--to', '1.0.1', '--base', commit, '--apply'])
+    expect(named.exitCode, named.out).toBe(0)
+    expect(named.plan.packages.conflicts).toEqual([])
+    expect(named.out).toContain(`Merging from commit ${commit} (--base), not from the 1.0.0`)
+    expect(copy.read(ALPHA)).toBe(released)
+    expect(copy.manifest().kit).toMatchObject({ version: '1.0.1' })
+  })
+
+  it('refuses a commit the repository does not hold, a name that is none, and no --to', () => {
+    const { copy, commit } = ahead()
+    const said = (...argv: string[]) => {
+      const r = upgrade(copy, argv)
+      return [r.exitCode, r.out] as const
+    }
+    const unknown = said('--to', '1.0.1', '--base', 'a'.repeat(40))
+    expect(unknown).toEqual([1, expect.stringContaining('does not hold the commit --base names')])
+    const branch = said('--to', '1.0.1', '--base', 'main')
+    expect(branch).toEqual([2, expect.stringContaining('--base takes a commit of the kit')])
+    expect(said('--base', commit)).toEqual([2, expect.stringContaining('--base needs --to')])
+  })
+})
+
 describe("git's refusal of a moved tag", () => {
   it('names the tags a fetch would have clobbered', () => {
     expect(

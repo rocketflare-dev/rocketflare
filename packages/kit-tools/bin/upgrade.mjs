@@ -3,7 +3,7 @@
  * `pnpm kit:upgrade`: take this app from the kit release it is on to a later one. A plan by
  * default; `--apply` writes it, then installs, regenerates, verifies and runs the gate.
  *
- *     pnpm kit:upgrade [--to X.Y.Z] [--apply] [--no-gate] [--no-fetch]
+ *     pnpm kit:upgrade [--to X.Y.Z] [--base <commit>] [--apply] [--no-gate] [--no-fetch]
  *     node packages/kit-tools/bin/upgrade.mjs --verify-release <dir>
  *     node packages/kit-tools/bin/upgrade.mjs --format-written <file…>
  *

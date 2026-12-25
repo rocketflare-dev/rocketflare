@@ -96,7 +96,8 @@ export const UNSIGNED =
 /** Exit codes: 0 planned, applied, or already there · 1 refused or failed · 2 usage. */
 export const EXIT = Object.freeze({ ok: 0, refused: 1, usage: 2 })
 
-export const USAGE = `usage: pnpm kit:upgrade [--to X.Y.Z] [--apply] [--repo <path|url>] [--no-gate] [--no-fetch]
+export const USAGE = `usage: pnpm kit:upgrade [--to X.Y.Z] [--apply] [--repo <path|url>] [--base <commit>]
+                         [--no-gate] [--no-fetch]
 
   pnpm kit:upgrade                 the plan for the newest release: what would change, and why
   pnpm kit:upgrade --to 1.2.0      the plan for that release
@@ -104,6 +105,9 @@ export const USAGE = `usage: pnpm kit:upgrade [--to X.Y.Z] [--apply] [--repo <pa
   --repo <path|url>                take the release from this repository, for this run only (a
                                    local release, a mirror): .rocketflare.json kit.repo is not
                                    changed, and the report names the source
+  --base <commit>                  merge from this commit of the kit, not from the release
+                                   .rocketflare.json records: for an app that holds an unreleased
+                                   kit, the commit it holds. Needs --to
   --no-gate                        accepted for older callers; the upgrade never runs the gate
   --no-fetch                       use the mirror in .upgrade/kit.git as it is
 
@@ -121,7 +125,7 @@ command failed · 2 usage`
 /**
  * The arguments. **The hand-over contract** (fixed in 1.0.0): the upgrader that runs first is the
  * app's installed one, which may be older than the release it takes, so it reads only the flags
- * that pick and fetch the target (`--to`, `--repo`, `--no-fetch`) and the few it acts on itself
+ * that pick and fetch the two trees (`--to`, `--repo`, `--base`, `--no-fetch`) and the few it acts on itself
  * (`--apply`, `--no-gate`, `--help`), and with `passThrough` it keeps every other argument, in
  * order, in `passThrough`: the argv handed over carries them to the target release's upgrader,
  * which reads them strictly and refuses one it does not know. So a flag a later release adds works
@@ -129,7 +133,15 @@ command failed · 2 usage`
  * strict.
  */
 export function parseArgs(argv, { passThrough = false } = {}) {
-  const args = { to: null, apply: false, gate: true, fetch: true, repo: null, passThrough: [] }
+  const args = {
+    to: null,
+    apply: false,
+    gate: true,
+    fetch: true,
+    repo: null,
+    base: null,
+    passThrough: [],
+  }
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i]
     if (a === '--help' || a === '-h') return { help: true }
@@ -144,10 +156,20 @@ export function parseArgs(argv, { passThrough = false } = {}) {
       args.repo = argv[i + 1]
       i += 1
     } else if (a.startsWith('--repo=')) args.repo = a.slice('--repo='.length)
+    else if (a === '--base' && argv[i + 1]) {
+      args.base = argv[i + 1]
+      i += 1
+    } else if (a.startsWith('--base=')) args.base = a.slice('--base='.length)
     else if (passThrough) args.passThrough.push(a)
     else return { error: `unknown argument '${a}'` }
   }
   if (args.repo === '') return { error: '--repo takes a path or a URL' }
+  if (args.base !== null) {
+    if (!/^[0-9a-f]{7,40}$/.test(args.base)) {
+      return { error: `--base takes a commit of the kit, 7 to 40 hex digits: '${args.base}'` }
+    }
+    if (args.to === null) return { error: '--base needs --to X.Y.Z' }
+  }
   if (args.to !== null && !VERSION_RE.test(args.to)) {
     return {
       error: `--to takes a release, X.Y.Z (a branch or a commit is not a release): '${args.to}'`,
@@ -426,7 +448,7 @@ export function runUpgrade(options) {
   // The same version at another commit: the release was cut again after this app took it. Taken
   // only when asked for by name (`--to`), into a base folder of its own.
   let recut = false
-  if (target === current) {
+  if (target === current && args.base === null) {
     if (!recorded || !tagAt || sameCommit(recorded, tagAt)) {
       log(`Already on ${current}${args.to ? '' : `, the newest release`}. Nothing to do.`)
       return { exitCode: EXIT.ok }
@@ -456,7 +478,18 @@ export function runUpgrade(options) {
       `this upgrader is release ${options.self.version ?? 'unknown'}'s, and was handed release ${target}`
     )
   }
-  const baseRef = recorded && mirror.resolves(recorded) ? recorded : tagCommit(mirror, current)
+  if (args.base !== null && !mirror.resolves(args.base)) {
+    return refuse(`${repo} does not hold the commit --base names (${args.base})`, [
+      'read from a repository that has it on a branch or a tag: --repo <path|url>',
+    ])
+  }
+  const baseRef =
+    args.base ?? (recorded && mirror.resolves(recorded) ? recorded : tagCommit(mirror, current))
+  if (args.base !== null) {
+    log(
+      `Merging from commit ${args.base} (--base), not from the ${current} ${KIT_MANIFEST} records.`
+    )
+  }
   if (!baseRef)
     return refuse(`${repo} has neither the commit this app records nor the tag ${current}`)
   const fetched = {}
@@ -466,7 +499,9 @@ export function runUpgrade(options) {
     ['target', target, `refs/tags/${target}`],
   ]) {
     const dir =
-      recut && name === 'base' ? recutTreeDirOf(root, version, baseRef) : treeDirOf(root, version)
+      (recut || args.base !== null) && name === 'base'
+        ? recutTreeDirOf(root, version, baseRef)
+        : treeDirOf(root, version)
     // A run that was handed over reads the trees the first run wrote (its own files among them).
     const out =
       options.handedOver && existsSync(dir)
@@ -483,9 +518,14 @@ export function runUpgrade(options) {
       name === 'target' && !options.handedOver && readReleaseManifest(dir).error === 'format'
     const check = newer
       ? { problems: [], text: null }
-      : verifyReleaseTree(dir, out.files, { version })
+      : // A commit between releases carries whatever version its tree was at.
+        verifyReleaseTree(dir, out.files, {
+          version: name === 'base' && args.base !== null ? null : version,
+        })
     if (check.problems.length) {
-      return refuse(`release ${version} does not match its own ${RELEASE_MANIFEST}`, check.problems)
+      const what =
+        name === 'base' && args.base !== null ? `commit ${args.base}` : `release ${version}`
+      return refuse(`${what} does not match its own ${RELEASE_MANIFEST}`, check.problems)
     }
     fetched[name] = { dir, files: out.files, modes: out.modes, version, commit: out.commit }
   }
