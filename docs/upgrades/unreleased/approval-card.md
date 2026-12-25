@@ -5,6 +5,23 @@ areas: [api, ui, shared, db, docs]
 touches_surfaces: []
 requires_surfaces: []
 manual: false
+exports:
+  - row: kit-ai/./chat/schema#chatToolApprovals
+    change: compatible
+  - row: kit-ai/./schema#chatToolApprovals
+    change: compatible
+  - row: kit-ai/./tool-loop/agent-loop#RunStreamingChatOptions
+    change: compatible
+  - row: kit-ai/./tool-loop/agent-loop#Tool
+    change: compatible
+  - row: kit-contracts/./ai/chat#chatApprovalSchema
+    change: compatible
+  - row: kit-contracts/./routes/chat#answerChatApprovalRoute
+    change: compatible
+  - row: kit-contracts/./routes/chat#getChatApprovalRoute
+    change: compatible
+  - row: kit-sdk/./ai#Tool
+    change: compatible
 ---
 
 ## What changed

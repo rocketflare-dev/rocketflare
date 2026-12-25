@@ -313,7 +313,7 @@ describe('making a card', () => {
     'the tool’s own database': ctx => ctx.db.insert(groupTypes).values(own(ctx)),
     'the tool’s own store': ctx => ctx.storage().put(`tenants/${ctx.tenantId}/x`, 'x'),
     'an event': ctx => ctx.asPerson().emit('kit.member.left' as never, {} as never),
-    'a live refresh': ctx => ctx.asPerson().nudge('Group' as never),
+    'a live refresh': ctx => ctx.asPerson().nudge('Group' as never, ctx.tenantId),
   }
   it.each(Object.entries(writes))('changes nothing through %s', async (_, write) => {
     state.card = async ctx => {
