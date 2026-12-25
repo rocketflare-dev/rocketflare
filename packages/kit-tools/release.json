@@ -2460,7 +2460,7 @@
     "kit-ui": {
       "name": "@rocketflare/kit-ui",
       "version": "1.16.1",
-      "digest": "9cb8485eaf3b95e8bb1dc63a6a5ae0d0e9580067b23225c128034bbcc007f210",
+      "digest": "81506dae5d9a72132180730d0c6170d5e21eaf067a09e7ff5730746c3ac8826a",
       "dependencies": {
         "@casl/ability": "7.1.1",
         "@heroicons/react": "2.2.0",
@@ -2731,7 +2731,7 @@
         "tests/ui/auth-brand.test.tsx": "29997d84e7be251668cf04c31769d86c56a7642d5cee1712ee709bf65f2f5416",
         "tests/ui/chat-continue.test.tsx": "0de317d560687963398ab7ba6fbc5576d274cee8d3d8f6469affc7312fbf0fc1",
         "tests/ui/chat-hand-over.test.tsx": "3d90abac64a6a6814eda0df0b4065f1d53d068bdbc547618c109b37ff93312e7",
-        "tests/ui/chat-panel.test.tsx": "a1a131e3937febe3353d2f6265f4dde935f86b3bc64d8c7c12b072257d4792ff",
+        "tests/ui/chat-panel.test.tsx": "a49d554e5c762d807111ba8b028396b4679e2fc6772b30497d155086212d331b",
         "tests/ui/chat-stats-panel.test.tsx": "1034c65760691868cc5d883a6bca88d9739b02ca32a146a23b862570fb2e1785",
         "tests/ui/chat-tool-labels.test.tsx": "0fbb7686cee4e1d69d8a422eae05d6850ee8e9746fb438bc50894dbb3933bfad",
         "tests/ui/confirm-modal-focus.test.tsx": "646a35c9975fa8371a4d98db62f9eefac5221c34fcf61d6a14d50cfe74c9ca0e",

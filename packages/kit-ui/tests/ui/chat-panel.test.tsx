@@ -636,7 +636,7 @@ describe('at the side', () => {
   it('opens one of several about the same kind', async () => {
     server(() => sseResponse(run()))
     renderWithProviders(
-      <>
+      <main>
         {['one', 'two'].map(deckId => (
           <ChatPanel
             key={deckId}
@@ -645,7 +645,7 @@ describe('at the side', () => {
             label={`Ask ${deckId}`}
           />
         ))}
-      </>,
+      </main>,
       { session: makeSession() }
     )
     for (const deckId of ['one', 'two']) {
