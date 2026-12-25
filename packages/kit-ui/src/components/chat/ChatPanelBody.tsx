@@ -6,22 +6,74 @@
 import { PlusIcon, XMarkIcon } from '@heroicons/react/24/outline'
 import { openChatContextRoute } from '@rocketflare/kit-contracts/routes/chat'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { type ReactNode, useEffect, useState } from 'react'
+import { type ReactNode, useEffect, useId, useRef, useState } from 'react'
 import { queryKeys } from '../../api/query-keys'
 import { callRoute } from '../../api/route-call'
 import { useChatReadiness } from '../../hooks/useAiConfig'
-import { type ChatPanelAsk, takeChatPanelAsk, useChatPanelState } from '../../hooks/useChatPanel'
+import {
+  type ChatPanelAsk,
+  chatRefKey,
+  setChatBusy,
+  takeChatPanelAsk,
+  useChatPanelState,
+} from '../../hooks/useChatPanel'
 import { usePermissions } from '../../hooks/usePermissions'
 import { SkeletonRows } from '../shared'
 import { ChatNotConfigured } from './ChatNotConfigured'
 import type { ChatPanelProps } from './ChatPanel'
-import { type ChatState, ChatThread } from './ChatThread'
+import { type ChatState, ChatThread, isBusyChat } from './ChatThread'
+
+/** One thread's part in what the host is told; a new one for each thread the panel shows. */
+interface Seat {
+  id: string
+  state: ChatState
+}
+
+/**
+ * What the host is told, over the threads a panel shows one after another: a thread that was left while
+ * its reply ran is `stopping` until that reply is over, whatever the next one is doing, and then the
+ * next one speaks. It outlives the panel, so the last word is always said.
+ */
+function useHost(onStateChange: ((state: ChatState) => void) | undefined) {
+  const id = useId()
+  const latest = useRef(onStateChange)
+  latest.current = onStateChange
+  const [host] = useState(() => {
+    let seats: Seat[] = []
+    let count = 0
+    let told: ChatState = 'idle'
+    const tell = () => {
+      const now = seats.filter(seat => isBusyChat(seat.state)).at(-1) ?? seats.at(-1)
+      if (!now || now.state === told) return
+      told = now.state
+      latest.current?.(told)
+    }
+    return {
+      seat: (): Seat => ({ id: `${id}${count++}`, state: 'idle' }),
+      take: (seat: Seat) => {
+        if (seats.at(-1) === seat) return
+        seats = [...seats.filter(s => s !== seat && isBusyChat(s.state)), seat]
+        tell()
+      },
+      report: (seat: Seat, about: string, state: ChatState) => {
+        seat.state = state
+        setChatBusy(seat.id, about, isBusyChat(state))
+        if (!seats.includes(seat)) seats = [...seats, seat]
+        tell()
+        seats = seats.filter((s, at) => at === seats.length - 1 || isBusyChat(s.state))
+      },
+    }
+  })
+  return host
+}
+type Host = ReturnType<typeof useHost>
 
 export default function ChatPanelBody(
   props: Omit<ChatPanelProps, 'placement' | 'label'> & { onClose?: () => void }
 ) {
   const { can } = usePermissions()
   const readiness = useChatReadiness()
+  const host = useHost(props.onStateChange)
   if (!can('create', 'Conversation')) {
     return <Message onClose={props.onClose}>Chat is not available to your account.</Message>
   }
@@ -35,16 +87,18 @@ export default function ChatPanelBody(
     )
   }
   // Another thing is another conversation, whatever the last one was in the middle of.
-  return <OpenedPanel key={JSON.stringify(props.context)} {...props} />
+  const { kind, ref } = props.context
+  return <OpenedPanel key={`${kind} ${chatRefKey(ref)}`} {...props} host={host} />
 }
 
 function OpenedPanel({
   context,
   onClose,
-  onStateChange,
+  host,
   empty,
+  onStateChange: _,
   ...thread
-}: Omit<ChatPanelProps, 'placement' | 'label'> & { onClose?: () => void }) {
+}: Omit<ChatPanelProps, 'placement' | 'label'> & { onClose?: () => void; host: Host }) {
   const queryClient = useQueryClient()
   const key = queryKeys.chat.context(context)
   const opened = useQuery({
@@ -55,14 +109,17 @@ function OpenedPanel({
   })
   // `{}` after "New chat": no thread until the first message opens one.
   const [chosen, setChosen] = useState<{ id?: string } | null>(null)
-  const [fresh, setFresh] = useState(0)
+  const [seat, setSeat] = useState(host.seat)
   const [state, setState] = useState<ChatState>('idle')
   const [ask, setAsk] = useState<ChatPanelAsk | null>(null)
-  const waitingAsk = useChatPanelState().ask
+  const latest = useRef<string>(undefined)
+  useEffect(() => host.take(seat), [host, seat])
+  const waitingAsk = useChatPanelState(now => now.ask)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: this panel is one record's for good
   useEffect(() => {
-    const taken = waitingAsk?.kind === context.kind && takeChatPanelAsk(context.kind)
+    const taken = waitingAsk && takeChatPanelAsk(context)
     if (taken) setAsk(taken)
-  }, [waitingAsk, context.kind])
+  }, [waitingAsk])
 
   if (opened.isPending) {
     return (
@@ -71,11 +128,14 @@ function OpenedPanel({
       </Frame>
     )
   }
-  if (opened.isError) return <Message onClose={onClose}>{opened.error.message}</Message>
+  // A later read that fails changes nothing on screen: each message is checked by the server anyway.
+  if (!opened.data) return <Message onClose={onClose}>{opened.error.message}</Message>
 
   const { title, conversation, tools } = opened.data
-  const conversationId = chosen ? chosen.id : conversation?.id
-  const busy = state === 'running' || state === 'stopping'
+  const busy = isBusyChat(state)
+  // Their latest thread may be another by now (another tab's): not while a reply is on this one.
+  if (!busy && !chosen) latest.current = conversation?.id
+  const conversationId = chosen ? chosen.id : latest.current
   return (
     <Frame
       title={title}
@@ -87,7 +147,8 @@ function OpenedPanel({
           disabled={busy || !conversationId}
           onClick={() => {
             setChosen({})
-            setFresh(n => n + 1)
+            setSeat(host.seat)
+            setState('idle')
             setAsk(null)
           }}
         >
@@ -97,7 +158,7 @@ function OpenedPanel({
       }
     >
       <ChatThread
-        key={fresh}
+        key={seat.id}
         {...thread}
         compact
         context={context}
@@ -109,7 +170,7 @@ function OpenedPanel({
         }}
         onStateChange={next => {
           setState(next)
-          onStateChange?.(next)
+          host.report(seat, context.kind, next)
         }}
         note={
           tools

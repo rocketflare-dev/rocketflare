@@ -60,7 +60,8 @@ export function moveLeadTool(ctx: ToolCtx): Tool<MoveLeadInput> {
     mcp: { title: 'Move a sales lead', annotations: { openWorldHint: false } },
     async handler({ leadId, stage }, call) {
       const me = ctx.asPerson()
-      // A chat about one lead changes that lead: the ids in its text are the model's to mix up.
+      // In a chat about one lead the kit has refused another `leadId`. This also refuses a chat about
+      // anything else, where no field of this input could be compared.
       if (call?.context && call.context.ref.leadId !== leadId) {
         return me.badRequest('This chat is about another lead. Open that lead to change it.')
       }

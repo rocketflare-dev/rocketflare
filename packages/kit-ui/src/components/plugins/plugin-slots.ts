@@ -5,8 +5,9 @@
  * without loading a component; `@/plugins/types` re-exports each under the same name, which is
  * where a plugin imports them from.
  */
-import type { ChatApproval } from '@rocketflare/kit-contracts/ai/chat'
+
 import type { ComponentType, LazyExoticComponent } from 'react'
+import type { ApprovalAnswers } from '../../hooks/useChatApproval'
 import type { NavGuard } from '../../hooks/useNavGuard'
 import type { TabConfig } from '../shared/URLTabs'
 
@@ -223,10 +224,12 @@ export interface ChatCardContext {
    * chat can continue, when the card only says what happened.
    */
   readonly continueAfterApproval?: (approvalId: string) => void
-  /** Awaited before an approval is sent: throwing stops it, and the card shows the message. */
-  readonly beforeApproval?: () => void | Promise<void>
-  /** An answer went out (`null`), then came back: the ask as it now stands, undefined if it failed. */
-  readonly onApproval?: (answered: ChatApproval | null | undefined) => void
+  /**
+   * The chat's own answers to its approval cards: a card answers through it, and reads whether its
+   * answer is on its way, so nothing is lost when the reply ends and its cards are mounted again.
+   * Absent outside a chat, where the card answers by itself.
+   */
+  readonly approvals?: ApprovalAnswers
 }
 
 /**

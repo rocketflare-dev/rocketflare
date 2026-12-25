@@ -6,7 +6,8 @@
  * It fills a flex column it is given. With no `conversationId` and an `onConversation`, the first
  * message opens the thread. A host that must know when the assistant may be changing things reads
  * `onStateChange`: `running` from the moment a message or an approval is on its way until the reply
- * is over, `waiting` while an approval card is the person's to answer.
+ * is over, `waiting` while an approval card is the person's to answer. Unmounting it stops the reply:
+ * the host hears `stopping`, then how it ended, so what it holds is let go in every case.
  */
 import type { KitNoticeCode } from '@rocketflare/kit-contracts/ai/agui'
 import {
@@ -25,13 +26,15 @@ import { useChatReadiness } from '../../hooks/useAiConfig'
 import {
   type ChatTurnFinished,
   endedEarly,
+  type Gate,
+  gate,
   type SendMessageOptions,
   toolLabel,
   toolResultLabel,
   useConversation,
   useSendMessage,
 } from '../../hooks/useChat'
-import { useWaitingApprovals } from '../../hooks/useChatApproval'
+import { AnswerLostError, useApprovalAnswers, useOpenApprovals } from '../../hooks/useChatApproval'
 import { useMyFeedback } from '../../hooks/useFeedback'
 import { useFollowLog } from '../../hooks/useFollowLog'
 import { useHandOverMessage } from '../../hooks/useHandOver'
@@ -57,6 +60,9 @@ export type ChatState =
   | 'finished'
   | 'stopped'
   | 'failed'
+
+/** Is the assistant at work, so that it may be changing what the page shows? Pure. */
+export const isBusyChat = (state: ChatState): boolean => state === 'running' || state === 'stopping'
 
 export interface ChatThreadProps extends Omit<SendMessageOptions, 'inlineErrors'> {
   conversationId: string | undefined
@@ -117,110 +123,156 @@ export function ChatThread({
   const readiness = useChatReadiness()
   const [draft, setDraft] = useState('')
   const [last, setLast] = useState<ChatState>('idle')
-  // Cards being answered, their host's step included: an approved call runs inside its answer.
-  const [answering, setAnswering] = useState(0)
+  // Messages sent and cards answered that are not over: each ends in exactly one `finished`, an
+  // answered card with the reply that goes on from it.
+  const attempts = useRef(0)
+  const [running, setRunning] = useState(false)
+  // Opened by Stop or by leaving; what starts after that has another.
+  const stopGate = useRef<Gate>(gate())
   const [stopPressed, setStopPressed] = useState(false)
-  const stopNow = useRef(false)
   const inputRef = useRef<HTMLTextAreaElement>(null)
 
-  const pressStop = (pressed: boolean) => {
-    stopNow.current = pressed
-    setStopPressed(pressed)
+  const told = useRef<ChatState>('idle')
+  const tell = useRef(onStateChange)
+  tell.current = onStateChange
+  const tellHost = useRef((state: ChatState) => {
+    if (told.current === state) return
+    told.current = state
+    tell.current?.(state)
+  }).current
+  const left = useRef(false)
+
+  const begin = () => {
+    if (stopGate.current.isOpen) stopGate.current = gate()
+    attempts.current += 1
+    setStopPressed(false)
+    setRunning(true)
   }
   const finished = (event: ChatTurnFinished) => {
-    setLast(event.outcome === 'stopped' || event.outcome === 'failed' ? event.outcome : 'finished')
-    options.onTurnFinished?.(event)
+    const ended =
+      event.outcome === 'stopped' || event.outcome === 'failed' ? event.outcome : 'finished'
+    attempts.current = Math.max(0, attempts.current - 1)
+    setLast(ended)
+    setRunning(attempts.current > 0)
+    try {
+      options.onTurnFinished?.(event)
+    } finally {
+      // Nothing is rendered any more to tell it.
+      if (left.current && attempts.current === 0) tellHost(ended)
+    }
   }
   const chat = useSendMessage(conversationId, {
     ...options,
     onTurnFinished: finished,
     inlineErrors: true,
   })
-  const { turn, isStreaming, stopping } = chat
+  const { turn } = chat
+
+  useEffect(() => {
+    left.current = false
+    return () => {
+      left.current = true
+      if (attempts.current === 0) {
+        // An approved call seen running (another tab's) is nobody's to report on from here.
+        if (isBusyChat(told.current)) tellHost('finished')
+        return
+      }
+      // `useSendMessage` stops the reply; a card's answer still before its approval stops here.
+      stopGate.current.open()
+      tellHost('stopping')
+    }
+  }, [tellHost])
 
   const send = async (content: string) => {
-    pressStop(false)
+    begin()
     setDraft('')
     try {
       await chat.sendAsync(content)
     } catch {
-      setLast('failed')
       // `chat.error` says why; the words go back in the box unless they wrote others since.
       setDraft(now => now || content)
     }
   }
   const stop = () => {
-    pressStop(true)
+    stopGate.current.open()
+    setStopPressed(true)
     chat.stop()
   }
 
   // A first message handed over from Home's composer is sent once the thread has loaded.
-  useHandOverMessage(conversationId, Boolean(thread.data) && !isStreaming, m => void send(m))
+  useHandOverMessage(conversationId, Boolean(thread.data) && !running, m => void send(m))
   const ready = conversationId ? Boolean(thread.data) : Boolean(options.onConversation)
   const taken = useRef<ChatThreadProps['ask']>(null)
   // biome-ignore lint/correctness/useExhaustiveDependencies: each ask is taken once
   useEffect(() => {
     if (!ask || taken.current === ask) return
     // The box takes no focus until it may be written in.
-    if (!ready || (ask.send && isStreaming)) return
+    if (!ready || (ask.send && running)) return
     taken.current = ask
     if (ask.send) void send(ask.message)
     else {
       setDraft(ask.message)
       inputRef.current?.focus()
     }
-  }, [ask, isStreaming, ready])
+  }, [ask, running, ready])
 
   const messages = thread.data?.messages
   const current = currentOf(messages ?? [])
-  const waiting = useWaitingApprovals(conversationId, [
-    ...new Set([
-      ...current.flatMap(m => approvalIdsOf(unitChatCardsFromToolCalls(m.toolCalls))),
-      ...approvalIdsOf(turn.cards),
-    ]),
-  ])
+  const toolFinished = (approval: ChatApproval) => {
+    if (approval.status === 'resolved') {
+      options.onToolFinished?.(approvedCall(approval, messages))
+    }
+  }
+  const answeredHere = useRef(new Set<string>())
+  const asks = useOpenApprovals(
+    conversationId,
+    [
+      ...new Set([
+        ...current.flatMap(m => approvalIdsOf(unitChatCardsFromToolCalls(m.toolCalls))),
+        ...approvalIdsOf(turn.cards),
+      ]),
+    ],
+    // One approved in another tab, or before a reload.
+    approval => {
+      if (!answeredHere.current.has(approval.id)) toolFinished(approval)
+    }
+  )
 
-  const running = isStreaming || answering > 0
-  const stoppingNow = running && (stopping || (answering > 0 && stopPressed))
-  const state: ChatState = running
-    ? stoppingNow
-      ? 'stopping'
-      : 'running'
-    : waiting
-      ? 'waiting'
-      : last
-  const told = useRef<ChatState>('idle')
-  const tell = useRef(onStateChange)
-  tell.current = onStateChange
-  useEffect(() => {
-    if (told.current === state) return
-    told.current = state
-    tell.current?.(state)
-  }, [state])
+  const stoppingNow = running && stopPressed
+  const state: ChatState = running ? (stoppingNow ? 'stopping' : 'running') : (asks ?? last)
+  useEffect(() => tellHost(state), [state, tellHost])
 
+  const approvals = useApprovalAnswers(conversationId, {
+    onStart: begin,
+    // Stop does not wait for the host's own step, however long that takes.
+    beforeApproval: async () => {
+      const before = Promise.resolve(options.beforeSend?.())
+      before.catch(() => {})
+      await Promise.race([before, stopGate.current.opened])
+      if (stopGate.current.isOpen) throw new StoppedError()
+    },
+    // The assistant goes on from the outcome by itself, unless they pressed Stop or left.
+    onAnswered: approval => {
+      answeredHere.current.add(approval.id)
+      toolFinished(approval)
+      if (stopGate.current.isOpen || !chat.continueAfter(approval.id)) {
+        finished({ outcome: 'stopped', settled: true })
+      }
+    },
+    onRefused: error =>
+      finished(
+        error instanceof StoppedError
+          ? { outcome: 'stopped', settled: true }
+          : {
+              outcome: 'failed',
+              settled: !(error instanceof AnswerLostError),
+              message: error.message,
+            }
+      ),
+  })
   const cards: Omit<ChatCardContext, 'current'> = {
     ...(conversationId && { conversationId }),
-    beforeApproval: async () => {
-      pressStop(false)
-      setAnswering(n => n + 1)
-      try {
-        await options.beforeSend?.()
-      } finally {
-        setAnswering(n => n - 1)
-      }
-    },
-    onApproval: answered => {
-      setAnswering(n => n + (answered === null ? 1 : -1))
-      // Undefined: refused, or never sent, and the card says so.
-      if (answered?.status === 'resolved') {
-        options.onToolFinished?.(approvedCall(answered, messages))
-      }
-    },
-    // An answered card: the assistant goes on from the outcome by itself, unless they pressed Stop.
-    continueAfterApproval: approvalId => {
-      if (stopNow.current) finished({ outcome: 'stopped', settled: true })
-      else chat.continueAfter(approvalId)
-    },
+    approvals,
   }
 
   const notConfigured =
@@ -278,6 +330,14 @@ export function ChatThread({
       )}
     </>
   )
+}
+
+/** Stop was pressed before an approval went out. The card says nothing: they know. */
+class StoppedError extends Error {
+  constructor() {
+    super('')
+    this.name = 'StoppedError'
+  }
 }
 
 /** Why a message or a continuation did not go out, in the server's words or the host's. */

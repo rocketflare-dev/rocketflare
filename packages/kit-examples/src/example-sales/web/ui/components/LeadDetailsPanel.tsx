@@ -17,7 +17,16 @@ import { useState } from 'react'
 import { useEditLeadForm } from '../hooks/useLeadForm'
 import { useUpdateLead } from '../hooks/useLeads'
 
-export function LeadDetailsPanel({ lead, canEdit }: { lead: LeadDetail; canEdit: boolean }) {
+export function LeadDetailsPanel({
+  lead,
+  canEdit,
+  held,
+}: {
+  lead: LeadDetail
+  canEdit: boolean
+  /** The chat's assistant is at work on this lead: nothing is saved over what it does. */
+  held: boolean
+}) {
   const [editing, setEditing] = useState(false)
   return (
     <SectionPanel
@@ -36,7 +45,7 @@ export function LeadDetailsPanel({ lead, canEdit }: { lead: LeadDetail; canEdit:
       }
     >
       {editing ? (
-        <LeadEditForm lead={lead} onDone={() => setEditing(false)} />
+        <LeadEditForm lead={lead} held={held} onDone={() => setEditing(false)} />
       ) : (
         <dl className="grid grid-cols-1 gap-x-6 gap-y-4 text-sm sm:grid-cols-[8rem_1fr]">
           <dt className="text-muted">Company</dt>
@@ -57,11 +66,20 @@ export function LeadDetailsPanel({ lead, canEdit }: { lead: LeadDetail; canEdit:
   )
 }
 
-function LeadEditForm({ lead, onDone }: { lead: LeadDetail; onDone: () => void }) {
+function LeadEditForm({
+  lead,
+  held,
+  onDone,
+}: {
+  lead: LeadDetail
+  held: boolean
+  onDone: () => void
+}) {
   const form = useEditLeadForm(lead)
   const update = useUpdateLead()
   const submit = (event: React.FormEvent) => {
     event.preventDefault()
+    if (held) return
     if (!form.dirty) return onDone()
     const changes = form.submit()
     if (!changes) return
@@ -123,7 +141,7 @@ function LeadEditForm({ lead, onDone }: { lead: LeadDetail; onDone: () => void }
         <button
           type="submit"
           className="btn btn-sm btn-primary pointer-coarse:min-h-11"
-          disabled={update.isPending}
+          disabled={held || update.isPending}
         >
           Save
         </button>

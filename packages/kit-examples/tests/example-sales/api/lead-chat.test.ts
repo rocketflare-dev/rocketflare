@@ -84,14 +84,17 @@ describe('the chat on a lead’s page', () => {
     const made = await o.post('/api/chat/conversations', about(ada))
     expect(made.status).toBe(201)
     const { id } = await json<{ id: string }>(made)
-    const reply = await o.post(`/api/chat/conversations/${id}/messages`, { content: 'Move them' })
-    expect(await reply.text()).toContain('This chat is about another lead')
+    const reply = await o.post(`/api/chat/contexts/conversations/${id}/messages`, {
+      content: 'Move them',
+    })
+    // The kit's own rule: the tool's input and the chat's ref both say `leadId`.
+    expect(await reply.text()).toContain('names another')
     expect(client.calls[0]?.tools?.map(tool => tool.name).sort()).toEqual([
       'example_hr_availability',
       'example_sales_leads',
       'example_sales_move_lead',
     ])
-    expect(JSON.stringify(client.calls[0]?.system)).toContain('Asked for a quote')
+    expect(JSON.stringify(client.calls[0]?.messages)).toContain('Asked for a quote')
     expect(await o.stage(ada)).toBe('contacted')
     expect(await o.stage(bob)).toBe('new')
     // The page behind the chat is told, as after any other change.

@@ -9,8 +9,10 @@
  * `chat.conversations` family is invalidated so the list re-sorts and the auto-title arrives.
  * Stop asks the SERVER to end the reply (`POST …/stop`) and keeps the stream open: the reply ends with
  * what it has, saved, so what its tools did is on the thread and no call of it runs afterwards. Leaving
- * the page aborts the stream instead; a run with no terminal event was cancelled that way. A stream
- * that breaks by itself is an error, and the server is asked to stop what may still run.
+ * (unmounting, or showing another thread) does the same, and stops reading once the server says it is
+ * over. A stream that breaks by itself is an error, and the server is asked to stop what may still run.
+ * Every message and continuation ends in exactly one `onTurnFinished`, whatever became of it, so what a
+ * host holds until then is always let go.
  * `continueAfter(approvalId)` streams the same way with no user bubble: the assistant going on from
  * the person's answer to an approval card (`POST …/approvals/:approvalId/continue`); asked while a
  * reply is still streaming, it waits for that reply to end.
@@ -54,7 +56,7 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { type SetStateAction, useCallback, useEffect, useRef, useState } from 'react'
 import { ApiError } from '../api/api-client'
 import { cleanFilters, queryKeys } from '../api/query-keys'
 import { callRoute } from '../api/route-call'
@@ -239,11 +241,14 @@ export interface ChatToolFinished {
   changed: boolean
 }
 
-/** How a reply ended; no tool call of it runs after this is told, unless `settled` is false. */
+/**
+ * How a message or a continuation ended, told once for each, one that never went out included. No tool
+ * call of it runs after this, unless `settled` is false.
+ */
 export interface ChatTurnFinished {
   /**
    * `finished`; `limit` (the most steps one reply may take: the person may continue); `waiting` (for
-   * their answer to an approval card); `stopped` (by them); `failed`.
+   * their answer to an approval card); `stopped` (by them, or because they left); `failed`.
    */
   outcome: 'finished' | 'limit' | 'waiting' | 'stopped' | 'failed'
   /** False when the connection was lost and the server could not say the reply is over. */
@@ -272,8 +277,54 @@ interface LiveReply {
   controller: AbortController
   conversationId?: string
   messageId?: string
-  stopAsked: boolean
+  /** Resolves when a Stop is asked for, so nothing before the reply can hold one up. */
+  stop: Gate
+  /** Nobody is looking at it any more: it is over as soon as the server says so. */
+  left: boolean
+  /** What the server said of a Stop: is the reply over? Undefined until it answers. */
+  ended?: boolean
+  /** Its host was told that it is over. */
+  told: boolean
 }
+
+/** A promise opened from outside, and whether it was. */
+export interface Gate {
+  readonly opened: Promise<void>
+  isOpen: boolean
+  open: () => void
+}
+
+export function gate(): Gate {
+  let resolve = () => {}
+  const opened = new Promise<void>(done => {
+    resolve = done
+  })
+  const self: Gate = {
+    opened,
+    isOpen: false,
+    open: () => {
+      self.isOpen = true
+      resolve()
+    },
+  }
+  return self
+}
+
+/** `promise`, or `late` once `ms` have passed. */
+export function within<T, L>(ms: number, promise: Promise<T>, late: L): Promise<T | L> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const waited = new Promise<L>(resolve => {
+    timer = setTimeout(() => resolve(late), ms)
+  })
+  return Promise.race([promise, waited]).finally(() => clearTimeout(timer))
+}
+
+/** The longest a Stop waits for the reply to end: the server says within 25 s, or cannot tell. */
+const STOP_LIMIT_MS = 40_000
+/** How long the last frames of a reply the server calls over may take. */
+const LAST_FRAMES_MS = 5_000
+/** How long the thread's own re-read may hold up the word that a reply is over. */
+const REREAD_MS = 5_000
 
 const LOST = {
   message: 'The connection was lost before the reply finished.',
@@ -289,6 +340,29 @@ async function endReply({ conversationId, messageId }: LiveReply): Promise<boole
     { showErrorToast: false }
   )
   return ended
+}
+
+/** Ask the server whether the reply is over, and stop reading once its last frames had their time. */
+async function askEnded(reply: LiveReply): Promise<void> {
+  const answer = await endReply(reply).catch(() => null)
+  reply.ended = answer === true
+  // It could not be asked: the reader going away is all the server will see.
+  if (answer === null || reply.left) return reply.controller.abort()
+  if (answer) setTimeout(() => reply.controller.abort(), LAST_FRAMES_MS)
+}
+
+function askToStop(reply: LiveReply): void {
+  if (reply.stop.isOpen) return
+  reply.stop.open()
+  setTimeout(() => reply.controller.abort(), STOP_LIMIT_MS)
+  // Not told its id yet: asked as soon as it is.
+  if (reply.messageId) void askEnded(reply)
+}
+
+function leaveReply(reply: LiveReply): void {
+  reply.left = true
+  if (reply.ended !== undefined) reply.controller.abort()
+  else askToStop(reply)
 }
 
 function parsedResult(content: unknown): unknown {
@@ -317,7 +391,7 @@ export function useSendMessage(
   options: SendMessageOptions = {}
 ) {
   const queryClient = useQueryClient()
-  const [turn, setTurn] = useState<StreamingTurn>(IDLE_TURN)
+  const [turn, showTurn] = useState<StreamingTurn>(IDLE_TURN)
   const [stopping, setStopping] = useState(false)
   // Replies under way or waiting for one to end: `isPending` alone has a gap between two of them.
   const [running, setRunning] = useState(0)
@@ -327,34 +401,54 @@ export function useSendMessage(
 
   const stop = useCallback(() => {
     const reply = live.current
-    if (!reply || reply.stopAsked) return
-    reply.stopAsked = true
+    if (!reply || reply.stop.isOpen) return
     setStopping(true)
-    // Not told its id yet: asked as soon as it is.
-    if (reply.messageId) endReply(reply).catch(() => reply.controller.abort())
+    askToStop(reply)
   }, [])
 
-  // Switching thread (or unmounting) mid-reply ends the stream; the server keeps what it saved. The
-  // thread the first message just opened is the same chat going on.
+  // Continuations asked for while a reply was streaming: each runs once that reply has ended. Each
+  // approval is continued once from here (the server holds the same rule).
+  const waiting = useRef<string[]>([])
+  const asked = useRef(new Set<string>())
+
+  /** Nobody looks at this thread any more: its reply is stopped, and what waited never starts. */
+  const leave = useCallback(() => {
+    const reply = live.current
+    live.current = null
+    if (reply) leaveReply(reply)
+    const dropped = waiting.current
+    waiting.current = []
+    asked.current = new Set()
+    if (dropped.length > 0) setRunning(n => Math.max(0, n - dropped.length))
+    for (const _ of dropped) {
+      latest.current.onTurnFinished?.({ outcome: 'stopped', settled: true })
+    }
+  }, [])
+
+  // The thread the first message just opened is the same chat going on.
   const shown = useRef(conversationId)
   useEffect(() => {
     if (shown.current === conversationId) return
     shown.current = conversationId
-    live.current?.controller.abort()
-    setTurn(IDLE_TURN)
-  }, [conversationId])
-  useEffect(() => () => live.current?.controller.abort(), [])
+    leave()
+    showTurn(IDLE_TURN)
+  }, [conversationId, leave])
+  useEffect(() => leave, [leave])
 
   /** What comes before a message: the host's own step, then a thread to send it on. */
   const prepare = async (reply: LiveReply): Promise<string | undefined> => {
     const { beforeSend, context, onConversation } = latest.current
     await beforeSend?.()
-    if (conversationId || !onConversation || reply.stopAsked) return conversationId
+    if (conversationId || !onConversation || reply.stop.isOpen) return conversationId
     const created = await callRoute(
       createConversationRoute,
       { body: { ...(context && { context }) } },
       { showErrorToast: false }
     )
+    // An older version of the app, still answering during a deploy, opens an ordinary chat instead.
+    if (context && !created.contextKind) {
+      throw new Error('The app is being updated. Try again in a moment.')
+    }
     queryClient.setQueryData<ConversationWithMessages>(
       queryKeys.chat.conversations.detail(created.id),
       { ...created, messages: [] }
@@ -364,238 +458,36 @@ export function useSendMessage(
     return created.id
   }
 
+  const tellOver = (reply: LiveReply, event: ChatTurnFinished) => {
+    if (reply.told) return
+    reply.told = true
+    latest.current.onTurnFinished?.(event)
+  }
+
   const mutation = useMutation({
     mutationFn: async (turnIn: string | ContinueTurn): Promise<ChatTurnResult> => {
-      const controller = new AbortController()
-      const reply: LiveReply = { controller, stopAsked: false }
+      const reply: LiveReply = {
+        controller: new AbortController(),
+        stop: gate(),
+        left: false,
+        told: false,
+      }
       live.current = reply
-      setStopping(false)
-      setTurn({ ...IDLE_TURN, status: 'streaming' })
-      let threadId = conversationId
-      if (typeof turnIn === 'string') {
-        try {
-          threadId = await prepare(reply)
-        } catch (error) {
-          setTurn(IDLE_TURN)
-          throw error
-        }
-        if (reply.stopAsked || controller.signal.aborted) {
-          setTurn(IDLE_TURN)
-          if (reply.stopAsked)
-            latest.current.onTurnFinished?.({ outcome: 'stopped', settled: true })
-          return { text: '', documents: [], completed: false, aborted: true }
-        }
-      }
-      if (!threadId) throw new Error('No conversation selected')
-      reply.conversationId = threadId
-      const { hint, onToolFinished } = latest.current
-      const key = queryKeys.chat.conversations.detail(threadId)
-      const calls = new Map<string, { input: unknown; content?: unknown }>()
-      let askedPerson = false
-      const optimisticId = `${OPTIMISTIC_PREFIX}${Date.now()}`
-      // A continuation adds no user message, so it shows no bubble of the person's.
-      const content = typeof turnIn === 'string' ? turnIn : undefined
-      const afterApprovalId = typeof turnIn === 'string' ? undefined : turnIn.afterApprovalId
-
-      if (content !== undefined) {
-        queryClient.setQueryData<ConversationWithMessages>(key, old =>
-          appendMessage(old, {
-            id: optimisticId,
-            conversationId: threadId,
-            role: 'user',
-            content,
-            createdAt: new Date(),
-          })
-        )
-      }
-
-      let result: ChatTurnResult
       try {
-        result = await runChatTurn({
-          conversationId: threadId,
-          ...(afterApprovalId ? { afterApprovalId } : { content, ...(hint && { hint }) }),
-          signal: controller.signal,
-          onEvent: event => {
-            switch (event.type) {
-              case AguiEventType.CUSTOM: {
-                const ids = parseKitCustom(KIT_CUSTOM_EVENTS.chatIds, event)
-                if (ids) {
-                  reply.messageId = ids.assistantMessageId
-                  if (reply.stopAsked) endReply(reply).catch(() => controller.abort())
-                  // The user message now has its real id; keep the bubble, swap the key.
-                  queryClient.setQueryData<ConversationWithMessages>(key, old =>
-                    old
-                      ? {
-                          ...old,
-                          messages: old.messages.map(m =>
-                            m.id === optimisticId ? { ...m, id: ids.userMessageId } : m
-                          ),
-                        }
-                      : old
-                  )
-                  setTurn(t => ({ ...t, model: ids.model }))
-                }
-                const usage = parseKitCustom(KIT_CUSTOM_EVENTS.usage, event)
-                if (usage) setTurn(t => ({ ...t, usage: usage.usage }))
-                const notice = parseKitCustom(KIT_CUSTOM_EVENTS.notice, event)
-                if (notice) setTurn(t => ({ ...t, notice: notice.code }))
-                const labelled = parseKitCustom(KIT_CUSTOM_EVENTS.toolLabel, event)
-                if (labelled) {
-                  // A unit tool's own words (`Tool.label`) replace the fallback for its row.
-                  setTurn(t => ({
-                    ...t,
-                    toolSteps: t.toolSteps.map(step =>
-                      step.id === labelled.toolCallId ? { ...step, label: labelled.label } : step
-                    ),
-                  }))
-                }
-                const finished = parseKitCustom(KIT_CUSTOM_EVENTS.toolFinished, event)
-                if (finished) {
-                  const call = calls.get(finished.toolCallId)
-                  onToolFinished?.({
-                    name: finished.name,
-                    input: call?.input,
-                    result: parsedResult(call?.content),
-                    summary: toolResultLabel(call?.content, '') || null,
-                    isError: finished.isError,
-                    changed: finished.changed,
-                  })
-                }
-                const document = parseKitCustom(KIT_CUSTOM_EVENTS.document, event)
-                if (document) {
-                  // One card per document, however many tool calls named it this turn.
-                  setTurn(t =>
-                    t.documents.some(d => d.id === document.card.id)
-                      ? t
-                      : { ...t, documents: [...t.documents, document.card] }
-                  )
-                }
-                // A unit's card (`Tool.cards`): any CUSTOM name outside the kit's own namespace.
-                if (!event.name.startsWith('kit.')) {
-                  const card = unitChatCardSchema.safeParse({
-                    name: event.name,
-                    value: event.value,
-                  })
-                  if (card.success) {
-                    askedPerson ||= event.name.endsWith(`.${CHAT_APPROVAL_CARD}`)
-                    setTurn(t => ({ ...t, cards: [...t.cards, card.data] }))
-                  }
-                }
-                const entity = parseKitCustom(KIT_CUSTOM_EVENTS.entity, event)
-                if (entity) {
-                  // One card per entity: the first tool call that named it supplies it.
-                  const key = chatEntityCardKey(entity.card)
-                  setTurn(t =>
-                    t.entities.some(e => chatEntityCardKey(e) === key)
-                      ? t
-                      : { ...t, entities: [...t.entities, entity.card] }
-                  )
-                }
-                break
-              }
-              case AguiEventType.TEXT_MESSAGE_CONTENT:
-                setTurn(t => ({ ...t, text: t.text + event.delta }))
-                break
-              case AguiEventType.TOOL_CALL_START:
-                setTurn(t => ({
-                  ...t,
-                  toolSteps: [
-                    ...t.toolSteps,
-                    { id: event.toolCallId, label: toolLabel(event.toolCallName), done: false },
-                  ],
-                }))
-                break
-              case AguiEventType.TOOL_CALL_ARGS:
-                calls.set(event.toolCallId, { input: parsedResult(event.delta) })
-                break
-              case AguiEventType.TOOL_CALL_RESULT:
-                calls.set(event.toolCallId, {
-                  input: calls.get(event.toolCallId)?.input,
-                  content: event.content,
-                })
-                // Complete the row this result answers, by id — never append a second one.
-                setTurn(t => ({
-                  ...t,
-                  toolSteps: t.toolSteps.map(step =>
-                    step.id === event.toolCallId
-                      ? { ...step, done: true, label: toolResultLabel(event.content, step.label) }
-                      : step
-                  ),
-                }))
-                break
-              case AguiEventType.RUN_ERROR:
-                setTurn(t => ({
-                  ...t,
-                  status: 'error',
-                  error: { message: event.message, code: event.code ?? 'internal' },
-                }))
-                break
-              default:
-                break
-            }
-          },
-        })
-        // Closed with no terminal event, and not by us: the connection broke.
-        if (!result.completed && !result.aborted && !result.error) result.error = LOST
+        return await runTurn(turnIn, reply)
       } catch (error) {
-        // It broke mid-reply: the turn is on the thread, and what the reply did may be too.
-        if (reply.messageId && !(error instanceof ApiError)) {
-          result = { text: '', documents: [], completed: false, aborted: false, error: LOST }
-        } else {
-          // Nothing streamed, nothing persisted: take the optimistic bubble back.
-          queryClient.setQueryData<ConversationWithMessages>(key, old =>
-            old ? { ...old, messages: old.messages.filter(m => m.id !== optimisticId) } : old
-          )
-          setTurn(IDLE_TURN)
-          throw error
-        }
-      }
-      let settled = true
-      if (result.error === LOST) {
-        // Nobody here knows what still runs, so the server is asked to end it, and says when it has.
-        settled = await endReply(reply).catch(() => false)
-        setTurn(t => ({ ...t, status: 'error', error: LOST }))
-      }
-
-      if (result.completed && result.messageId) {
-        // Persisted server-side before `RUN_FINISHED`: write it into the cache so the reply never
-        // blinks out between "stream closed" and "refetch landed".
-        const assistant: Message = {
-          id: result.messageId,
-          conversationId: threadId,
-          role: 'assistant',
-          content: result.text,
-          toolCalls: null,
-          usage: result.usage ?? null,
-          stopReason: endedEarly(result.stopReason) ? result.stopReason : null,
-          createdAt: new Date(),
-        }
-        queryClient.setQueryData<ConversationWithMessages>(key, old =>
-          appendMessage(old, assistant)
-        )
-        setTurn(IDLE_TURN)
-      } else if (result.aborted) {
-        setTurn(IDLE_TURN)
-      }
-      // `RUN_ERROR`: the turn stays in `error` status (the page shows it) until the next send.
-
-      await queryClient.invalidateQueries({ queryKey: queryKeys.chat.conversations.all })
-      if (!result.aborted && !queryClient.getQueryCache().find({ queryKey: key, type: 'active' })) {
-        // The thread this very message opened may not be on screen yet, so nothing read it again.
-        await queryClient.fetchQuery(conversationQueryOptions(threadId)).catch(() => undefined)
-      }
-      // Aborted by a Stop the server could not be asked for: it sees the reader gone, some time later.
-      if (!result.aborted || reply.stopAsked) {
-        latest.current.onTurnFinished?.({
-          outcome: result.aborted ? 'stopped' : outcomeOf(result, askedPerson),
-          settled: settled && !result.aborted,
-          ...(result.error && { message: result.error.message }),
+        // It never went out, or was refused: over all the same.
+        tellOver(reply, {
+          outcome: 'failed',
+          settled: true,
+          message: error instanceof Error ? error.message : String(error),
         })
+        throw error
+      } finally {
+        if (live.current === reply) live.current = null
       }
-      return result
     },
     onSettled: () => {
-      live.current = null
       setStopping(false)
       setRunning(n => Math.max(0, n - 1))
     },
@@ -607,19 +499,254 @@ export function useSendMessage(
     },
   })
 
-  const reset = useCallback(() => setTurn(IDLE_TURN), [])
+  const runTurn = async (
+    turnIn: string | ContinueTurn,
+    reply: LiveReply
+  ): Promise<ChatTurnResult> => {
+    const { controller } = reply
+    // A thread nobody looks at any more changes nothing on the one that is.
+    const setTurn = (next: SetStateAction<StreamingTurn>) => {
+      if (!reply.left) showTurn(next)
+    }
+    setStopping(false)
+    setTurn({ ...IDLE_TURN, status: 'streaming' })
+    let threadId = conversationId
+    if (typeof turnIn === 'string') {
+      // A Stop does not wait for the host's own step, however long that takes.
+      const ready = prepare(reply)
+      ready.catch(() => {})
+      try {
+        threadId = await Promise.race([ready, reply.stop.opened.then(() => undefined)])
+      } catch (error) {
+        setTurn(IDLE_TURN)
+        throw error
+      }
+    }
+    if (reply.stop.isOpen) {
+      setTurn(IDLE_TURN)
+      tellOver(reply, { outcome: 'stopped', settled: true })
+      return { text: '', documents: [], completed: false, aborted: true }
+    }
+    if (!threadId) throw new Error('No conversation selected')
+    reply.conversationId = threadId
+    const { hint, onToolFinished } = latest.current
+    const key = queryKeys.chat.conversations.detail(threadId)
+    const calls = new Map<string, { input: unknown; content?: unknown }>()
+    let askedPerson = false
+    const optimisticId = `${OPTIMISTIC_PREFIX}${Date.now()}`
+    // A continuation adds no user message, so it shows no bubble of the person's.
+    const content = typeof turnIn === 'string' ? turnIn : undefined
+    const afterApprovalId = typeof turnIn === 'string' ? undefined : turnIn.afterApprovalId
 
-  // Continuations asked for while a reply was streaming: each runs once that reply has ended. Each
-  // approval is continued once from here (the server holds the same rule).
-  const waiting = useRef<string[]>([])
-  const asked = useRef(new Set<string>())
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a thread's waiting continuations are its own
-  useEffect(() => {
-    const dropped = waiting.current.length
-    if (dropped > 0) setRunning(n => Math.max(0, n - dropped))
-    waiting.current = []
-    asked.current = new Set()
-  }, [conversationId])
+    if (content !== undefined) {
+      queryClient.setQueryData<ConversationWithMessages>(key, old =>
+        appendMessage(old, {
+          id: optimisticId,
+          conversationId: threadId,
+          role: 'user',
+          content,
+          createdAt: new Date(),
+        })
+      )
+    }
+
+    let result: ChatTurnResult
+    try {
+      result = await runChatTurn({
+        conversationId: threadId,
+        ...(afterApprovalId ? { afterApprovalId } : { content, ...(hint && { hint }) }),
+        about: Boolean(
+          latest.current.context ??
+            queryClient.getQueryData<ConversationWithMessages>(key)?.contextKind
+        ),
+        signal: controller.signal,
+        onEvent: event => {
+          switch (event.type) {
+            case AguiEventType.CUSTOM: {
+              const ids = parseKitCustom(KIT_CUSTOM_EVENTS.chatIds, event)
+              if (ids) {
+                reply.messageId = ids.assistantMessageId
+                if (reply.stop.isOpen) void askEnded(reply)
+                // The user message now has its real id; keep the bubble, swap the key.
+                queryClient.setQueryData<ConversationWithMessages>(key, old =>
+                  old
+                    ? {
+                        ...old,
+                        messages: old.messages.map(m =>
+                          m.id === optimisticId ? { ...m, id: ids.userMessageId } : m
+                        ),
+                      }
+                    : old
+                )
+                setTurn(t => ({ ...t, model: ids.model }))
+              }
+              const usage = parseKitCustom(KIT_CUSTOM_EVENTS.usage, event)
+              if (usage) setTurn(t => ({ ...t, usage: usage.usage }))
+              const notice = parseKitCustom(KIT_CUSTOM_EVENTS.notice, event)
+              if (notice) setTurn(t => ({ ...t, notice: notice.code }))
+              const labelled = parseKitCustom(KIT_CUSTOM_EVENTS.toolLabel, event)
+              if (labelled) {
+                // A unit tool's own words (`Tool.label`) replace the fallback for its row.
+                setTurn(t => ({
+                  ...t,
+                  toolSteps: t.toolSteps.map(step =>
+                    step.id === labelled.toolCallId ? { ...step, label: labelled.label } : step
+                  ),
+                }))
+              }
+              const finished = parseKitCustom(KIT_CUSTOM_EVENTS.toolFinished, event)
+              if (finished) {
+                const call = calls.get(finished.toolCallId)
+                onToolFinished?.({
+                  name: finished.name,
+                  input: call?.input,
+                  result: parsedResult(call?.content),
+                  summary: toolResultLabel(call?.content, '') || null,
+                  isError: finished.isError,
+                  changed: finished.changed,
+                })
+              }
+              const document = parseKitCustom(KIT_CUSTOM_EVENTS.document, event)
+              if (document) {
+                // One card per document, however many tool calls named it this turn.
+                setTurn(t =>
+                  t.documents.some(d => d.id === document.card.id)
+                    ? t
+                    : { ...t, documents: [...t.documents, document.card] }
+                )
+              }
+              // A unit's card (`Tool.cards`): any CUSTOM name outside the kit's own namespace.
+              if (!event.name.startsWith('kit.')) {
+                const card = unitChatCardSchema.safeParse({
+                  name: event.name,
+                  value: event.value,
+                })
+                if (card.success) {
+                  askedPerson ||= event.name.endsWith(`.${CHAT_APPROVAL_CARD}`)
+                  setTurn(t => ({ ...t, cards: [...t.cards, card.data] }))
+                }
+              }
+              const entity = parseKitCustom(KIT_CUSTOM_EVENTS.entity, event)
+              if (entity) {
+                // One card per entity: the first tool call that named it supplies it.
+                const key = chatEntityCardKey(entity.card)
+                setTurn(t =>
+                  t.entities.some(e => chatEntityCardKey(e) === key)
+                    ? t
+                    : { ...t, entities: [...t.entities, entity.card] }
+                )
+              }
+              break
+            }
+            case AguiEventType.TEXT_MESSAGE_CONTENT:
+              setTurn(t => ({ ...t, text: t.text + event.delta }))
+              break
+            case AguiEventType.TOOL_CALL_START:
+              setTurn(t => ({
+                ...t,
+                toolSteps: [
+                  ...t.toolSteps,
+                  { id: event.toolCallId, label: toolLabel(event.toolCallName), done: false },
+                ],
+              }))
+              break
+            case AguiEventType.TOOL_CALL_ARGS:
+              calls.set(event.toolCallId, { input: parsedResult(event.delta) })
+              break
+            case AguiEventType.TOOL_CALL_RESULT:
+              calls.set(event.toolCallId, {
+                input: calls.get(event.toolCallId)?.input,
+                content: event.content,
+              })
+              // Complete the row this result answers, by id — never append a second one.
+              setTurn(t => ({
+                ...t,
+                toolSteps: t.toolSteps.map(step =>
+                  step.id === event.toolCallId
+                    ? { ...step, done: true, label: toolResultLabel(event.content, step.label) }
+                    : step
+                ),
+              }))
+              break
+            case AguiEventType.RUN_ERROR:
+              setTurn(t => ({
+                ...t,
+                status: 'error',
+                error: { message: event.message, code: event.code ?? 'internal' },
+              }))
+              break
+            default:
+              break
+          }
+        },
+      })
+      // Closed with no terminal event, and not by us: the connection broke.
+      if (!result.completed && !result.aborted && !result.error) result.error = LOST
+    } catch (error) {
+      // It broke mid-reply: the turn is on the thread, and what the reply did may be too.
+      if (reply.messageId && !(error instanceof ApiError)) {
+        result = { text: '', documents: [], completed: false, aborted: false, error: LOST }
+      } else {
+        // Nothing streamed, nothing persisted: take the optimistic bubble back.
+        queryClient.setQueryData<ConversationWithMessages>(key, old =>
+          old ? { ...old, messages: old.messages.filter(m => m.id !== optimisticId) } : old
+        )
+        setTurn(IDLE_TURN)
+        throw error
+      }
+    }
+    // Aborted: only the server can say whether it is over.
+    let settled = !result.aborted || reply.ended === true
+    if (result.error === LOST) {
+      // Nobody here knows what still runs, so the server is asked to end it, and says when it has.
+      settled = await within(
+        STOP_LIMIT_MS,
+        endReply(reply).catch(() => false),
+        false
+      )
+      setTurn(t => ({ ...t, status: 'error', error: LOST }))
+    }
+
+    if (result.completed && result.messageId) {
+      // Persisted server-side before `RUN_FINISHED`: write it into the cache so the reply never
+      // blinks out between "stream closed" and "refetch landed".
+      const assistant: Message = {
+        id: result.messageId,
+        conversationId: threadId,
+        role: 'assistant',
+        content: result.text,
+        toolCalls: null,
+        usage: result.usage ?? null,
+        stopReason: endedEarly(result.stopReason) ? result.stopReason : null,
+        createdAt: new Date(),
+      }
+      queryClient.setQueryData<ConversationWithMessages>(key, old => appendMessage(old, assistant))
+      setTurn(IDLE_TURN)
+    } else if (result.aborted) {
+      setTurn(IDLE_TURN)
+    }
+    // `RUN_ERROR`: the turn stays in `error` status (the page shows it) until the next send.
+
+    const reread = async () => {
+      await queryClient.invalidateQueries({ queryKey: queryKeys.chat.conversations.all })
+      const active = queryClient.getQueryCache().find({ queryKey: key, type: 'active' })
+      // The thread this very message opened may not be on screen yet, so nothing read it again.
+      if (!result.aborted && !active) {
+        await queryClient.fetchQuery(conversationQueryOptions(threadId)).catch(() => undefined)
+      }
+    }
+    if (reply.left) void reread()
+    else await within(REREAD_MS, reread(), undefined)
+    tellOver(reply, {
+      outcome: result.aborted ? 'stopped' : outcomeOf(result, askedPerson),
+      settled,
+      ...(result.error && { message: result.error.message }),
+    })
+    return result
+  }
+
+  const reset = useCallback(() => showTurn(IDLE_TURN), [])
+
   const { mutate, mutateAsync, isPending } = mutation
   const send = useCallback(
     (content: string) => {

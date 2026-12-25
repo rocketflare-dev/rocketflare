@@ -24,7 +24,12 @@ import {
 import type { ChatContextHint, TokenUsage } from '@rocketflare/kit-contracts/ai/chat'
 import type { DocumentCard } from '@rocketflare/kit-contracts/ai/embeddings'
 import type { ApiErrorBody } from '@rocketflare/kit-contracts/errors'
-import { continueChatApprovalRoute, sendMessageRoute } from '@rocketflare/kit-contracts/routes/chat'
+import {
+  continueChatApprovalRoute,
+  continuePageChatApprovalRoute,
+  sendMessageRoute,
+  sendPageChatMessageRoute,
+} from '@rocketflare/kit-contracts/routes/chat'
 import { ApiError, notifyUnauthorized, parseErrorBody } from '../api/api-client'
 import { routeUrl } from '../api/route-call'
 import { isAbortError, readSse } from './sse'
@@ -56,7 +61,9 @@ interface RunChatTurnOptions {
    * (`POST …/approvals/:approvalId/continue`), with no user message added.
    */
   afterApprovalId?: string
-  /** On a thread about something: what the person is looking at in it. */
+  /** The thread is about something (`contextKind`): it has routes of its own. */
+  about?: boolean
+  /** On such a thread: what the person is looking at in it. */
   hint?: ChatContextHint
   onEvent: (event: KitAguiEvent) => void
   signal?: AbortSignal
@@ -98,33 +105,29 @@ const parseAguiFrame = (json: unknown) => {
 }
 
 /**
- * POST the user turn (or a continuation after an approval, `afterApprovalId`) and stream the reply. Resolves with the accumulated result when the stream
- * closes or the signal aborts; rejects with `AiNotConfiguredError` / `ApiError` for a pre-stream
+ * POST the user turn (or a continuation after an approval, `afterApprovalId`) and stream the reply.
+ * Resolves with the accumulated result when the stream closes or the signal aborts; rejects with `AiNotConfiguredError` / `ApiError` for a pre-stream
  * failure and with the transport error for a dropped connection.
  */
 export async function runChatTurn({
   conversationId,
   content,
   afterApprovalId,
+  about = false,
   hint,
   onEvent,
   signal,
 }: RunChatTurnOptions): Promise<ChatTurnResult> {
   const result: ChatTurnResult = { text: '', documents: [], completed: false, aborted: false }
 
-  const [url, method, body] = afterApprovalId
-    ? [
-        routeUrl(continueChatApprovalRoute, {
-          params: { id: conversationId, approvalId: afterApprovalId },
-        }),
-        continueChatApprovalRoute.method,
-        undefined,
-      ]
-    : [
-        routeUrl(sendMessageRoute, { params: { id: conversationId } }),
-        sendMessageRoute.method,
-        JSON.stringify({ content: content ?? '', ...(hint && { hint }) }),
-      ]
+  const params = { id: conversationId, approvalId: afterApprovalId ?? '' }
+  const method = 'POST'
+  const url = afterApprovalId
+    ? routeUrl(about ? continuePageChatApprovalRoute : continueChatApprovalRoute, { params })
+    : routeUrl(about ? sendPageChatMessageRoute : sendMessageRoute, { params })
+  const body = afterApprovalId
+    ? undefined
+    : JSON.stringify({ content: content ?? '', ...(hint && { hint }) })
   let response: Response
   try {
     response = await fetch(url, {
