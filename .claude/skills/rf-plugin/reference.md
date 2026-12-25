@@ -121,7 +121,7 @@ example is `packages/plugin-example-feature/plugin.json`. Namespacing by id:
 | `kit` | a semver range of kit releases (`">=1.0.0 <2"`), written by hand. Outside it warns, never refuses. `export` converts an old `minKit` |
 | `uses` | derived by `pnpm plugin export`. A name this kit lacks fails `check` |
 | `repo`, `subdir` | `repo` is required: without it nothing can be upgraded |
-| `scaffold` | `files` and `tests` laid into the app; `assembly { server, ui, cli }`, the files the barrels import |
+| `scaffold` | `files` and `tests` laid into the app; `assembly { server, ui, cli }`, the files the barrels import. An app of the plugin's own (a phone or desktop app) goes at `scaffold/apps/<id>/`, with its own `package.json` |
 | `dependencies` | the libraries the scaffold imports, installed into the app's packages. The package's own are in its `package.json` |
 | `requires` | `surfaces` and `plugins` (with `minVersion`) |
 | `bindings[]` | `{ type, binding, name?, consumer?, className?, storage? }`; `type` is `kv`, `queue`, `r2`, `workflow`, `durable_object` or `images` |

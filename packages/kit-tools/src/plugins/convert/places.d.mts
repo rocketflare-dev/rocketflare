@@ -14,6 +14,7 @@ export function pluginSourceDirs(manifest: Manifest): {
   contracts: string
 }
 
+export function pluginAppFolder(id: string): string
 export function packageScaffoldRoots(id: string): string[]
 export const pluginDocsRoot: (id: string) => string
 export function packagePluginRoots(id: string): string[]

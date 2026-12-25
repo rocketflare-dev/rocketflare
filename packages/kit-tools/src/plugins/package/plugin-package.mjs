@@ -93,7 +93,7 @@ import {
   writeProblem,
 } from '../../upgrade/upgrade-plan.mjs'
 import { writeEntry } from '../../upgrade/upgrade-run.mjs'
-import { packageSurfacePaths } from '../convert/places.mjs'
+import { packageSurfacePaths, pluginAppFolder } from '../convert/places.mjs'
 import {
   APP_ROLES_FILE,
   addBarrelLine,
@@ -1141,6 +1141,7 @@ export function planPackageAdd(input) {
     const code = runsCodeEntry(rel, null, bytes.toString('utf8'))
     if (code) plan.runsCode.push({ ...code, change: 'added', scaffold: 'added', diff: null })
   }
+  if (!appOwned) taken.push(...appFolderTaken(root, id, rendered.keys(), taken))
   if (taken.length > 0)
     return refuse(
       plan,
@@ -1510,6 +1511,18 @@ export function planPackageUpgrade(input) {
     if (targetSources.has(rel))
       needTarget.set(rel, readEntry(target.dir, `${into}/${targetSources.get(rel)}`).bytes)
   }
+  // A release that first brings an app of its own needs the folder free, as an install does.
+  if (![...baseSources.keys()].some(p => p.startsWith(pluginAppFolder(id)))) {
+    const taken = appFolderTaken(root, id, targetSources.keys())
+    if (taken.length > 0)
+      return refuse(
+        plan,
+        'path-taken',
+        `${id} now brings an app of its own at ${pluginAppFolder(id)}, where this app has other files`,
+        taken,
+        ['move that folder to another name, commit, and run the command again']
+      )
+  }
   const renderedBase = renderScaffold(needBase, { names, format, label: 'base' })
   const renderedTarget = renderScaffold(needTarget, { names, format, label: 'target' })
   for (const rel of changedPaths.sort(byteOrder)) {
@@ -1710,6 +1723,20 @@ export function planPackageUpgrade(input) {
   return plan
 }
 
+/**
+ * The app's own files in `apps/<id>/` when a release is about to bring an app of its own there
+ * (`paths`, what it lays), one line each, the ones `known` already names left out. Two apps never
+ * share the folder: from then on the plugin owns it, and `plugin remove` takes it whole.
+ */
+function appFolderTaken(root, id, paths, known = []) {
+  const folder = pluginAppFolder(id)
+  const laid = new Set([...paths].filter(p => p.startsWith(folder)))
+  if (laid.size === 0) return []
+  return trackedUnder(root, folder.slice(0, -1))
+    .filter(f => !laid.has(f) && !known.some(k => k.startsWith(`${f}:`)))
+    .map(f => `${f}: the app has its own ${folder} folder`)
+}
+
 /** Every file of the folder `rel` git tracks or would track. */
 function trackedUnder(root, rel) {
   const r = spawnSync(
@@ -1806,7 +1833,10 @@ export function planPackageRemove(input) {
   // Scaffold files as born go. A file the app changed or added in the plugin's own folders cannot
   // stay behind (a plugin folder with no surface fails the app's own checks), so it is deleted
   // only when acknowledged; one elsewhere (a skill) is the app's and stays.
-  const roots = SCAFFOLD_ROOTS(id)
+  // `apps/<id>/` is the plugin's only when it brought it: an app may have a folder of that name.
+  const appFolder = pluginAppFolder(id)
+  const broughtApp = (surface.paths ?? []).includes(`${appFolder}**`)
+  const roots = SCAFFOLD_ROOTS(id).filter(r => r !== appFolder || broughtApp)
   const inRoots = rel => roots.some(r => rel.startsWith(r))
   // A plugin's scaffold as born (the kit's vendored example's too) is its package's own
   // `scaffold/` copy rendered into the app's names, as it was laid in: a file still equal to it is
@@ -1842,6 +1872,15 @@ export function planPackageRemove(input) {
   for (const rel of appFiles) {
     put(plan, rel, { kind: 'delete' }, 'scaffold')
     plan.scaffold.forced.push({ path: rel })
+  }
+
+  // What git ignores there (a native build, a signing key) no undo brings back: named, never deleted.
+  if (broughtApp) {
+    const left = ignoredUnder(root, appFolder.slice(0, -1))
+    if (left.length > 0)
+      plan.notes.push(
+        `${appFolder} keeps ${left.length} file${left.length === 1 ? '' : 's'} git ignores (builds, perhaps signing keys): look, then delete the folder by hand`
+      )
   }
 
   // Its Claude Code hooks come out; its host files are the developer's and stay, named.

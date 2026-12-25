@@ -639,7 +639,7 @@ export function scaffoldPathProblem(rel) {
 
 /**
  * The app folders a plugin's scaffold may lay files in, each ending in `/`: its server, test and CLI
- * folders. A plugin owns these and nothing else of the app, so a release cannot add a workflow, a
+ * folders, and an app of its own at `apps/<id>/`. A plugin owns these and nothing else of the app, so a release cannot add a workflow, a
  * hook, a script or a file in another unit's folder, and `plugin remove` never meets a file of its
  * own outside them.
  */

@@ -9,6 +9,7 @@ import { readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { offeredRoleProblem } from '@rocketflare/kit-contracts/plugins/types'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { pluginIdProblem } from '../../src/plugins/internal/plugin-lib.mjs'
 import {
   applyPackagePlan,
   exitOf,
@@ -530,6 +531,90 @@ describe('plugin add (a package)', () => {
     t.git('checkout', '--', '.')
     t.git('clean', '-fdq')
     expect(snapshot(t.root)).toEqual(before)
+  })
+})
+
+describe('a plugin that brings an app of its own (`apps/<id>/`)', () => {
+  const APP = 'apps/orders'
+  const appJson = `${JSON.stringify({ name: '@rocketflare/orders-app', private: true }, null, 2)}\n`
+  const lines = (last: string) =>
+    ['one', 'two', 'three', 'four', 'five', 'six', last]
+      .map(n => `export const ${n} = '${n}'\n`)
+      .join('')
+  const withApp = (last: string) => ({
+    [`scaffold/${APP}/package.json`]: appJson,
+    [`scaffold/${APP}/.gitignore`]: 'android/\n',
+    [`scaffold/${APP}/src/tabs.ts`]: lines(last),
+  })
+  let native: PluginRepo
+  beforeAll(() => {
+    native = pluginRepo()
+    made.push(native.root)
+    native.publish('1.0.0', release('1.0.0', withApp('seven')))
+    native.publish('1.1.0', release('1.1.0', withApp('eight')))
+  })
+  const surfacePaths = (t: SealedTree) =>
+    JSON.parse(read(t, '.rocketflare.json')).surfaces.find((x: { id: string }) => x.id === ID).paths
+
+  it('installs it, merges an upgrade into the app’s edits, and removes it, naming what git ignores', () => {
+    const t = app()
+    expect(apply(t, planAdd(t, '1.0.0', {}, native)).exitCode).toBe(0)
+    expect(JSON.parse(read(t, `${APP}/package.json`)).name).toBe('@my-app/orders-app')
+    expect(surfacePaths(t)).toContain(`${APP}/**`)
+    commit(t, 'add orders')
+
+    t.write(`${APP}/src/tabs.ts`, read(t, `${APP}/src/tabs.ts`).replace("'one'", "'mine'"))
+    commit(t, 'edit the app')
+    const up = planUp(t, '1.1.0', native)
+    expect(up.scaffold.merged.map((f: any) => f.path)).toEqual([`${APP}/src/tabs.ts`])
+    expect(apply(t, up).exitCode).toBe(0)
+    expect(read(t, `${APP}/src/tabs.ts`)).toContain("one = 'mine'")
+    expect(read(t, `${APP}/src/tabs.ts`)).toContain('eight')
+    commit(t, 'upgrade orders')
+
+    t.write(`${APP}/android/release.keystore`, 'a key')
+    expect(unchanged(t, () => planRemove(t)).refusals[0].code).toBe('app-files')
+    const remove = planRemove(t, true)
+    expect(remove.notes.join()).toContain(`${APP}/ keeps 1 file git ignores`)
+    expect(apply(t, remove).exitCode).toBe(0)
+    expect(() => read(t, `${APP}/package.json`)).toThrow()
+    expect(read(t, `${APP}/android/release.keystore`)).toBe('a key')
+  })
+
+  it('refuses to install or upgrade into a folder the app already has', () => {
+    const t = app()
+    t.write(`${APP}/mine.ts`, 'export const mine = 1\n')
+    commit(t, 'an app of our own')
+    const add = unchanged(t, () => planAdd(t, '1.0.0', {}, native))
+    expect(add.refusals[0].code).toBe('path-taken')
+    expect(add.refusals[0].details).toEqual([`${APP}/mine.ts: the app has its own ${APP}/ folder`])
+
+    const later = pluginRepo()
+    made.push(later.root)
+    later.publish('1.0.0', V100)
+    later.publish('1.1.0', release('1.1.0', withApp('seven')))
+    expect(apply(t, planAdd(t, '1.0.0', {}, later)).exitCode).toBe(0)
+    commit(t, 'add orders')
+    const up = unchanged(t, () => planUp(t, '1.1.0', later))
+    expect(up.refusals[0].code).toBe('path-taken')
+  })
+
+  it('never removes a folder of the same name the plugin did not bring', () => {
+    const t = app()
+    t.write(`${APP}/mine.ts`, 'export const mine = 1\n')
+    commit(t, 'an app of our own')
+    expect(apply(t, planAdd(t)).exitCode).toBe(0)
+    commit(t, 'add orders beside an app of our own')
+    for (const force of [false, true]) {
+      const plan = planRemove(t, force)
+      expect(plan.status).not.toBe('refused')
+      expect(plan.writes.filter((w: any) => w.path.startsWith(`${APP}/`))).toEqual([])
+    }
+  })
+
+  it('keeps the kit’s own app folders out of reach', () => {
+    for (const id of ['web', 'cli', 'evals']) expect(pluginIdProblem(id)).toContain(`apps/${id}`)
+    expect(pluginIdProblem('mobile')).toBeNull()
   })
 })
 
