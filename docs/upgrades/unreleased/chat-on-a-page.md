@@ -5,7 +5,69 @@ areas: [api, ui, shared, db, docs]
 touches_surfaces: []
 requires_surfaces: []
 manual: false
-exports: []
+exports:
+  - row: kit-ai/./chat/chat-turn#prepareChatTurn
+    change: compatible
+  - row: kit-ai/./chat/conversations#createConversationAs
+    change: compatible
+  - row: kit-ai/./chat/schema#conversations
+    change: compatible
+  - row: kit-ai/./chat/schema#messages
+    change: compatible
+  - row: kit-ai/./knowledge/tools#ToolSourceUnit
+    change: compatible
+  - row: kit-ai/./knowledge/tools#toolsFor
+    change: compatible
+  - row: kit-ai/./schema#conversations
+    change: compatible
+  - row: kit-ai/./schema#messages
+    change: compatible
+  - row: kit-ai/./tool-loop/agent-loop#runStreamingChat
+    change: compatible
+  - row: kit-contracts/./ai/agui#KIT_CUSTOM_EVENTS
+    change: compatible
+  - row: kit-contracts/./ai/agui#kitCustomPayloadSchema
+    change: compatible
+  - row: kit-contracts/./ai/chat#Message
+    change: compatible
+  - row: kit-contracts/./ai/chat#conversationSchema
+    change: compatible
+  - row: kit-contracts/./ai/chat#conversationWithMessagesSchema
+    change: compatible
+  - row: kit-contracts/./ai/chat#createConversationRequestSchema
+    change: compatible
+  - row: kit-contracts/./ai/chat#sendMessageRequestSchema
+    change: compatible
+  - row: kit-contracts/./routes/chat#createConversationRoute
+    change: compatible
+  - row: kit-contracts/./routes/chat#getConversationRoute
+    change: compatible
+  - row: kit-contracts/./routes/chat#listConversationsRoute
+    change: compatible
+  - row: kit-contracts/./routes/chat#sendMessageRoute
+    change: compatible
+  - row: kit-sdk/./plugin-types#ChatCardContext
+    change: compatible
+  - row: kit-sdk/./ui-kit#ChatCardContext
+    change: compatible
+  - row: kit-sdk/./ui-wiring#ChatCardContext
+    change: compatible
+  - row: kit-ui/./components/chat/ChatBubble#ChatBubbleProps
+    change: compatible
+  - row: kit-ui/./components/plugins/plugin-slots#ChatCardContext
+    change: compatible
+  - row: kit-ui/./hooks/useChat#useConversation
+    change: compatible
+  - row: kit-ui/./hooks/useChat#useConversations
+    change: compatible
+  - row: kit-ui/./hooks/useChat#useCreateConversation
+    change: compatible
+  - row: kit-ui/./hooks/useChat#useSendMessage
+    change: compatible
+  - row: kit-ui/./streams/aguiStream#ChatTurnResult
+    change: compatible
+  - row: kit-ui/./streams/aguiStream#runChatTurn
+    change: compatible
 ---
 
 ## What changed
