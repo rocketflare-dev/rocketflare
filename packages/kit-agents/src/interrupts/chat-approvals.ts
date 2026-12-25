@@ -48,8 +48,10 @@ import {
   approvalInputDigest,
   approvalOutcomeSummary,
 } from '@rocketflare/kit-ai/chat/internal/approvals'
+import { contextOf } from '@rocketflare/kit-ai/chat/internal/contexts'
 import {
   type ChatToolApprovalRow,
+  type ConversationRow,
   chatToolApprovals,
   conversations,
   messages,
@@ -90,8 +92,10 @@ export interface AnswerChatApprovalDeps extends ChatApprovalScope {
   /**
    * The tools chat offers the caller NOW (`chatToolsFor` from `@rocketflare/kit-ai/chat/chat-turn`):
    * the approved call runs only a tool from this list, so every rule chat applies applies again.
+   * Handed the conversation: a thread about something offers its kind's tools alone, each told what
+   * it is about, so pass it on.
    */
-  buildTools: () => Promise<Tool[]>
+  buildTools: (conversation: ConversationRow) => Promise<Tool[]>
   /**
    * Keeps the claimed call going once its client is gone (the route's `defer`, so `waitUntil`), for
    * as long as the runtime allows: 30 seconds on Workers. Without it a disconnect may stop the call
@@ -109,7 +113,7 @@ export async function getChatApprovalAs(
   approvalId: string | undefined
 ): Promise<ChatApproval> {
   assertCan(scope.auth.ability, 'read', 'Conversation')
-  const row = await ownApproval(scope, conversationId, approvalId)
+  const { row } = await ownApproval(scope, conversationId, approvalId)
   return toChatApproval(row, await effectiveStatus(scope, row))
 }
 
@@ -122,7 +126,7 @@ export async function answerChatApproval(
 ): Promise<ChatApproval> {
   const { auth } = deps
   assertCan(auth.ability, 'update', 'Conversation')
-  const row = await ownApproval(deps, conversationId, approvalId)
+  const { row, conversation } = await ownApproval(deps, conversationId, approvalId)
   const status = await effectiveStatus(deps, row)
   if (row.status !== 'pending') {
     throw new ConflictError('This was already answered', ERROR_CODES.approvalNotPending)
@@ -145,10 +149,11 @@ export async function answerChatApproval(
 
   // Everything that decides whether the call may run, BEFORE the compare-and-set: a refusal
   // leaves the ask pending (and it expires), never half-answered.
-  if ((await approvalInputDigest(row.input)) !== row.inputDigest) {
+  const about = contextOf(conversation)
+  if ((await approvalInputDigest(row.input, about)) !== row.inputDigest) {
     throw unavailable('input_changed', 'What was asked about no longer matches. Ask again.')
   }
-  const tool = (await deps.buildTools()).find(t => t.name === row.toolName)
+  const tool = (await deps.buildTools(conversation)).find(t => t.name === row.toolName)
   if (!tool?.handler || !hasApprovalGate(tool)) {
     throw unavailable(
       'not_offered',
@@ -158,7 +163,7 @@ export async function answerChatApproval(
   // What runs is the stored input parsed by today's schema: it must be the value the person was
   // shown, field for field, or nothing runs.
   const reparsed = tool.schema.safeParse(row.input)
-  if (!reparsed.success || (await approvalInputDigest(reparsed.data)) !== row.inputDigest) {
+  if (!reparsed.success || (await approvalInputDigest(reparsed.data, about)) !== row.inputDigest) {
     throw unavailable('input_changed', 'What was asked about no longer matches. Ask again.')
   }
   if (tool.egressGuard) {
@@ -296,21 +301,21 @@ async function ownApproval(
   scope: ChatApprovalScope,
   conversationId: string | undefined,
   approvalId: string | undefined
-): Promise<ChatToolApprovalRow> {
+): Promise<{ row: ChatToolApprovalRow; conversation: ConversationRow }> {
   const { db, tenantId, auth } = scope
-  const conversation = requireUuid(conversationId, 'id')
+  const ownId = requireUuid(conversationId, 'id')
   const id = requireUuid(approvalId, 'approvalId')
-  const [own] = await db
-    .select({ id: conversations.id })
+  const [conversation] = await db
+    .select()
     .from(conversations)
     .where(
       and(
-        eq(conversations.id, conversation),
+        eq(conversations.id, ownId),
         eq(conversations.tenantId, tenantId),
         eq(conversations.userId, auth.user.id)
       )
     )
-  if (!own) throw new NotFoundError('Conversation not found')
+  if (!conversation) throw new NotFoundError('Conversation not found')
   const [row] = await db
     .select()
     .from(chatToolApprovals)
@@ -318,12 +323,12 @@ async function ownApproval(
       and(
         eq(chatToolApprovals.id, id),
         eq(chatToolApprovals.tenantId, tenantId),
-        eq(chatToolApprovals.conversationId, conversation),
+        eq(chatToolApprovals.conversationId, ownId),
         eq(chatToolApprovals.requestedByUserId, auth.user.id)
       )
     )
   if (!row) throw new NotFoundError('Approval not found')
-  return row
+  return { row, conversation }
 }
 
 /** The status the person sees: a pending ask past its time, or written past, is expired. */

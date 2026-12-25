@@ -900,11 +900,15 @@ export const KIT_UI_ENTRIES = Object.freeze([
   'hooks/useFeedback',
   'hooks/usePrompts',
 
-  // chat: the bubble, the units' cards under an answer, the conversation hooks, the stream,
+  // chat: one conversation and the panel a page puts beside its content, the bubble, the units' cards under an answer, the conversation hooks, the stream,
   // citations and the hand-over.
   'components/chat/ChatBubble',
+  'components/chat/ChatNotConfigured',
+  'components/chat/ChatPanel',
+  'components/chat/ChatThread',
   'components/chat/UnitChatCards',
   'hooks/useChat',
+  'hooks/useChatPanel',
   'hooks/useCitationSources',
   'hooks/useHandOver',
   'streams/aguiStream',
@@ -1345,6 +1349,7 @@ const SDK_ENTRIES = Object.freeze([
   'realtime-step',
   'secrets',
   'types',
+  'ui-chat',
   'ui-kit',
   'ui-runs',
   'units',
@@ -1786,6 +1791,7 @@ export const INTERNAL_ENTRIES = Object.freeze({
     'chat/internal/agui',
     // Chat's asks: the digest and the input as the card shows it, read by kit-agents' answer.
     'chat/internal/approvals',
+    'chat/internal/contexts',
     'spend/internal/budgets',
     'models/internal/client',
     'tool-loop/internal/egress-guard',

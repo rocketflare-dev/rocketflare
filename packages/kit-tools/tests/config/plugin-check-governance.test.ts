@@ -5,6 +5,7 @@
  */
 
 import { describe, expect, it } from 'vitest'
+import { chatContextFindings } from '../../src/dev/tool-egress'
 import {
   declaredToolEgress,
   governanceProblems,
@@ -26,6 +27,31 @@ describe('plugin check — governance', () => {
       ['fail', 'web:mcp-approval:post', 'apps/web/src/plugins/web/'],
     ])
     expect(governanceProblems(null)).toEqual([])
+  })
+
+  it('fails a chat context that lists a tool nobody has, unless a declaration shows it', () => {
+    const context = (kind: string, tools?: string[]) => ({ kind, ...(tools && { tools }) })
+    const units = [
+      {
+        id: 'decks',
+        kind: 'plugin',
+        chatContexts: [
+          context('decks.deck', ['deck_read', 'deck_raed', 'web_search']),
+          context('decks.deck'),
+          context('other.deck'),
+        ],
+      },
+    ]
+    const governance = chatContextFindings(units as never, new Set(['deck_read']))
+    expect(governanceProblems({ governance }).map(p => [p.severity, p.id])).toEqual([
+      ['fail', 'decks:chat-context:deck_raed'],
+      ['fail', 'decks:chat-context:web_search'],
+      ['fail', 'decks:chat-context:decks.deck'],
+      ['fail', 'decks:chat-context:other.deck'],
+    ])
+    expect(governanceProblems({ governance }, webDeclarations()).map(p => p.id)).not.toContain(
+      'decks:chat-context:web_search'
+    )
   })
 
   // A builder that reads its settings row before it builds throws under the stub context (as a

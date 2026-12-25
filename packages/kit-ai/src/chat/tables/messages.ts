@@ -42,6 +42,8 @@ export const messages = pgTable(
      */
     provider: text('provider').$type<AiProvider>(),
     model: text('model'),
+    /** Why the reply ended early: `max_turns` or `stopped`; null when it did not. */
+    stopReason: text('stop_reason'),
     /** The OTLP trace of the turn that produced this assistant row; null on a user row. */
     traceId: text('trace_id'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),

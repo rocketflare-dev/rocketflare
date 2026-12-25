@@ -12,6 +12,7 @@ import type { Actor } from '@rocketflare/kit-core/permissions/internal/actor'
 import type { ToolRequester } from '@rocketflare/kit-core/permissions/internal/member-ability'
 import type { Platform } from '@rocketflare/kit-core/platform/types'
 import type { CoreUnit } from '@rocketflare/kit-core/units/units'
+import type { ZodType } from 'zod'
 import type { Tool } from '../agent-loop'
 
 /** The slice of `AgentContext` the tools need — structural so tests pass `{ db, cfg, env, scope }`. */
@@ -106,4 +107,36 @@ export interface ToolSourceUnit extends CoreUnit {
   readonly knowledgeSources?: (scope: AccessScope) => readonly string[] | Promise<readonly string[]>
   /** What the unit's records in the knowledge base are: joins `search_knowledge`'s prompt hint. */
   readonly knowledgeDescription?: string
+  /** What a chat on a page may be about (`defineChatContext` in kit-sdk; `../../chat/internal/contexts.ts`). */
+  readonly chatContexts?: readonly ChatContextDefinition[]
+}
+
+/** What a unit's `open` answers of the thing a chat is about. */
+export interface ChatContextAnswer {
+  /** Its name, for the panel's heading: "Acme Ltd". */
+  title: string
+  /**
+   * What the model should know of it now: a summary and ids, with a tool to read the rest. It reaches
+   * the model marked as data, cut at `CHAT_CONTEXT_TEXT_MAX_CHARS`, with every turn.
+   */
+  text: string
+  /** The tools for this one, as it is now (a published page, an archived record), over the kind's own. */
+  tools?: ChatContextTools
+}
+
+/** The tools a chat about something offers: `all` the person has in ordinary chat, or those named. */
+export type ChatContextTools = 'all' | readonly string[]
+
+/** One kind of thing a chat may be about, as the kit runs it: `defineChatContext`'s, types erased. */
+export interface ChatContextDefinition {
+  readonly kind: string
+  readonly ref: ZodType
+  readonly hint?: ZodType
+  readonly open: (ctx: AgentToolContext, ref: unknown, hint: unknown) => Promise<ChatContextAnswer>
+  readonly guard?: { readonly action: Actions; readonly subject: Subjects }
+  readonly feature?: string
+  readonly tools?: ChatContextTools
+  readonly readOnly?: boolean
+  readonly instructions?: string
+  readonly maxTurns?: number
 }

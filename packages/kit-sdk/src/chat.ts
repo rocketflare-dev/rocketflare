@@ -447,7 +447,8 @@ export async function streamChat(c: AppContext, options: StreamChatOptions): Pro
         text: loop.text,
         toolCalls: loop.toolCalls,
         usage: loop.usage,
-        stopReason: loop.stopReason,
+        // Nothing here asks a reply to stop, so it never answers 'stopped'.
+        stopReason: loop.stopReason === 'stopped' ? 'end_turn' : loop.stopReason,
         provider: resolved.provider,
         model: resolved.model,
       }

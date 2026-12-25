@@ -21,6 +21,10 @@
  * - C9 PROMISED: the same three routes answer the caller's own ask: it reads as pending, a decline
  *   answers it `cancelled`, and continuing streams the assistant's turn to `RUN_FINISHED`. An app
  *   that did not mount them fails here, where C8's 404 could not tell.
+ * - C10 PROMISED: `openChatContextRoute` answers a kind no unit registers with its declared 404, and
+ *   `createConversationRoute` with it opens no ordinary thread instead.
+ * - C11 PROMISED: `stopChatReplyRoute` answers `ended` for a reply that is over; another member's
+ *   conversation is its declared 404.
  */
 import {
   answerChatApprovalRoute,
@@ -32,7 +36,9 @@ import {
   getChatApprovalRoute,
   getConversationRoute,
   listConversationsRoute,
+  openChatContextRoute,
   sendMessageRoute,
+  stopChatReplyRoute,
 } from '@rocketflare/kit-contracts/routes/chat'
 import { KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
 import { expect, it } from 'vitest'
@@ -208,7 +214,41 @@ export const describeChatRoutes = conformance(
       expect(events.at(-1)?.type).toBe('RUN_FINISHED')
     })
 
+    const nothing = { context: { kind: 'no-such-unit.thing', ref: { id: '1' } } }
+    it('C10 chat.contexts.open: a kind nobody registers is 404, and never an ordinary chat', async () => {
+      const { owner } = await org()
+      await expectRefusal(
+        await callAs(host, openChatContextRoute, owner, { body: nothing }),
+        declared(openChatContextRoute, 404)
+      )
+      const created = await callAs(host, createConversationRoute, owner, { body: nothing })
+      expect(created.status).toBe(404)
+    })
+
+    it('C11 chat.conversations.stop: a finished reply has ended; another member’s thread is 404', async () => {
+      const { owner, member } = await org()
+      const body = { messageId: NO_SUCH_ID }
+      const answered = (await expectAnswer(
+        host,
+        stopChatReplyRoute,
+        await callAs(host, stopChatReplyRoute, owner, { params: { id: await mine() }, body })
+      )) as { ended: boolean }
+      expect(answered.ended).toBe(true)
+      await expectRefusal(
+        await callAs(host, stopChatReplyRoute, owner, {
+          params: { id: await create(member) },
+          body,
+        }),
+        declared(stopChatReplyRoute, 404)
+      )
+    })
+
     const unknown = () => ({ params: { id: NO_SUCH_ID } })
+    itRequiresSignIn(host, openChatContextRoute, () => ({ body: nothing }))
+    itRequiresSignIn(host, stopChatReplyRoute, () => ({
+      ...unknown(),
+      body: { messageId: NO_SUCH_ID },
+    }))
     itRequiresSignIn(host, listConversationsRoute)
     itRequiresSignIn(host, createConversationRoute, () => ({ body: {} }))
     for (const route of [

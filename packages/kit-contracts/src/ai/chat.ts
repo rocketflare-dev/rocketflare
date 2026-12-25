@@ -69,6 +69,36 @@ export function unitChatCardsFromToolCalls(
   return (toolCalls ?? []).flatMap(call => call.cards ?? [])
 }
 
+// ---- A chat about what a page shows ------------------------------------------------------------
+
+/** `<unit id>.<name>`: a kind of thing a chat may be about, as its unit registers it (`chatContexts`). */
+export const CHAT_CONTEXT_KIND_RE = /^[a-z][a-z0-9-]*\.[a-z0-9][a-z0-9-]*$/
+
+/** Longest ref or hint accepted, in characters of its JSON: it names a thing, it never carries one. */
+export const CHAT_CONTEXT_REF_MAX_CHARS = 2_000
+
+const smallObject = z
+  .record(z.string(), z.json())
+  .refine(value => JSON.stringify(value).length <= CHAT_CONTEXT_REF_MAX_CHARS, {
+    message: `At most ${CHAT_CONTEXT_REF_MAX_CHARS} characters`,
+  })
+
+/**
+ * What a chat on a page is about: its kind and the ref that names the thing (its ids). A thread is
+ * opened about it and keeps it for good; no later message, model or tool can change it.
+ */
+export const chatContextRefSchema = z
+  .object({ kind: z.string().max(120).regex(CHAT_CONTEXT_KIND_RE), ref: smallObject })
+  .strict()
+export type ChatContextRef = z.infer<typeof chatContextRefSchema>
+
+/**
+ * What the person is looking at in it as they write (a selected row). It comes from the browser: the
+ * unit's schema checks it, the model reads what the unit makes of it as data, and it grants nothing.
+ */
+export const chatContextHintSchema = smallObject
+export type ChatContextHint = z.infer<typeof chatContextHintSchema>
+
 export const conversationSchema = z.object({
   id: z.string().uuid(),
   tenantId: z.string().uuid(),
@@ -90,6 +120,8 @@ export const conversationSchema = z.object({
    * `tenant`.
    */
   visibility: rowVisibilitySchema.optional(),
+  /** The kind of thing the thread is about (`<unit id>.<name>`); null for an ordinary chat. */
+  contextKind: z.string().nullish(),
 })
 export type Conversation = z.infer<typeof conversationSchema>
 
@@ -103,6 +135,11 @@ const messageSchema = z.object({
   /** What answered this turn. Null on a user row, and on assistant rows written before 0.2. */
   provider: aiProviderSchema.nullable().optional(),
   model: z.string().nullable().optional(),
+  /**
+   * Set on a reply that ended before the assistant was done: `max_turns` (it reached the most steps
+   * one reply may take) or `stopped` (the person stopped it). Null on any other.
+   */
+  stopReason: z.string().nullish(),
   createdAt: z.coerce.date(),
 })
 export type Message = z.infer<typeof messageSchema>
@@ -115,6 +152,8 @@ export type ConversationWithMessages = z.infer<typeof conversationWithMessagesSc
 /** `POST /api/chat/conversations` — title is optional; the first user message titles it otherwise. */
 export const createConversationRequestSchema = z.object({
   title: z.string().trim().min(1).max(200).optional(),
+  /** Opens the thread about this, for good: every turn is told what it is, and has its tools alone. */
+  context: chatContextRefSchema.optional(),
 })
 export type CreateConversationRequest = z.infer<typeof createConversationRequestSchema>
 
@@ -123,7 +162,35 @@ export const MAX_MESSAGE_LENGTH = 32_000
 
 export const sendMessageRequestSchema = z.object({
   content: z.string().trim().min(1).max(MAX_MESSAGE_LENGTH),
+  /** On a thread about a thing (`contextKind`): what the person is looking at in it now. */
+  hint: chatContextHintSchema.optional(),
 })
+export type SendMessageRequest = z.infer<typeof sendMessageRequestSchema>
+
+/** `POST /api/chat/contexts/open`: what is this chat about, and is there a thread about it already. */
+export const openChatContextRequestSchema = z.object({ context: chatContextRefSchema }).strict()
+export type OpenChatContextRequest = z.infer<typeof openChatContextRequestSchema>
+
+export const openChatContextResponseSchema = z.object({
+  /** What it is about, in the unit's words ("Acme Ltd"). */
+  title: z.string(),
+  /** The caller's latest thread about it; null when they have none yet. */
+  conversation: conversationSchema.nullable(),
+  /** False when chat's tools are switched off here (`CHAT_KNOWLEDGE_TOOLS`): it can only talk. */
+  tools: z.boolean(),
+})
+export type OpenChatContextResponse = z.infer<typeof openChatContextResponseSchema>
+
+/** `POST /api/chat/conversations/:id/stop`: the reply to stop, by its `assistantMessageId`. */
+export const stopChatReplyRequestSchema = z.object({ messageId: z.string().uuid() }).strict()
+export type StopChatReplyRequest = z.infer<typeof stopChatReplyRequestSchema>
+
+/**
+ * `ended`: the reply is over, and no tool call of it can still run. False when the server could not
+ * tell in time (a call is still under way, or what ran it died).
+ */
+export const stopChatReplyResponseSchema = z.object({ ended: z.boolean() })
+export type StopChatReplyResponse = z.infer<typeof stopChatReplyResponseSchema>
 
 export const conversationListQuerySchema = paginationQuerySchema
 export type ConversationListQuery = z.infer<typeof conversationListQuerySchema>
@@ -137,6 +204,21 @@ export const CONVERSATION_TITLE_LENGTH = 60
  * and shares the Worker's CPU and subrequest budget with the request that opened it.
  */
 export const CHAT_MAX_TOOL_TURNS = 6
+
+/** The most model turns a unit's chat context may ask for (`defineChatContext`'s `maxTurns`). */
+export const CHAT_CONTEXT_MAX_TOOL_TURNS = 20
+
+/** Why a chat context cannot be used, or null: `defineChatContext` throws it. */
+export function chatContextProblem(kind: string, maxTurns: number | undefined): string | null {
+  if (kind.length > 120 || !CHAT_CONTEXT_KIND_RE.test(kind))
+    return `'${kind}' must be '<unit id>.<name>' in lower-case letters, digits and '-'`
+  if (
+    maxTurns !== undefined &&
+    !(Number.isInteger(maxTurns) && maxTurns >= 1 && maxTurns <= CHAT_CONTEXT_MAX_TOOL_TURNS)
+  )
+    return `'${kind}' asks for ${maxTurns} turns: a whole number from 1 to ${CHAT_CONTEXT_MAX_TOOL_TURNS}`
+  return null
+}
 
 /**
  * Hard backstop on how many stored messages a turn may replay. The REAL budget is a character one

@@ -209,7 +209,7 @@ interface StreamChatToolCtx extends ToolCtx
 
 - `emit: StreamChatEmit`
 
-Inherited from [`ToolCtx`](ai-3.md#toolctx).
+Inherited from [`ToolCtx`](ai-3.md#toolctx-1).
 
 ## StreamChatTurn
 

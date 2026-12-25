@@ -171,6 +171,7 @@ describe.each([
     ['POST', '/api/keys'],
     ['GET', '/api/chat/conversations'],
     ['POST', '/api/chat'],
+    ['POST', '/api/chat/contexts/open'],
     ['GET', '/api/knowledge/documents'],
     ['GET', '/api/agents'],
     ['GET', '/api/agents/runs'],

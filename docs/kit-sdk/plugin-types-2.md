@@ -78,6 +78,7 @@ interface ServerPlugin<S extends SharedPlugin = SharedPlugin>
 - `knowledgeSources?: (scope: AccessScope) => readonly string[] | Promise<readonly string[]>` — PLATFORM knowledge sources (`<id>:<kind>`, written with `ingestPlatformDocument`) the kit's `search_knowledge` tool also searches for this reader — chat and every agent run.
 - `knowledgeDescription?: string` — One sentence saying what this unit's records in the knowledge base are and which questions they answer.
 - `mcpPrompts?: readonly McpPromptDef[]` — MCP prompts the kit's MCP server serves (`prompts/list`, `prompts/get`).
+- `chatContexts?: readonly ChatContextDefinition[]` — What a chat on a page may be about (`defineChatContext`).
 - `mcpInstructions?: string` — A sentence or two the kit's MCP server adds to its instructions (what a client's model reads on connecting) while the unit is open to the caller.
 - `knowledgeEntityTypes?: readonly EntityTypeRegistration[]` — Knowledge entity types whose rows extraction may attach facts to — composed with every other unit's by `knowledgeEntityTypes()`.
 - `integrations?: readonly IntegrationDefinition[]` — The outside services this unit connects the app to (`defineIntegration`, from `@rocketflare/kit-sdk/integrations`).

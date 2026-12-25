@@ -10,7 +10,13 @@ import {
   answerChatApprovalRoute,
   getChatApprovalRoute,
 } from '@rocketflare/kit-contracts/routes/chat'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  queryOptions,
+  useMutation,
+  useQueries,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query'
 import { ApiError } from '../api/api-client'
 import { queryKeys } from '../api/query-keys'
 import { callRoute } from '../api/route-call'
@@ -22,8 +28,8 @@ export const APPROVED_RESULT_WAIT_MS = 120_000
 export const awaitsResult = (approval: Pick<ChatApproval, 'status' | 'failed'>) =>
   approval.status === 'resolved' && approval.failed === null
 
-export function useChatApproval(conversationId: string | undefined, approvalId: string) {
-  return useQuery({
+function chatApprovalQueryOptions(conversationId: string | undefined, approvalId: string) {
+  return queryOptions({
     queryKey: queryKeys.chat.conversations.approval(conversationId ?? '', approvalId),
     queryFn: () =>
       callRoute(getChatApprovalRoute, {
@@ -36,6 +42,22 @@ export function useChatApproval(conversationId: string | undefined, approvalId: 
       const waited = Date.now() - new Date(data.answeredAt).getTime()
       return waited < APPROVED_RESULT_WAIT_MS ? 2_000 : false
     },
+  })
+}
+
+export function useChatApproval(conversationId: string | undefined, approvalId: string) {
+  return useQuery(chatApprovalQueryOptions(conversationId, approvalId))
+}
+
+/** Is any of these asks still the person's to answer? One not read yet counts as one. */
+export function useWaitingApprovals(
+  conversationId: string | undefined,
+  approvalIds: readonly string[]
+): boolean {
+  return useQueries({
+    queries: approvalIds.map(id => chatApprovalQueryOptions(conversationId, id)),
+    combine: results =>
+      results.some(({ data, isError }) => (data ? data.status === 'pending' : !isError)),
   })
 }
 

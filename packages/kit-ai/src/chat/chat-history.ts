@@ -36,11 +36,26 @@ export function historyMessages(window: readonly MessageRow[]): ChatMessage[] {
   const out: { role: 'user' | 'assistant'; content: string }[] = []
   for (const row of window) {
     const role = row.role === 'assistant' ? 'assistant' : 'user'
+    const content = [row.content, endedEarly(row)].filter(Boolean).join('\n\n')
     const last = out[out.length - 1]
-    if (last?.role === role) last.content = `${last.content}\n\n${row.content}`
-    else out.push({ role, content: row.content })
+    if (last?.role === role) last.content = `${last.content}\n\n${content}`
+    else out.push({ role, content })
   }
   return out
+}
+
+/**
+ * What the model is told of a reply of its own that ended before it was done: why, and the tools it
+ * had called (their results are not replayed), so it goes on instead of starting over.
+ */
+function endedEarly(row: Pick<MessageRow, 'role' | 'stopReason' | 'toolCalls'>): string {
+  if (row.role !== 'assistant' || !row.stopReason) return ''
+  const why =
+    row.stopReason === 'stopped'
+      ? 'the person stopped it'
+      : 'it reached the most steps one reply may take'
+  const called = (row.toolCalls ?? []).map(call => call.name)
+  return `[This reply ended early: ${why}. Tools called: ${called.join(', ') || 'none'}.]`
 }
 
 /** `messages` with `turn` (a user turn) appended, joined to a trailing user message if there is one. */

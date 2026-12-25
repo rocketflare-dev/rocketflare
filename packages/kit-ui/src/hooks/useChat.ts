@@ -7,8 +7,10 @@
  * `RUN_FINISHED`, and deltas are accumulated across every message id the run opens — one per model
  * turn), and on `RUN_FINISHED` the finished message is written into the cache and the whole
  * `chat.conversations` family is invalidated so the list re-sorts and the auto-title arrives.
- * Stop = `AbortController.abort()` — a cancelled run emits NO terminal event, which is the
- * protocol's way of saying "the client went away"; it is a normal end, never an error.
+ * Stop asks the SERVER to end the reply (`POST …/stop`) and keeps the stream open: the reply ends with
+ * what it has, saved, so what its tools did is on the thread and no call of it runs afterwards. Leaving
+ * the page aborts the stream instead; a run with no terminal event was cancelled that way. A stream
+ * that breaks by itself is an error, and the server is asked to stop what may still run.
  * `continueAfter(approvalId)` streams the same way with no user bubble: the assistant going on from
  * the person's answer to an approval card (`POST …/approvals/:approvalId/continue`); asked while a
  * reply is still streaming, it waits for that reply to end.
@@ -21,6 +23,8 @@ import {
   parseKitCustom,
 } from '@rocketflare/kit-contracts/ai/agui'
 import type {
+  ChatContextHint,
+  ChatContextRef,
   ConversationStats,
   ConversationWithMessages,
   CreateConversationRequest,
@@ -28,7 +32,7 @@ import type {
   TokenUsage,
   UnitChatCard,
 } from '@rocketflare/kit-contracts/ai/chat'
-import { unitChatCardSchema } from '@rocketflare/kit-contracts/ai/chat'
+import { CHAT_APPROVAL_CARD, unitChatCardSchema } from '@rocketflare/kit-contracts/ai/chat'
 import type { DocumentCard } from '@rocketflare/kit-contracts/ai/embeddings'
 import {
   type ChatEntityCard,
@@ -41,6 +45,7 @@ import {
   deleteConversationRoute,
   getConversationRoute,
   listConversationsRoute,
+  stopChatReplyRoute,
 } from '@rocketflare/kit-contracts/routes/chat'
 import {
   keepPreviousData,
@@ -219,26 +224,174 @@ function appendMessage(
   }
 }
 
-export function useSendMessage(conversationId: string | undefined) {
+/** A tool call of a reply that ended (or one the person approved on its card). */
+export interface ChatToolFinished {
+  /** The tool's name (`example_sales_set_stage`). */
+  name: string
+  /** What it was called with; undefined for an approved call the thread no longer holds. */
+  input: unknown
+  /** Its result, parsed when it is JSON; undefined for an approved call. */
+  result: unknown
+  /** The result's own short line, when it has one. */
+  summary: string | null
+  isError: boolean
+  /** It changed something, or may have: a tool that writes (or sends data out) ran and did not fail. */
+  changed: boolean
+}
+
+/** How a reply ended; no tool call of it runs after this is told, unless `settled` is false. */
+export interface ChatTurnFinished {
+  /**
+   * `finished`; `limit` (the most steps one reply may take: the person may continue); `waiting` (for
+   * their answer to an approval card); `stopped` (by them); `failed`.
+   */
+  outcome: 'finished' | 'limit' | 'waiting' | 'stopped' | 'failed'
+  /** False when the connection was lost and the server could not say the reply is over. */
+  settled: boolean
+  /** What went wrong, for `failed`. */
+  message?: string
+}
+
+export interface SendMessageOptions {
+  /** What a thread the first message opens is about, for good. */
+  context?: ChatContextRef
+  /** What the person is looking at in it: sent with every message, as it is then. */
+  hint?: ChatContextHint
+  /** With no conversation yet, the first message opens one (about `context`) and names it here. */
+  onConversation?: (conversationId: string) => void
+  /** Awaited before a message is sent. Throwing stops the send: `error` then carries its message. */
+  beforeSend?: () => void | Promise<void>
+  onToolFinished?: (event: ChatToolFinished) => void
+  onTurnFinished?: (event: ChatTurnFinished) => void
+  /** The caller shows `error` itself: no toast. */
+  inlineErrors?: boolean
+}
+
+/** The reply being written, for a Stop: by the message id the server gave it. */
+interface LiveReply {
+  controller: AbortController
+  conversationId?: string
+  messageId?: string
+  stopAsked: boolean
+}
+
+const LOST = {
+  message: 'The connection was lost before the reply finished.',
+  code: 'connection_lost',
+}
+
+/** Ask the server to end a reply; whether it is over (false: it could not say). */
+async function endReply({ conversationId, messageId }: LiveReply): Promise<boolean> {
+  if (!conversationId || !messageId) return true
+  const { ended } = await callRoute(
+    stopChatReplyRoute,
+    { params: { id: conversationId }, body: { messageId } },
+    { showErrorToast: false }
+  )
+  return ended
+}
+
+function parsedResult(content: unknown): unknown {
+  if (typeof content !== 'string') return content
+  try {
+    return JSON.parse(content)
+  } catch {
+    return content
+  }
+}
+
+/** Did a reply end before the assistant was done (`Message.stopReason`). Pure. */
+export const endedEarly = (reason: string | null | undefined): boolean =>
+  reason === 'max_turns' || reason === 'stopped'
+
+/** How a reply whose stream closed ended. `asked`: it left an approval card. Pure. */
+function outcomeOf(result: ChatTurnResult, asked: boolean): ChatTurnFinished['outcome'] {
+  if (result.error) return 'failed'
+  if (result.stopReason === 'stopped') return 'stopped'
+  if (asked) return 'waiting'
+  return result.stopReason === 'max_turns' ? 'limit' : 'finished'
+}
+
+export function useSendMessage(
+  conversationId: string | undefined,
+  options: SendMessageOptions = {}
+) {
   const queryClient = useQueryClient()
   const [turn, setTurn] = useState<StreamingTurn>(IDLE_TURN)
-  const abortRef = useRef<AbortController | null>(null)
+  const [stopping, setStopping] = useState(false)
+  // Replies under way or waiting for one to end: `isPending` alone has a gap between two of them.
+  const [running, setRunning] = useState(0)
+  const live = useRef<LiveReply | null>(null)
+  const latest = useRef(options)
+  latest.current = options
 
-  const stop = useCallback(() => abortRef.current?.abort(), [])
+  const stop = useCallback(() => {
+    const reply = live.current
+    if (!reply || reply.stopAsked) return
+    reply.stopAsked = true
+    setStopping(true)
+    // Not told its id yet: asked as soon as it is.
+    if (reply.messageId) endReply(reply).catch(() => reply.controller.abort())
+  }, [])
 
-  // Switching thread (or unmounting) mid-reply ends the stream; the server keeps what it saved.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: re-run on thread change by design
+  // Switching thread (or unmounting) mid-reply ends the stream; the server keeps what it saved. The
+  // thread the first message just opened is the same chat going on.
+  const shown = useRef(conversationId)
   useEffect(() => {
+    if (shown.current === conversationId) return
+    shown.current = conversationId
+    live.current?.controller.abort()
     setTurn(IDLE_TURN)
-    return () => abortRef.current?.abort()
   }, [conversationId])
+  useEffect(() => () => live.current?.controller.abort(), [])
+
+  /** What comes before a message: the host's own step, then a thread to send it on. */
+  const prepare = async (reply: LiveReply): Promise<string | undefined> => {
+    const { beforeSend, context, onConversation } = latest.current
+    await beforeSend?.()
+    if (conversationId || !onConversation || reply.stopAsked) return conversationId
+    const created = await callRoute(
+      createConversationRoute,
+      { body: { ...(context && { context }) } },
+      { showErrorToast: false }
+    )
+    queryClient.setQueryData<ConversationWithMessages>(
+      queryKeys.chat.conversations.detail(created.id),
+      { ...created, messages: [] }
+    )
+    shown.current = created.id
+    onConversation(created.id)
+    return created.id
+  }
 
   const mutation = useMutation({
     mutationFn: async (turnIn: string | ContinueTurn): Promise<ChatTurnResult> => {
-      if (!conversationId) throw new Error('No conversation selected')
-      const key = queryKeys.chat.conversations.detail(conversationId)
       const controller = new AbortController()
-      abortRef.current = controller
+      const reply: LiveReply = { controller, stopAsked: false }
+      live.current = reply
+      setStopping(false)
+      setTurn({ ...IDLE_TURN, status: 'streaming' })
+      let threadId = conversationId
+      if (typeof turnIn === 'string') {
+        try {
+          threadId = await prepare(reply)
+        } catch (error) {
+          setTurn(IDLE_TURN)
+          throw error
+        }
+        if (reply.stopAsked || controller.signal.aborted) {
+          setTurn(IDLE_TURN)
+          if (reply.stopAsked)
+            latest.current.onTurnFinished?.({ outcome: 'stopped', settled: true })
+          return { text: '', documents: [], completed: false, aborted: true }
+        }
+      }
+      if (!threadId) throw new Error('No conversation selected')
+      reply.conversationId = threadId
+      const { hint, onToolFinished } = latest.current
+      const key = queryKeys.chat.conversations.detail(threadId)
+      const calls = new Map<string, { input: unknown; content?: unknown }>()
+      let askedPerson = false
       const optimisticId = `${OPTIMISTIC_PREFIX}${Date.now()}`
       // A continuation adds no user message, so it shows no bubble of the person's.
       const content = typeof turnIn === 'string' ? turnIn : undefined
@@ -248,26 +401,27 @@ export function useSendMessage(conversationId: string | undefined) {
         queryClient.setQueryData<ConversationWithMessages>(key, old =>
           appendMessage(old, {
             id: optimisticId,
-            conversationId,
+            conversationId: threadId,
             role: 'user',
             content,
             createdAt: new Date(),
           })
         )
       }
-      setTurn({ ...IDLE_TURN, status: 'streaming' })
 
       let result: ChatTurnResult
       try {
         result = await runChatTurn({
-          conversationId,
-          ...(afterApprovalId ? { afterApprovalId } : { content }),
+          conversationId: threadId,
+          ...(afterApprovalId ? { afterApprovalId } : { content, ...(hint && { hint }) }),
           signal: controller.signal,
           onEvent: event => {
             switch (event.type) {
               case AguiEventType.CUSTOM: {
                 const ids = parseKitCustom(KIT_CUSTOM_EVENTS.chatIds, event)
                 if (ids) {
+                  reply.messageId = ids.assistantMessageId
+                  if (reply.stopAsked) endReply(reply).catch(() => controller.abort())
                   // The user message now has its real id; keep the bubble, swap the key.
                   queryClient.setQueryData<ConversationWithMessages>(key, old =>
                     old
@@ -295,6 +449,18 @@ export function useSendMessage(conversationId: string | undefined) {
                     ),
                   }))
                 }
+                const finished = parseKitCustom(KIT_CUSTOM_EVENTS.toolFinished, event)
+                if (finished) {
+                  const call = calls.get(finished.toolCallId)
+                  onToolFinished?.({
+                    name: finished.name,
+                    input: call?.input,
+                    result: parsedResult(call?.content),
+                    summary: toolResultLabel(call?.content, '') || null,
+                    isError: finished.isError,
+                    changed: finished.changed,
+                  })
+                }
                 const document = parseKitCustom(KIT_CUSTOM_EVENTS.document, event)
                 if (document) {
                   // One card per document, however many tool calls named it this turn.
@@ -310,7 +476,10 @@ export function useSendMessage(conversationId: string | undefined) {
                     name: event.name,
                     value: event.value,
                   })
-                  if (card.success) setTurn(t => ({ ...t, cards: [...t.cards, card.data] }))
+                  if (card.success) {
+                    askedPerson ||= event.name.endsWith(`.${CHAT_APPROVAL_CARD}`)
+                    setTurn(t => ({ ...t, cards: [...t.cards, card.data] }))
+                  }
                 }
                 const entity = parseKitCustom(KIT_CUSTOM_EVENTS.entity, event)
                 if (entity) {
@@ -336,7 +505,14 @@ export function useSendMessage(conversationId: string | undefined) {
                   ],
                 }))
                 break
+              case AguiEventType.TOOL_CALL_ARGS:
+                calls.set(event.toolCallId, { input: parsedResult(event.delta) })
+                break
               case AguiEventType.TOOL_CALL_RESULT:
+                calls.set(event.toolCallId, {
+                  input: calls.get(event.toolCallId)?.input,
+                  content: event.content,
+                })
                 // Complete the row this result answers, by id — never append a second one.
                 setTurn(t => ({
                   ...t,
@@ -359,15 +535,26 @@ export function useSendMessage(conversationId: string | undefined) {
             }
           },
         })
+        // Closed with no terminal event, and not by us: the connection broke.
+        if (!result.completed && !result.aborted && !result.error) result.error = LOST
       } catch (error) {
-        // Nothing streamed, nothing persisted: take the optimistic bubble back.
-        queryClient.setQueryData<ConversationWithMessages>(key, old =>
-          old ? { ...old, messages: old.messages.filter(m => m.id !== optimisticId) } : old
-        )
-        setTurn(IDLE_TURN)
-        throw error
-      } finally {
-        if (abortRef.current === controller) abortRef.current = null
+        // It broke mid-reply: the turn is on the thread, and what the reply did may be too.
+        if (reply.messageId && !(error instanceof ApiError)) {
+          result = { text: '', documents: [], completed: false, aborted: false, error: LOST }
+        } else {
+          // Nothing streamed, nothing persisted: take the optimistic bubble back.
+          queryClient.setQueryData<ConversationWithMessages>(key, old =>
+            old ? { ...old, messages: old.messages.filter(m => m.id !== optimisticId) } : old
+          )
+          setTurn(IDLE_TURN)
+          throw error
+        }
+      }
+      let settled = true
+      if (result.error === LOST) {
+        // Nobody here knows what still runs, so the server is asked to end it, and says when it has.
+        settled = await endReply(reply).catch(() => false)
+        setTurn(t => ({ ...t, status: 'error', error: LOST }))
       }
 
       if (result.completed && result.messageId) {
@@ -375,11 +562,12 @@ export function useSendMessage(conversationId: string | undefined) {
         // blinks out between "stream closed" and "refetch landed".
         const assistant: Message = {
           id: result.messageId,
-          conversationId,
+          conversationId: threadId,
           role: 'assistant',
           content: result.text,
           toolCalls: null,
           usage: result.usage ?? null,
+          stopReason: endedEarly(result.stopReason) ? result.stopReason : null,
           createdAt: new Date(),
         }
         queryClient.setQueryData<ConversationWithMessages>(key, old =>
@@ -392,10 +580,27 @@ export function useSendMessage(conversationId: string | undefined) {
       // `RUN_ERROR`: the turn stays in `error` status (the page shows it) until the next send.
 
       await queryClient.invalidateQueries({ queryKey: queryKeys.chat.conversations.all })
+      if (!result.aborted && !queryClient.getQueryCache().find({ queryKey: key, type: 'active' })) {
+        // The thread this very message opened may not be on screen yet, so nothing read it again.
+        await queryClient.fetchQuery(conversationQueryOptions(threadId)).catch(() => undefined)
+      }
+      // Aborted by a Stop the server could not be asked for: it sees the reader gone, some time later.
+      if (!result.aborted || reply.stopAsked) {
+        latest.current.onTurnFinished?.({
+          outcome: result.aborted ? 'stopped' : outcomeOf(result, askedPerson),
+          settled: settled && !result.aborted,
+          ...(result.error && { message: result.error.message }),
+        })
+      }
       return result
     },
+    onSettled: () => {
+      live.current = null
+      setStopping(false)
+      setRunning(n => Math.max(0, n - 1))
+    },
     onError: error => {
-      if (isAiNotConfigured(error)) return
+      if (latest.current.inlineErrors || isAiNotConfigured(error)) return
       // A continuation already taken, or one the person wrote past: their card says what happened.
       if (error instanceof ApiError && error.code === 'approval_not_continuable') return
       showToast(error instanceof ApiError ? error.message : 'The reply could not be sent', 'error')
@@ -410,22 +615,38 @@ export function useSendMessage(conversationId: string | undefined) {
   const asked = useRef(new Set<string>())
   // biome-ignore lint/correctness/useExhaustiveDependencies: a thread's waiting continuations are its own
   useEffect(() => {
+    const dropped = waiting.current.length
+    if (dropped > 0) setRunning(n => Math.max(0, n - dropped))
     waiting.current = []
     asked.current = new Set()
   }, [conversationId])
   const { mutate, mutateAsync, isPending } = mutation
-  const send = useCallback((content: string) => mutate(content), [mutate])
-  const sendAsync = useCallback((content: string) => mutateAsync(content), [mutateAsync])
+  const send = useCallback(
+    (content: string) => {
+      setRunning(n => n + 1)
+      mutate(content)
+    },
+    [mutate]
+  )
+  const sendAsync = useCallback(
+    (content: string) => {
+      setRunning(n => n + 1)
+      return mutateAsync(content)
+    },
+    [mutateAsync]
+  )
   useEffect(() => {
     const next = isPending ? undefined : waiting.current.shift()
     if (next) mutate({ afterApprovalId: next })
   }, [isPending, mutate])
   const continueAfter = useCallback(
-    (approvalId: string) => {
-      if (asked.current.has(approvalId)) return
+    (approvalId: string): boolean => {
+      if (asked.current.has(approvalId)) return false
       asked.current.add(approvalId)
+      setRunning(n => n + 1)
       if (isPending) waiting.current.push(approvalId)
       else mutate({ afterApprovalId: approvalId })
+      return true
     },
     [isPending, mutate]
   )
@@ -435,9 +656,11 @@ export function useSendMessage(conversationId: string | undefined) {
     sendAsync,
     continueAfter,
     stop,
+    /** A Stop was asked for and the reply has not ended yet. */
+    stopping,
     reset,
     turn,
-    isStreaming: mutation.isPending,
+    isStreaming: isPending || running > 0,
     error: mutation.error,
   }
 }

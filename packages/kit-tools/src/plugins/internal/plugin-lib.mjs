@@ -3096,6 +3096,16 @@ export function governanceProblems(report, declarations = []) {
           'as the write it is, or leave `mcp.withoutApproval` out: the tool then stays off MCP ' +
           '(.claude/rules/kit/tools.md)',
       })
+    } else if (f.kind === 'chat_context') {
+      // A builder the stub context could not call: its tools are known by their declarations.
+      if (declarations.some(d => d.tools.some(t => t.name === f.tool))) continue
+      out.push({
+        severity: 'fail',
+        id: `${f.unit}:chat-context:${f.tool}`,
+        file: fileOf(f),
+        problem: f.message,
+        fix: "correct the name in the chat context's `tools`, or its `kind` (.claude/rules/kit/tools.md)",
+      })
     } else if (f.kind === 'autonomy') {
       out.push({
         severity: 'warn',

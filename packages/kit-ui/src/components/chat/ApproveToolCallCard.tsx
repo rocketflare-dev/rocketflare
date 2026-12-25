@@ -97,6 +97,8 @@ export default function ApproveToolCallCard(props: ChatCardProps) {
       approvalId={parsed.data.approvalId}
       current={props.current}
       onAnswered={props.continueAfterApproval}
+      beforeApproval={props.beforeApproval}
+      onApproval={props.onApproval}
     />
   )
 }
@@ -106,12 +108,16 @@ function ApprovalCard({
   approvalId,
   current,
   onAnswered,
+  beforeApproval,
+  onApproval,
 }: {
   conversationId: string
   approvalId: string
   current: boolean | undefined
   onAnswered: ((approvalId: string) => void) | undefined
-}) {
+} & Pick<ChatCardProps, 'beforeApproval' | 'onApproval'>) {
+  const [refused, setRefused] = useState<string | null>(null)
+  const [preparing, setPreparing] = useState(false)
   const approval = useChatApproval(conversationId, approvalId)
   const answer = useAnswerChatApproval(conversationId, approvalId)
   const data = approval.data
@@ -130,18 +136,39 @@ function ApprovalCard({
   const { card = null, cardDigest } = data
   const title = card?.title ?? data.message
   // Approved (and run) or declined: the assistant goes on from it by itself.
-  const reply = (status: 'resolved' | 'cancelled') =>
+  const reply = async (status: 'resolved' | 'cancelled') => {
+    setRefused(null)
+    if (status === 'resolved' && beforeApproval) {
+      setPreparing(true)
+      try {
+        await beforeApproval()
+      } catch (error) {
+        setRefused(error instanceof Error ? error.message : 'This could not be approved now.')
+        return
+      } finally {
+        setPreparing(false)
+      }
+    }
+    onApproval?.(null)
     answer.mutate(
       // The digest says this card was shown: without it the server runs nothing.
       { status, ...(status === 'resolved' && card && cardDigest ? { cardDigest } : {}) },
-      { onSuccess: () => onAnswered?.(approvalId) }
+      {
+        onSuccess: answered => {
+          onApproval?.(answered)
+          onAnswered?.(approvalId)
+        },
+        onError: () => onApproval?.(undefined),
+      }
     )
+  }
+  const busy = preparing || answer.isPending
   // Not once it was answered elsewhere: the outcome is what happened.
   const unanswered = data.status === 'pending' || data.status === 'expired'
   const failure =
     unanswered && answer.error instanceof ApiError && answer.error.code !== 'approval_not_pending'
       ? answer.error.message
-      : null
+      : refused
   return (
     <div
       className="surface-panel space-y-2 p-3"
@@ -186,16 +213,16 @@ function ApprovalCard({
           <button
             type="button"
             className={`btn btn-sm h-auto min-h-8 max-w-full whitespace-normal py-1 [overflow-wrap:anywhere] pointer-coarse:min-h-11 ${card?.undo === false ? 'btn-error' : 'btn-primary'}`}
-            disabled={answer.isPending}
-            onClick={() => reply('resolved')}
+            disabled={busy}
+            onClick={() => void reply('resolved')}
           >
             {card?.confirmLabel ?? 'Approve'}
           </button>
           <button
             type="button"
             className="btn btn-sm btn-ghost pointer-coarse:min-h-11"
-            disabled={answer.isPending}
-            onClick={() => reply('cancelled')}
+            disabled={busy}
+            onClick={() => void reply('cancelled')}
           >
             Cancel
           </button>

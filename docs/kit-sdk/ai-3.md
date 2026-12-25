@@ -6,6 +6,31 @@ Agent tools and agents, as a plugin writes them.
 
 The contents are in [`@rocketflare/kit-sdk/ai`](ai.md).
 
+## ToolCallToAuthorize
+
+interface. Declared in `packages/kit-ai/src/tool-loop/agent-loop.ts`.
+
+What RunToolLoopOptions.authorizeTool is asked about.
+
+```ts
+interface ToolCallToAuthorize
+```
+
+- `name: string`
+- `input: unknown`
+- `toolUseId: string`
+- `turn: number`
+
+## toolCtx
+
+function.
+
+Adapt the runtime's tool context.
+
+```ts
+function toolCtx(ctx: AgentToolContext): ToolCtx
+```
+
 ## ToolCtx
 
 interface.

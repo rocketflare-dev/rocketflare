@@ -12,6 +12,7 @@
     "./chat/internal/agui": "./src/chat/internal/agui.ts",
     "./chat/internal/approval-card": "./src/chat/internal/approval-card.ts",
     "./chat/internal/approvals": "./src/chat/internal/approvals.ts",
+    "./chat/internal/contexts": "./src/chat/internal/contexts.ts",
     "./chat/internal/home-sections": "./src/chat/internal/home-sections.ts",
     "./chat/relations": "./src/chat/relations.ts",
     "./chat/schema": "./src/chat/schema.ts",

@@ -13,7 +13,6 @@
  */
 import {
   CHAT_COMPACTION_MIN_CHARS,
-  CHAT_MAX_TOOL_TURNS,
   CHAT_SUMMARY_MAX_CHARS,
   type ConversationModelUsage,
   type ConversationStats,
@@ -34,6 +33,7 @@ import { resolvePrompt } from '../prompts/internal/registry'
 import type { ConversationRow, MessageRow } from '../schema'
 import { toToolDefinition, withToolHints } from '../tool-loop/agent-loop'
 import { pendingCompaction, selectHistoryWindow, withSummary } from './chat-history'
+import { chatContextOfKind, chatMaxTurns, contextTools } from './internal/contexts'
 
 const ZERO: TokenUsage = { inputTokens: 0, outputTokens: 0 }
 
@@ -134,7 +134,11 @@ export async function buildConversationStats(
   // estimated — they are re-sent on every turn and are routinely larger than the question.
   // Only their SCHEMAS are measured here, so a full-access scope is right: the panel reports what
   // the next turn will send, and the tool definitions do not vary by reader.
-  const tools = cfg.CHAT_KNOWLEDGE_TOOLS
+  // A thread about what a page shows offers its context's tools alone.
+  const about = conversation.contextKind
+    ? chatContextOfKind(invocation.units, conversation.contextKind)
+    : undefined
+  const offered = cfg.CHAT_KNOWLEDGE_TOOLS
     ? await toolsFor('chat', {
         // The tool context is handed to every unit's tool builder: app and plugin code.
         db: asAppDatabase(db),
@@ -144,6 +148,7 @@ export async function buildConversationStats(
         can: () => true,
       })
     : []
+  const tools = about ? contextTools(offered, about) : offered
   const knowledgeTools = tools.map(t => t.name)
   const toolSchemaChars = tools.reduce(
     (n, tool) => n + JSON.stringify(toToolDefinition(tool)).length,
@@ -182,7 +187,7 @@ export async function buildConversationStats(
       knowledgeTools,
       // The same cap the turn applies: the interactive ceiling, not the Workflow one.
       maxToolTurns:
-        knowledgeTools.length > 0 ? Math.min(cfg.AGENT_MAX_TURNS, CHAT_MAX_TOOL_TURNS) : 0,
+        knowledgeTools.length > 0 ? chatMaxTurns(cfg.AGENT_MAX_TURNS, about?.definition) : 0,
     },
     context: {
       budgetChars: cfg.CHAT_HISTORY_MAX_CHARS,

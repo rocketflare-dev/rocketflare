@@ -1,6 +1,8 @@
 /**
- * `example_sales_leads` — the sales domain's tool on every surface: one lead, or the newest few.
- * Read-only. The qualify agent calls it in the same run as `example-hr`'s availability tool.
+ * The sales domain's tools. `example_sales_leads`, on every surface: one lead, or the newest few,
+ * read-only; the qualify agent calls it in the same run as `example-hr`'s availability tool.
+ * `example_sales_move_lead`, for a person in chat or their AI client: the board's move, by the board's
+ * own service, and in a chat on a lead's page only that lead.
  */
 
 import {
@@ -8,11 +10,15 @@ import {
   EXAMPLE_SALES_FLAG,
   EXAMPLE_SALES_LEAD_CARD,
   EXAMPLE_SALES_LEADS_TOOL,
+  EXAMPLE_SALES_MOVE_LEAD_TOOL,
+  LEAD_STAGE_LABELS,
   leadCardSchema,
+  leadStageSchema,
 } from '@rocketflare/kit-examples/example-sales/shared'
 import type { Tool, ToolCtx } from '@rocketflare/kit-sdk/ai'
 import { defineTool } from '@rocketflare/kit-sdk/ai'
 import { z } from 'zod'
+import { changeLeadAs } from './lead-actions'
 import { getLead, listLeads } from './leads'
 
 export const leadsInputSchema = z.object({
@@ -30,7 +36,41 @@ export type LeadsInput = z.infer<typeof leadsInputSchema>
 export async function exampleSalesTools(ctx: ToolCtx): Promise<Tool[]> {
   const features = await ctx.features()
   if (!features.includes(EXAMPLE_SALES_FLAG) || !ctx.can('read', EXAMPLE_LEAD_SUBJECT)) return []
-  return [leadsTool(ctx) as Tool]
+  return [
+    leadsTool(ctx) as Tool,
+    ...(ctx.can('update', EXAMPLE_LEAD_SUBJECT) ? [moveLeadTool(ctx) as Tool] : []),
+  ]
+}
+
+export const moveLeadInputSchema = z.object({
+  leadId: z.string().uuid().describe('The lead to move'),
+  stage: leadStageSchema.describe('The stage it moves to'),
+})
+export type MoveLeadInput = z.infer<typeof moveLeadInputSchema>
+
+export function moveLeadTool(ctx: ToolCtx): Tool<MoveLeadInput> {
+  return defineTool({
+    name: EXAMPLE_SALES_MOVE_LEAD_TOOL,
+    description: 'Move one sales lead to another pipeline stage. Answers the lead as it now is.',
+    schema: moveLeadInputSchema,
+    surfaces: ['chat', 'mcp'],
+    egress: false,
+    sideEffects: true,
+    label: 'Moving the lead',
+    mcp: { title: 'Move a sales lead', annotations: { openWorldHint: false } },
+    async handler({ leadId, stage }, call) {
+      const me = ctx.asPerson()
+      // A chat about one lead changes that lead: the ids in its text are the model's to mix up.
+      if (call?.context && call.context.ref.leadId !== leadId) {
+        return me.badRequest('This chat is about another lead. Open that lead to change it.')
+      }
+      const lead = await changeLeadAs(me, leadId, { stage })
+      return JSON.stringify({
+        summary: `Moved ${lead.name} to ${LEAD_STAGE_LABELS[lead.stage]}`,
+        lead,
+      })
+    },
+  })
 }
 
 export function leadsTool(ctx: ToolCtx): Tool<LeadsInput> {

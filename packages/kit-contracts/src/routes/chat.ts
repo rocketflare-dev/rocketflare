@@ -18,7 +18,11 @@ import {
   conversationStatsSchema,
   conversationWithMessagesSchema,
   createConversationRequestSchema,
+  openChatContextRequestSchema,
+  openChatContextResponseSchema,
   sendMessageRequestSchema,
+  stopChatReplyRequestSchema,
+  stopChatReplyResponseSchema,
 } from '../ai/chat'
 import { paginatedResponse } from '../pagination'
 import { defineRoute, type RouteError } from './contract'
@@ -42,6 +46,25 @@ export const listConversationsRoute = defineRoute({
   path: '/api/chat/conversations',
   query: conversationListQuerySchema,
   response: paginatedResponse(conversationSchema),
+})
+
+const NO_SUCH_CONTEXT: RouteError = {
+  status: 404,
+  code: 'not_found',
+  when: 'no unit open to the caller registers the kind, or its ref names nothing they may open',
+}
+
+/**
+ * `POST /api/chat/contexts/open`: for a chat on a page. The unit opens it as the caller; answers
+ * what it is called and their latest thread about it.
+ */
+export const openChatContextRoute = defineRoute({
+  id: 'chat.contexts.open',
+  method: 'POST',
+  path: '/api/chat/contexts/open',
+  body: openChatContextRequestSchema,
+  response: openChatContextResponseSchema,
+  errors: [NO_SUCH_CONTEXT],
 })
 
 /** `POST /api/chat/conversations` → 201, on the model chat resolves to now. */
@@ -85,6 +108,20 @@ export const sendMessageRoute = defineRoute({
   answer: 'sse',
   stream: { terminal: ['RUN_FINISHED', 'RUN_ERROR'], onClose: 'cancelled' },
   errors: [NO_MODEL],
+})
+
+/**
+ * `POST /api/chat/conversations/:id/stop`: end a reply that is being written. It starts no further
+ * model turn or tool call, keeps what it wrote, and finishes its stream with `stopReason: 'stopped'`.
+ * Answers once the reply is over, so `ended: true` means no tool call of it can still run.
+ */
+export const stopChatReplyRoute = defineRoute({
+  id: 'chat.conversations.stop',
+  method: 'POST',
+  path: '/api/chat/conversations/:id/stop',
+  body: stopChatReplyRequestSchema,
+  response: stopChatReplyResponseSchema,
+  errors: [{ status: 404, code: 'not_found', when: 'the conversation is not the caller’s' }],
 })
 
 /** `GET /api/chat/conversations/:id/stats`: what the inspector shows of a thread. Admin+. */

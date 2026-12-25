@@ -19,6 +19,7 @@
 import type { AnyAgentDefinition } from '@rocketflare/kit-agents/definition'
 import type { EntityTypeRegistration } from '@rocketflare/kit-ai/knowledge/facts/types'
 import type { Tool } from '@rocketflare/kit-ai/tool-loop/agent-loop'
+import type { ChatContextDefinition } from '@rocketflare/kit-ai/tool-loop/internal/context'
 import type { UnitPromptDefinition } from '@rocketflare/kit-contracts/ai/prompts'
 import type { UnitBudget } from '@rocketflare/kit-contracts/budgets'
 import type { McpPromptDef } from '@rocketflare/kit-contracts/mcp'
@@ -322,6 +323,12 @@ export interface ServerPlugin<S extends SharedPlugin = SharedPlugin> {
    * an `MCP_TOOL_NAME_PATTERN` name, stops the app when it is built. Not offered to chat or agents.
    */
   mcpPrompts?: readonly McpPromptDef[]
+  /**
+   * What a chat on a page may be about (`defineChatContext`): a record, a document, a page being
+   * edited, with the tools its assistant has there. Any page then renders
+   * `<ChatPanel context={{ kind: '<id>.<name>', ref }} />` (`@rocketflare/kit-sdk/ui-chat`).
+   */
+  chatContexts?: readonly ChatContextDefinition[]
   /**
    * A sentence or two the kit's MCP server adds to its instructions (what a client's model reads
    * on connecting) while the unit is open to the caller: where to start, which tool to read first.

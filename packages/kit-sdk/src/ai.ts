@@ -68,8 +68,14 @@ import {
   ToolLoopAdmission,
   toolInputSchema,
 } from '@rocketflare/kit-ai/tool-loop/agent-loop'
+import type {
+  ChatContextAnswer,
+  ChatContextDefinition,
+  ChatContextTools,
+} from '@rocketflare/kit-ai/tool-loop/internal/context'
 import { noRequesterUrls } from '@rocketflare/kit-ai/tool-loop/internal/requester-urls'
 import { cardRecordsOf, toolPersonOf } from '@rocketflare/kit-ai/tool-loop/internal/tool-person'
+import { chatContextProblem } from '@rocketflare/kit-contracts/ai/chat'
 import type { AiProvider } from '@rocketflare/kit-contracts/ai/config'
 import type { PromptKey } from '@rocketflare/kit-contracts/ai/prompts'
 import type { MembershipRole } from '@rocketflare/kit-contracts/org/tenants'
@@ -169,6 +175,7 @@ export type {
   ToolMcpOptions,
   ToolSurface,
 } from '@rocketflare/kit-ai/tool-loop/agent-loop'
+export type { ChatContextTools } from '@rocketflare/kit-ai/tool-loop/internal/context'
 export type { EgressGuard } from '@rocketflare/kit-ai/tool-loop/internal/egress-guard'
 /**
  * What a unit's `tools(ctx)` builder is handed: the runtime's tool context, as the plugin surface
@@ -436,6 +443,85 @@ export type DefinedTool<Input> = Tool<Input> & { egress: boolean }
  */
 export function defineTool<Input>(tool: DefinedTool<Input>): Tool<Input> {
   return tool
+}
+
+/** One kind of thing a chat may be about, as its unit writes it (`defineChatContext`). */
+export interface ChatContextInput<
+  Ref extends ZodType<Record<string, unknown>>,
+  Hint extends ZodType<Record<string, unknown>>,
+> {
+  /** `<unit id>.<name>`, lower-case: `example-sales.lead`. */
+  kind: string
+  /** What names the thing: its ids, never its text. A conversation keeps the ref it was opened with. */
+  ref: Ref
+  /**
+   * What the person is looking at in it (a selected row), sent with each message. It comes from the
+   * browser: use it to say what "this" is, never to decide what they may see or do.
+   */
+  hint?: Hint
+  /**
+   * What the chat is about now, for the person who asks. `me` is them, as a route's service has them,
+   * and may only read: make the read your screen's route makes, and refuse as it does (`me.guard`,
+   * `me.notFound()`). It runs before every message, so the assistant never works from an old copy, and
+   * again before each call that changes something. Answer a title, and a short text with the ids the
+   * tools take; the model gets it marked as data. `tools` in the answer replaces the kind's own for this
+   * one as it is now (an archived record), and must be among those the kind lists, if it lists any.
+   */
+  open(
+    me: PersonCtx,
+    ref: z.output<Ref>,
+    hint: z.output<Hint> | undefined
+  ): Promise<ChatContextAnswer>
+  /** Who may use it, checked before `open`: 403 for anyone else. */
+  guard?: ChatContextDefinition['guard']
+  /** The feature flag it is behind: 404 in an organisation without it. */
+  feature?: string
+  /**
+   * The tools its assistant has: a list of names (the unit's own, the kit's, another unit's), or
+   * `'all'` the person has in ordinary chat. Absent: the unit's own tools and knowledge search
+   * (`search_knowledge`, `get_document`). It only narrows: rights, flags, approval and the
+   * organisation's limits hold as in ordinary chat, and a tool outside it is neither described to the
+   * model nor callable. The gate fails on a name no installed unit has.
+   *
+   * A list picks TOOLS. That a tool may touch only the open record is the tool's own rule: its handler
+   * and `approvalCard` compare their input with `call.context`.
+   */
+  tools?: ChatContextTools
+  /** Only questions: no tool that changes anything, or may send data out, is offered. */
+  readOnly?: boolean
+  /** What the assistant is here for, in the unit's fixed words; never data. */
+  instructions?: string
+  /** Model turns one reply may take, 1 to 20 (chat's own is 6). */
+  maxTurns?: number
+}
+
+/**
+ * One kind of thing a chat on a page may be about, for `chatContexts` on a domain or a plugin. Any page
+ * then renders `<ChatPanel context={{ kind: 'example-sales.lead', ref: { leadId } }} />`
+ * (`@rocketflare/kit-sdk/ui-chat`):
+ *
+ *     defineChatContext({
+ *       kind: 'example-sales.lead',
+ *       ref: z.object({ leadId: z.string().uuid() }),
+ *       readOnly: true,
+ *       open: async (me, { leadId }) => {
+ *         const lead = await readLeadAs(me, leadId)
+ *         return { title: lead.name, text: `Stage: ${lead.stage}. Notes: ${lead.notes}` }
+ *       },
+ *     })
+ */
+export function defineChatContext<
+  Ref extends ZodType<Record<string, unknown>>,
+  Hint extends ZodType<Record<string, unknown>> = ZodType<Record<string, unknown>>,
+>(input: ChatContextInput<Ref, Hint>): ChatContextDefinition {
+  const problem = chatContextProblem(input.kind, input.maxTurns)
+  if (problem) throw new Error(`defineChatContext: ${problem}`)
+  const { open, ...definition } = input
+  return {
+    ...definition,
+    open: (ctx, ref, hint) =>
+      open(toolCtx(ctx).asPerson(), ref as z.output<Ref>, hint as z.output<Hint> | undefined),
+  }
 }
 
 /**

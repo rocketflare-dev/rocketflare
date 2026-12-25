@@ -4,15 +4,15 @@
 
 Agent tools and agents, as a plugin writes them.
 
-**Functions:** [`agentCtx`](#agentctx) · [`anyTermTsquery`](#anytermtsquery) · [`candidatePoolSize`](#candidatepoolsize) · [`chatModelAvailable`](#chatmodelavailable) · [`defineTool`](#definetool) · [`describeAiError`](#describeaierror) · [`fuseByRank`](#fusebyrank) · [`isolateName`](#isolatename) · [`isRetryableAiError`](#isretryableaierror) · [`jobAi`](#jobai) · [`listAgents`](#listagents) · [`listBindableAgents`](ai-2.md#listbindableagents) · [`recordUsage`](ai-2.md#recordusage) · [`sameApprovalState`](ai-2.md#sameapprovalstate) · [`toolCtx`](ai-2.md#toolctx) · [`toolInputSchema`](ai-3.md#toolinputschema) · [`unitAi`](ai-3.md#unitai)
+**Functions:** [`agentCtx`](#agentctx) · [`anyTermTsquery`](#anytermtsquery) · [`candidatePoolSize`](#candidatepoolsize) · [`chatModelAvailable`](#chatmodelavailable) · [`defineChatContext`](#definechatcontext) · [`defineTool`](#definetool) · [`describeAiError`](#describeaierror) · [`fuseByRank`](#fusebyrank) · [`isolateName`](ai-2.md#isolatename) · [`isRetryableAiError`](ai-2.md#isretryableaierror) · [`jobAi`](ai-2.md#jobai) · [`listAgents`](ai-2.md#listagents) · [`listBindableAgents`](ai-2.md#listbindableagents) · [`recordUsage`](ai-2.md#recordusage) · [`sameApprovalState`](ai-2.md#sameapprovalstate) · [`toolCtx`](ai-3.md#toolctx) · [`toolInputSchema`](ai-3.md#toolinputschema) · [`unitAi`](ai-3.md#unitai)
 
 **Constants:** [`APPROVAL_CARD_LIMITS`](#approval_card_limits)
 
 **Classes:** [`AiError`](#aierror) · [`AiNotConfiguredError`](#ainotconfigurederror) · [`StructuredOutputError`](ai-2.md#structuredoutputerror)
 
-**Interfaces:** [`AgentContext`](#agentcontext) · [`AgentCtx`](#agentctx-1) · [`AgentDecide`](#agentdecide) · [`AgentEvent`](#agentevent) · [`AgentInterruptAnswer`](#agentinterruptanswer) · [`AgentInterruptAsk`](#agentinterruptask) · [`AgentSummary`](#agentsummary) · [`ChatMessage`](#chatmessage) · [`Decision`](#decision) · [`EgressGuard`](#egressguard) · [`FusedItem`](#fuseditem) · [`InterruptRequest`](#interruptrequest) · [`JobAi`](#jobai-1) · [`MapOptions`](ai-2.md#mapoptions) · [`McpToolAnnotations`](ai-2.md#mcptoolannotations) · [`ModelCallOptions`](ai-2.md#modelcalloptions) · [`OnceOptions`](ai-2.md#onceoptions) · [`PersonCtx`](ai-2.md#personctx) · [`PickOptions`](ai-2.md#pickoptions) · [`PickResult`](ai-2.md#pickresult) · [`SiftOptions`](ai-2.md#siftoptions) · [`SiftResult`](ai-2.md#siftresult) · [`StreamingToolCall`](ai-2.md#streamingtoolcall) · [`StructuredCallOptions`](ai-2.md#structuredcalloptions) · [`Tool`](ai-2.md#tool) · [`ToolApproval`](ai-2.md#toolapproval) · [`ToolCallInfo`](ai-2.md#toolcallinfo) · [`ToolCallToAuthorize`](ai-2.md#toolcalltoauthorize) · [`ToolCtx`](ai-3.md#toolctx) · [`ToolLoopCheckpoint`](ai-3.md#toolloopcheckpoint) · [`ToolLoopResult`](ai-3.md#toolloopresult) · [`ToolLoopStep`](ai-3.md#toolloopstep) · [`ToolMcpOptions`](ai-3.md#toolmcpoptions) · [`ToolRequester`](ai-3.md#toolrequester) · [`UnitAi`](ai-3.md#unitai-1) · [`UnitAiDeps`](ai-3.md#unitaideps) · [`UsageInput`](ai-3.md#usageinput)
+**Interfaces:** [`AgentContext`](#agentcontext) · [`AgentCtx`](#agentctx-1) · [`AgentDecide`](#agentdecide) · [`AgentEvent`](#agentevent) · [`AgentInterruptAnswer`](#agentinterruptanswer) · [`AgentInterruptAsk`](#agentinterruptask) · [`AgentSummary`](#agentsummary) · [`ChatContextInput`](#chatcontextinput) · [`ChatMessage`](#chatmessage) · [`Decision`](#decision) · [`EgressGuard`](#egressguard) · [`FusedItem`](#fuseditem) · [`InterruptRequest`](ai-2.md#interruptrequest) · [`JobAi`](ai-2.md#jobai-1) · [`MapOptions`](ai-2.md#mapoptions) · [`McpToolAnnotations`](ai-2.md#mcptoolannotations) · [`ModelCallOptions`](ai-2.md#modelcalloptions) · [`OnceOptions`](ai-2.md#onceoptions) · [`PersonCtx`](ai-2.md#personctx) · [`PickOptions`](ai-2.md#pickoptions) · [`PickResult`](ai-2.md#pickresult) · [`SiftOptions`](ai-2.md#siftoptions) · [`SiftResult`](ai-2.md#siftresult) · [`StreamingToolCall`](ai-2.md#streamingtoolcall) · [`StructuredCallOptions`](ai-2.md#structuredcalloptions) · [`Tool`](ai-2.md#tool) · [`ToolApproval`](ai-2.md#toolapproval) · [`ToolCallInfo`](ai-2.md#toolcallinfo) · [`ToolCallToAuthorize`](ai-3.md#toolcalltoauthorize) · [`ToolCtx`](ai-3.md#toolctx-1) · [`ToolLoopCheckpoint`](ai-3.md#toolloopcheckpoint) · [`ToolLoopResult`](ai-3.md#toolloopresult) · [`ToolLoopStep`](ai-3.md#toolloopstep) · [`ToolMcpOptions`](ai-3.md#toolmcpoptions) · [`ToolRequester`](ai-3.md#toolrequester) · [`UnitAi`](ai-3.md#unitai-1) · [`UnitAiDeps`](ai-3.md#unitaideps) · [`UsageInput`](ai-3.md#usageinput)
 
-**Types:** [`AgentToolContext`](#agenttoolcontext) · [`AiErrorCode`](#aierrorcode) · [`ApprovalCard`](#approvalcard) · [`ApprovalCardRow`](#approvalcardrow) · [`ApprovalCardState`](#approvalcardstate) · [`BindableAgent`](#bindableagent) · [`ChatModelContext`](#chatmodelcontext) · [`DefinedTool`](#definedtool) · [`ImageBlock`](#imageblock) · [`ImageMediaType`](#imagemediatype) · [`McpToolScope`](ai-2.md#mcptoolscope) · [`ModelPrivacy`](ai-2.md#modelprivacy) · [`PluginAgent`](ai-2.md#pluginagent) · [`PluginStructuredOptions`](ai-2.md#pluginstructuredoptions) · [`PluginToolLoopOptions`](ai-2.md#plugintoolloopoptions) · [`StopReason`](ai-2.md#stopreason) · [`ToolApprovalCard`](ai-2.md#toolapprovalcard) · [`ToolAuthorization`](ai-2.md#toolauthorization) · [`ToolLoopExhaustion`](ai-3.md#toolloopexhaustion) · [`ToolSurface`](ai-3.md#toolsurface)
+**Types:** [`AgentToolContext`](#agenttoolcontext) · [`AiErrorCode`](#aierrorcode) · [`ApprovalCard`](#approvalcard) · [`ApprovalCardRow`](#approvalcardrow) · [`ApprovalCardState`](#approvalcardstate) · [`BindableAgent`](#bindableagent) · [`ChatContextTools`](#chatcontexttools) · [`ChatModelContext`](#chatmodelcontext) · [`DefinedTool`](#definedtool) · [`ImageBlock`](#imageblock) · [`ImageMediaType`](ai-2.md#imagemediatype) · [`McpToolScope`](ai-2.md#mcptoolscope) · [`ModelPrivacy`](ai-2.md#modelprivacy) · [`PluginAgent`](ai-2.md#pluginagent) · [`PluginStructuredOptions`](ai-2.md#pluginstructuredoptions) · [`PluginToolLoopOptions`](ai-2.md#plugintoolloopoptions) · [`StopReason`](ai-2.md#stopreason) · [`ToolApprovalCard`](ai-2.md#toolapprovalcard) · [`ToolAuthorization`](ai-2.md#toolauthorization) · [`ToolLoopExhaustion`](ai-3.md#toolloopexhaustion) · [`ToolSurface`](ai-3.md#toolsurface)
 
 ## AgentContext
 
@@ -308,6 +308,37 @@ function. Declared in `packages/kit-ai/src/knowledge/internal/fusion.ts`.
 function candidatePoolSize(limit: number): number
 ```
 
+## ChatContextInput
+
+interface.
+
+One kind of thing a chat may be about, as its unit writes it (`defineChatContext`).
+
+```ts
+interface ChatContextInput< Ref extends ZodType<Record<string, unknown>>, Hint extends ZodType<Record<string, unknown>>, >
+```
+
+- `kind: string` — `<unit id>.<name>`, lower-case.
+- `ref: Ref` — What names the thing.
+- `hint?: Hint` — What the person is looking at in it (a selected row), sent with each message.
+- `open( me: PersonCtx, ref: z.output<Ref>, hint: z.output<Hint> | undefined ): Promise<ChatContextAnswer>` — What the chat is about now, for the person who asks.
+- `guard?: ChatContextDefinition['guard']` — Who may use it, checked before `open`.
+- `feature?: string` — The feature flag it is behind.
+- `tools?: ChatContextTools` — The tools its assistant has.
+- `readOnly?: boolean` — Only questions.
+- `instructions?: string` — What the assistant is here for, in the unit's fixed words; never data.
+- `maxTurns?: number` — Model turns one reply may take, 1 to 20 (chat's own is 6).
+
+## ChatContextTools
+
+type. Declared in `packages/kit-ai/src/tool-loop/internal/context.ts`.
+
+The tools a chat about something offers.
+
+```ts
+type ChatContextTools = 'all' | readonly string[]
+```
+
 ## ChatMessage
 
 interface. Declared in `packages/kit-ai/src/models/types.ts`.
@@ -357,6 +388,16 @@ interface Decision
 - `method: DecisionMethod`
 - `model: string`
 - `replayed: boolean` — True when this attempt read a recorded answer rather than asking.
+
+## defineChatContext
+
+function.
+
+One kind of thing a chat on a page may be about, for `chatContexts` on a domain or a plugin.
+
+```ts
+function defineChatContext< Ref extends ZodType<Record<string, unknown>>, Hint extends ZodType<Record<string, unknown>> = ZodType<Record<string, unknown>>, >(input: ChatContextInput<Ref, Hint>): ChatContextDefinition
+```
 
 ## DefinedTool
 
@@ -439,80 +480,4 @@ An image a person's turn carries, for a model that reads images.
 
 ```ts
 type ImageBlock = | { type: 'image'; mediaType: ImageMediaType; data: string } | { type: 'image'; url: string }
-```
-
-## ImageMediaType
-
-type. Declared in `packages/kit-ai/src/models/types.ts`.
-
-The image types every adapter accepts (`IMAGE_MEDIA_TYPES`); anything else is refused.
-
-```ts
-type ImageMediaType = 'image/png' | 'image/jpeg' | 'image/webp' | 'image/gif'
-```
-
-## InterruptRequest
-
-interface. Declared in `packages/kit-ai/src/tool-loop/agent-loop.ts`.
-
-One question the loop needs answered before it can go on.
-
-```ts
-interface InterruptRequest
-```
-
-- `key: string` — Stable across attempts.
-- `spec: AgentInterruptSpec`
-- `toolCallId?: string` — The model's id for the call this ask gates, when it gates one.
-
-## isolateName
-
-function. Declared in `packages/kit-ai/src/chat/internal/approval-card.ts`.
-
-`name` for the middle of a sentence on a card (its title, a label, a warning, how to undo it).
-
-```ts
-function isolateName(name: string): string
-```
-
-## isRetryableAiError
-
-function. Declared in `packages/kit-ai/src/models/internal/errors.ts`.
-
-A provider failure that a later attempt may not meet.
-
-```ts
-function isRetryableAiError(err: unknown): boolean
-```
-
-## jobAi
-
-function.
-
-`ctx.ai` for a job.
-
-```ts
-function jobAi(deps: UnitAiDeps): JobAi
-```
-
-## JobAi
-
-interface.
-
-`ctx.ai` in a job.
-
-```ts
-interface JobAi
-```
-
-- `structured<S extends ZodType>( options: StructuredCallOptions<S> & { tenantId: string } ): Promise<z.infer<S>>` — As `UnitAi.structured`, in `tenantId` — which a job acting for a person must share with them.
-
-## listAgents
-
-function.
-
-Every agent of the app — the kit's and every installed unit's — as `{ key, title, description }`, the same catalogue `GET /api/agents` serves, read from the context's units.
-
-```ts
-async function listAgents( ctx: Pick<PluginContext, 'units'> ): Promise<readonly AgentSummary[]>
 ```

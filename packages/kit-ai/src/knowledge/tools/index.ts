@@ -291,7 +291,12 @@ export function admittedPluginTools(
  * all); on `mcp` a terminal tool never is, nor an approval-gated one without `mcp.withoutApproval`. What a TENANT
  * exposes over MCP, and what a token's scopes allow, is the MCP server's filter on top of this.
  */
-export async function toolsFor(surface: ToolSurface, ctx: AgentToolContext): Promise<Tool[]> {
+export async function toolsFor(
+  surface: ToolSurface,
+  ctx: AgentToolContext,
+  /** Fewer of them, for a chat about one thing: before the limits and the trifecta judge the set. */
+  narrow?: (tools: Tool[]) => Tool[]
+): Promise<Tool[]> {
   // An agent run applies the organisation's autonomy limits in its own loop (`tightenTools`,
   // `admitAgentTools`). Chat and MCP have no agent and nobody to ask: a unit's limit makes its
   // write and egress tools refuse there instead (`../../tool-loop/internal/surface-limits.ts`).
@@ -302,7 +307,8 @@ export async function toolsFor(surface: ToolSurface, ctx: AgentToolContext): Pro
     surface === 'agents' || !openUnits(ctx).some(unit => unit.tools || unit.agentTools)
       ? null
       : started(unitAutonomyLimits(ctx.db, ctx.scope.tenantId))
-  const offered = (await buildAgentTools(ctx)).filter(tool => offeredOn(tool, surface))
+  const all = (await buildAgentTools(ctx)).filter(tool => offeredOn(tool, surface))
+  const offered = narrow ? narrow(all) : all
   const tools =
     surface === 'agents' || !offered.some(limitable)
       ? offered

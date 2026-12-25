@@ -6,7 +6,11 @@
  */
 
 import { EXAMPLE_HR_FLAG } from '@rocketflare/kit-examples/example-hr/shared'
-import { EXAMPLE_SALES_FLAG, type LeadDetail } from '@rocketflare/kit-examples/example-sales/shared'
+import {
+  EXAMPLE_SALES_FLAG,
+  EXAMPLE_SALES_LEAD_CHAT,
+  type LeadDetail,
+} from '@rocketflare/kit-examples/example-sales/shared'
 import { changedFields } from '@rocketflare/kit-examples/example-sales/web/ui/hooks/useLeadForm'
 import { leadRights } from '@rocketflare/kit-examples/example-sales/web/ui/hooks/useLeadRights'
 import LeadPage from '@rocketflare/kit-examples/example-sales/web/ui/pages/LeadPage'
@@ -84,6 +88,17 @@ describe('the lead page', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Ada' })).toBeInTheDocument()
     expect(screen.getByText('On leave today, per HR')).toBeInTheDocument()
     expect(await screen.findByText(/moved it from New to Contacted/)).toBeInTheDocument()
+  })
+
+  it('opens a chat about this lead', async () => {
+    const fetchMock = mount()
+    fireEvent.click(await screen.findByRole('button', { name: 'Ask about this lead' }))
+    expect(await screen.findByRole('dialog', { name: 'Chat' })).toBeInTheDocument()
+    await waitFor(() =>
+      expect(requestBody(fetchMock, 'POST /api/chat/contexts/open')).toEqual({
+        context: { kind: EXAMPLE_SALES_LEAD_CHAT, ref: { leadId: ID } },
+      })
+    )
   })
 
   it('edits in place: refuses an empty name with a field error, then saves what changed', async () => {

@@ -6,4 +6,5 @@
 
 export * from './tables/conversations'
 export * from './tables/messages'
+export * from './tables/runs'
 export * from './tables/tool-approvals'
