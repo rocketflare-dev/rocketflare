@@ -159,7 +159,7 @@
     "kit-ai": {
       "name": "@rocketflare/kit-ai",
       "version": "1.16.1",
-      "digest": "d59fcc2a3e754700fa4dc4341776c936407db604f7f7fe8f0cbce696a8baf77f",
+      "digest": "d89ade9775ab2ceb313b4cccd69c4d3a15e3d5dd69682376a1f1bff653b6fbe1",
       "dependencies": {
         "@ag-ui/encoder": "1.0.4",
         "@anthropic-ai/sdk": "1.23.0",
@@ -327,7 +327,7 @@
         "tests/api/chat-compaction.test.ts": "00325b86453339ead94085c198deb287ebc998009e9b684248c23b1912a07c43",
         "tests/api/chat-stats.test.ts": "9eda3455089acb77bb02e603bd6b03e0ee705f697611352e245ba7773d58135f",
         "tests/api/chat-tools.test.ts": "4b37760eababcf0f76b3b865a582941b7c308af11c711bd2433c676bdab09ce8",
-        "tests/api/chat-turn-reads.test.ts": "268faff848d10729ed2be9adc3994482474f0e192d0f7afdd70ce9a2de025d67",
+        "tests/api/chat-turn-reads.test.ts": "8e336d49f9dc95cdfdc45a754ed7c52c63944d0e36923f7b18cece23d9dc7ede",
         "tests/api/chat-without-knowledge.test.ts": "5a4761c04c701af5691fb02caf75121e58c8770e89c925a9fbe36a3e6b3ee2a4",
         "tests/api/chat.test.ts": "ab2a08a10f166c4d5f96c463df08a9dffa4c99d3accd849ce0f805377b536eaa",
         "tests/api/conversations-rules.test.ts": "ef3651d4967920b659483a7ff11056b34047d5792d8783626a02973600cb9fa8",
