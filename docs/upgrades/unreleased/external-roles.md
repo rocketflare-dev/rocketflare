@@ -1,5 +1,6 @@
 ---
 breaking: false
+order: first
 migrations: []
 areas: [permissions, plugins, members, docs]
 touches_surfaces: []
@@ -62,6 +63,9 @@ offer roles to register. A role the app no longer declares now reaches nothing.
 - Before deploying, look for people the stricter rule would shut out: `select role, count(*) from tenant_users group by
   role`. Give everyone in a role that is not built in or in `APP_ROLES` one that is, on the People page.
   <!-- applies: always -->
+- Start the app once and open a page before deploying: a field of `APP_ROLES` in `packages/shared/src/units.ts` that the
+  kit does not know, such as a misspelt one, was ignored and now stops the app from starting.
+  <!-- applies: edited packages/shared/src/units.ts -->
 - Run `pnpm web roles:table` and commit `docs/roles-table.md`: the table gains the `ExternalMember` row.
   <!-- applies: always -->
 - Before declaring an external role, add `kind: 'staff'` to each `useMembers(...)` call, or `kind=staff` to each
