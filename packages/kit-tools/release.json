@@ -159,7 +159,7 @@
     "kit-ai": {
       "name": "@rocketflare/kit-ai",
       "version": "1.16.1",
-      "digest": "1b320d2f0e75ad5e1e6733776628aad406a5ad29ec1e1fc002cf9eb65e72c8f2",
+      "digest": "74b1a7795352397c47aeb541115ab7afd357b7bfbb75c624c2922056fb382aa2",
       "dependencies": {
         "@ag-ui/encoder": "1.0.4",
         "@anthropic-ai/sdk": "1.23.0",
@@ -184,10 +184,9 @@
         "src/chat/chat-turn.ts": "c637058960f68a520d426fd8ed3e4a6b2b35b4bd28324b6bb8f7e2f23a28bd15",
         "src/chat/conversations.ts": "d78627374de551816483cd7a26d0a35fdb64b6e351e3f06a29fb2ef5fea909b9",
         "src/chat/internal/agui.ts": "193a4e1c027540105744ad38b9524ef0b43a725c4d0b56665e1b4dbe91b4ba3e",
-        "src/chat/internal/approval-card.ts": "f7395e0257fd6be444ddca30c2a3b2b3347e88af025eefdaef903bd61ec4cffc",
-        "src/chat/internal/approvals.ts": "19f7ed66be98075e54b51d9bd62692da95638934c0cf8f5fafe98fe7c8c07869",
+        "src/chat/internal/approval-card.ts": "0e830418d352bdd3f59e14c0cbe845403bf703b5884e73ef31000519092364c9",
+        "src/chat/internal/approvals.ts": "18311979c790e8b54cb1cfa004e4525d818a366a032eee8e4df5147848678a79",
         "src/chat/internal/home-sections.ts": "38d16485dd9148f4ce150e6fa999f8a81348c99f8832619d3f9839bf362fbdfd",
-        "src/chat/internal/stored-json.ts": "9d1b23959696080b54773fa342b4d7904e44457e908c65bcb73b5d5f6a516bf0",
         "src/chat/relations.ts": "8c311e0d167561c442bb42d54a591118763319270399547ea200a4d824072da7",
         "src/chat/schema.ts": "51619cf5992129c2f61ad6dc41832822adb1c2b33c9e719846e693ea59bf459e",
         "src/chat/tables/conversations.ts": "4852f1b125c4532603a3e300cd7da31d6bc1ad38b82e779b63a6f5797b0401b3",
@@ -1969,7 +1968,7 @@
     "kit-tools": {
       "name": "@rocketflare/kit-tools",
       "version": "1.16.1",
-      "digest": "c9e7710a6a13aa24c74fb0a4eb3fcf5eca64bc3a3da391d26ac027fd1a1eb3f1",
+      "digest": "fb711c57de1ec9c50fb48bbff59465f8b05aa0bf37ba95cd679d2f72091f1710",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "oxc-parser": "0.160.0",
@@ -2037,7 +2036,7 @@
         "bin/wrangler-deploy.mjs": "2a98bd1007f31c5e761a70b2f4fc7370feacf533cf9630ad6243fbea00b36a11",
         "kit.json": "63474033d991d415b4651bbd1968647523fd89b53e416d3aa3ec3982ace572da",
         "ledger/kit-agents.json": "c4fdabefd7d8a50861978006b38839ccb6c7ef56477b5b9e8b21a9897f1db748",
-        "ledger/kit-ai.json": "ddca229d66a7f1cbfbea93dba66a02e6c70c480f22d0d9f1e9d07b496498eede",
+        "ledger/kit-ai.json": "23e6831ab5909d4ab5fa10175fc2e940844886eb5af548f202a1b8403496051e",
         "ledger/kit-cli.json": "1bf51c5b2e405deff746bcb0165dbe54386b27fe04770fe000bda5d1bd15d9e2",
         "ledger/kit-contracts.json": "1d05b4f495c1fdebecdb9888505447711563585643c0290c5323d3384dda9963",
         "ledger/kit-core.json": "06c6db3665bd4de77f7266cf8bfe6c405f344c6288da900b53331f19ae24b751",

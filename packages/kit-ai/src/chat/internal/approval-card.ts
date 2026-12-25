@@ -13,12 +13,22 @@ import {
   approvalCardSchema,
 } from '@rocketflare/kit-contracts/ai/internal/approval-card'
 import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
+import { hashToken } from '@rocketflare/kit-core/crypto/internal/hash'
 import { stableStringify } from '@rocketflare/kit-core/crypto/internal/stable-stringify'
 import { pgErrorCode } from '@rocketflare/kit-core/db/client'
 import { READ_ONLY_VIOLATION } from '@rocketflare/kit-core/db/internal/read-only'
 import { ApiError, BadRequestError } from '@rocketflare/kit-core/http/errors'
 import type { Tool } from '../../tool-loop/agent-loop'
-import { asStoredJson, jsonDigest } from './stored-json'
+
+/** A value as `jsonb` holds it: what is stored, compared, shown and run are one value. */
+export function asStoredJson(value: unknown): unknown {
+  return JSON.parse(JSON.stringify(value ?? null)) ?? null
+}
+
+/** `sha256:<hex>` over the canonical JSON: equal values, equal digests. */
+export async function jsonDigest(value: unknown): Promise<string> {
+  return `sha256:${await hashToken(stableStringify(asStoredJson(value)))}`
+}
 
 /** A card as it is shown, and the digest of the state its tool attached. */
 export interface MadeCard {

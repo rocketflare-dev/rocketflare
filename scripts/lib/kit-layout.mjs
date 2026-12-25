@@ -724,7 +724,6 @@ export const LAYOUT = Object.freeze({
         'image content blocks: the checks every chat client makes before a call that carries one, and what a trace keeps of one',
       'chat/internal/approval-card.ts':
         "the card a gated tool writes, made, bounded and compared, kit-internal: the chat turn and kit-agents' answer",
-      'chat/internal/stored-json.ts': 'a value as jsonb holds it and its digest, private',
       'tool-loop/internal/read-only-platform.ts':
         "a platform that only reads, kit-internal: kit-sdk's read-only person and an approval card",
       'tool-loop/internal/chat-person.ts':

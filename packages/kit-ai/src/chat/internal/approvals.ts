@@ -18,8 +18,7 @@ import type { AiDatabase } from '../../internal/database'
 import { redactForReader } from '../../models/internal/errors'
 import type { Tool } from '../../tool-loop/agent-loop'
 import { type ChatToolApprovalRow, chatToolApprovals } from '../tables/tool-approvals'
-import type { MadeCard } from './approval-card'
-import { asStoredJson, jsonDigest } from './stored-json'
+import { asStoredJson, jsonDigest, type MadeCard } from './approval-card'
 
 /** The digest an ask keeps of the call's input. */
 export const approvalInputDigest = jsonDigest
