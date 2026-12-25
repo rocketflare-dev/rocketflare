@@ -2460,7 +2460,7 @@
     "kit-ui": {
       "name": "@rocketflare/kit-ui",
       "version": "1.16.1",
-      "digest": "81506dae5d9a72132180730d0c6170d5e21eaf067a09e7ff5730746c3ac8826a",
+      "digest": "2863cb7082455e16a055cee00b3f5820e7dfa9cfb1500dc5b8cfef5490dd298d",
       "dependencies": {
         "@casl/ability": "7.1.1",
         "@heroicons/react": "2.2.0",
@@ -2525,7 +2525,7 @@
         "src/components/chat/ChatBubble.tsx": "a0e9e88aa05debd6de50de433cd25176acea1cdc432de4c456da8b024cfe3a6e",
         "src/components/chat/ChatComposer.tsx": "3577cc9bec9342be7c02a21d9a03d387b85b32adf5f241243d28f8abaa8d5e37",
         "src/components/chat/ChatNotConfigured.tsx": "cab0598daef7142be120cb9cd21d3d89183a2471edcc2cc33ae9d3e6430d0008",
-        "src/components/chat/ChatPanel.tsx": "cf1524589d9aca2f6dce8d341ece55a750686fb3cdadf17736ab835218ff090a",
+        "src/components/chat/ChatPanel.tsx": "b35263402e1d35d4c4508597900c2c87a110d44a2d4ea616da34b83d786bb2c4",
         "src/components/chat/ChatPanelBody.tsx": "ee42fa165a7507409405618d5f6f3226d764208b389f45b397532a0ac6f5b752",
         "src/components/chat/ChatStatsPanel.tsx": "554e8b9d5b557274d8cd96dced8281ca78c4ee542756f6c9c993b9b3aec418bc",
         "src/components/chat/ChatThread.tsx": "3d3b51a1a2a1f903f4e193a124493caf5ce896f54c257f9a0480f7298bf8bd7e",

@@ -116,6 +116,10 @@ function SidePanel({ label, ...body }: Omit<ChatPanelProps, 'placement'> & { lab
   const dismiss = () => {
     close()
     button.current?.focus()
+    // Behind a modal sheet nothing takes focus until the sheet has closed.
+    requestAnimationFrame(() => {
+      if (document.activeElement === document.body) button.current?.focus()
+    })
   }
   return (
     <>
