@@ -32,6 +32,8 @@ A plugin or domain can react to every in-app notification by subscribing to the 
   insert, one update and the queue sends.
 - `notify` and `notifyMany` called inside a transaction now nudge the browser after it commits, and not at all when it
   rolls back.
+- `notify` and `notifyMany` with a realtime handle, inside a transaction that no kit database handle began (the app's own
+  Drizzle client), now throw: nothing there tells them when it commits.
 - An approved access request, an agent's reminder and a connection that needs attention now also nudge the person's
   open browser; before, the bell caught up on its next read.
 - `requestRealtime(c)` from `@rocketflare/kit-core/http/route-helpers` builds the realtime handle for a route without
