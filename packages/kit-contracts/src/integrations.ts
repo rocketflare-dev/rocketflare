@@ -838,7 +838,12 @@ export const integrationDeclaredToolsSchema = z.object({
   policy: integrationMcpServerPolicySchema,
   /** When the server last listed them; null before the first connection. */
   fetchedAt: z.coerce.date().nullable(),
-  tools: z.array(integrationMcpServerToolSchema.omit({ inputSchema: true })),
+  tools: z.array(
+    integrationMcpServerToolSchema.omit({ inputSchema: true }).extend({
+      /** Its `allow` is where the code starts it, for chat: an agent run asks first until an admin chooses. */
+      asksInRuns: z.literal(true).optional(),
+    })
+  ),
   /** Tools the code names that the server no longer lists. */
   missing: z.array(z.string()),
 })

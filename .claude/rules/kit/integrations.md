@@ -166,7 +166,9 @@ All three sit under the organisation's MCP policy (`off` refuses everything) and
   (`baseUrl` + `path` for a per-organisation address). An ordinary integration (card, switch, connections, health);
   its named tools reach the model as `<id>_<tool>`, egress accepted, `readsContent`. Leave `approval` out unless you
   mean it: absent, only a tool the server marks read-only runs without asking. `'never'` is a reviewed choice per
-  tool, and the card's Technical details lists it. `reads: true` on a tool that only reads lets Settings say so before anyone has connected; calls go by the server's word. A named tool the server drops is a health problem; never a `tools()` or
+  tool, and the card's Technical details lists it. A server that asks the person itself before most changes, but not all:
+  `approval: 'never', approvalInRuns: 'ask'`, so chat shows its question alone and an agent run never changes anything unseen,
+  until an admin chooses Always allow for the tool. `reads: true` on a tool that only reads lets Settings say so before anyone has connected; calls go by the server's word. A named tool the server drops is a health problem; never a `tools()` or
   `health` of your own. A server that takes OAuth declares `oauth2Auth({ discover: true, scopes: [], pkce: true, flows: ['auth_code'] })`:
   no endpoint, no app of your own, the app's metadata document is its client id
 - **A vendor with one server per product: `servers: { calendar: { title, url, scopes, permissions, tools, startsOn } }`**

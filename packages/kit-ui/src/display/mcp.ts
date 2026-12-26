@@ -156,6 +156,10 @@ export function policyOverrideNote(policy: IntegrationMcpServerPolicy): string |
 export const ASKS_ANYWAY_WORDS =
   'Asks first: the organisation’s setting makes every tool ask before it is used, even one set to Always allow.'
 
+/** Beside a tool that starts at Always allow in chat only (`asksInRuns`). */
+export const ASKS_IN_RUNS_WORDS =
+  'An agent asks before each call. Choose Always allow again to let agents run it without asking.'
+
 /**
  * The confirmation before a tool that changes things, or a group of them, runs without asking.
  * `tool` is the tool's heading; null for the whole group of `count` tools.

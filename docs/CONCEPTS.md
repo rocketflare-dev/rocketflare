@@ -456,7 +456,8 @@ operating it, `SETUP.md` and `docs/DEPLOY.md`.
   no resources, prompts, subscriptions or sampling. In chat, a server that asks the person something before it acts (MCP form
   elicitation, `input_required`) has its question shown on the approval card, and the same call goes out again with the choice.
   Gaps: only a question one press answers (pick one, or yes/no), never free text, several fields or a page to open; only from a
-  2026-07-28 server; not in an agent run, where such a call fails and says why. No
+  2026-07-28 server. In an agent run the question is an ask like any other: the run waits, and whoever may approve that agent's
+  calls answers (`approvers`, else the admins), even where the account is another person's. No
   step-up on a 403 (the person reconnects), no pre-registered client (the app's metadata document, else a
   registration), and a client secret goes in the token request's body, never HTTP Basic
 - A remote MCP server is an "AI tool connection" (Settings, and My connections where it takes a personal account); the CLI cannot add one. An admin edits its name, address and sign-in; a new address or sign-in signs everyone out and its tools are chosen again, and an address must answer before it is kept. Each tool has one choice, Always allow, Needs approval or Off (new: read-only Always allow, else Needs approval); the organisation's setting (Off, every tool asks first, On) is laid over it. A person may make the tools of their own connection stricter (never looser than the admin's choice), in My connections; the strictest of the three applies, and the organisation's own connection ignores it. The tools reach agent runs and chat, never `/mcp`. Its logo is fetched by the server, a small PNG, ICO, WebP, JPEG or SVG (an SVG only with nothing in it that could load or run, and shown only as an image). A run that acts as a person (`actAs`) uses the organisation's connection to a server, never the person's

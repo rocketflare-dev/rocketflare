@@ -69,6 +69,7 @@ import {
 import { timeAgo } from '../../display/format'
 import {
   ASKS_ANYWAY_WORDS,
+  ASKS_IN_RUNS_WORDS,
   allowWritesWords,
   approvalLabel,
   BACK_TO_ORGANISATION_LABEL,
@@ -111,6 +112,8 @@ const GROUP_INITIAL = 8
 type PickerTool = Omit<IntegrationMcpServerTool, 'inputSchema'> & {
   floor?: IntegrationMcpToolApproval
   own?: IntegrationMcpMyTool['mine']
+  /** Always allow is only where it starts, for chat: an agent run asks until an admin chooses. */
+  asksInRuns?: true
 }
 type SetTools = (
   tools: readonly PickerTool[],
@@ -181,6 +184,7 @@ function ApprovalMenu({
   label,
   busy,
   limit,
+  again = false,
   onChoose,
 }: {
   value: IntegrationMcpToolApproval | null
@@ -189,6 +193,8 @@ function ApprovalMenu({
   busy: boolean
   /** In a person's own list: the choices looser than the organisation's are shown disabled, saying why. */
   limit?: ChoiceLimit
+  /** The choice shown may be made again: it says more than where the tool starts. */
+  again?: boolean
   onChoose: (approval: IntegrationMcpToolApproval) => void
 }) {
   const [open, setOpen] = useState(false)
@@ -251,7 +257,7 @@ function ApprovalMenu({
                 className="nav-item flex w-full items-start gap-2 px-2.5 py-1.5 text-left text-sm pointer-coarse:min-h-11 disabled:pointer-events-none disabled:text-muted"
                 onClick={() => {
                   setOpen(false)
-                  if (choice.value !== value) onChoose(choice.value)
+                  if (again || choice.value !== value) onChoose(choice.value)
                 }}
               >
                 <ChoiceIcon className="mt-0.5 size-4 shrink-0" aria-hidden />
@@ -327,6 +333,9 @@ function ToolRow({
           {asksAnyway && tool.approval === 'allow' && (
             <HintIcon words={ASKS_ANYWAY_WORDS} icon={HandRaisedIcon} />
           )}
+          {!asksAnyway && tool.asksInRuns && (
+            <HintIcon words={ASKS_IN_RUNS_WORDS} icon={HandRaisedIcon} />
+          )}
           {locked ? (
             <Hint words={LOCKED_BY_ORGANISATION_WORDS}>
               <span
@@ -362,6 +371,7 @@ function ToolRow({
                 value={tool.approval}
                 label={heading}
                 busy={busy}
+                again={tool.asksInRuns}
                 limit={
                   floor
                     ? {
@@ -468,7 +478,7 @@ function Group({
             }
             onChoose={approval =>
               onSet(
-                adjustable.filter(t => t.approval !== approval),
+                adjustable.filter(t => t.approval !== approval || t.asksInRuns),
                 approval,
                 false
               )

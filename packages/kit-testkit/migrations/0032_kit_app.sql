@@ -1,0 +1,1 @@
+ALTER TABLE "agent_run_interrupts" ADD COLUMN "question_resume" jsonb;

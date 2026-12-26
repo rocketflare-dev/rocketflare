@@ -51,6 +51,7 @@ interface AgentContext<Input = unknown>
   - `open(key: string): Promise<ToolLoopRecord>` — Open one loop's record.
   - `onEvent?: (event: ToolLoopEvent) => void | Promise<void>` — The run's default timeline for a loop that passes no `onEvent` of its own.
   - `requesterUrls?: ReadonlySet<string>` — The URLs the person who requested the run wrote in its input (`requesterUrlsForRun`).
+  - `questions?: ReadonlyMap<string, ToolQuestionAnswer>` — The answers to what tools' services asked in this run, by the model's `toolCallId`.
 - `admission: ToolLoopAdmission` — The run's judgement of a tool loop — hand it to `runToolLoop` as `admission`, which REQUIRES it.
 - `once<T>(key: string, fn: () => Promise<T>, options?: OnceOptions): Promise<T>` — Run `fn` at most once per `key` across every attempt of this run, replaying its recorded result afterwards.
 - `committed(value: unknown): Promise<void>` — Record what this run has durably done, past its point of no return — the record it saved, the booking it made — so a run that fails or is cancelled later still says what was kept.

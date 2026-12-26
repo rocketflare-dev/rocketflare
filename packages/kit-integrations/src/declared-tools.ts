@@ -31,14 +31,21 @@ export function declaredToolChoice(
   declared: McpIntegrationTool,
   listed: Pick<IntegrationMcpTool, 'readOnlyHint'> | undefined,
   choices: ToolChoices | undefined
-): { approval: IntegrationMcpToolApproval; sideEffects: IntegrationMcpSideEffects } {
+): {
+  approval: IntegrationMcpToolApproval
+  sideEffects: IntegrationMcpSideEffects
+  /** It runs without asking in chat, and asks in an agent run: the code's start, until an admin chooses. */
+  asksInRuns: boolean
+} {
   const own = choices && Object.hasOwn(choices, declared.name) ? choices[declared.name] : undefined
   const tool = listed ?? { readOnlyHint: null }
   const override = own?.sideEffects ?? null
   const coded = declared.approval && (declared.approval === 'never' ? 'allow' : 'ask')
+  const approval = own?.approval ?? coded ?? mcpDefaultApproval(tool, override)
   return {
-    approval: own?.approval ?? coded ?? mcpDefaultApproval(tool, override),
+    approval,
     sideEffects: mcpToolSideEffects(tool, override),
+    asksInRuns: approval === 'allow' && !own?.approval && declared.approvalInRuns === 'ask',
   }
 }
 
@@ -115,7 +122,7 @@ export function declaredTools(
   const tools = definition.mcp.tools.flatMap(declared => {
     const listed = listing.tools.find(t => t.name === declared.name)
     if (known(declared.name) && !listed) return []
-    const { approval, sideEffects } = declaredToolChoice(
+    const { approval, sideEffects, asksInRuns } = declaredToolChoice(
       declared,
       listedOr(declared, listed),
       choices
@@ -128,6 +135,7 @@ export function declaredTools(
         description: listed?.description?.slice(0, MCP_TOOL_DESCRIPTION_MAX_CHARS) ?? null,
         readOnlyHint: listedOr(declared, listed).readOnlyHint,
         approval,
+        ...(asksInRuns && { asksInRuns: true as const }),
         sideEffects: choices?.[declared.name]?.sideEffects ?? null,
         effectiveSideEffects: sideEffects,
         agentName: shape?.ok ? shape.agentName : null,

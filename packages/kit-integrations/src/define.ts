@@ -628,6 +628,12 @@ export interface McpIntegrationTool {
    */
   readonly approval?: McpToolApproval
   /**
+   * With `approval: 'never'`: `ask` has a person approve each call in an agent run, until an admin
+   * chooses for the tool. For a server that asks the person itself before most changes but not all: in
+   * a run nobody may be watching, so one it does not question must not go through unseen.
+   */
+  readonly approvalInRuns?: 'ask'
+  /**
    * It only reads, so Settings can say so before anyone has connected and the server been asked. Shown,
    * never trusted: a call goes by what the server lists.
    */

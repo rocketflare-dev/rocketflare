@@ -307,7 +307,9 @@ export async function toolsFor(
     surface === 'agents' || !openUnits(ctx).some(unit => unit.tools || unit.agentTools)
       ? null
       : started(unitAutonomyLimits(ctx.db, ctx.scope.tenantId))
-  const all = (await buildAgentTools(ctx)).filter(tool => offeredOn(tool, surface))
+  const all = (await buildAgentTools(ctx))
+    .filter(tool => offeredOn(tool, surface))
+    .map(tool => (surface === 'agents' && tool.asksInRuns ? askingTool(tool) : tool))
   const offered = narrow ? narrow(all) : all
   const tools =
     surface === 'agents' || !offered.some(limitable)
@@ -334,6 +336,13 @@ export async function toolsFor(
     if (original && tool !== original) toolOwners.set(tool, unitOfTool(original))
   })
   return judged
+}
+
+/** `tool` as a run has it where it {@link Tool.asksInRuns}: still its own unit's. */
+function askingTool(tool: Tool): Tool {
+  const asking: Tool = { ...tool, requiresApproval: true, requiresApprovalWhen: undefined }
+  toolOwners.set(asking, unitOfTool(tool))
+  return asking
 }
 
 /** A plugin's tools: `tools`, or the deprecated `agentTools` it replaces when `tools` is absent. */

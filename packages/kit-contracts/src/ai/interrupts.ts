@@ -171,7 +171,9 @@ export function formValuesSchemaFor(fields: readonly FormField[]): z.ZodTypeAny 
 // ---- The ask (`spec`) -------------------------------------------------------------------------
 
 /** Longest question text an ask may carry. */
-const INTERRUPT_MESSAGE_MAX_CHARS = 4_000
+export const INTERRUPT_MESSAGE_MAX_CHARS = 4_000
+/** Longest heading an ask may carry. */
+export const INTERRUPT_TITLE_MAX_CHARS = 200
 /** Longest free-text answer an `input` ask accepts unless its spec narrows it. */
 const INTERRUPT_INPUT_MAX_CHARS = 10_000
 /** Longest note a person may attach to any answer. */
@@ -189,7 +191,7 @@ const interruptAssigneesSchema = z.object({
 
 const askBase = {
   /** Short heading for the panel; the question itself is `message`. */
-  title: z.string().min(1).max(200).optional(),
+  title: z.string().min(1).max(INTERRUPT_TITLE_MAX_CHARS).optional(),
   message: z.string().min(1).max(INTERRUPT_MESSAGE_MAX_CHARS),
   assignees: interruptAssigneesSchema.optional(),
 }
@@ -226,6 +228,10 @@ const choiceAskSchema = z.object({
   options: z.array(formFieldOptionSchema).min(1).max(50),
   /** Allow an answer outside `options` (the UI offers a free-text "something else"). */
   allowOther: z.boolean().default(false),
+  /** The tool call whose service asks this before it acts; absent for an agent's own question. */
+  tool: approvalToolSchema.pick({ name: true, input: true }).optional(),
+  /** The words for no. Absent: Decline. */
+  rejectLabel: z.string().max(120).optional(),
 })
 
 const inputAskSchema = z.object({

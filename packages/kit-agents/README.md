@@ -64,6 +64,8 @@ Before editing an area, read its guide:
 - An ask is answered by one compare-and-set on `pending`; a second answer is a 409. A refusal is
   `status: 'cancelled'`, never an `approved` boolean. `reason` is written only by `aguiReasonFor`, and
   the response schema is derived from `interruptPayloadSchema(spec)`
+- What a tool's service asks before it acts (MCP elicitation) is a `choice` ask with `question_resume` set, answered by
+  the same people as any other. That column is the service's own state: never send it to a client, a log or the model
 - An ask always reaches somebody while the organisation has an admin
 - **Traces need `read Trace`, which a member never holds**: a span carries other people's prompts. A
   person rates only an answer they may read
