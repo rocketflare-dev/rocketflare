@@ -5,7 +5,8 @@ import {
   stubFetch,
   unauthorizedResponse,
 } from '@rocketflare/kit-testkit/integration'
-import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { focusManager } from '@tanstack/react-query'
+import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import { lazy, Suspense } from 'react'
 import { useLocation } from 'react-router'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
@@ -258,5 +259,63 @@ describe('noTenantRoute', () => {
     expect(noTenantRoute({ ...base, signupMode: 'approval' })).toBe('/pending')
     expect(noTenantRoute(base)).toBe('/no-access')
     expect(noTenantRoute({ ...base, signupMode: 'open' })).toBe('/no-access')
+  })
+})
+
+describe('while an access request waits for an administrator', () => {
+  let current: ReturnType<typeof makeSession>
+  let fetch: ReturnType<typeof stubFetch>
+  const asked = () => fetch.mock.calls.filter(([url]) => String(url).includes('/session')).length
+  const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
+  const outside = (status: 'pending' | 'rejected' | null) =>
+    makeSession({ tenant: null, tenants: [], accessRequest: status && { status } })
+
+  async function show(first: typeof current) {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    current = first
+    fetch = stubFetch({ '/auth/session': () => current })
+    renderWithProviders(<Probe />)
+    await waitFor(() => expect(screen.getByTestId('status')).toHaveTextContent('authenticated'))
+  }
+
+  afterEach(() => {
+    focusManager.setFocused(undefined)
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
+
+  it('asks for the session every 30 seconds, and an approval lets them in', async () => {
+    await show(outside('pending'))
+    const before = asked()
+    await wait(30_000)
+    expect(asked()).toBe(before + 1)
+    current = makeSession({ tenant: makeTenant({ slug: 'acme' }) })
+    await wait(30_000)
+    expect(screen.getByTestId('tenant')).toHaveTextContent('acme')
+    const inside = asked()
+    await wait(120_000)
+    expect(asked()).toBe(inside)
+  })
+
+  it('stops while the tab is hidden and asks at once on return', async () => {
+    await show(outside('pending'))
+    act(() => focusManager.setFocused(false))
+    const before = asked()
+    await wait(120_000)
+    expect(asked()).toBe(before)
+    current = makeSession({ tenant: makeTenant({ slug: 'acme' }) })
+    act(() => focusManager.setFocused(true))
+    await waitFor(() => expect(screen.getByTestId('tenant')).toHaveTextContent('acme'))
+  })
+
+  it.each([
+    ['refused', () => outside('rejected')],
+    ['never made', () => outside(null)],
+    ['settled long ago', () => makeSession()],
+  ])('asks nothing on a timer when the request was %s', async (_, session) => {
+    await show(session())
+    const before = asked()
+    await wait(120_000)
+    expect(asked()).toBe(before)
   })
 })
