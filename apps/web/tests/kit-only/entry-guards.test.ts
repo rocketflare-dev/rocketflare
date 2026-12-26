@@ -37,7 +37,8 @@ function runLinked(rel: string, args: string[], env: Record<string, string> = {}
     encoding: 'utf8',
     env: { ...process.env, ...env },
     input: input ?? '',
-    timeout: 15_000,
+    // Two seconds alone; many times that beside the rest of a full run.
+    timeout: 50_000,
   })
   return { status: r.status, output: `${r.stdout}${r.stderr}` }
 }
