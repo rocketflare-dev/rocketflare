@@ -41,6 +41,7 @@ import type { SetVisibilityRequest } from '@rocketflare/kit-contracts/org/groups
 import type { PaginationQuery } from '@rocketflare/kit-contracts/pagination'
 import type { KitContracts } from '@rocketflare/kit-contracts/registry/contracts'
 import { recordActivityAs } from '@rocketflare/kit-core/activity/activity'
+import { newestFirst } from '@rocketflare/kit-core/db/internal/order'
 import { hasFeature } from '@rocketflare/kit-core/features/internal/flags'
 import { deleteStoredFile, type StorageService } from '@rocketflare/kit-core/files/internal/storage'
 import { files } from '@rocketflare/kit-core/files/internal/tables/files'
@@ -220,7 +221,7 @@ export async function listDocuments(
       .select()
       .from(documents)
       .where(where)
-      .orderBy(desc(documents.createdAt))
+      .orderBy(newestFirst(documents.createdAt))
       .limit(limit)
       .offset(offset),
     db.select({ n: count() }).from(documents).where(where),

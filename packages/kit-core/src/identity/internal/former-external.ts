@@ -115,7 +115,7 @@ async function erase(
   if (invited) return 'invited'
   const theirRequests = or(
     eq(accessRequests.userId, userId),
-    sql`lower(${accessRequests.email}) = lower(${user.email})`
+    sql`${accessRequests.email} = lower(${user.email})`
   )
   const [asking] = await tx
     .select({ id: accessRequests.id })

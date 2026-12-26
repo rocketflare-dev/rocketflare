@@ -781,7 +781,7 @@ async function closePendingAccessRequests(db: KitDatabase, email: string): Promi
     .set({ status: 'approved', decidedAt: new Date() })
     .where(
       and(
-        sql`lower(${accessRequests.email}) = ${email.toLowerCase()}`,
+        sql`${accessRequests.email} = ${email.toLowerCase()}`,
         eq(accessRequests.status, 'pending')
       )
     )

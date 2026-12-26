@@ -4,7 +4,7 @@
 
 Database access and the lifecycle contexts that have a `db` but no request.
 
-**Functions:** [`affected`](#affected) · [`allTables`](#alltables) · [`asDatabaseOwner`](#asdatabaseowner) · [`containsPattern`](#containspattern) · [`escapeLike`](#escapelike) · [`forgetForRequest`](#forgetforrequest) · [`isUniqueViolation`](#isuniqueviolation) · [`pgErrorCode`](#pgerrorcode) · [`prefixPattern`](#prefixpattern) · [`rememberForRequest`](#rememberforrequest) · [`rows`](#rows) · [`tenantDatabase`](#tenantdatabase) · [`transaction`](#transaction)
+**Functions:** [`affected`](#affected) · [`allTables`](#alltables) · [`asDatabaseOwner`](#asdatabaseowner) · [`containsPattern`](#containspattern) · [`escapeLike`](#escapelike) · [`forgetForRequest`](#forgetforrequest) · [`isUniqueViolation`](#isuniqueviolation) · [`newestFirst`](#newestfirst) · [`pgErrorCode`](#pgerrorcode) · [`prefixPattern`](#prefixpattern) · [`rememberForRequest`](#rememberforrequest) · [`rows`](#rows) · [`tenantDatabase`](#tenantdatabase) · [`transaction`](#transaction)
 
 **Interfaces:** [`HookCtx`](#hookctx) · [`SeedCtx`](#seedctx)
 
@@ -104,6 +104,16 @@ A unique / primary-key violation (`23505`), under either driver.
 
 ```ts
 function isUniqueViolation(err: unknown, constraint?: string): boolean
+```
+
+## newestFirst
+
+function. Declared in `packages/kit-core/src/db/internal/order.ts`.
+
+`column DESC NULLS LAST`.
+
+```ts
+function newestFirst(column: AnyColumn): SQL
 ```
 
 ## pgErrorCode

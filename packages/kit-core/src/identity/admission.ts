@@ -205,7 +205,7 @@ async function admitsFormerExternal(
   if (cfg.SIGNUP_MODE === 'invite_only') return false
   const asked = await db.query.accessRequests.findFirst({
     columns: { id: true },
-    where: sql`lower(${accessRequests.email}) = ${user.email.toLowerCase()}`,
+    where: sql`${accessRequests.email} = ${user.email.toLowerCase()}`,
   })
   if (!asked) await ensureAccessRequest(db, { email: user.email, userId: user.id })
   return true
@@ -555,7 +555,7 @@ export async function buildSessionResponse(
   if (!current) {
     const latest = await db.query.accessRequests.findFirst({
       columns: { status: true },
-      where: sql`lower(${accessRequests.email}) = ${auth.user.email.toLowerCase()}`,
+      where: sql`${accessRequests.email} = ${auth.user.email.toLowerCase()}`,
       orderBy: desc(accessRequests.createdAt),
     })
     if (latest && latest.status !== 'approved') accessRequest = { status: latest.status }

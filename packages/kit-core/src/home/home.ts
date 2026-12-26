@@ -12,9 +12,10 @@
  */
 import type { HomeSummary, HomeTeam } from '@rocketflare/kit-contracts/home'
 import type { MembershipRole, TenantRole } from '@rocketflare/kit-contracts/org/tenants'
-import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm'
+import { and, asc, eq, inArray, sql } from 'drizzle-orm'
 import type { AppConfig } from '../config/registry'
 import type { Database } from '../db/client'
+import { newestFirst } from '../db/internal/order'
 import { holdsIn, rolesOf } from '../http/middleware/internal/permissions'
 import type { AuthContext } from '../http/types'
 import { namedTo, personIn, withoutExternal } from '../org/external-members'
@@ -160,7 +161,7 @@ async function homeActivity({ db, auth }: HomeContext): Promise<HomeSummary['act
       and(eq(tenantUsers.tenantId, activityEvents.tenantId), eq(tenantUsers.userId, users.id))
     )
     .where(eq(activityEvents.tenantId, auth.tenantId))
-    .orderBy(desc(activityEvents.createdAt))
+    .orderBy(newestFirst(activityEvents.createdAt))
     .limit(HOME_ACTIVITY_ITEMS)
   // Named only when the actor is one of the team: a global admin or support acting from outside
   // (or someone since removed) reads as the thing that happened, not as an unfamiliar name.

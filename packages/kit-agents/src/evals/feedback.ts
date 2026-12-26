@@ -33,6 +33,7 @@ import {
 } from '@rocketflare/kit-contracts/ai/evals'
 import { paginationMeta } from '@rocketflare/kit-contracts/pagination'
 import type { KitDatabase } from '@rocketflare/kit-core/db/client'
+import { newestFirst } from '@rocketflare/kit-core/db/internal/order'
 import { NotFoundError } from '@rocketflare/kit-core/http/errors'
 import type { AuthContext } from '@rocketflare/kit-core/http/types'
 import { ATTR } from '@rocketflare/kit-core/observability/internal/genai-attributes'
@@ -254,7 +255,7 @@ async function listFeedback(
       .select()
       .from(aiFeedback)
       .where(where)
-      .orderBy(desc(aiFeedback.createdAt), desc(aiFeedback.id))
+      .orderBy(newestFirst(aiFeedback.createdAt), desc(aiFeedback.id))
       .limit(query.pageSize)
       .offset((query.page - 1) * query.pageSize),
     db.select({ value: count() }).from(aiFeedback).where(where),

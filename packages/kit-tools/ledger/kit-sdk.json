@@ -150,6 +150,7 @@
     "kit-sdk/./db#escapeLike": { "kind": "function", "tier": "public", "hash": "88e09c945565", "refs": [] },
     "kit-sdk/./db#forgetForRequest": { "kind": "function", "tier": "public", "hash": "b30b47e25106", "refs": [] },
     "kit-sdk/./db#isUniqueViolation": { "kind": "function", "tier": "public", "hash": "40037033fb5a", "refs": [] },
+    "kit-sdk/./db#newestFirst": { "kind": "function", "tier": "public", "hash": "1998dfa97451", "refs": [] },
     "kit-sdk/./db#pgErrorCode": { "kind": "function", "tier": "public", "hash": "5fe7bd494e92", "refs": [] },
     "kit-sdk/./db#prefixPattern": { "kind": "function", "tier": "public", "hash": "88e09c945565", "refs": [] },
     "kit-sdk/./db#rememberForRequest": { "kind": "function", "tier": "public", "hash": "0dd5f99917a8", "refs": [] },

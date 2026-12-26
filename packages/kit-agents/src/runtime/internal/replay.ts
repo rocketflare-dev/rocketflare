@@ -86,13 +86,14 @@ import type { KitContracts } from '@rocketflare/kit-contracts/registry/contracts
 import { unitEntityProblem } from '@rocketflare/kit-contracts/registry/realtime'
 import { asAppConfig } from '@rocketflare/kit-core/config/registry'
 import { asAppDatabase, pgErrorCode } from '@rocketflare/kit-core/db/client'
+import { newestFirst } from '@rocketflare/kit-core/db/internal/order'
 import { noopTracer } from '@rocketflare/kit-core/observability/internal/tracer'
 import type { Logger } from '@rocketflare/kit-core/observability/logger'
 import { runRequester } from '@rocketflare/kit-core/permissions/internal/member-ability'
 import type { Platform } from '@rocketflare/kit-core/platform/types'
 import { tenants, tenantUsers } from '@rocketflare/kit-core/schema'
 import type { CoreUnit } from '@rocketflare/kit-core/units/units'
-import { and, asc, desc, eq, gte, inArray, sql } from 'drizzle-orm'
+import { and, asc, eq, gte, inArray, sql } from 'drizzle-orm'
 import type { AgentsConfig } from '../../config'
 import type {
   AgentContext,
@@ -316,7 +317,7 @@ export async function listReplayableRuns(
         query.runId ? eq(agentRuns.id, query.runId) : undefined
       )
     )
-    .orderBy(desc(agentRuns.createdAt))
+    .orderBy(newestFirst(agentRuns.createdAt))
     .limit(query.limit ?? 20)
 }
 

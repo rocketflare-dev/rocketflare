@@ -522,6 +522,8 @@ export const LAYOUT = Object.freeze({
         'the SQL supplement declaration, public: every unit declares its own with it and the migrator reads them from the composed schema',
       'db/internal/request-memo.ts':
         "facts remembered for one request on its own database client (#462), kit-internal: the database middleware begins it, the kill switch reads through it, and kit-sdk's `db` publishes remember and forget",
+      'db/internal/order.ts':
+        "the order the kit's descending indexes are in, kit-internal: its newest-first lists sort by it, and kit-sdk's `db` publishes it",
       'db/internal/ended-transactions.ts':
         'a transaction refuses once its callback has settled, kit-internal: every opener of the database client fences its handles with it',
       'db/internal/read-only.ts':

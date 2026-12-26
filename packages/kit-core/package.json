@@ -23,6 +23,7 @@
     "./db/internal/ended-transactions": "./src/db/internal/ended-transactions.ts",
     "./db/internal/in-order": "./src/db/internal/in-order.ts",
     "./db/internal/like": "./src/db/internal/like.ts",
+    "./db/internal/order": "./src/db/internal/order.ts",
     "./db/internal/read-only": "./src/db/internal/read-only.ts",
     "./db/internal/request-memo": "./src/db/internal/request-memo.ts",
     "./db/internal/rls": "./src/db/internal/rls.ts",

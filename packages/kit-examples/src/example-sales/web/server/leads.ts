@@ -14,6 +14,7 @@ import {
   type UpdateLead,
 } from '@rocketflare/kit-examples/example-sales/shared'
 import { isExternalRole } from '@rocketflare/kit-sdk/auth'
+import { newestFirst } from '@rocketflare/kit-sdk/db'
 import type { RequestCtx } from '@rocketflare/kit-sdk/http'
 import { activityEvents, tenantUsers, users } from '@rocketflare/kit-sdk/schema-symbols'
 import type { Database } from '@rocketflare/kit-sdk/types'
@@ -253,7 +254,7 @@ export async function leadActivity(
         eq(activityEvents.subjectId, leadId)
       )
     )
-    .orderBy(desc(activityEvents.createdAt))
+    .orderBy(newestFirst(activityEvents.createdAt))
     .limit(limit)
   return rows.map(r => ({ ...r, metadata: r.metadata ?? {} }))
 }

@@ -12,12 +12,13 @@ import type {
   InterruptInboxItem,
   InterruptInboxQuery,
 } from '@rocketflare/kit-contracts/ai/interrupts'
+import { newestFirst } from '@rocketflare/kit-core/db/internal/order'
 import { ForbiddenError, NotFoundError } from '@rocketflare/kit-core/http/errors'
 import { rolesOf } from '@rocketflare/kit-core/http/middleware/internal/permissions'
 import { pageWindow } from '@rocketflare/kit-core/http/pagination'
 import type { Defer } from '@rocketflare/kit-core/http/route-helpers'
 import { assertCan, requireUuid } from '@rocketflare/kit-core/permissions/internal/assert-can'
-import { and, count, desc, eq, inArray, isNull, notInArray, or, type SQL, sql } from 'drizzle-orm'
+import { and, count, eq, inArray, isNull, notInArray, or, type SQL, sql } from 'drizzle-orm'
 import type { AgentsDatabase } from '../internal/database'
 import { type AgentRunEngine, getRun } from '../runs/internal/runs'
 import { settleAnswer } from '../runs/internal/unit-door'
@@ -215,7 +216,7 @@ export async function listInterruptInbox(
       .from(agentRunInterrupts)
       .innerJoin(agentRuns, eq(agentRuns.id, agentRunInterrupts.runId))
       .where(where)
-      .orderBy(desc(agentRunInterrupts.createdAt))
+      .orderBy(newestFirst(agentRunInterrupts.createdAt))
       .limit(limit)
       .offset(offset),
     db.select({ n: count() }).from(agentRunInterrupts).where(where),

@@ -15,9 +15,10 @@ import {
   runSubject,
 } from '@rocketflare/kit-contracts/home'
 import { ACTIVE_RUN_STATUSES } from '@rocketflare/kit-contracts/registry/agents'
+import { newestFirst } from '@rocketflare/kit-core/db/internal/order'
 import type { AuthContext } from '@rocketflare/kit-core/http/types'
 import { users } from '@rocketflare/kit-core/schema'
-import { and, desc, eq, gte, inArray, isNull, lt, sql } from 'drizzle-orm'
+import { and, eq, gte, inArray, isNull, lt, sql } from 'drizzle-orm'
 import type { AgentDirectory } from '../definition'
 import type { AgentsDatabase } from '../internal/database'
 import { agentRuns } from '../schema'
@@ -81,7 +82,7 @@ export async function homeAgents(
       .from(agentRuns)
       .leftJoin(users, eq(users.id, agentRuns.requestedByUserId))
       .where(visible)
-      .orderBy(desc(agentRuns.createdAt))
+      .orderBy(newestFirst(agentRuns.createdAt))
       .limit(HOME_RECENT_RUNS),
   ])
 

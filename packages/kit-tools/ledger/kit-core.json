@@ -156,6 +156,7 @@
     "kit-core/./db/internal/like#containsPattern": { "kind": "function", "tier": "kit-internal", "hash": "88e09c945565", "refs": [] },
     "kit-core/./db/internal/like#escapeLike": { "kind": "function", "tier": "kit-internal", "hash": "88e09c945565", "refs": [] },
     "kit-core/./db/internal/like#prefixPattern": { "kind": "function", "tier": "kit-internal", "hash": "88e09c945565", "refs": [] },
+    "kit-core/./db/internal/order#newestFirst": { "kind": "function", "tier": "kit-internal", "hash": "1998dfa97451", "refs": [] },
     "kit-core/./db/internal/read-only#QUERY_CANCELED": { "kind": "const", "tier": "kit-internal", "hash": "c6ddb50e014a", "refs": [] },
     "kit-core/./db/internal/read-only#READ_ONLY_SETTING": { "kind": "const", "tier": "kit-internal", "hash": "27911ba393c8", "refs": [] },
     "kit-core/./db/internal/read-only#READ_ONLY_VIOLATION": { "kind": "const", "tier": "kit-internal", "hash": "d95068967e9f", "refs": [] },
