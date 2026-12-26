@@ -64,6 +64,46 @@ exports:
     change: compatible
   - row: kit-integrations/./callback#CALLBACK_ERROR_CODES
     change: compatible
+  - row: kit-contracts/./integrations#integrationConnectionSchema
+    change: compatible
+  - row: kit-contracts/./integrations#integrationDescriptorSchema
+    change: compatible
+  - row: kit-contracts/./integrations#startIntegrationConnectionResponseSchema
+    change: compatible
+  - row: kit-contracts/./routes/integrations#disconnectIntegrationConnectionRoute
+    change: compatible
+  - row: kit-contracts/./routes/integrations#listIntegrationConnectionsRoute
+    change: compatible
+  - row: kit-contracts/./routes/integrations#startIntegrationConnectionRoute
+    change: compatible
+  - row: kit-contracts/./routes/integrations#startIntegrationMcpConnectionRoute
+    change: compatible
+  - row: kit-integrations/./client/acting#ActingRequest
+    change: compatible
+  - row: kit-integrations/./connect#ConnectState
+    change: compatible
+  - row: kit-integrations/./connections#listConnectionsAs
+    change: compatible
+  - row: kit-integrations/./define#IntegrationDefinition
+    change: compatible
+  - row: kit-integrations/./define#McpIntegrationDeclaration
+    change: compatible
+  - row: kit-integrations/./define#McpIntegrationSpec
+    change: compatible
+  - row: kit-integrations/./schema#integrationConnections
+    change: compatible
+  - row: kit-sdk/./integrations#IntegrationDefinition
+    change: compatible
+  - row: kit-sdk/./integrations#McpIntegrationDeclaration
+    change: compatible
+  - row: kit-sdk/./schema-symbols#integrationConnections
+    change: compatible
+  - row: kit-ui/./display/integrations#ownerOf
+    change: compatible
+  - row: kit-ui/./hooks/useIntegrations#useTurnOffIntegrationConnection
+    change: compatible
+  - row: kit-ui/./hooks/useMcpServers#useMcpServerConnections
+    change: compatible
 ---
 
 ## What changed
