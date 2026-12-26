@@ -602,7 +602,8 @@ export const integrationMcpToolSchema = z.object({
   /** MCP allows 128 characters and `.`; a name the chat models refuse is never offered. */
   name: z.string().min(1).max(128),
   title: z.string().max(500).nullable(),
-  description: z.string().max(20_000).nullable(),
+  /** Whole, however long: what the model is sent of it is the client's to cut (`mcp-instructions.ts`). */
+  description: z.string().nullable(),
   inputSchema: z.record(z.string(), z.unknown()),
   /** The server's `annotations.readOnlyHint`; null when it gave none. */
   readOnlyHint: z.boolean().nullable(),

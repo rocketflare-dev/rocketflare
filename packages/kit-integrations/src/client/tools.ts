@@ -36,6 +36,7 @@ import { ToolAsks } from '@rocketflare/kit-ai/tool-loop/internal/question'
 import { INTEGRATION_CONNECT_CARD } from '@rocketflare/kit-contracts/integrations'
 import { tenantFeatures } from '@rocketflare/kit-core/features/internal/features'
 import { loggerFor } from '@rocketflare/kit-core/observability/logger'
+import { KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
 import { and, eq } from 'drizzle-orm'
 import { requesterMayUse } from '../access'
 import { INTEGRATIONS_FEATURE } from '../connections'
@@ -53,6 +54,7 @@ import {
   isDeclaredMcp,
   listDeclaredMcpTools,
 } from './mcp-declared'
+import { instructionsTool, type LongInstructions, MCP_INSTRUCTIONS_TOOL } from './mcp-instructions'
 import { policyOf, remoteMcpTools } from './mcp-tools'
 
 /** The connection a running tool call resolved: what the provider's `client` delegates to. */
@@ -107,9 +109,11 @@ export async function integrationTools(
   const env: ClientEnv = { ...clientEnv, db, cfg: ctx.cfg as unknown as ClientEnv['cfg'], units }
   // Both start together, so their first reads share a round trip; a remote tool named like a
   // declared one is left out afterwards, never renamed.
+  const long: LongInstructions = new Map()
+  const longRemote: LongInstructions = new Map()
   const [declared, remoteAll] = await Promise.all([
-    declaredIntegrationTools(ctx, env),
-    remoteMcpTools(ctx, env).catch((err: unknown) => {
+    declaredIntegrationTools(ctx, env, long),
+    remoteMcpTools(ctx, env, new Set([MCP_INSTRUCTIONS_TOOL]), longRemote).catch((err: unknown) => {
       // One organisation's servers must not take the declared tools down with them. The tool
       // checks build with no database at all, and see no remote tool (there is none to see).
       loggerFor(ctx.cfg, {}).warn({ err }, 'remote MCP tools failed; left out')
@@ -125,10 +129,19 @@ export async function integrationTools(
     )
     return false
   })
-  return [...declared, ...remote]
+  for (const { name } of remote) {
+    const text = longRemote.get(name)
+    if (text) long.set(name, text)
+  }
+  const reader = instructionsTool(long)
+  return [...declared, ...remote, ...(reader ? [ownTool(reader, KIT_UNIT_IDS.integrations)] : [])]
 }
 
-async function declaredIntegrationTools(ctx: AgentToolContext, env: ClientEnv): Promise<Tool[]> {
+async function declaredIntegrationTools(
+  ctx: AgentToolContext,
+  env: ClientEnv,
+  long: LongInstructions
+): Promise<Tool[]> {
   const { db, units } = env
   const tenantId = ctx.scope.tenantId
   const open = new Set(openUnits(ctx).map(u => u.id))
@@ -159,7 +172,7 @@ async function declaredIntegrationTools(ctx: AgentToolContext, env: ClientEnv): 
     let built: readonly Tool[]
     try {
       built = isDeclaredMcp(definition)
-        ? await declaredMcpTools(ctx, env, registered)
+        ? await declaredMcpTools(ctx, env, registered, long)
         : ((await definition.tools?.(ctx, delegating(definition.id))) ?? [])
     } catch (err) {
       log.warn({ err, integration: definition.id }, 'integration tools failed; left out')
@@ -181,7 +194,8 @@ async function declaredIntegrationTools(ctx: AgentToolContext, env: ClientEnv): 
 async function declaredMcpTools(
   ctx: AgentToolContext,
   env: ClientEnv,
-  registered: ReturnType<typeof registeredIntegrations>[number]
+  registered: ReturnType<typeof registeredIntegrations>[number],
+  long: LongInstructions
 ): Promise<Tool[]> {
   const { definition } = registered
   if (!isDeclaredMcp(definition)) return []
@@ -237,7 +251,8 @@ async function declaredMcpTools(
     delegating(definition.id),
     listing,
     rules,
-    rulesNow
+    rulesNow,
+    long
   )
 }
 

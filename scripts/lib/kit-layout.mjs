@@ -964,6 +964,8 @@ export const LAYOUT = Object.freeze({
         'new in 1.x: ctx.integrations.mcp, code calling an MCP tool itself under the policy, the switch and the record',
       'client/mcp-transport.ts':
         'new in 1.x: a remote MCP server spoken to over Streamable HTTP, MCP 2026-07-28 first and the 2025 era by fallback, through the pinned client',
+      'client/mcp-instructions.ts':
+        "a remote server's long tool instructions, kept whole, and the tool that reads them",
       'client/mcp-elicitation.ts':
         "a remote MCP server's question to the person before it acts, read from the protocol and answered in it",
       'client/mcp-headers.ts':

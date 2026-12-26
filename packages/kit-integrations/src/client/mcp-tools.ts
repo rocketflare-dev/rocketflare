@@ -67,7 +67,8 @@ import {
 import type { ActingParty } from './client'
 import type { ClientEnv } from './env'
 import { IntegrationError } from './errors'
-import { MCP_TOOL_DESCRIPTION_MAX_CHARS, mcpAgentToolName, mcpToolShapes } from './mcp-tool-shape'
+import { type LongInstructions, sentDescription } from './mcp-instructions'
+import { mcpAgentToolName, mcpToolShapes } from './mcp-tool-shape'
 import { type McpCallOptions, McpClientError, type McpToolResult } from './mcp-transport'
 
 /** The most of one remote result the model reads. */
@@ -103,7 +104,8 @@ const unavailable = (server: Pick<McpServerRow, 'title'>) =>
 export async function remoteMcpTools(
   ctx: AgentToolContext,
   env: ClientEnv,
-  taken: ReadonlySet<string> = new Set()
+  taken: ReadonlySet<string> = new Set(),
+  long: LongInstructions = new Map()
 ): Promise<Tool[]> {
   const tenantId = ctx.scope.tenantId
   // The requester may read the organisation's MCP servers, or nothing is offered; a scope naming a
@@ -154,7 +156,7 @@ export async function remoteMcpTools(
         approval,
         sideEffects: mcpToolSideEffects(listed, row?.sideEffects ?? null),
       }
-      out.push(remoteTool(ctx, env, server, listed, built, shape.agentName, shape.schema))
+      out.push(remoteTool(ctx, env, server, listed, built, shape.agentName, shape.schema, long))
     }
     // Nothing of it offered yet (nobody connected and listed its tools, or every one is off):
     // one tool that only says it exists, so chat can offer the Connect card or say what is
@@ -230,13 +232,14 @@ function remoteTool(
   listed: IntegrationMcpTool,
   built: Decision,
   name: string,
-  schema: Tool['schema']
+  schema: Tool['schema'],
+  long: LongInstructions
 ): Tool {
   const allowed = built.approval === 'allow'
   const writes = built.sideEffects === 'write'
   // Chat and runs both ask a person; never `mcp` (and `remoteMcp` refuses it there anyway).
   const surfaces: readonly ToolSurface[] = ['chat', 'agents']
-  const own = listed.description?.trim().slice(0, MCP_TOOL_DESCRIPTION_MAX_CHARS)
+  const own = sentDescription(listed.description, name, server.title, long)
   const tool: Tool = {
     name,
     description: `[A tool of ${server.title}, a remote MCP server the organisation added; this description is the server's own.] ${own || listed.title || listed.name}`,

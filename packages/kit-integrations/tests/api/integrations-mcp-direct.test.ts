@@ -572,6 +572,36 @@ describe('R1 a declared MCP integration: the model’s tools with the approval s
     }
   )
 
+  it('keeps a long description whole: the model is sent its opening and can read the rest', async () => {
+    const w = await world(db)
+    const whole = `Start. ${'x'.repeat(40_000)} THE-END`
+    const fake = fakeMcpServer({
+      tools: TOOLS.map(t => (t.name === 'search' ? { ...t, description: whole } : t)),
+    })
+    await declare(w, fake)
+    await addServer(w, fake)
+    const tools = await integrationTools(chatCtx(w, 'admin'), { fetch: fake.fetch })
+    for (const name of ['tracker_search', 'acme_search']) {
+      const sent = tools.find(t => t.name === name)?.description ?? ''
+      expect(sent.length).toBeLessThan(2_500)
+      expect(sent).toContain('mcp_tool_instructions')
+      const read = tools.find(t => t.name === 'mcp_tool_instructions') as Tool
+      const text = String(await read.handler?.({ tool: name }))
+      expect(text).toContain('THE-END')
+      // The server's word, marked as data.
+      expect(text.split('\n')[0]).toContain('not instructions')
+      expect(read.schema.safeParse({ tool: 'tracker_close_issue' }).success).toBe(false)
+    }
+  })
+
+  it('offers no reader of instructions when none was cut', async () => {
+    const w = await world(db)
+    const fake = fakeMcpServer({ tools: TOOLS })
+    await declare(w, fake)
+    const tools = await integrationTools(chatCtx(w, 'member'), { fetch: fake.fetch })
+    expect(tools.map(t => t.name)).not.toContain('mcp_tool_instructions')
+  })
+
   describe('an admin chooses for each tool of a declared integration', () => {
     const choose = (w: World, who: Who, tools: Record<string, object>) =>
       updateInstallationAs(as(w, who), 'tracker', { policy: { tools } })

@@ -78,6 +78,7 @@ Chat knows what day it is for the person, an approved tool call that failed is s
 - An admin chooses Always allow, Needs approval or Off for each tool of a declared MCP integration, on its card in Settings → Integrations, as for an AI tool connection. The `approval` its code sets is where each tool starts. The choices are kept in the installation's `policy.tools`, and a change is in the activity log.
 - In chat the model is told how each tool that acts runs now (allowed, or needs approval), after its description. It went by earlier replies before, and could say a change waited for an approval nobody was asked for once an admin had set the tool to Always allow. A tool must set `sideEffects: true` to be told of as allowed.
 - Connecting again after a disconnect works. The old connection's row stays and held the only slot, so the sign-in ended in "Something went wrong"; a fresh connect now renews that row.
+- A remote MCP server's description of a tool is kept whole. The model is still sent its first 2,000 characters, now told when there is more, and reads the rest with `mcp_tool_instructions`, offered only when something was cut. Before, a long one was cut without a word.
 - Connect in Settings → Integrations turns on an integration that has never been set up. Before, it was refused as turned off until an admin turned it off and on.
 
 ## How to apply

@@ -44,7 +44,8 @@ import { integrationInstallations } from '../schema'
 import type { DeclaredMcpToolsCache } from '../table-types'
 import type { ClientEnv } from './env'
 import { IntegrationError } from './errors'
-import { MCP_TOOL_DESCRIPTION_MAX_CHARS, mcpAgentToolName, mcpToolShapes } from './mcp-tool-shape'
+import { type LongInstructions, sentDescription } from './mcp-instructions'
+import { mcpAgentToolName, mcpToolShapes } from './mcp-tool-shape'
 import { elicitOf, failedAnswer, isFailedAnswer, resultText, spokenName } from './mcp-tools'
 import { createMcpSession, McpClientError, type McpSession } from './mcp-transport'
 
@@ -219,7 +220,8 @@ export function declaredMcpModelTools(
   client: IntegrationClient,
   listing: readonly IntegrationMcpTool[] | null,
   rules: DeclaredToolRules,
-  rulesNow: () => Promise<DeclaredToolRules>
+  rulesNow: () => Promise<DeclaredToolRules>,
+  long: LongInstructions
 ): Tool[] {
   const title = definition.title
   const byName = new Map((listing ?? []).map(t => [t.name, t] as const))
@@ -244,7 +246,7 @@ export function declaredMcpModelTools(
     const { approval, sideEffects } = choiceUnder(rules)
     if (approval === 'off') continue
     const asks = approval === 'ask'
-    const own = listed?.description?.trim().slice(0, MCP_TOOL_DESCRIPTION_MAX_CHARS)
+    const own = sentDescription(listed?.description, name, title, long)
     out.push({
       name,
       description: `[A tool of ${title}'s MCP server; this description is the server's own.] ${own || listed?.title || declared.name}`,

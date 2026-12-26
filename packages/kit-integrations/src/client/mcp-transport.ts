@@ -744,12 +744,13 @@ function listedTool(raw: unknown): McpListedTool | null {
   if (!schema) return null
   const annotations = asObject(tool.annotations)
   const hint = annotations?.readOnlyHint
-  const text = (value: unknown, max: number) =>
+  const text = (value: unknown, max?: number) =>
     typeof value === 'string' && value.trim() ? value.slice(0, max) : null
   return {
     name: tool.name,
     title: text(tool.title, 500) ?? text(annotations?.title, 500),
-    description: text(tool.description, 20_000),
+    // Whole: `maxMessageBytes` bounds the answer it came in, and `mcp-instructions.ts` what a model is sent.
+    description: text(tool.description),
     inputSchema: schema,
     readOnlyHint: typeof hint === 'boolean' ? hint : null,
   }

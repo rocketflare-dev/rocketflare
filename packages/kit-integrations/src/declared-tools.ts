@@ -14,7 +14,7 @@ import {
   mcpToolSideEffects,
 } from '@rocketflare/kit-contracts/integrations'
 import { BadRequestError } from '@rocketflare/kit-core/http/errors'
-import { mcpToolShapes } from './client/mcp-tool-shape'
+import { MCP_TOOL_DESCRIPTION_MAX_CHARS, mcpToolShapes } from './client/mcp-tool-shape'
 import type { IntegrationDefinition, McpIntegrationTool } from './define'
 import type { DeclaredMcpToolsCache } from './table-types'
 
@@ -93,7 +93,7 @@ export function declaredTools(
       {
         name: declared.name,
         title: listed?.title ?? null,
-        description: listed?.description ?? null,
+        description: listed?.description?.slice(0, MCP_TOOL_DESCRIPTION_MAX_CHARS) ?? null,
         readOnlyHint: listed?.readOnlyHint ?? null,
         approval,
         sideEffects: choices?.[declared.name]?.sideEffects ?? null,

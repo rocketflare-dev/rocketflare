@@ -312,7 +312,7 @@ function ToolRow({
           aria-label={`More about ${heading}`}
           aria-expanded={open}
           aria-controls={panel}
-          title={tool.description ?? heading}
+          title={tool.description?.slice(0, 500) ?? heading}
           onClick={() => setOpen(o => !o)}
         >
           <span className="min-w-0 flex-1 truncate text-sm font-medium sm:w-56 sm:flex-none">
@@ -382,7 +382,9 @@ function ToolRow({
       {open && (
         <div id={panel} className="surface-inset mt-1.5 mb-0.5 space-y-2 px-3 py-2 text-sm">
           {tool.description ? (
-            <p className="whitespace-pre-wrap text-secondary">{tool.description}</p>
+            <p className="max-h-64 overflow-y-auto whitespace-pre-wrap text-secondary">
+              {tool.description}
+            </p>
           ) : (
             <p className="text-muted">{`${title} gives no description of this tool.`}</p>
           )}
