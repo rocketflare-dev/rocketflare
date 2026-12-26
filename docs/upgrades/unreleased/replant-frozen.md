@@ -16,7 +16,7 @@ A 0.x app replants from kit 1.19.0, whatever the newest release is, and then upg
 
 ## How to apply
 
-Nothing to apply.
+- An app still on 0.x: replant it from a checkout of the kit at 1.19.0 (`docs/REPLANT.md`). <!-- applies: info -->
 
 ## Conflicts to expect
 

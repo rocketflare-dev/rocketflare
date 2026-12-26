@@ -15,7 +15,8 @@ The database tests finish sooner: the requests of a test file share one pool of 
 
 ## How to apply
 
-Nothing to apply.
+- Keep the `beforeAll` that calls `lendClientsForTests(true)` in `packages/kit-testkit/src/setup/api-setup.ts`: without it each request opens its own connection, as before.
+  <!-- applies: edited packages/kit-testkit/src/setup/api-setup.ts; done: packages/kit-testkit/src/setup/api-setup.ts lendClientsForTests\(true\) -->
 
 ## Conflicts to expect
 
