@@ -40,7 +40,7 @@ import {
 import { jobsActingAs } from '@rocketflare/kit-core/jobs/internal/job-actor'
 import { enqueueJob } from '@rocketflare/kit-core/jobs/internal/producer'
 import { actorOfAuth } from '@rocketflare/kit-core/permissions/internal/actor'
-import { and, eq } from 'drizzle-orm'
+import { and, eq, inArray } from 'drizzle-orm'
 import { z } from 'zod'
 import { mayRenewOwner } from './access'
 import { installationBaseUrl } from './base-url'
@@ -221,6 +221,33 @@ async function reconnectTarget(
     throw new NotFoundError('Not found: connection')
   }
   return row
+}
+
+/**
+ * The owner's connection that has ended (disconnected, or refused by the vendor), for an integration
+ * that allows one: its row stays and holds the only slot, so a fresh connect renews it.
+ */
+async function endedConnection(
+  scope: IntegrationsScope,
+  registered: RegisteredIntegration,
+  owner: 'org' | 'user'
+): Promise<ConnectionRow | null> {
+  const { definition } = registered
+  if (definition.many) return null
+  const [row] = await scope.db
+    .select({ id: integrationConnections.id })
+    .from(integrationConnections)
+    .where(
+      and(
+        eq(integrationConnections.tenantId, tenantOf(scope.auth)),
+        eq(integrationConnections.integrationId, definition.id),
+        eq(integrationConnections.ownerType, owner),
+        owner === 'user' ? eq(integrationConnections.ownerUserId, scope.auth.user.id) : undefined,
+        eq(integrationConnections.slot, 'default'),
+        inArray(integrationConnections.state, ['disconnected', 'needs_reconnect'])
+      )
+    )
+  return reconnectTarget(scope, definition.id, owner, row?.id)
 }
 
 function oauthRegistered(registered: RegisteredIntegration, flow: IntegrationOAuthFlow) {
@@ -417,8 +444,9 @@ async function finishConnect(
   const tenantId = tenantOf(auth)
   const { definition } = registered
   let row: ConnectionRow
-  if (parts.reconnect) {
-    const target = await loadConnectionFor(scope, parts.reconnect.id, 'update')
+  const renew = parts.reconnect ?? (await endedConnection(scope, registered, parts.owner))
+  if (renew) {
+    const target = await loadConnectionFor(scope, renew.id, 'update')
     await deleteCredentials(db, { tenantId, connectionId: target.id })
     await parts.store({ tenantId, connectionId: target.id })
     ;[row] = await db

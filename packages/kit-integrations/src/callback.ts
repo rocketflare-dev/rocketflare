@@ -35,6 +35,7 @@ export const CALLBACK_ERROR_CODES = [
   'integration_unavailable',
   'flow_not_allowed',
   'tenant_already_bound',
+  'already_connected',
   'feature_disabled',
   'connect_failed',
 ] as const

@@ -309,6 +309,57 @@ describe('OAuth authorization code with PKCE', () => {
   })
 })
 
+describe('connecting again after the connection ended', () => {
+  const connect = async (scope: ReturnType<typeof scopeIn>, owner: 'org' | 'user') => {
+    const { state } = parts(
+      (
+        await startConnectAs(scope, {
+          integrationId: 'zed',
+          owner,
+          flow: 'auth_code',
+          redirectUri: REDIRECT,
+        })
+      ).url
+    )
+    return completeConnectAs(
+      { ...scope, client: { fetch: vendorOK().fetch } },
+      { state, params: { code: 'c' } }
+    )
+  }
+
+  it.each(['disconnected', 'needs_reconnect'] as const)('renews a %s one', async state => {
+    const w = await world(db)
+    await turnOn(w, 'zed')
+    for (const [who, owner] of [
+      ['member', 'user'],
+      ['admin', 'org'],
+    ] as const) {
+      const made = await connect(scopeIn(w, who), owner)
+      await db
+        .update(integrationConnections)
+        .set({ state })
+        .where(eq(integrationConnections.id, made.id))
+      expect(await connect(scopeIn(w, who), owner)).toMatchObject({ id: made.id, state: 'healthy' })
+    }
+  })
+
+  it('still refuses a second connection beside a working one, and never takes someone else’s', async () => {
+    const w = await world(db)
+    await turnOn(w, 'zed')
+    const made = await connect(scopeIn(w, 'member'), 'user')
+    await expect(connect(scopeIn(w, 'member'), 'user')).rejects.toMatchObject({
+      code: 'already_connected',
+    })
+    await db
+      .update(integrationConnections)
+      .set({ state: 'disconnected' })
+      .where(eq(integrationConnections.id, made.id))
+    const own = await connect(scopeIn(w, 'admin'), 'user')
+    expect(own.id).not.toBe(made.id)
+    expect((await rowOf(w, made.id)).state).toBe('disconnected')
+  })
+})
+
 describe('admin consent and client credentials', () => {
   it('runs the provider hook, binds the vendor tenant to the installation and stores a client-credentials grant', async () => {
     const w = await world(db)

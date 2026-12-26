@@ -6,7 +6,7 @@
   "rows": {
     "kit-integrations/./admin#AdminIntegrationsScope": { "kind": "interface", "tier": "public", "hash": "0705a45b359e", "refs": ["AuthContext","IntegrationUnit","IntegrationsDatabase"] },
     "kit-integrations/./admin#adminIntegrationCountsAs": { "kind": "function", "tier": "public", "hash": "12f873030a42", "refs": ["AdminIntegrationCounts","AdminIntegrationsScope"] },
-    "kit-integrations/./callback#CALLBACK_ERROR_CODES": { "kind": "const", "tier": "public", "hash": "57a358fd3b65", "refs": [] },
+    "kit-integrations/./callback#CALLBACK_ERROR_CODES": { "kind": "const", "tier": "public", "hash": "8eda54b58649", "refs": [] },
     "kit-integrations/./callback#CallbackErrorCode": { "kind": "type", "tier": "public", "hash": "ca507b1b8e25", "refs": ["CALLBACK_ERROR_CODES"] },
     "kit-integrations/./callback#INTEGRATIONS_CALLBACK_PATH": { "kind": "const", "tier": "public", "hash": "5699e2990933", "refs": [] },
     "kit-integrations/./callback#INTEGRATIONS_SETTINGS_PATH": { "kind": "const", "tier": "public", "hash": "ff2a2fd79655", "refs": [] },

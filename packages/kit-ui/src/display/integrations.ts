@@ -165,6 +165,9 @@ export const CALLBACK_ERROR_WORDS: Readonly<Record<string, ErrorWords>> = {
     text: 'That account is already connected somewhere else. Use a different account.',
     action: 'connect',
   },
+  already_connected: {
+    text: 'This is connected already. Disconnect it first to use a different account.',
+  },
   feature_disabled: { text: 'Integrations are not switched on for this app.' },
   connect_failed: {
     text: 'Something went wrong and nothing was connected. Try again, and tell an administrator if it keeps happening.',
