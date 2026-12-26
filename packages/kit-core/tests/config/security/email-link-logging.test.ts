@@ -7,6 +7,7 @@ import { loadConfig } from '@kit-app/config'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { describe, expect, it, vi } from 'vitest'
 import { sendEmail } from '../../../src/email/outbound'
+import { requestLogBindings } from '../../../src/http/middleware/request-log'
 import { requestLogPath } from '../../../src/http/middleware/request-logger'
 
 const LINK = 'https://app.example/auth/magic-link/verify?token=secret-token-value'
@@ -64,5 +65,22 @@ describe('request log path', () => {
     ['/api/members', '/api/members'],
   ])('%s logs as %s', (path, expected) => {
     expect(requestLogPath(path)).toBe(expected)
+  })
+})
+
+describe('request log bindings', () => {
+  it('name the host beside the method and path, never the query string', () => {
+    const url = 'https://partners.example.test/reports?token=notasecret'
+    const bindings = requestLogBindings('GET', url, '/reports')
+    expect(bindings).toEqual({
+      req: { method: 'GET', host: 'partners.example.test', url: '/reports' },
+    })
+  })
+
+  it('redact an invitation token in the path', () => {
+    const url = 'https://app.example.test/api/invite/abc123'
+    expect(requestLogBindings('GET', url, '/api/invite/abc123')).toEqual({
+      req: { method: 'GET', host: 'app.example.test', url: '/api/invite/[redacted]' },
+    })
   })
 })
