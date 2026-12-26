@@ -62,6 +62,8 @@ exports:
     change: compatible
   - row: kit-ui/./hooks/useIntegrations#useUpdateIntegrationInstallation
     change: compatible
+  - row: kit-integrations/./callback#CALLBACK_ERROR_CODES
+    change: compatible
 ---
 
 ## What changed
