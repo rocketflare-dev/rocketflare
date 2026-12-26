@@ -43,6 +43,7 @@ import {
 } from '@rocketflare/kit-contracts/ai/agui'
 import {
   CHAT_HISTORY_MAX_MESSAGES,
+  CHAT_TIME_ZONE_HEADER,
   type ChatContextHint,
   CONVERSATION_TITLE_LENGTH,
   type TokenUsage,
@@ -69,6 +70,7 @@ import { authRequester } from '@rocketflare/kit-core/permissions/internal/member
 import type { Defer } from '@rocketflare/kit-core/platform/types'
 import { and, desc, eq } from 'drizzle-orm'
 import { stream } from 'hono/streaming'
+import type { AiDatabase } from '../internal/database'
 import { ownTool, toolsFor, unitOfTool } from '../knowledge/tools'
 import { CHAT_GET_DOCUMENT_MAX_CHARS } from '../knowledge/tools/get-document'
 import { workersAiStreamsTools } from '../models/internal/client'
@@ -103,6 +105,7 @@ import {
   withUserTurn,
 } from './chat-history'
 import { chatRunStopRequested, endChatRun, startChatRun } from './chat-runs'
+import { knownTimeZone, todayLine, withToday } from './chat-today'
 import {
   aguiTextSegmenter,
   aguiToolEvents,
@@ -357,16 +360,17 @@ export function streamChatTurn(c: AppContext, params: ChatTurnParams): Response 
             },
             // A gated call is stored and shown as a card; the person's Approve runs it later
             // (`answerChatApproval`), as them, after the tool is checked again.
-            askApproval: async ({ tool, toolUseId, input }) => {
+            askApproval: async ({ tool, toolUseId, input, question }) => {
               if (++asks > MAX_ASKS_PER_REPLY) return { text: TOO_MANY_ASKS, isError: true }
               const about = contextOf(conversation)
               const elsewhere = offContext(tool, input, about)
               if (elsewhere) return { text: elsewhere, isError: true }
-              if (noMoreCards && tool.approvalCard) return { text: CARDS_TOO_SLOW, isError: true }
+              if (noMoreCards && tool.approvalCard && !question)
+                return { text: CARDS_TOO_SLOW, isError: true }
               const unit = unitOfTool(tool)
-              let card: MadeCard | null
+              let card: MadeCard | null = null
               try {
-                card = await makeApprovalCard(tool, input, { signal: abort.signal })
+                if (!question) card = await makeApprovalCard(tool, input, { signal: abort.signal })
               } catch (err) {
                 noMoreCards ||= cardTookTooLong(err)
                 logger.warn({ err, tool: tool.name }, 'chat: no approval card, so nobody was asked')
@@ -381,11 +385,12 @@ export function streamChatTurn(c: AppContext, params: ChatTurnParams): Response 
                 toolCallId: toolUseId,
                 input,
                 card,
+                ...(question && { question }),
                 about,
                 ttlSeconds: cfg.CHAT_APPROVAL_TTL_SECONDS,
               })
               asked.set(toolUseId, approvalCard(unit, row.id))
-              return awaitingApprovalResult(tool.name)
+              return awaitingApprovalResult(tool.name, question !== undefined)
             },
             ...(params.egress && { egress: params.egress }),
           })
@@ -705,7 +710,7 @@ export async function prepareChatTurn(
       .where(and(eq(messages.conversationId, conversationId), eq(messages.tenantId, tenantId)))
       .orderBy(desc(messages.createdAt), desc(messages.id))
       .limit(HISTORY_FETCH_LIMIT)
-  const [conversation, answered, context, , resolved, system, recent, replayed, unknown] =
+  const [conversation, answered, context, , resolved, prompt, recent, replayed, unknown, timeZone] =
     await inOrder([
       conversationRead,
       afterApprovalId
@@ -739,7 +744,9 @@ export async function prepareChatTurn(
       options.conversationId
         ? unknownOf(options.conversationId)
         : conversationRead.then(row => unknownOf(row.id)),
+      personTimeZone(c, db, tenantId),
     ])
+  const system = withToday(prompt, todayLine(new Date(), timeZone))
   const history = recent.reverse()
   const earlier = replayed ? history.filter(m => m.id !== replayed.id) : history
   const isFirstUserTurn = !answered && !earlier.some(m => m.role === 'user')
@@ -859,6 +866,17 @@ export async function prepareChatTurn(
     notices,
     runId: options.runId,
   }
+}
+
+/** The browser's time zone, else the organisation's setting (read only then), else UTC. */
+async function personTimeZone(c: AppContext, db: AiDatabase, tenantId: string): Promise<string> {
+  const sent = knownTimeZone(c.req.header(CHAT_TIME_ZONE_HEADER))
+  if (sent) return sent
+  const row = await db.query.tenantSettings.findFirst({
+    columns: { timezone: true },
+    where: (settings, { eq }) => eq(settings.tenantId, tenantId),
+  })
+  return knownTimeZone(row?.timezone) ?? 'UTC'
 }
 
 /**

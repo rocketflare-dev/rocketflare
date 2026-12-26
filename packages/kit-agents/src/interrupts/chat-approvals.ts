@@ -30,6 +30,10 @@
  *  8. the call runs as the person, told the state its card was matched on (`approvedState`), under a trace naming who asked and who approved, with ONE
  *     `tool.called` row (`recordApprovedToolCall`) naming the approval; the tool's own result
  *     (a remote server's re-check of policy and trust included) is what the model reads
+ *     A service that asks the person something first (MCP elicitation) did nothing: the row is
+ *     `pending` again with its question, whose answer comes through these steps once more. Such an
+ *     ask names a choice it offered, and its card is not made again: the service binds its own
+ *     question to the call
  *  9. the outcome joins the conversation as a `tool` row, and its short summary is kept for the card
  *     (`outcome`). The turn is not continued here: the card then asks for a continuation
  *     (`POST …/approvals/:approvalId/continue`, `prepareChatTurn`'s `afterApprovalId`), a turn
@@ -38,7 +42,6 @@
 
 import {
   cardRefusal,
-  jsonDigest,
   type MadeCard,
   makeApprovalCard,
   sameCard,
@@ -47,6 +50,7 @@ import {
   approvalFields,
   approvalInputDigest,
   approvalOutcomeSummary,
+  shownDigest,
 } from '@rocketflare/kit-ai/chat/internal/approvals'
 import { contextOf } from '@rocketflare/kit-ai/chat/internal/contexts'
 import {
@@ -58,6 +62,7 @@ import {
 } from '@rocketflare/kit-ai/schema'
 import { runApprovedToolCall, type Tool } from '@rocketflare/kit-ai/tool-loop/agent-loop'
 import { judgeEgressCall } from '@rocketflare/kit-ai/tool-loop/internal/egress-guard'
+import type { ToolQuestion } from '@rocketflare/kit-ai/tool-loop/internal/question'
 import { hasApprovalGate } from '@rocketflare/kit-ai/tool-loop/internal/surfaces'
 import type {
   AnswerChatApprovalRequest,
@@ -72,7 +77,7 @@ import { withAgentTrace } from '@rocketflare/kit-core/observability/internal/tra
 import type { Logger } from '@rocketflare/kit-core/observability/logger'
 import { assertCan, requireUuid } from '@rocketflare/kit-core/permissions/internal/assert-can'
 import type { Defer } from '@rocketflare/kit-core/platform/types'
-import { and, eq, gt, notExists } from 'drizzle-orm'
+import { and, eq, gt, isNull, notExists } from 'drizzle-orm'
 import { recordApprovedToolCall, UNRECORDED_TOOL_CALL } from '../governance/audit'
 import type { AgentsDatabase } from '../internal/database'
 
@@ -86,7 +91,7 @@ export interface ChatApprovalScope {
 
 /** What answering needs on top. */
 export interface AnswerChatApprovalDeps extends ChatApprovalScope {
-  cfg: { AGENT_AUDIT_FULL_ARGS?: boolean }
+  cfg: { AGENT_AUDIT_FULL_ARGS?: boolean; CHAT_APPROVAL_TTL_SECONDS?: number }
   logger: Pick<Logger, 'info' | 'warn' | 'error'>
   tracer: Tracer
   /**
@@ -154,7 +159,8 @@ export async function answerChatApproval(
     throw unavailable('input_changed', 'What was asked about no longer matches. Ask again.')
   }
   const tool = (await deps.buildTools(conversation)).find(t => t.name === row.toolName)
-  if (!tool?.handler || !hasApprovalGate(tool)) {
+  // A question may come from a call that needed no approval of ours.
+  if (!tool?.handler || (!row.question && !hasApprovalGate(tool))) {
     throw unavailable(
       'not_offered',
       'This can no longer run here: the organisation changed how this tool may be used. Ask again.'
@@ -173,15 +179,18 @@ export async function answerChatApproval(
     }
   }
 
-  if (row.card && answer.cardDigest !== (await jsonDigest(row.card))) {
+  if ((row.card || row.question) && answer.cardDigest !== (await shownDigest(row))) {
     throw unavailable(
       'card_not_shown',
       'This did not run: what it would do was not shown here. Reload the page, read it, then approve.'
     )
   }
+  if (row.question && !row.question.choices.some(c => c.value === answer.choice)) {
+    throw new BadRequestError('Pick one of the answers offered.')
+  }
   // The card is worked out again, as late as it can be: what they approved is what it says now.
   let now: MadeCard | null = null
-  if (row.card || tool.approvalCard) {
+  if (!row.question && (row.card || tool.approvalCard)) {
     try {
       now = await makeApprovalCard(tool, reparsed.data, deps.signal && { signal: deps.signal })
     } catch (err) {
@@ -201,7 +210,7 @@ export async function answerChatApproval(
   }
 
   if (deps.signal?.aborted) throw new BadRequestError('This was stopped before it ran.')
-  const run = runClaimed(deps, row, tool, now)
+  const run = runClaimed(deps, row, tool, now, answer.choice)
   // From the claim on it goes to its end, whoever still waits: a reload would stop it half way.
   deps.defer?.(() => run.catch(() => {}))
   return run
@@ -212,7 +221,8 @@ async function runClaimed(
   deps: AnswerChatApprovalDeps,
   row: ChatToolApprovalRow,
   tool: Tool,
-  card: MadeCard | null
+  card: MadeCard | null,
+  choice: string | undefined
 ): Promise<ChatApproval> {
   const { db, tenantId, auth } = deps
   const settled = await claim(deps, row)
@@ -249,6 +259,8 @@ async function runClaimed(
           () =>
             runApprovedToolCall(tool, row.input, row.toolCallId, {
               ...(card?.state !== undefined && { approvedState: card.state }),
+              ...(row.question &&
+                choice !== undefined && { answered: { choice, resume: row.questionResume } }),
             })
         )
       } catch (err) {
@@ -257,6 +269,7 @@ async function runClaimed(
       }
     }
   )
+  if (outcome.question) return askAgain(deps, settled, outcome.question)
   const [done] = await db
     .update(chatToolApprovals)
     .set({
@@ -281,6 +294,42 @@ async function runClaimed(
     'chat: an approved tool call ran'
   )
   return toChatApproval(done ?? settled, 'resolved')
+}
+
+/**
+ * The call did nothing: its service asks the person first. The claimed row waits again, with the
+ * question, for as long as the ask was first given.
+ */
+async function askAgain(
+  deps: AnswerChatApprovalDeps,
+  row: ChatToolApprovalRow,
+  question: ToolQuestion
+): Promise<ChatApproval> {
+  const [again] = await deps.db
+    .update(chatToolApprovals)
+    .set({
+      status: 'pending',
+      answeredAt: null,
+      answeredByUserId: null,
+      question: question.shown,
+      questionResume: question.resume,
+      expiresAt: new Date(Date.now() + (deps.cfg.CHAT_APPROVAL_TTL_SECONDS ?? 600) * 1000),
+    })
+    .where(
+      and(
+        eq(chatToolApprovals.id, row.id),
+        eq(chatToolApprovals.tenantId, deps.tenantId),
+        eq(chatToolApprovals.status, 'resolved'),
+        isNull(chatToolApprovals.failed)
+      )
+    )
+    .returning()
+  if (!again) throw new ConflictError('This was already answered', ERROR_CODES.approvalNotPending)
+  deps.logger.info(
+    { approvalId: row.id, tool: row.toolName },
+    'chat: the service of an approved call asks the person first'
+  )
+  return toChatApproval(again, 'pending')
 }
 
 function unavailable(
@@ -458,7 +507,8 @@ async function toChatApproval(
     message: row.message,
     ...approvalFields(row.input),
     card: row.card,
-    cardDigest: row.card && (await jsonDigest(row.card)),
+    question: row.question,
+    cardDigest: await shownDigest(row),
     status,
     failed: row.failed,
     outcome: row.outcome,

@@ -733,6 +733,7 @@ export const LAYOUT = Object.freeze({
       'chat/chat-runs.ts': 'new in 1.x: a chat reply being written: started, asked to stop, ended',
       'chat/internal/contexts.ts':
         "new in 1.x: what a chat on a page is about, opened for the person, and the tools it narrows to, kit-internal: the turn and kit-agents' answer",
+      'chat/chat-today.ts': 'what day it is for the person, told to the model on every chat turn',
       'chat/internal/approvals.ts':
         "new in 1.x: chat's half of asking a person about a tool call: the ask, its card and what the person is shown",
       'knowledge/unit.ts':
@@ -755,6 +756,8 @@ export const LAYOUT = Object.freeze({
         'the words a person is shown for one call, made from its input, private',
       'tool-loop/internal/tool-person.ts':
         "the person a tool may call a unit's services as, kit-internal: chat and the MCP server attach them, kit-sdk's `ctx.asPerson()` reads them",
+      'tool-loop/internal/question.ts':
+        'a question the service behind a tool puts to the person before it acts, kit-internal: chat asks it, kit-integrations raises it',
       'tool-loop/internal/untrusted.ts':
         'the untrusted-data notice and size cap, shared by the MCP server and the remote MCP tools',
     },
@@ -878,6 +881,8 @@ export const LAYOUT = Object.freeze({
     rules: [],
     large: {
       '': 'one capability, flat: each module is one step of it (declare, install, connect, call, probe, notify), and a folder per step would hide that they share one table set',
+      client:
+        'what one call needs, end to end: the client, its tokens and the `mcp-*` steps of a remote server; the MCP modules have public paths, and a folder for them would break every import',
     },
     single: {},
     added: {
@@ -961,6 +966,10 @@ export const LAYOUT = Object.freeze({
         'new in 1.x: ctx.integrations.mcp, code calling an MCP tool itself under the policy, the switch and the record',
       'client/mcp-transport.ts':
         'new in 1.x: a remote MCP server spoken to over Streamable HTTP, MCP 2026-07-28 first and the 2025 era by fallback, through the pinned client',
+      'client/mcp-instructions.ts':
+        "a remote server's long tool instructions, kept whole, and the tool that reads them",
+      'client/mcp-elicitation.ts':
+        "a remote MCP server's question to the person before it acts, read from the protocol and answered in it",
       'client/mcp-headers.ts':
         'new in 1.x: the request headers MCP 2026-07-28 mirrors from the body: the value encoding and a tool’s x-mcp-header parameters',
       'client/mcp-oauth.ts':
@@ -969,6 +978,10 @@ export const LAYOUT = Object.freeze({
         'new in 1.x: remote MCP servers as an organisation manages them: policy, servers, tools, trust, health',
       'mcp-connect.ts':
         'new in 1.x: connecting to a remote MCP server: none, an API key, or OAuth with the app’s client metadata document',
+      'mcp-servers.ts':
+        'the servers behind one declared MCP integration: which are on, what an account permits, which accounts are allowed',
+      'declared-tools.ts':
+        "the admin's choice for each tool of a declared MCP integration, over the one its code starts it with",
       'mcp-personal.ts':
         'new in 1.x: a person’s own, stricter choice for a tool of their own AI tool connection, under the admin’s choice',
       'health.ts':
@@ -1220,6 +1233,10 @@ export const LAYOUT = Object.freeze({
         "the integrations the reader may manage, one settings sidebar item each: over the overview and the role matrix, so a page only lays them out; a new feature's hook, so no 0.x path places it",
       'display/integrations.ts':
         'the words of an integration card, pure: the one status, the button that fixes it and a sentence for each sign-in error, beside the other display wording',
+      'components/integrations/AllowedDomainsField.tsx':
+        'which accounts people may connect to an integration, by domain',
+      'components/integrations/IntegrationProducts.tsx':
+        'the products of an integration that has several: a switch and the tools of each',
       'components/integrations/IntegrationCards.tsx':
         'the integration cards, shared by Settings → Integrations and My connections: a new feature folder, named for what it shows',
       'components/integrations/ApiKeyForm.tsx':

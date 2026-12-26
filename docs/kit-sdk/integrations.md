@@ -10,9 +10,9 @@ Integrations (`kit:integrations`).
 
 **Classes:** [`IntegrationDefinitionError`](#integrationdefinitionerror) · [`IntegrationError`](#integrationerror) · [`NotConnectedError`](integrations-2.md#notconnectederror)
 
-**Interfaces:** [`ApiKeyAuth`](#apikeyauth-1) · [`BackgroundIntegrations`](#backgroundintegrations) · [`ContextIntegrations`](#contextintegrations) · [`IntegrationClient`](#integrationclient) · [`IntegrationConnectedContext`](#integrationconnectedcontext) · [`IntegrationConsent`](#integrationconsent) · [`IntegrationConsentContinue`](#integrationconsentcontinue) · [`IntegrationConsentInput`](#integrationconsentinput) · [`IntegrationDefinition`](#integrationdefinition) · [`IntegrationIdentity`](#integrationidentity) · [`IntegrationMcp`](#integrationmcp) · [`IntegrationOutboundContext`](#integrationoutboundcontext) · [`IntegrationOutboundEvent`](#integrationoutboundevent) · [`IntegrationOutboundWebhook`](#integrationoutboundwebhook) · [`IntegrationSdkHooks`](#integrationsdkhooks) · [`IntegrationTarget`](#integrationtarget) · [`IntegrationWebhookContext`](#integrationwebhookcontext) · [`IntegrationWebhookHandshakeAnswer`](#integrationwebhookhandshakeanswer) · [`IntegrationWebhookRequest`](#integrationwebhookrequest) · [`IntegrationWebhooks`](#integrationwebhooks) · [`IntegrationWebhookSubscribeContext`](#integrationwebhooksubscribecontext) · [`IntegrationWebhookSubscription`](#integrationwebhooksubscription) · [`McpIntegrationDeclaration`](#mcpintegrationdeclaration) · [`McpIntegrationTool`](#mcpintegrationtool) · [`NoAuth`](integrations-2.md#noauth-1) · [`OAuth2Auth`](integrations-2.md#oauth2auth-1) · [`WebhookTarget`](integrations-2.md#webhooktarget)
+**Interfaces:** [`ApiKeyAuth`](#apikeyauth-1) · [`BackgroundIntegrations`](#backgroundintegrations) · [`ContextIntegrations`](#contextintegrations) · [`IntegrationAccount`](#integrationaccount) · [`IntegrationClient`](#integrationclient) · [`IntegrationConnectedContext`](#integrationconnectedcontext) · [`IntegrationConsent`](#integrationconsent) · [`IntegrationConsentContinue`](#integrationconsentcontinue) · [`IntegrationConsentInput`](#integrationconsentinput) · [`IntegrationDefinition`](#integrationdefinition) · [`IntegrationIdentity`](#integrationidentity) · [`IntegrationMcp`](#integrationmcp) · [`IntegrationOutboundContext`](#integrationoutboundcontext) · [`IntegrationOutboundEvent`](#integrationoutboundevent) · [`IntegrationOutboundWebhook`](#integrationoutboundwebhook) · [`IntegrationSdkHooks`](#integrationsdkhooks) · [`IntegrationTarget`](#integrationtarget) · [`IntegrationWebhookContext`](#integrationwebhookcontext) · [`IntegrationWebhookHandshakeAnswer`](#integrationwebhookhandshakeanswer) · [`IntegrationWebhookRequest`](#integrationwebhookrequest) · [`IntegrationWebhooks`](#integrationwebhooks) · [`IntegrationWebhookSubscribeContext`](#integrationwebhooksubscribecontext) · [`IntegrationWebhookSubscription`](#integrationwebhooksubscription) · [`McpIntegrationDeclaration`](integrations-2.md#mcpintegrationdeclaration) · [`McpIntegrationServer`](integrations-2.md#mcpintegrationserver) · [`McpIntegrationTool`](integrations-2.md#mcpintegrationtool) · [`NoAuth`](integrations-2.md#noauth-1) · [`OAuth2Auth`](integrations-2.md#oauth2auth-1) · [`WebhookTarget`](integrations-2.md#webhooktarget)
 
-**Types:** [`ApiKeyPlacement`](#apikeyplacement) · [`IntegrationAuth`](#integrationauth) · [`IntegrationErrorCode`](#integrationerrorcode) · [`IntegrationEvents`](#integrationevents) · [`IntegrationHealth`](#integrationhealth) · [`IntegrationWebhookEvent`](#integrationwebhookevent) · [`IntegrationWebhookHandshake`](#integrationwebhookhandshake) · [`IntegrationWebhookVerdict`](#integrationwebhookverdict) · [`IntegrationWebhookVerifier`](#integrationwebhookverifier) · [`McpToolApproval`](#mcptoolapproval)
+**Types:** [`ApiKeyPlacement`](#apikeyplacement) · [`IntegrationAuth`](#integrationauth) · [`IntegrationErrorCode`](#integrationerrorcode) · [`IntegrationEvents`](#integrationevents) · [`IntegrationHealth`](#integrationhealth) · [`IntegrationWebhookEvent`](#integrationwebhookevent) · [`IntegrationWebhookHandshake`](#integrationwebhookhandshake) · [`IntegrationWebhookVerdict`](#integrationwebhookverdict) · [`IntegrationWebhookVerifier`](#integrationwebhookverifier) · [`McpToolApproval`](integrations-2.md#mcptoolapproval)
 
 ## apiKeyAuth
 
@@ -76,7 +76,7 @@ interface ContextIntegrations
 
 - `client(target: IntegrationTarget): Promise<IntegrationClient>`
 - `resolveConnection(target: IntegrationTarget): Promise<Resolution>`
-- `mcp(target: string): IntegrationMcp` — A declared MCP integration's id, or an admin-added server's slug.
+- `mcp(target: string): IntegrationMcp` — A declared MCP integration's id (`<id>/<server>` for one of several servers), or an admin-added server's slug.
 
 ## defineIntegration
 
@@ -97,6 +97,20 @@ function. Declared in `packages/kit-integrations/src/define.ts`.
 ```ts
 function defineWebhooks<Events extends IntegrationEvents>( _events: Events, webhooks: IntegrationWebhooks<Events> ): IntegrationWebhooks
 ```
+
+## IntegrationAccount
+
+interface. Declared in `packages/kit-integrations/src/define.ts`.
+
+The account a sign-in was made with, as the vendor's `id_token` names it.
+
+```ts
+interface IntegrationAccount
+```
+
+- `readonly id?: string` — The vendor's id for it.
+- `readonly label?: string` — What a person knows it by (its address).
+- `readonly domain?: string | null` — The organisation's domain it belongs to; absent or null for a personal account.
 
 ## IntegrationAuth
 
@@ -204,6 +218,7 @@ interface IntegrationDefinition<Settings extends z.ZodType = z.ZodType>
 - `readonly many?: boolean` — Several connections per owner (two workspaces), or one.
 - `readonly settings?: Settings` — Validates an installation's `settings` on write.
 - `readonly identify?: (client: IntegrationClient) => Promise<IntegrationIdentity>` — Names the account a connection was just made for (its label, the vendor's id for it), called with the new connection's client.
+- `readonly account?: (input: { readonly idToken: string }) => IntegrationAccount | Promise<IntegrationAccount>` — Names the account from the `id_token` the vendor's token endpoint sent with a code sign-in (ask for `openid`), before anything is stored; the token itself is never kept.
 - `readonly completeConsent?: ( input: IntegrationConsentInput ) => Promise<IntegrationConsent | IntegrationConsentContinue>` — The vendor conversation after an `admin_consent` redirect, which the kit cannot know (m365's `admin_consent=True` plus an `id_token` that proves the tenant).
 - `readonly revoke?: (ctx: IntegrationRevokeContext) => Promise<void>` — A vendor-specific revocation, for a vendor with no RFC 7009 endpoint (or one that needs more).
 - `readonly onConnected?: ( ctx: IntegrationConnectedContext, connection: IntegrationConnection ) => Promise<void>` — Called once after a connection becomes active.
@@ -216,7 +231,8 @@ interface IntegrationDefinition<Settings extends z.ZodType = z.ZodType>
 - `readonly mcp?: McpIntegrationSpec`
   - `readonly url?: string` — The server's fixed address (https, its host on `hosts`); absent with `baseUrl`.
   - `readonly path?: string` — With `baseUrl`.
-  - `readonly tools: readonly McpIntegrationTool[]`
+  - `readonly tools: readonly McpIntegrationTool[]` — With `servers`, every server's tools, each named `<server>.<tool>` (`mcp-servers.ts`).
+  - `readonly servers?: Readonly<Record<string, Omit<McpIntegrationServer, 'tools'>>>`
 
 ## IntegrationDefinitionError
 
@@ -505,43 +521,4 @@ A provider's own signature check (an HMAC of its making), in place of Standard W
 
 ```ts
 type IntegrationWebhookVerifier = ( request: IntegrationWebhookRequest, rawBody: string, secrets: readonly string[] ) => IntegrationWebhookVerdict | Promise<IntegrationWebhookVerdict>
-```
-
-## McpIntegrationDeclaration
-
-interface. Declared in `packages/kit-integrations/src/define.ts`.
-
-A vendor's MCP server, declared in code.
-
-```ts
-interface McpIntegrationDeclaration<Settings extends z.ZodType = z.ZodType> extends Omit<IntegrationDefinition<Settings>, 'tools' | 'health' | 'kind' | 'mcp'>
-```
-
-- `readonly kind: 'mcp'`
-- `readonly url?: string` — The server's address (https, its host on `hosts`); or `baseUrl` with `path`.
-- `readonly path?: string` — With `baseUrl`.
-- `readonly tools: readonly McpIntegrationTool[]`
-
-## McpIntegrationTool
-
-interface. Declared in `packages/kit-integrations/src/define.ts`.
-
-One tool of a declared MCP integration the app uses, by its name on the server.
-
-```ts
-interface McpIntegrationTool
-```
-
-- `readonly name: string` — The tool's name as the server lists it (`create_issue`).
-- `readonly approval?: McpToolApproval` — `ask`.
-- `readonly surfaces?: readonly ToolSurface[]` — Where the model is offered it; absent.
-
-## McpToolApproval
-
-type. Declared in `packages/kit-integrations/src/define.ts`.
-
-Whether a person approves each model call of a declared MCP tool.
-
-```ts
-type McpToolApproval = 'ask' | 'never'
 ```

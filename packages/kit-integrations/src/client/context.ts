@@ -39,7 +39,10 @@ export interface IntegrationTarget {
 export interface ContextIntegrations {
   client(target: IntegrationTarget): Promise<IntegrationClient>
   resolveConnection(target: IntegrationTarget): Promise<Resolution>
-  /** A declared MCP integration's id, or an admin-added server's slug: its tools, called by code. */
+  /**
+   * A declared MCP integration's id (`<id>/<server>` for one of several servers), or an admin-added
+   * server's slug: its tools, called by code.
+   */
   mcp(target: string): IntegrationMcp
 }
 
@@ -71,7 +74,7 @@ export interface ContextIntegrationsDeps {
 async function resolveFor(
   deps: ContextIntegrationsDeps,
   tenantId: string,
-  target: IntegrationTarget
+  target: IntegrationTarget & { readonly server?: string }
 ): Promise<Resolution> {
   if (deps.features && !(await deps.features(tenantId)).includes(INTEGRATIONS_FEATURE)) {
     return {
@@ -88,6 +91,7 @@ async function resolveFor(
     requesterUserId: who.requesterUserId ?? null,
     ...(who.actAs && { actAs: who.actAs }),
     ...(target.connectionId && { connectionId: target.connectionId }),
+    ...(target.server && { server: target.server }),
     runId: typeof who.runId === 'function' ? who.runId() : (who.runId ?? null),
   }
   return resolveConnection(deps.env, request)
@@ -118,8 +122,8 @@ async function clientFor(
 function mcpFor(deps: ContextIntegrationsDeps, tenantId: string, target: string): IntegrationMcp {
   const opened = async () => {
     const { integrationMcp } = await import('./mcp-direct')
-    return integrationMcp(deps, tenantId, target, integration =>
-      resolveFor(deps, tenantId, { integration })
+    return integrationMcp(deps, tenantId, target, (integration, server) =>
+      resolveFor(deps, tenantId, { integration, ...(server && { server }) })
     )
   }
   return {

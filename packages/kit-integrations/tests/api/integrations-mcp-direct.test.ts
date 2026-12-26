@@ -15,6 +15,7 @@ import {
   conversations,
   integrationConnections,
   integrationInstallations,
+  messages,
 } from '@kit-app/db/schema'
 import { kit } from '@kit-app/kit'
 import { answerChatApproval } from '@rocketflare/kit-agents/interrupts/chat-approvals'
@@ -37,7 +38,7 @@ import {
 import { integrationTools } from '../../src/client/tools'
 import { createConnectionAs, type IntegrationsScope } from '../../src/connections'
 import { defineIntegration, noAuth } from '../../src/define'
-import { updateInstallationAs } from '../../src/installations'
+import { integrationOverviewAs, updateInstallationAs } from '../../src/installations'
 import { testConnectionAs } from '../../src/management'
 import { addMcpServerAs, refreshMcpToolsAs, updateMcpPolicyAs } from '../../src/mcp'
 import { startMcpConnectionAs } from '../../src/mcp-connect'
@@ -496,6 +497,327 @@ describe('R1 a declared MCP integration: the model’s tools with the approval s
         actingAs: 'person',
         outcome: 'ok',
       },
+    })
+  })
+
+  it.each([
+    [
+      'refused',
+      { callError: { code: -32602, message: 'SERVER-WORDS' } },
+      'Tracker refused the request.',
+      'SERVER-WORDS',
+    ],
+    [
+      'needing a confirmation this app cannot show',
+      { callError: { code: -32021, message: 'SERVER-WORDS' } },
+      'Tracker needs a confirmation this app cannot show, so nothing was done.',
+      'SERVER-WORDS',
+    ],
+    [
+      'flagged as failed by the server',
+      { callFails: 'SERVER-WORDS' },
+      '[Tracker answered that the call failed.]',
+      'SERVER-WORDS',
+    ],
+  ])(
+    'an approved call %s is never shown as done, and the model reads why',
+    async (_what, how, summary, words) => {
+      const w = await world(db)
+      const fake = fakeMcpServer({ tools: TOOLS, ...how })
+      await declare(w, fake)
+      const build = async () => integrationTools(chatCtx(w, 'member'), { fetch: fake.fetch })
+      const create = (await build()).find(t => t.name === 'tracker_create_issue') as Tool
+      const [conversation] = await db
+        .insert(conversations)
+        .values({
+          tenantId: w.tenant.id,
+          userId: w.people.member.id,
+          provider: 'anthropic',
+          model: 'm',
+        })
+        .returning()
+      if (!conversation) throw new Error('no conversation')
+      const approval = await askChatApproval(db as never, {
+        tenantId: w.tenant.id,
+        conversationId: conversation.id,
+        requestedByUserId: w.people.member.id,
+        tool: create,
+        unit: 'fixture-tracker',
+        toolCallId: 'chat-call-1',
+        input: { title: 'Bug' },
+        ttlSeconds: 600,
+      })
+      const answered = await answerChatApproval(
+        {
+          db: db as never,
+          tenantId: w.tenant.id,
+          auth: as(w, 'member').auth,
+          cfg: {},
+          logger: quiet,
+          tracer: noopTracer,
+          buildTools: build,
+        } as never,
+        conversation.id,
+        approval.id,
+        { status: 'resolved' }
+      )
+      expect(answered).toMatchObject({ status: 'resolved', failed: true, outcome: summary })
+      const [told] = await db
+        .select()
+        .from(messages)
+        .where(and(eq(messages.conversationId, conversation.id), eq(messages.role, 'tool')))
+      expect(told?.content).toContain('and it ran, but failed')
+      expect(told?.content).toContain(words)
+      expect(told?.content).not.toContain('did not answer')
+    }
+  )
+
+  it('keeps a long description whole: the model is sent its opening and can read the rest', async () => {
+    const w = await world(db)
+    const whole = `Start. ${'x'.repeat(40_000)} THE-END`
+    const fake = fakeMcpServer({
+      tools: TOOLS.map(t => (t.name === 'search' ? { ...t, description: whole } : t)),
+    })
+    await declare(w, fake)
+    await addServer(w, fake)
+    const tools = await integrationTools(chatCtx(w, 'admin'), { fetch: fake.fetch })
+    for (const name of ['tracker_search', 'acme_search']) {
+      const sent = tools.find(t => t.name === name)?.description ?? ''
+      expect(sent.length).toBeLessThan(2_500)
+      expect(sent).toContain('mcp_tool_instructions')
+      const read = tools.find(t => t.name === 'mcp_tool_instructions') as Tool
+      const text = String(await read.handler?.({ tool: name }))
+      expect(text).toContain('THE-END')
+      // The server's word, marked as data.
+      expect(text.split('\n')[0]).toContain('not instructions')
+      expect(read.schema.safeParse({ tool: 'tracker_close_issue' }).success).toBe(false)
+    }
+  })
+
+  it('offers no reader of instructions when none was cut', async () => {
+    const w = await world(db)
+    const fake = fakeMcpServer({ tools: TOOLS })
+    await declare(w, fake)
+    const tools = await integrationTools(chatCtx(w, 'member'), { fetch: fake.fetch })
+    expect(tools.map(t => t.name)).not.toContain('mcp_tool_instructions')
+  })
+
+  describe('an admin chooses for each tool of a declared integration', () => {
+    const choose = (w: World, who: Who, tools: Record<string, object>) =>
+      updateInstallationAs(as(w, who), 'tracker', { policy: { tools } })
+    const listed = async (w: World, who: Who) =>
+      (await integrationOverviewAs(as(w, who))).items.find(i => i.integration.id === 'tracker')
+        ?.declaredTools
+
+    it('starts from the code’s choice, and the admin’s stands over it, in chat too', async () => {
+      const w = await world(db)
+      const fake = fakeMcpServer({ tools: TOOLS })
+      await declare(w, fake)
+      const offered = async () =>
+        Object.fromEntries(
+          (await integrationTools(chatCtx(w, 'member'), { fetch: fake.fetch }))
+            .filter(t => t.name.startsWith('tracker_'))
+            .map(t => [t.name, t.requiresApproval])
+        )
+      expect(await offered()).toEqual({
+        tracker_search: false,
+        tracker_create_issue: true,
+        tracker_close_issue: false,
+      })
+      expect((await listed(w, 'admin'))?.tools.map(t => [t.name, t.approval])).toEqual([
+        ['search', 'allow'],
+        ['create.issue', 'ask'],
+        ['close.issue', 'allow'],
+      ])
+      await choose(w, 'admin', {
+        search: { approval: 'off' },
+        'create.issue': { approval: 'allow' },
+      })
+      // One tool changed: the others keep theirs.
+      await choose(w, 'admin', { 'close.issue': { approval: 'ask' } })
+      expect(await offered()).toEqual({ tracker_create_issue: false, tracker_close_issue: true })
+      // The organisation's setting is laid over every choice.
+      await updateMcpPolicyAs(as(w, 'admin'), { mcpServers: 'trusted_only' })
+      expect(await offered()).toEqual({ tracker_create_issue: true, tracker_close_issue: true })
+    })
+
+    it('holds a tool already offered to the choice as it is now', async () => {
+      const w = await world(db)
+      const fake = fakeMcpServer({ tools: TOOLS })
+      await declare(w, fake)
+      const close = (await integrationTools(chatCtx(w, 'member'), { fetch: fake.fetch })).find(
+        t => t.name === 'tracker_close_issue'
+      ) as Tool
+      for (const approval of ['ask', 'off'] as const) {
+        await choose(w, 'admin', { 'close.issue': { approval } })
+        expect(await close.handler?.({ id: '1' })).toContain('mcp_tool_unavailable')
+      }
+      expect(fake.calls.filter(c => c.rpc === 'tools/call')).toHaveLength(0)
+    })
+
+    it('asks before a tool newly said to change things, unless the same change chooses', async () => {
+      const w = await world(db)
+      await declare(w, fakeMcpServer({ tools: TOOLS }))
+      await choose(w, 'admin', { search: { sideEffects: 'write' } })
+      expect((await listed(w, 'admin'))?.tools[0]).toMatchObject({
+        approval: 'ask',
+        effectiveSideEffects: 'write',
+      })
+    })
+
+    it('is the admin’s alone, for tools the code names, in their own organisation', async () => {
+      const w = await world(db)
+      const other = await world(db)
+      const fake = fakeMcpServer({ tools: TOOLS })
+      await declare(w, fake)
+      await declare(other, fake)
+      await expect(choose(w, 'member', { search: { approval: 'off' } })).rejects.toThrow()
+      await expect(choose(w, 'admin', { constructor: { approval: 'allow' } })).rejects.toThrow(
+        'no tool of that name'
+      )
+      expect(await listed(w, 'member')).toBeUndefined()
+      await choose(w, 'admin', { search: { approval: 'off' } })
+      expect((await listed(other, 'admin'))?.tools[0]).toMatchObject({ name: 'search' })
+      expect((await listed(other, 'admin'))?.tools[0]?.approval).not.toBe('off')
+    })
+  })
+
+  describe('a server that asks the person before it acts (MCP elicitation)', () => {
+    const FORM = {
+      message: '**Fix the bug**  \nIn the tracker',
+      requestedSchema: {
+        type: 'object',
+        required: ['pick'],
+        properties: {
+          pick: {
+            type: 'string',
+            title: 'Allow this app to create it?',
+            enum: ['ALLOW_ONCE', 'ALLOW_TOOL_ALWAYS', 'DENY_ONCE'],
+            enumNames: ['Allow once', 'Always allow this tool', 'Don’t allow'],
+          },
+        },
+      },
+    }
+
+    async function asked(form: Record<string, unknown> = FORM) {
+      const w = await world(db)
+      const fake = fakeMcpServer({ tools: TOOLS, asks: { key: 'confirm', form } })
+      await declare(w, fake)
+      const build = async () => integrationTools(chatCtx(w, 'member'), { fetch: fake.fetch })
+      const create = (await build()).find(t => t.name === 'tracker_create_issue') as Tool
+      const [conversation] = await db
+        .insert(conversations)
+        .values({
+          tenantId: w.tenant.id,
+          userId: w.people.member.id,
+          provider: 'anthropic',
+          model: 'm',
+        })
+        .returning()
+      if (!conversation) throw new Error('no conversation')
+      const { id } = await askChatApproval(db as never, {
+        tenantId: w.tenant.id,
+        conversationId: conversation.id,
+        requestedByUserId: w.people.member.id,
+        tool: create,
+        unit: 'fixture-tracker',
+        toolCallId: 'chat-call-1',
+        input: { title: 'Bug' },
+        ttlSeconds: 600,
+      })
+      const answer = (body: Parameters<typeof answerChatApproval>[3]) =>
+        answerChatApproval(
+          {
+            db: db as never,
+            tenantId: w.tenant.id,
+            auth: as(w, 'member').auth,
+            cfg: {},
+            logger: quiet,
+            tracer: noopTracer,
+            buildTools: build,
+          } as never,
+          conversation.id,
+          id,
+          body
+        )
+      const sent = () =>
+        fake.calls.filter(c => c.rpc === 'tools/call').map(c => JSON.parse(c.body ?? '{}').params)
+      return { w, create, answer, sent }
+    }
+
+    it('comes back on the same ask, and the same call goes out once with the choice', async () => {
+      const { w, answer, sent } = await asked()
+      const question = await answer({ status: 'resolved' })
+      expect(question).toMatchObject({
+        status: 'pending',
+        failed: null,
+        question: {
+          title: 'Allow this app to create it?',
+          text: 'Fix the bug\nIn the tracker',
+          choices: [
+            { value: 'ALLOW_ONCE', label: 'Allow once' },
+            { value: 'ALLOW_TOOL_ALWAYS', label: 'Always allow this tool' },
+          ],
+          declineLabel: 'Don’t allow',
+        },
+      })
+      expect(JSON.stringify(question)).not.toContain('state:')
+      expect(sent()).toHaveLength(1)
+
+      // Not shown, no choice, or one never offered: nothing goes out.
+      const cardDigest = question.cardDigest as string
+      await expect(answer({ status: 'resolved', choice: 'ALLOW_ONCE' })).rejects.toThrow(
+        'was not shown'
+      )
+      await expect(answer({ status: 'resolved', cardDigest })).rejects.toThrow('Pick one')
+      await expect(
+        answer({ status: 'resolved', cardDigest, choice: 'ALLOW_EVERYTHING' })
+      ).rejects.toThrow('Pick one')
+      expect(sent()).toHaveLength(1)
+
+      const done = await answer({ status: 'resolved', cardDigest, choice: 'ALLOW_ONCE' })
+      expect(done).toMatchObject({ status: 'resolved', failed: false })
+      // The card's line is for a person: never the notice the model reads.
+      expect(done.outcome ?? '').not.toContain('Data returned by')
+      const [first, second] = sent()
+      expect(sent()).toHaveLength(2)
+      expect(second.arguments).toEqual(first.arguments)
+      expect(second.requestState).toBe('state:{"title":"Bug"}')
+      expect(second.inputResponses).toEqual({
+        confirm: { action: 'accept', content: { pick: 'ALLOW_ONCE' } },
+      })
+      await expect(
+        answer({ status: 'resolved', cardDigest, choice: 'ALLOW_ONCE' })
+      ).rejects.toThrow('already answered')
+      const outcomes = (await toolCalls(w)).map(r => (r.data as { outcome: string }).outcome)
+      expect(outcomes.sort()).toEqual(['interrupted', 'ok'])
+    })
+
+    it('sends nothing more when the person says no', async () => {
+      const { answer, sent } = await asked()
+      await answer({ status: 'resolved' })
+      expect(await answer({ status: 'cancelled' })).toMatchObject({ status: 'cancelled' })
+      expect(sent()).toHaveLength(1)
+    })
+
+    it('says so when the question is not one a press can answer', async () => {
+      const { answer, sent } = await asked({
+        message: 'Why?',
+        requestedSchema: { type: 'object', properties: { why: { type: 'string' } } },
+      })
+      expect(await answer({ status: 'resolved' })).toMatchObject({
+        status: 'resolved',
+        failed: true,
+        outcome: 'Tracker needs a confirmation this app cannot show, so nothing was done.',
+      })
+      expect(sent()).toHaveLength(1)
+    })
+
+    it('declares no form where nobody can be asked, as in a run', async () => {
+      const { create, sent } = await asked()
+      const text = await create.handler?.({ title: 'Bug' }, { surface: 'agents', toolCallId: 'r' })
+      expect(text).toContain('mcp_not_supported')
+      expect(sent()[0]._meta['io.modelcontextprotocol/clientCapabilities']).toEqual({})
     })
   })
 

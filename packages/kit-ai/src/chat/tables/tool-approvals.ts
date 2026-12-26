@@ -25,7 +25,10 @@
  */
 
 import { CHAT_APPROVAL_STATUSES } from '@rocketflare/kit-contracts/ai/chat'
-import type { ShownApprovalCard } from '@rocketflare/kit-contracts/ai/internal/approval-card'
+import type {
+  ApprovalQuestion,
+  ShownApprovalCard,
+} from '@rocketflare/kit-contracts/ai/internal/approval-card'
 import { tenantRef, timestamps } from '@rocketflare/kit-core/db/internal/columns'
 import { tenantIsolation } from '@rocketflare/kit-core/db/internal/rls'
 import { users } from '@rocketflare/kit-core/identity/tables/users'
@@ -74,6 +77,13 @@ export const chatToolApprovals = pgTable(
     card: jsonb('card').$type<ShownApprovalCard>(),
     /** The digest of its state and of the card before its text was made plain. Approving compares both. */
     cardState: text('card_state'),
+    /**
+     * What the tool's service asks before it acts (MCP elicitation), as the person is shown it. Set
+     * when the ask is made, or when the approved call came back with it: the row is then `pending` again.
+     */
+    question: jsonb('question').$type<ApprovalQuestion>(),
+    /** What the tool needs to send the call again with the answer. The server's only: never shown. */
+    questionResume: jsonb('question_resume'),
     /** `pending` → `resolved` | `cancelled` | `expired`. Only `pending` is writable. */
     status: text('status', { enum: CHAT_APPROVAL_STATUSES }).notNull().default('pending'),
     expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),

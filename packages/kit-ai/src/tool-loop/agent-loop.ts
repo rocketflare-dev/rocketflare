@@ -49,6 +49,8 @@ import {
   transcriptCalls,
   urlCredentialProblem,
 } from './internal/egress-guard'
+import { ASKED_RESULT, ToolAsks, type ToolQuestion } from './internal/question'
+import { answersError } from './internal/untrusted'
 import { toolCallLabel } from './tool-label'
 
 // ---- Prompt caching ------------------------------------------------------------------------
@@ -296,6 +298,11 @@ export interface Tool<Input = unknown> {
    */
   surfaces?: readonly ToolSurface[]
   /**
+   * Does this answer say the call failed? Asked after a call a person approved in chat, so its card
+   * never says "done" over a failure. Absent: a JSON answer with an `error` is one.
+   */
+  isFailure?: (text: string) => boolean
+  /**
    * **Cards for the chat** (`UnitChatCard`): what of this call's result the person should see as
    * a card under the answer — a proposal to confirm, a record it found. A pure mapper of the
    * result (and the validated input), like the kit's own document cards: it queries nothing and
@@ -393,6 +400,10 @@ export interface ToolCallInfo {
    * an agent run, a connected app's call, a handler run by hand). It is never the model's or the client's to set.
    */
   approvedState?: ApprovalCardState
+  /** The kit can put a service's question to the person from this call: chat only. */
+  canAsk?: true
+  /** The person's answer to the question this call stopped at, and what the handler left with it. */
+  answered?: { readonly choice: string; readonly resume: unknown }
   /**
    * What the chat this call was made in is about, for a chat on a page (`defineChatContext`): its kind
    * and ref, from the thread's own row, never the model's or the client's to set. The same when an
@@ -452,6 +463,25 @@ export function toToolDefinition(tool: Tool): ToolDefinition {
     description: tool.description,
     inputSchema: toolInputSchema(tool.schema),
   }
+}
+
+/**
+ * {@link toToolDefinition} for a chat, which also says how the tool runs now. An admin can change that
+ * at any time, and earlier replies in the thread still show how it was: told nothing, the model goes by
+ * them, and says a call waits for an approval nobody was asked for. A tool that only reads says nothing.
+ */
+function toChatToolDefinition(tool: Tool): ToolDefinition {
+  const definition = toToolDefinition(tool)
+  const how = tool.requiresApproval
+    ? 'needs approval. Call it, and the person is shown a card to approve; only the call makes that card.'
+    : tool.requiresApprovalWhen
+      ? 'may need approval. Call it, and its result says whether it ran or waits for the person.'
+      : tool.sideEffects
+        ? 'allowed, no approval needed here. Call it when the person asks for it, and do not ask them to approve; its result says what happened, or that it waits for them.'
+        : null
+  if (!how) return definition
+  const now = `[Permission now, whatever earlier messages show: ${how} Never say it is done or waiting unless you called it for this request.]`
+  return { ...definition, description: `${definition.description}\n\n${now}` }
 }
 
 // ---- Interrupts: the human-in-the-loop seam -------------------------------------
@@ -1188,8 +1218,8 @@ function runHandler(
   name: string,
   input: unknown,
   toolUseId: string | undefined,
-  from: Pick<ToolCallInfo, 'surface' | 'approvedState'>
-): Promise<{ text: string; isError: boolean }> {
+  from: Pick<ToolCallInfo, 'surface' | 'approvedState' | 'canAsk' | 'answered'>
+): Promise<HandlerResult> {
   return traceToolCall(name, toolUseId, input, () =>
     executeHandler(tool, name, input, {
       toolCallId: toolUseId,
@@ -1199,12 +1229,15 @@ function runHandler(
   )
 }
 
+/** What a handler came to; `question` when its service asks the person first, and did nothing. */
+type HandlerResult = { text: string; isError: boolean; question?: ToolQuestion }
+
 async function executeHandler(
   tool: Tool | undefined,
   name: string,
   input: unknown,
   call: ToolCallInfo
-) {
+): Promise<HandlerResult> {
   if (!tool) return { text: `Unknown tool: ${name}`, isError: true }
   const parsed = tool.schema.safeParse(input)
   if (!parsed.success) {
@@ -1223,6 +1256,9 @@ async function executeHandler(
     // an `isError` result would leave the model to simply ask the same question again, forever.
     // `runStreamingChat` deliberately does NOT get this rethrow — see the note on its handler loop.
     if (err instanceof InterruptRequested) throw err
+    if (err instanceof ToolAsks && call.canAsk) {
+      return { text: ASKED_RESULT, isError: false, question: err.question }
+    }
     return { text: err instanceof Error ? err.message : 'Tool execution failed', isError: true }
   }
 }
@@ -1236,9 +1272,16 @@ export function runApprovedToolCall(
   input: unknown,
   toolCallId: string,
   /** The state of the card it was approved by, where it had one ({@link ToolCallInfo.approvedState}). */
-  approved?: Pick<ToolCallInfo, 'approvedState'>
-): Promise<{ text: string; isError: boolean }> {
-  return runHandler(tool, tool.name, input, toolCallId, { ...approved, surface: 'chat' })
+  approved?: Pick<ToolCallInfo, 'approvedState' | 'answered'>
+): Promise<HandlerResult> {
+  return runHandler(tool, tool.name, input, toolCallId, {
+    ...approved,
+    surface: 'chat',
+    canAsk: true,
+  }).then(result => ({
+    ...result,
+    isError: result.isError || (tool.isFailure ?? answersError)(result.text),
+  }))
 }
 
 /**
@@ -2030,6 +2073,8 @@ export interface ChatApprovalAsk {
    * once they approve. A call whose input does not parse is never asked about.
    */
   input: unknown
+  /** The call was made, and its service asks this before it acts. */
+  question?: ToolQuestion
 }
 
 export interface RunStreamingChatOptions extends ModelCallOptions {
@@ -2111,7 +2156,7 @@ export async function runStreamingChat(
     ? (opts.tools ?? [])
     : (opts.tools ?? []).filter(t => !t.requiresApproval && !t.requiresApprovalWhen)
   const byName = new Map(tools.map(t => [t.name, t]))
-  const definitions = tools.map(toToolDefinition)
+  const definitions = tools.map(toChatToolDefinition)
   // Hints for the tools offered only: a withheld (gated) tool's hint would describe a tool the
   // model cannot call.
   const system = withToolHints(opts.system, tools)
@@ -2240,8 +2285,23 @@ export async function runStreamingChat(
       } else if (tool && askApproval && gated?.success) {
         outcome = askedResult(await askApproval({ tool, toolUseId: block.id, input: gated.data }))
       } else {
-        ran = true
-        outcome = await runHandler(tool, block.name, block.input, block.id, { surface: 'chat' })
+        const made = await runHandler(tool, block.name, block.input, block.id, {
+          surface: 'chat',
+          ...(askApproval && { canAsk: true }),
+        })
+        const input = made.question && tool?.schema.safeParse(block.input)
+        ran = !made.question
+        outcome =
+          tool && askApproval && made.question && input?.success
+            ? askedResult(
+                await askApproval({
+                  tool,
+                  toolUseId: block.id,
+                  input: input.data,
+                  question: made.question,
+                })
+              )
+            : made
       }
       const { text, isError } = outcome
       toolCalls.push({

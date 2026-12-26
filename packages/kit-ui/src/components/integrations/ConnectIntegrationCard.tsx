@@ -13,7 +13,12 @@ import {
   MCP_INTEGRATION_ID,
 } from '@rocketflare/kit-contracts/integrations'
 import { useState } from 'react'
-import { CALLBACK_ERROR_WORDS } from '../../display/integrations'
+import {
+  ACTION_LABELS,
+  CALLBACK_ERROR_WORDS,
+  problemSentence,
+  reconnectReason,
+} from '../../display/integrations'
 import { useAuth } from '../../hooks/useAuth'
 import { useConnectIntegration, useIntegrationOverview } from '../../hooks/useIntegrations'
 import {
@@ -223,7 +228,11 @@ function ConnectDeclared({
   const { integration, installation } = found
   const item = integration
 
-  const connected = done || found.myConnections.some(c => c.state !== 'disconnected')
+  const domains = installation?.policy.allowedDomains
+  const again = found.myConnections.find(
+    c => c.state === 'needs_reconnect' || reconnectReason(integration.title, c, domains) !== null
+  )
+  const connected = done || (!again && found.myConnections.some(c => c.state !== 'disconnected'))
   if (connected) {
     return (
       <Frame item={item}>
@@ -265,6 +274,7 @@ function ConnectDeclared({
       ? ({
           method: 'oauth2',
           owner: 'user',
+          ...(again ? { connectionId: again.id } : {}),
           returnTo: chatReturnPath(conversationId),
         } as const)
       : ({ method: 'none', owner: 'user' } as const)
@@ -277,14 +287,19 @@ function ConnectDeclared({
 
   return (
     <Frame item={item}>
-      <p className="text-sm text-muted">You have not connected {integration.title} yet.</p>
+      <p className="text-sm text-muted">
+        {again
+          ? (reconnectReason(integration.title, again, domains) ??
+            problemSentence(integration.title, again.state))
+          : `You have not connected ${integration.title} yet.`}
+      </p>
       <button
         type="button"
         className="btn btn-sm btn-primary mt-2 pointer-coarse:min-h-11"
         disabled={connect.isPending}
         onClick={() => void start()}
       >
-        Connect
+        {again ? ACTION_LABELS.reconnect : ACTION_LABELS.connect}
       </button>
       <ApiKeyForm
         open={keyForm}

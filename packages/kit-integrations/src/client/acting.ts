@@ -24,6 +24,7 @@ import {
   type IntegrationsScope,
   tenantOf,
 } from '../connections'
+import { accountAllowed, declaredServers, permits, serverOn } from '../mcp-servers'
 import { type RegisteredIntegration, registeredIntegration } from '../registry'
 import {
   integrationActAsConsents,
@@ -44,6 +45,8 @@ export interface ActingRequest {
   readonly actAs?: { readonly userId: string; readonly triggerKey?: string }
   /** One of several connections of the owner (`many`); absent: the oldest usable one. */
   readonly connectionId?: string
+  /** One product of an integration that has several (`servers`): the account must permit it. */
+  readonly server?: string
   readonly runId?: string | null
 }
 
@@ -106,9 +109,19 @@ export async function resolveConnection(
       )
     )
     .orderBy(asc(integrationConnections.createdAt), asc(integrationConnections.id))
+  const server = req.server
+    ? declaredServers(definition).find(s => s.key === req.server)
+    : undefined
+  if (req.server && !(server && serverOn(server, installation.policy))) {
+    return refuse(
+      `${server?.title ?? 'That'} is turned off for this organisation. Ask an admin to turn it on.`
+    )
+  }
+  const allowed = (row: ConnectionRow) => accountAllowed(installation.policy, row)
   const pick = (candidates: ConnectionRow[]) => {
-    const live = candidates.filter(usable)
-    return req.connectionId ? live.find(r => r.id === req.connectionId) : live[0]
+    const live = candidates.filter(r => usable(r) && allowed(r))
+    if (req.connectionId) return live.find(r => r.id === req.connectionId)
+    return (server && live.find(r => permits(r, server))) ?? live[0]
   }
   const personal = (userId: string) =>
     definition.ownership === 'org' || !installation.policy.allowUserConnections
@@ -116,20 +129,35 @@ export async function resolveConnection(
       : pick(rows.filter(r => r.ownerType === 'user' && r.ownerUserId === userId))
   const organisation = () =>
     definition.ownership === 'user' ? undefined : pick(rows.filter(r => r.ownerType === 'org'))
-  const done = (row: ConnectionRow, acting: Omit<ActingParty, 'actor' | 'runId'>): Resolution => ({
-    ok: true,
-    registered,
-    row,
-    acting: { ...acting, actor: req.actor, runId: req.runId ?? null },
-    baseUrl: installation.baseUrl,
-  })
+  const done = (row: ConnectionRow, acting: Omit<ActingParty, 'actor' | 'runId'>): Resolution => {
+    if (server && !permits(row, server)) {
+      return refuse(
+        row.ownerType === 'user'
+          ? `Their ${definition.title} account has not given permission for ${server.title}; the rest of it works. A button to reconnect and allow it is shown with this answer: point them to it, and do not send them anywhere else.`
+          : `The organisation's ${definition.title} account has not given permission for ${server.title}. Ask an admin to reconnect it.`
+      )
+    }
+    return {
+      ok: true,
+      registered,
+      row,
+      acting: { ...acting, actor: req.actor, runId: req.runId ?? null },
+      baseUrl: installation.baseUrl,
+    }
+  }
+  const person = req.actAs?.userId ?? req.requesterUserId
+  const barred = rows.some(
+    r => usable(r) && !allowed(r) && (r.ownerType === 'org' || r.ownerUserId === person)
+  )
   const needsReconnect = rows.some(r => r.state === 'needs_reconnect')
   const connectHint = (whose: 'own' | 'org') =>
-    needsReconnect
-      ? `The ${definition.title} connection needs to be reconnected.`
-      : whose === 'own'
-        ? `They have not connected their own ${definition.title} account. A Connect button for it is shown with this answer: point them to it, and do not send them anywhere else.`
-        : `${definition.title} is not connected for your organisation. Ask an admin to connect it.`
+    barred
+      ? `The organisation only allows ${definition.title} accounts from ${installation.policy.allowedDomains?.join(', ')}, and the one connected is not. It must be connected again with one that is.`
+      : needsReconnect
+        ? `The ${definition.title} connection needs to be reconnected.`
+        : whose === 'own'
+          ? `They have not connected their own ${definition.title} account. A Connect button for it is shown with this answer: point them to it, and do not send them anywhere else.`
+          : `${definition.title} is not connected for your organisation. Ask an admin to connect it.`
 
   if (req.actAs) {
     const consented = await db

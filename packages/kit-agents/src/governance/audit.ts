@@ -23,6 +23,7 @@ import {
   type Tool,
   type ToolApproval,
 } from '@rocketflare/kit-ai/tool-loop/agent-loop'
+import type { ToolQuestion } from '@rocketflare/kit-ai/tool-loop/internal/question'
 import {
   AUDIT_EXPORT_MAX_LIMIT,
   type AuditEvent,
@@ -268,7 +269,11 @@ export async function recordToolCall(
     runId?: string | null
   }
 ): Promise<{
-  settle(outcome: 'ok' | 'error', result?: unknown, durationMs?: number): Promise<void>
+  settle(
+    outcome: 'ok' | 'error' | 'interrupted',
+    result?: unknown,
+    durationMs?: number
+  ): Promise<void>
 }> {
   const [row] = await db
     .insert(auditEvents)
@@ -310,6 +315,9 @@ export async function recordToolCall(
   }
 }
 
+/** What an approved call came to: `question` when its service asks the person before it acts. */
+type ApprovedResult = { text: string; isError: boolean; question?: ToolQuestion }
+
 interface RecordedCall {
   tenantId: string
   tool: Pick<Tool, 'name' | 'egress' | 'sideEffects'>
@@ -332,7 +340,7 @@ async function recordedCall<T>(
   input: RecordedCall,
   data: AuditEventData,
   run: () => Promise<T>,
-  read: (result: T) => { text: string; isError: boolean }
+  read: (result: T) => ApprovedResult
 ): Promise<T> {
   let id: string
   try {
@@ -391,7 +399,12 @@ async function recordedCall<T>(
     await settle({ outcome: 'error', ...(isApiError(err) && err.code && { code: err.code }) })
     throw err
   }
-  const { text, isError } = read(result)
+  const { text, isError, question } = read(result)
+  // A question of the service's is an ask, as an interrupt is: the answered call is its own row.
+  if (question) {
+    await settle({ outcome: 'interrupted' })
+    return result
+  }
   await settle({ outcome: isError ? 'error' : 'ok', resultDigest: await auditDigest(text) })
   return result
 }
@@ -407,8 +420,8 @@ export function recordApprovedToolCall(
     toolCallId: string
     approval: { approvalId: string; approvedByUserId: string }
   },
-  run: () => Promise<{ text: string; isError: boolean }>
-): Promise<{ text: string; isError: boolean }> {
+  run: () => Promise<ApprovedResult>
+): Promise<ApprovedResult> {
   const approval = { ...input.approval, surface: 'chat' }
   return recordedCall(db, input, { approval }, run, result => result)
 }

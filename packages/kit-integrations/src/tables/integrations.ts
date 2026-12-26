@@ -46,7 +46,7 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core'
-import type { DeclaredMcpToolsCache } from '../table-types'
+import type { DeclaredMcpServersCache, DeclaredMcpToolsCache } from '../table-types'
 import { integrationMcpServers } from './mcp'
 
 export const integrationInstallations = pgTable(
@@ -70,7 +70,7 @@ export const integrationInstallations = pgTable(
     /** Validated by the integration's own settings schema on write. */
     settings: jsonb('settings').$type<Record<string, unknown>>().notNull().default({}),
     /** A declared MCP integration's last `tools/list` and its caching hint; null before the first. */
-    mcpTools: jsonb('mcp_tools').$type<DeclaredMcpToolsCache>(),
+    mcpTools: jsonb('mcp_tools').$type<DeclaredMcpToolsCache | DeclaredMcpServersCache>(),
     updatedByUserId: uuid('updated_by_user_id').references(() => users.id, {
       onDelete: 'set null',
     }),
@@ -115,6 +115,8 @@ export const integrationConnections = pgTable(
      */
     mcpServerId: uuid('mcp_server_id'),
     externalAccountId: text('external_account_id'),
+    /** The domain the vendor said the account belongs to (`account`); null when it named none. */
+    accountDomain: text('account_domain'),
     state: text('state').$type<IntegrationConnectionState>().notNull().default('healthy'),
     scopes: text('scopes').array().notNull().default([]),
     lastProblem: jsonb('last_problem').$type<IntegrationProblem>(),

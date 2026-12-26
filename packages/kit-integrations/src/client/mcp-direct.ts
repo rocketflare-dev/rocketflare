@@ -27,6 +27,7 @@ import { KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
 import { and, eq } from 'drizzle-orm'
 import type { ConnectionRow } from '../connections'
 import { mcpSessionFor, policyOn, resolveMcpConnection, withFreshMcpTools } from '../mcp'
+import { declaredServers } from '../mcp-servers'
 import { registeredIntegration } from '../registry'
 import { integrationInstallations, integrationMcpServers } from '../schema'
 import type { Resolution } from './acting'
@@ -74,7 +75,7 @@ const ownerOf = (c: Pick<ConnectionRow, 'ownerType' | 'ownerUserId'>) =>
   c.ownerType === 'user' ? `user:${c.ownerUserId}` : 'org'
 
 /** The foundation's resolution for a declared integration (`context.ts`: the flag, then `acting.ts`). */
-type Resolve = (integration: string) => Promise<Resolution>
+type Resolve = (integration: string, server?: string) => Promise<Resolution>
 
 async function open(
   deps: ContextIntegrationsDeps,
@@ -84,7 +85,9 @@ async function open(
 ): Promise<Opened> {
   const { env, who } = deps
   const policy = await policyOf(env, tenantId)
-  const registered = registeredIntegration(env.units, target)
+  // `google/calendar`: one server of an integration that has several. A slug has no `/`.
+  const [id = target, key = null] = target.split('/', 2)
+  const registered = registeredIntegration(env.units, id)
   if (registered) {
     const { definition } = registered
     if (!isDeclaredMcp(definition)) {
@@ -95,23 +98,30 @@ async function open(
         'The organisation does not allow MCP servers. An admin changes that in Settings.'
       )
     }
+    const servers = declaredServers(definition)
+    const server = servers.find(s => s.key === key)
+    if (!server) {
+      throw notAllowed(
+        `Name one of the servers of ${definition.title}: ${servers.map(s => (s.key ? `${id}/${s.key}` : id)).join(', ')}`
+      )
+    }
     // The flag, the installation's switch, its address and who acts: the foundation's rules.
-    const resolution = await resolve(target)
+    const resolution = await resolve(id, server.key ?? undefined)
     if (!resolution.ok) throw new NotConnectedError(resolution.hint)
     const client = createIntegrationClient(env, resolution)
     const now = () => (env.now ?? (() => new Date()))()
-    const relist = () => listDeclaredMcpTools(env, definition, client, resolution.row)
+    const relist = () => listDeclaredMcpTools(env, definition, client, resolution.row, server.key)
     return {
       tools: async () => {
-        const cache = await cachedDeclaredMcpTools(env, tenantId, definition.id)
+        const cache = (await cachedDeclaredMcpTools(env, tenantId, definition)).of(server.key)
         return cache && declaredMcpToolsFresh(cache, now()) ? cache.tools : relist()
       },
       relist,
-      session: declaredMcpSession(env, definition, client),
+      session: declaredMcpSession(env, definition, client, server.key),
       row: resolution.row,
       acting: resolution.acting,
       unit: registered.unit,
-      notes: { integration: definition.id, mcpServer: definition.id },
+      notes: { integration: definition.id, mcpServer: target },
     }
   }
 
@@ -203,7 +213,7 @@ export function integrationMcp(
         record = await recordToolCall(env.db as never, {
           tenantId: row.tenantId,
           tool: {
-            name: mcpAgentToolName(slug, name),
+            name: mcpAgentToolName(slug.replace('/', '_'), name),
             egress: true,
             sideEffects: listed.readOnlyHint !== true,
           },

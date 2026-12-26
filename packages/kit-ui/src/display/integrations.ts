@@ -73,6 +73,30 @@ export const TURN_OFF_LABEL = 'Turn off'
 /** The test button while the answer is on its way. */
 export const TESTING_LABEL = 'Testing…'
 
+/**
+ * What stands between a connection that works and its use, which only connecting again puts right:
+ * products it gave no permission for, or an account the organisation does not allow. Null: nothing.
+ */
+export function reconnectReason(
+  title: string,
+  connection: Pick<IntegrationConnection, 'state' | 'needsPermission' | 'accountNotAllowed'>,
+  allowedDomains: readonly string[] = []
+): string | null {
+  if (connection.state === 'disconnected' || connection.state === 'needs_reconnect') return null
+  if (connection.accountNotAllowed) {
+    const from = allowedDomains.length > 0 ? ` from ${listWords(allowedDomains, 'or')}` : ''
+    return `Your organisation does not allow this ${title} account. Reconnect with one${from || ' it allows'}.`
+  }
+  const products = connection.needsPermission ?? []
+  if (products.length === 0) return null
+  return `${listWords(products, 'and')} ${products.length === 1 ? 'needs' : 'need'} your permission. Reconnect to allow ${products.length === 1 ? 'it' : 'them'}. Everything else works.`
+}
+
+function listWords(words: readonly string[], last: 'and' | 'or'): string {
+  if (words.length < 2) return words.join('')
+  return `${words.slice(0, -1).join(', ')} ${last} ${words[words.length - 1]}`
+}
+
 /** Which connection the main button acts on: the first one in the card's status. */
 export function connectionToAct(
   connections: readonly IntegrationConnection[],
@@ -163,6 +187,13 @@ export const CALLBACK_ERROR_WORDS: Readonly<Record<string, ErrorWords>> = {
   },
   tenant_already_bound: {
     text: 'That account is already connected somewhere else. Use a different account.',
+    action: 'connect',
+  },
+  already_connected: {
+    text: 'This is connected already. Disconnect it first to use a different account.',
+  },
+  account_not_allowed: {
+    text: 'Your organisation does not allow that account, so nothing was connected. Connect again with one from your organisation.',
     action: 'connect',
   },
   feature_disabled: { text: 'Integrations are not switched on for this app.' },

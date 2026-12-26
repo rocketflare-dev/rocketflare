@@ -1,0 +1,3 @@
+# Drizzle's snapshot of the whole schema, one per migration: thousands of lines nobody reviews, so
+# GitHub collapses them in a pull request. The migration's own SQL stays open.
+**/migrations/meta/*_snapshot.json linguist-generated

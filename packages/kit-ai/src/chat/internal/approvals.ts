@@ -18,7 +18,8 @@ import { and, eq, gt, inArray, isNull } from 'drizzle-orm'
 import type { AiDatabase } from '../../internal/database'
 import { redactForReader } from '../../models/internal/errors'
 import type { Tool } from '../../tool-loop/agent-loop'
-import { cutText } from '../../tool-loop/internal/untrusted'
+import type { ToolQuestion } from '../../tool-loop/internal/question'
+import { cutText, withoutNotice } from '../../tool-loop/internal/untrusted'
 import { toolCallLabel } from '../../tool-loop/tool-label'
 import { messages } from '../tables/messages'
 import { type ChatToolApprovalRow, chatToolApprovals } from '../tables/tool-approvals'
@@ -40,11 +41,13 @@ export function approvalMessageOf(
 }
 
 /** The model's result for a call that is waiting on a person. */
-export function awaitingApprovalResult(toolName: string): string {
+export function awaitingApprovalResult(toolName: string, asked = false): string {
   return JSON.stringify({
     status: 'awaiting_approval',
     tool: toolName,
-    hint: 'The person was asked to approve this call, with Approve and Cancel under your answer. It has not run. Tell them it is waiting for their approval, and do not call it again; once they answer, its outcome reaches you and you go on from it.',
+    hint: asked
+      ? 'The service asks the person to confirm this call, with its own question and buttons under your answer. Nothing was done yet. Say it is waiting for their answer there, without naming a button, and do not call it again; once they answer, its outcome reaches you and you go on from it.'
+      : 'The person was asked to approve this call, with Approve and Cancel under your answer. It has not run. Tell them it is waiting for their approval, and do not call it again; once they answer, its outcome reaches you and you go on from it.',
   })
 }
 
@@ -73,6 +76,8 @@ export async function askChatApproval(
     input: unknown
     /** What `makeApprovalCard` answered for this input: a tool with a card asked without it never runs. */
     card?: MadeCard | null
+    /** What the tool's service asks, for a call that was made and stopped there. */
+    question?: ToolQuestion
     /** What the conversation is about, when it is about something (`contextOf`). */
     about?: ChatContextRef | null
     ttlSeconds: number
@@ -92,6 +97,8 @@ export async function askChatApproval(
     inputDigest: await approvalInputDigest(input, ask.about),
     card: ask.card?.card ?? null,
     cardState: ask.card?.stateDigest ?? null,
+    question: ask.question?.shown ?? null,
+    questionResume: ask.question?.resume ?? null,
     expiresAt: new Date(Date.now() + ask.ttlSeconds * 1000),
   }
   const [row] = await db.insert(chatToolApprovals).values(values).onConflictDoNothing().returning()
@@ -113,6 +120,9 @@ export async function askChatApproval(
     existing.toolName === values.toolName &&
     existing.inputDigest === values.inputDigest &&
     existing.cardState === values.cardState &&
+    // A service's question is answered once, for the call that got it: never an earlier row's.
+    !existing.question &&
+    !values.question &&
     !(await wroteSince(db, existing))
   if (same) return existing
   const toolCallId = `${ask.toolCallId}:${crypto.randomUUID()}`
@@ -139,6 +149,14 @@ async function wroteSince(db: AiDatabase, ask: ChatToolApprovalRow): Promise<boo
     )
     .limit(1)
   return later !== undefined
+}
+
+/** Names what the person was shown to answer: the service's question, else the tool's card. */
+export async function shownDigest(
+  row: Pick<ChatToolApprovalRow, 'card' | 'question' | 'questionResume'>
+): Promise<string | null> {
+  if (row.question) return jsonDigest([row.question, row.questionResume])
+  return row.card && jsonDigest(row.card)
 }
 
 /** The characters of one value a card shows. */
@@ -183,7 +201,8 @@ export const APPROVAL_OUTCOME_MAX_CHARS = 140
  * for a failure, of the error), redacted and capped. Null when the result says nothing short (JSON
  * without a summary, or nothing at all). Pure.
  */
-export function approvalOutcomeSummary(result: string, isError: boolean): string | null {
+export function approvalOutcomeSummary(answer: string, isError: boolean): string | null {
+  const result = withoutNotice(answer)
   let line: string | undefined
   try {
     const parsed: unknown = JSON.parse(result)
@@ -196,7 +215,8 @@ export function approvalOutcomeSummary(result: string, isError: boolean): string
       line = parsed
     }
   } catch {
-    line = result
+    // JSON cut short says nothing to a person.
+    line = /^\s*[{[]\s*(\n|")/.test(result) ? undefined : result
   }
   const first = line
     ?.split('\n')

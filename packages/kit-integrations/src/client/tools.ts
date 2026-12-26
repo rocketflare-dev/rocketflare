@@ -32,13 +32,16 @@ import { activeToolAudit } from '@rocketflare/kit-agents/governance/internal/too
 import { openUnits, ownTool } from '@rocketflare/kit-ai/knowledge/tools'
 import type { Tool } from '@rocketflare/kit-ai/tool-loop/agent-loop'
 import type { AgentToolContext } from '@rocketflare/kit-ai/tool-loop/internal/context'
+import { ToolAsks } from '@rocketflare/kit-ai/tool-loop/internal/question'
 import { INTEGRATION_CONNECT_CARD } from '@rocketflare/kit-contracts/integrations'
 import { tenantFeatures } from '@rocketflare/kit-core/features/internal/features'
 import { loggerFor } from '@rocketflare/kit-core/observability/logger'
+import { KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
 import { and, eq } from 'drizzle-orm'
 import { requesterMayUse } from '../access'
 import { INTEGRATIONS_FEATURE } from '../connections'
 import type { IntegrationClient } from '../define'
+import { permits, serversOn } from '../mcp-servers'
 import { type IntegrationUnit, registeredIntegrations } from '../registry'
 import { integrationInstallations } from '../schema'
 import { resolveConnection } from './acting'
@@ -47,11 +50,13 @@ import type { ClientEnv } from './env'
 import { IntegrationError, NotConnectedError } from './errors'
 import {
   cachedDeclaredMcpTools,
+  type DeclaredModelTool,
   declaredMcpModelTools,
   declaredMcpToolsFresh,
   isDeclaredMcp,
   listDeclaredMcpTools,
 } from './mcp-declared'
+import { instructionsTool, type LongInstructions, MCP_INSTRUCTIONS_TOOL } from './mcp-instructions'
 import { policyOf, remoteMcpTools } from './mcp-tools'
 
 /** The connection a running tool call resolved: what the provider's `client` delegates to. */
@@ -106,9 +111,11 @@ export async function integrationTools(
   const env: ClientEnv = { ...clientEnv, db, cfg: ctx.cfg as unknown as ClientEnv['cfg'], units }
   // Both start together, so their first reads share a round trip; a remote tool named like a
   // declared one is left out afterwards, never renamed.
+  const long: LongInstructions = new Map()
+  const longRemote: LongInstructions = new Map()
   const [declared, remoteAll] = await Promise.all([
-    declaredIntegrationTools(ctx, env),
-    remoteMcpTools(ctx, env).catch((err: unknown) => {
+    declaredIntegrationTools(ctx, env, long),
+    remoteMcpTools(ctx, env, new Set([MCP_INSTRUCTIONS_TOOL]), longRemote).catch((err: unknown) => {
       // One organisation's servers must not take the declared tools down with them. The tool
       // checks build with no database at all, and see no remote tool (there is none to see).
       loggerFor(ctx.cfg, {}).warn({ err }, 'remote MCP tools failed; left out')
@@ -124,10 +131,19 @@ export async function integrationTools(
     )
     return false
   })
-  return [...declared, ...remote]
+  for (const { name } of remote) {
+    const text = longRemote.get(name)
+    if (text) long.set(name, text)
+  }
+  const reader = instructionsTool(long)
+  return [...declared, ...remote, ...(reader ? [ownTool(reader, KIT_UNIT_IDS.integrations)] : [])]
 }
 
-async function declaredIntegrationTools(ctx: AgentToolContext, env: ClientEnv): Promise<Tool[]> {
+async function declaredIntegrationTools(
+  ctx: AgentToolContext,
+  env: ClientEnv,
+  long: LongInstructions
+): Promise<Tool[]> {
   const { db, units } = env
   const tenantId = ctx.scope.tenantId
   const open = new Set(openUnits(ctx).map(u => u.id))
@@ -155,17 +171,20 @@ async function declaredIntegrationTools(ctx: AgentToolContext, env: ClientEnv): 
     if (!on.has(definition.id)) continue
     // The requester's ability on this integration, as the screens ask it.
     if (!requesterMayUse(ctx, definition.id)) continue
-    let built: readonly Tool[]
+    let built: readonly { readonly tool: Tool; readonly server: string | null }[]
     try {
       built = isDeclaredMcp(definition)
-        ? await declaredMcpTools(ctx, env, registered)
-        : ((await definition.tools?.(ctx, delegating(definition.id))) ?? [])
+        ? await declaredMcpTools(ctx, env, registered, long)
+        : ((await definition.tools?.(ctx, delegating(definition.id))) ?? []).map(tool => ({
+            tool,
+            server: null,
+          }))
     } catch (err) {
       log.warn({ err, integration: definition.id }, 'integration tools failed; left out')
       continue
     }
-    for (const tool of built) {
-      out.push(ownTool(wrap(tool, registered, ctx, env), registered.unit))
+    for (const { tool, server } of built) {
+      out.push(ownTool(wrap(tool, registered, ctx, env, server), registered.unit))
     }
   }
   return out
@@ -180,17 +199,35 @@ async function declaredIntegrationTools(ctx: AgentToolContext, env: ClientEnv): 
 async function declaredMcpTools(
   ctx: AgentToolContext,
   env: ClientEnv,
-  registered: ReturnType<typeof registeredIntegrations>[number]
-): Promise<Tool[]> {
+  registered: ReturnType<typeof registeredIntegrations>[number],
+  long: LongInstructions
+): Promise<DeclaredModelTool[]> {
   const { definition } = registered
   if (!isDeclaredMcp(definition)) return []
   const tenantId = ctx.scope.tenantId
-  const policyNow = () => policyOf(env, tenantId)
-  const policy = await policyNow()
-  if (policy === 'off') return []
-  const cache = await cachedDeclaredMcpTools(env, tenantId, definition.id)
-  let listing = cache?.tools ?? null
-  if (!declaredMcpToolsFresh(cache, (env.now ?? (() => new Date()))())) {
+  const rulesNow = async () => {
+    const [policy, [row]] = await Promise.all([
+      policyOf(env, tenantId),
+      env.db
+        .select({ policy: integrationInstallations.policy })
+        .from(integrationInstallations)
+        .where(
+          and(
+            eq(integrationInstallations.tenantId, tenantId),
+            eq(integrationInstallations.integrationId, definition.id)
+          )
+        ),
+    ])
+    return { policy, choices: row?.policy.tools, servers: row?.policy.servers }
+  }
+  const rules = await rulesNow()
+  if (rules.policy === 'off') return []
+  const now = (env.now ?? (() => new Date()))()
+  let listing = await cachedDeclaredMcpTools(env, tenantId, definition)
+  const stale = serversOn(definition, rules).filter(
+    s => !declaredMcpToolsFresh(listing.of(s.key), now)
+  )
+  if (stale.length > 0) {
     const resolution = await resolveConnection(env, {
       tenantId,
       integrationId: definition.id,
@@ -200,19 +237,21 @@ async function declaredMcpTools(
       runId: activeToolAudit()?.runId ?? null,
     })
     if (resolution.ok) {
-      try {
-        listing = await listDeclaredMcpTools(
-          env,
-          definition,
-          createIntegrationClient(env, resolution),
-          resolution.row
-        )
-      } catch (err) {
-        loggerFor(ctx.cfg, {}).warn(
-          { err, integration: definition.id },
-          'declared MCP tools could not be listed; the cached list stands'
-        )
-      }
+      const client = createIntegrationClient(env, resolution)
+      const { row } = resolution
+      await Promise.all(
+        stale
+          .filter(s => permits(row, s))
+          .map(s =>
+            listDeclaredMcpTools(env, definition, client, row, s.key).catch((err: unknown) => {
+              loggerFor(ctx.cfg, {}).warn(
+                { err, integration: definition.id, server: s.key },
+                'declared MCP tools could not be listed; the cached list stands'
+              )
+            })
+          )
+      )
+      listing = await cachedDeclaredMcpTools(env, tenantId, definition)
     }
   }
   return declaredMcpModelTools(
@@ -221,8 +260,9 @@ async function declaredMcpTools(
     definition,
     delegating(definition.id),
     listing,
-    policy,
-    policyNow
+    rules,
+    rulesNow,
+    long
   )
 }
 
@@ -239,7 +279,8 @@ function wrap(
   tool: Tool,
   registered: ReturnType<typeof registeredIntegrations>[number],
   ctx: AgentToolContext,
-  env: ClientEnv
+  env: ClientEnv,
+  server: string | null
 ): Tool {
   const { definition } = registered
   const handler = tool.handler
@@ -288,6 +329,7 @@ function wrap(
         ...(ctx.actAs && { actAs: ctx.actAs }),
         actor: ctx.actor,
         runId: outer?.runId ?? null,
+        ...(server && { server }),
       })
       if (!resolution.ok) {
         outer?.note({ integration: definition.id, connectionId: null, actingAs: null })
@@ -328,7 +370,8 @@ function wrap(
         await record?.settle('ok', text, Date.now() - startedAt).catch(() => {})
         return text
       } catch (err) {
-        await record?.settle('error', undefined, Date.now() - startedAt).catch(() => {})
+        const outcome = err instanceof ToolAsks ? 'interrupted' : 'error'
+        await record?.settle(outcome, undefined, Date.now() - startedAt).catch(() => {})
         if (err instanceof NotConnectedError) {
           return JSON.stringify({ error: 'not_connected', hint: err.hint })
         }

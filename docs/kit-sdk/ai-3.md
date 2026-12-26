@@ -20,6 +20,8 @@ interface ToolCallInfo
 - `toolCallId?: string` — The model's id for this call; absent only when a handler is run outside a loop.
 - `idempotencyKey?: string` — Stable across every attempt of the run — the same call re-run after a crash carries the same key.
 - `approvedState?: ApprovalCardState` — The `state` of the card the person approved this call by (Tool.approvalCard), as JSON (a date is its ISO string).
+- `canAsk?: true` — The kit can put a service's question to the person from this call.
+- `answered?: { readonly choice: string; readonly resume: unknown }` — The person's answer to the question this call stopped at, and what the handler left with it.
 - `context?: ChatContextRef` — What the chat this call was made in is about, for a chat on a page (`defineChatContext`).
 - `thread?: string` — Which conversation or connection this call belongs to.
 

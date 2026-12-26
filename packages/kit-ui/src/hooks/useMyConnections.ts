@@ -49,7 +49,9 @@ export function useMyConnections(): {
       title: item.integration.title,
       iconUrl: item.integration.iconUrl ?? null,
       refId: item.integration.id,
-      attention: toDo(cardStatus(ownerOf(item, 'mine'))),
+      attention:
+        toDo(cardStatus(ownerOf(item, 'mine'))) ||
+        ownerOf(item, 'mine').some(c => c.accountNotAllowed === true),
     }))
   const own = (server: IntegrationMcpServer) =>
     (mine.data?.items ?? []).filter(

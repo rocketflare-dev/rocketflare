@@ -106,6 +106,8 @@ export interface ApprovalAnswerEvents {
   beforeApproval?: () => void | Promise<void>
   /** It was answered; an approved call has run. */
   onAnswered?: (approval: ChatApproval) => void
+  /** Approved, and the call's service asks something first: the ask is theirs to answer again. */
+  onAskedAgain?: () => void
   /** It was refused, or never went out. */
   onRefused?: (error: Error) => void
 }
@@ -169,7 +171,8 @@ export function useApprovalAnswers(
         void qc.invalidateQueries({ queryKey: queryKeys.chat.conversations.detail(conversationId) })
       }
       show(QUIET)
-      latest.current.onAnswered?.(answered)
+      if (answered.status === 'pending') latest.current.onAskedAgain?.()
+      else latest.current.onAnswered?.(answered)
     },
     [conversationId, qc]
   )

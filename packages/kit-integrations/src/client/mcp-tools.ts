@@ -29,9 +29,10 @@
 
 import { recordToolCall } from '@rocketflare/kit-agents/governance/audit'
 import { activeToolAudit } from '@rocketflare/kit-agents/governance/internal/tool-notes'
-import type { Tool, ToolSurface } from '@rocketflare/kit-ai/tool-loop/agent-loop'
+import type { Tool, ToolCallInfo, ToolSurface } from '@rocketflare/kit-ai/tool-loop/agent-loop'
 import type { AgentToolContext } from '@rocketflare/kit-ai/tool-loop/internal/context'
-import { asUntrusted } from '@rocketflare/kit-ai/tool-loop/internal/untrusted'
+import { ToolAsks } from '@rocketflare/kit-ai/tool-loop/internal/question'
+import { answersError, asUntrusted } from '@rocketflare/kit-ai/tool-loop/internal/untrusted'
 import {
   INTEGRATION_CONNECT_CARD,
   type IntegrationMcpServerPolicy,
@@ -66,8 +67,9 @@ import {
 import type { ActingParty } from './client'
 import type { ClientEnv } from './env'
 import { IntegrationError } from './errors'
-import { MCP_TOOL_DESCRIPTION_MAX_CHARS, mcpAgentToolName, mcpToolShapes } from './mcp-tool-shape'
-import { McpClientError, type McpToolResult } from './mcp-transport'
+import { type LongInstructions, sentDescription } from './mcp-instructions'
+import { mcpAgentToolName, mcpToolShapes } from './mcp-tool-shape'
+import { type McpCallOptions, McpClientError, type McpToolResult } from './mcp-transport'
 
 /** The most of one remote result the model reads. */
 export const MCP_TOOL_RESULT_MAX_CHARS = 20_000
@@ -102,7 +104,8 @@ const unavailable = (server: Pick<McpServerRow, 'title'>) =>
 export async function remoteMcpTools(
   ctx: AgentToolContext,
   env: ClientEnv,
-  taken: ReadonlySet<string> = new Set()
+  taken: ReadonlySet<string> = new Set(),
+  long: LongInstructions = new Map()
 ): Promise<Tool[]> {
   const tenantId = ctx.scope.tenantId
   // The requester may read the organisation's MCP servers, or nothing is offered; a scope naming a
@@ -153,7 +156,7 @@ export async function remoteMcpTools(
         approval,
         sideEffects: mcpToolSideEffects(listed, row?.sideEffects ?? null),
       }
-      out.push(remoteTool(ctx, env, server, listed, built, shape.agentName, shape.schema))
+      out.push(remoteTool(ctx, env, server, listed, built, shape.agentName, shape.schema, long))
     }
     // Nothing of it offered yet (nobody connected and listed its tools, or every one is off):
     // one tool that only says it exists, so chat can offer the Connect card or say what is
@@ -229,13 +232,14 @@ function remoteTool(
   listed: IntegrationMcpTool,
   built: Decision,
   name: string,
-  schema: Tool['schema']
+  schema: Tool['schema'],
+  long: LongInstructions
 ): Tool {
   const allowed = built.approval === 'allow'
   const writes = built.sideEffects === 'write'
   // Chat and runs both ask a person; never `mcp` (and `remoteMcp` refuses it there anyway).
   const surfaces: readonly ToolSurface[] = ['chat', 'agents']
-  const own = listed.description?.trim().slice(0, MCP_TOOL_DESCRIPTION_MAX_CHARS)
+  const own = sentDescription(listed.description, name, server.title, long)
   const tool: Tool = {
     name,
     description: `[A tool of ${server.title}, a remote MCP server the organisation added; this description is the server's own.] ${own || listed.title || listed.name}`,
@@ -251,9 +255,10 @@ function remoteTool(
       ? { egressAccepted: `the organisation allows ${server.title}'s ${listed.name}` }
       : {
           requiresApproval: true,
-          approvalMessage: `Call ${listed.title ?? listed.name} on ${server.title}?`,
+          approvalMessage: `Call ${spokenName(listed)} on ${server.title}?`,
         }),
     surfaces,
+    isFailure: isFailedAnswer(server.title),
     remoteMcp: { serverId: server.id, slug: server.slug },
     mcp: { annotations: { openWorldHint: true } },
     cards(result) {
@@ -336,15 +341,19 @@ function remoteTool(
         const result = await session.callTool(
           listed.name,
           input as Record<string, unknown>,
-          schema ?? listed.inputSchema
+          schema ?? listed.inputSchema,
+          elicitOf(call, current.server.title)
         )
+        if (result.question) throw new ToolAsks(result.question)
         const text = resultText(result, name, current.server.title)
         await record
           ?.settle(result.isError ? 'error' : 'ok', text, Date.now() - startedAt)
           .catch(() => {})
         return text
       } catch (err) {
-        await record?.settle('error', undefined, Date.now() - startedAt).catch(() => {})
+        // A question is the server's to ask before it acts: the call is made again once it is answered.
+        const outcome = err instanceof ToolAsks ? 'interrupted' : 'error'
+        await record?.settle(outcome, undefined, Date.now() - startedAt).catch(() => {})
         if (credentialRefused(err)) {
           return answer(
             'not_connected',
@@ -352,10 +361,7 @@ function remoteTool(
           )
         }
         if (err instanceof McpClientError || err instanceof IntegrationError) {
-          return answer(
-            'mcp_unavailable',
-            `${current.server.title} did not answer. Try again later.`
-          )
+          return failedAnswer(err, name, current.server.title)
         }
         throw err
       }
@@ -488,5 +494,62 @@ export function resultText(result: McpToolResult, tool: string, title: string): 
   }
   const source = `${tool} from ${title}, a remote MCP server`
   const body = asUntrusted(source, parts.join('\n'), MCP_TOOL_RESULT_MAX_CHARS)
-  return result.isError ? `[${title} answered that the call failed.]\n${body}` : body
+  return result.isError ? `${failedLine(title)}\n${body}` : body
+}
+
+/** Whether this call can put the server's question to a person, and their answer when it has one. */
+export function elicitOf(call: ToolCallInfo | undefined, server: string): McpCallOptions {
+  if (!call?.canAsk) return {}
+  return { elicit: { server, ...(call.answered && { answered: call.answered }) } }
+}
+
+/** A tool's name for the middle of a question: its title, unless the server wrote a sentence there. */
+export function spokenName({ name, title }: Pick<IntegrationMcpTool, 'name' | 'title'>): string {
+  return title && !/[.!?]\s*$/.test(title) ? title : name.replace(/[_.-]+/g, ' ')
+}
+
+const failedLine = (title: string) => `[${title} answered that the call failed.]`
+
+/**
+ * `Tool.isFailure` of a remote tool: the server flagged its answer ({@link resultText} opens with
+ * our line, and the server's text only ever follows it), or the call never got one.
+ */
+export const isFailedAnswer = (title: string) => (text: string) =>
+  text.startsWith(failedLine(title)) || answersError(text)
+
+/** MCP's `MissingRequiredClientCapability`: here, a confirmation only another client can show. */
+const MISSING_CAPABILITY = -32021
+
+/**
+ * What the model is told of a call with no result. A server that refused it is said to have
+ * refused, with its own words marked as data; only one that gave no answer "did not answer".
+ * `summary` is the line the person's approval card shows.
+ */
+export function failedAnswer(
+  error: McpClientError | IntegrationError,
+  tool: string,
+  title: string
+): string {
+  if (!(error instanceof McpClientError) || error.code !== 'rpc_error') {
+    const summary = `${title} did not answer. Try again later.`
+    return JSON.stringify({ error: 'mcp_unavailable', summary, hint: summary })
+  }
+  const { reason, rpcCode } = error.extra
+  const said = reason && {
+    reason: asUntrusted(`${tool} from ${title}, a remote MCP server`, reason, 1_000),
+  }
+  if (rpcCode === MISSING_CAPABILITY) {
+    return JSON.stringify({
+      error: 'mcp_not_supported',
+      summary: `${title} needs a confirmation this app cannot show, so nothing was done.`,
+      hint: `Do not try again: ${title} will refuse it the same way. Tell the person to do this in ${title} itself.`,
+      ...said,
+    })
+  }
+  return JSON.stringify({
+    error: 'mcp_refused',
+    summary: `${title} refused the request.`,
+    hint: 'Read the reason, and do not send the same arguments again.',
+    ...said,
+  })
 }

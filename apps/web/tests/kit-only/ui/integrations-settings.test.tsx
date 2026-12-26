@@ -172,12 +172,16 @@ const TITLES: Record<string, string> = {
 }
 
 /** One integration's page: `/settings/integrations/:id` lands on `?tab=integration-<id>`. */
-async function renderAdminTab(role: NonNullable<ReturnType<typeof manager>>, id = 'calendar') {
+async function renderAdminTab(
+  role: NonNullable<ReturnType<typeof manager>>,
+  id = 'calendar',
+  title = TITLES[id]
+) {
   const view = renderWithProviders(<SettingsLayout />, {
     route: `/settings?tab=integration-${id}`,
     session: sessionFor(role),
   })
-  await screen.findByRole('heading', { name: TITLES[id] })
+  await screen.findByRole('heading', { name: title })
   return view
 }
 
@@ -217,6 +221,282 @@ describe('Settings → Integrations', () => {
     fireEvent.click(screen.getByRole('tab', { name: /Ledger/ }))
     const ledger = await screen.findByRole('listitem', { name: 'Ledger' })
     expect(mainButton(ledger, 'Connect')).toBeInTheDocument()
+  })
+
+  it('an integration the code declares lists its tools, and a choice is saved for that tool', async () => {
+    const role = manager()
+    if (!role) return
+    const tool = (name: string, over: Record<string, unknown> = {}) => ({
+      name,
+      title: null,
+      description: null,
+      readOnlyHint: false,
+      approval: 'ask',
+      sideEffects: null,
+      effectiveSideEffects: 'write',
+      agentName: `calendar_${name}`,
+      problem: null,
+      ...over,
+    })
+    const [calendar, ...rest] = overview.items
+    const fetchMock = stub({
+      '/api/integrations': {
+        items: [
+          {
+            ...calendar,
+            declaredTools: {
+              policy: 'any',
+              fetchedAt: '2026-12-26T10:00:00.000Z',
+              missing: [],
+              tools: [tool('create_event')],
+            },
+          },
+          ...rest,
+        ],
+      },
+      'PUT /api/integrations/calendar/installation': installation('calendar'),
+    })
+    await renderAdminTab(role)
+    fireEvent.click(await screen.findByRole('button', { name: /^create.event: Needs approval/i }))
+    fireEvent.click(screen.getByRole('menuitemradio', { name: /^Always allow/ }))
+    // A tool that changes things is confirmed first.
+    fireEvent.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: /allow/i })
+    )
+    await waitFor(() =>
+      expect(requestBody(fetchMock, 'PUT /api/integrations/calendar/installation')).toEqual({
+        policy: { tools: { create_event: { approval: 'allow' } } },
+      })
+    )
+    expect(screen.queryByRole('button', { name: /Check for new tools/ })).toBeNull()
+  })
+
+  describe('an integration with several products', () => {
+    const PUT = 'PUT /api/integrations/notes/installation'
+    const tool = (name: string) => ({
+      name,
+      title: null,
+      description: null,
+      readOnlyHint: true,
+      approval: 'allow',
+      sideEffects: null,
+      effectiveSideEffects: 'read',
+      agentName: null,
+      problem: null,
+    })
+    const product = (key: string, title: string, on: boolean) => ({
+      key,
+      title,
+      permissions: [`Can read ${key}`],
+      on,
+      fetchedAt: null,
+    })
+    const item = (
+      over: Record<string, unknown> = {},
+      installed: unknown = installation('notes')
+    ) => ({
+      integration: descriptor({
+        id: 'notes',
+        title: 'Notes',
+        ownership: 'user',
+        permissions: [],
+        limitsAccounts: true,
+      }),
+      installation: installed,
+      organisationConnections: [],
+      myConnections: [],
+      declaredTools: {
+        policy: 'any',
+        fetchedAt: null,
+        missing: [],
+        tools: [tool('pages.list'), tool('files.list')],
+      },
+      products: [product('pages', 'Pages', true), product('files', 'Files', false)],
+      ...over,
+    })
+
+    it('has a switch for each and the tools of those that are on, with nobody connected', async () => {
+      const role = manager()
+      if (!role) return
+      const fetchMock = stub({
+        '/api/integrations': { items: [item()] },
+        [PUT]: installation('notes'),
+      })
+      await renderAdminTab(role, 'notes')
+      fireEvent.click(await screen.findByRole('tab', { name: 'Tools' }))
+      expect(screen.getByRole('region', { name: /^Pages tools/ })).toBeInTheDocument()
+      expect(screen.queryByRole('region', { name: /^Files tools/ })).toBeNull()
+      // One product is on: there is no other to choose.
+      expect(screen.queryByRole('combobox', { name: 'Product' })).toBeNull()
+      expect(screen.queryByText('Not connected')).toBeNull()
+      fireEvent.click(screen.getByRole('tab', { name: 'Products' }))
+      expect(screen.getByText('Can read pages')).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Files' }))
+      await waitFor(() =>
+        expect(requestBody(fetchMock, PUT)).toEqual({ policy: { servers: { files: true } } })
+      )
+    })
+
+    it('opens on its products, keeps the rest in tabs, and shows one product’s tools at a time', async () => {
+      const role = manager()
+      if (!role) return
+      const both = [product('pages', 'Pages', true), product('files', 'Files', true)]
+      stub({ '/api/integrations': { items: [item({ products: both })] } })
+      await renderAdminTab(role, 'notes')
+      expect((await screen.findAllByRole('tab', { selected: true })).at(-1)).toHaveTextContent(
+        'Products'
+      )
+      expect(screen.getByRole('region', { name: 'Products' })).toBeInTheDocument()
+      expect(screen.queryByRole('region', { name: 'Technical details' })).toBeNull()
+      fireEvent.click(screen.getByRole('tab', { name: 'Tools' }))
+      expect(screen.queryByRole('region', { name: 'Products' })).toBeNull()
+      fireEvent.change(screen.getByRole('combobox', { name: 'Product' }), {
+        target: { value: 'files' },
+      })
+      expect(screen.getByRole('region', { name: /^Files tools/ })).toBeInTheDocument()
+      expect(screen.queryByRole('region', { name: /^Pages tools/ })).toBeNull()
+      fireEvent.click(screen.getByRole('tab', { name: 'Configuration' }))
+      expect(screen.getByRole('region', { name: 'Who can connect' })).toBeInTheDocument()
+      expect(screen.getByRole('region', { name: 'Technical details' })).toBeInTheDocument()
+    })
+
+    it('says where to turn a product on when none is', async () => {
+      const role = manager()
+      if (!role) return
+      const none = [product('pages', 'Pages', false)]
+      stub({ '/api/integrations': { items: [item({ products: none })] } })
+      await renderAdminTab(role, 'notes')
+      fireEvent.click(await screen.findByRole('tab', { name: 'Tools' }))
+      expect(screen.getByText('No product is on')).toBeInTheDocument()
+    })
+
+    it('saves a tool’s choice under its product', async () => {
+      const role = manager()
+      if (!role) return
+      const fetchMock = stub({
+        '/api/integrations': { items: [item()] },
+        [PUT]: installation('notes'),
+      })
+      await renderAdminTab(role, 'notes')
+      fireEvent.click(await screen.findByRole('tab', { name: 'Tools' }))
+      fireEvent.click(screen.getByRole('button', { name: /^list: Always allow/ }))
+      fireEvent.click(screen.getByRole('menuitemradio', { name: /^Off/ }))
+      await waitFor(() =>
+        expect(requestBody(fetchMock, PUT)).toEqual({
+          policy: { tools: { 'pages.list': { approval: 'off' } } },
+        })
+      )
+    })
+
+    it('is turned on with no sign-in when only people connect it', async () => {
+      const role = manager()
+      if (!role) return
+      const fetchMock = stub({
+        '/api/integrations': { items: [item({}, null)] },
+        [PUT]: installation('notes'),
+      })
+      await renderAdminTab(role, 'notes')
+      expect(screen.queryByRole('button', { name: 'Connect' })).toBeNull()
+      const turnOn = await screen.findByRole('button', { name: 'Turn on' })
+      expect(screen.queryByRole('button', { name: 'Turn off' })).toBeNull()
+      fireEvent.click(turnOn)
+      await waitFor(() => expect(requestBody(fetchMock, PUT)).toEqual({ enabled: true }))
+    })
+
+    it('takes the domains accounts may come from, and refuses what is not one', async () => {
+      const role = manager()
+      if (!role) return
+      const fetchMock = stub({
+        '/api/integrations': { items: [item()] },
+        [PUT]: installation('notes'),
+      })
+      await renderAdminTab(role, 'notes')
+      const field = await screen.findByLabelText('Only allow accounts from')
+      const save = () => fireEvent.submit(field.closest('form') as HTMLFormElement)
+      fireEvent.change(field, { target: { value: 'not a domain' } })
+      save()
+      expect(await screen.findByText(/^not is not a domain/)).toBeInTheDocument()
+      fireEvent.change(field, { target: { value: '@Acme.com, acme.com other.org' } })
+      save()
+      await waitFor(() =>
+        expect(requestBody(fetchMock, PUT)).toEqual({
+          policy: { allowedDomains: ['acme.com', 'other.org'] },
+        })
+      )
+    })
+
+    it('tells the person which product to reconnect for, or that their account is not allowed', async () => {
+      const role = manager()
+      if (!role) return
+      const START = 'POST /api/integrations/notes/connections'
+      const show = (over: Record<string, unknown>, domains: string[] = []) => {
+        const fetchMock = stub({
+          '/api/integrations': {
+            items: [
+              item(
+                {
+                  myConnections: [
+                    connection(4, 'notes', { ownerType: 'user', ownerUserId: ID(5), ...over }),
+                  ],
+                },
+                installation('notes', {
+                  policy: { allowUserConnections: true, extraScopes: [], allowedDomains: domains },
+                })
+              ),
+            ],
+          },
+          [START]: { kind: 'redirect', url: 'https://login.example.test/go' },
+        })
+        const view = renderWithProviders(<MyConnections />, {
+          route: '/my-connections?tab=service-notes',
+          session: sessionFor(role),
+        })
+        return { fetchMock, view }
+      }
+      vi.stubGlobal('location', { ...window.location, assign: vi.fn() })
+      const first = show({ needsPermission: ['Files'] })
+      expect(await screen.findByText(/^Files needs your permission\. Reconnect/)).toBeVisible()
+      fireEvent.click(screen.getByRole('button', { name: 'Reconnect' }))
+      await waitFor(() =>
+        expect(requestBody(first.fetchMock, START)).toMatchObject({ connectionId: ID(4) })
+      )
+      first.view.unmount()
+      show({ accountNotAllowed: true }, ['acme.com'])
+      expect(
+        await screen.findByText(
+          /does not allow this Notes account\. Reconnect with one from acme\.com/
+        )
+      ).toBeVisible()
+    })
+  })
+
+  it('R2: Connect turns on an integration nobody ever set up, then starts the sign-in', async ({
+    skip,
+  }) => {
+    const role = manager()
+    if (!role) return skip('no role of this app manages integrations')
+    const assign = vi.fn()
+    vi.stubGlobal('location', { ...window.location, assign })
+    const fresh = {
+      integration: descriptor({ id: 'fresh', title: 'Fresh' }),
+      installation: null,
+      organisationConnections: [],
+      myConnections: [],
+    }
+    const fetchMock = stub({
+      '/api/integrations': { items: [...overview.items, fresh] },
+      'PUT /api/integrations/fresh/installation': installation('fresh'),
+      'POST /api/integrations/fresh/connections': {
+        kind: 'redirect',
+        url: 'https://login.example.test/go',
+      },
+    })
+    await renderAdminTab(role, 'fresh', 'Fresh')
+    fireEvent.click(mainButton(screen.getByRole('listitem', { name: 'Fresh' }), 'Connect'))
+    await waitFor(() => expect(assign).toHaveBeenCalledWith('https://login.example.test/go'))
+    expect(requestBody(fetchMock, 'PUT /api/integrations/fresh/installation')).toEqual({
+      enabled: true,
+    })
   })
 
   it('R2: Reconnect starts a sign-in for that connection and follows the address it answers', async ({

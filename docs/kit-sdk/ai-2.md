@@ -467,6 +467,7 @@ interface Tool<Input = unknown>
 - `allowEdits?: boolean` — May the approver change the arguments before approving? The route re-validates the edit.
 - `onReject?: 'cancel_run' | 'tell_model'` — What a rejection does.
 - `surfaces?: readonly ToolSurface[]` — Where the tool is offered.
+- `isFailure?: (text: string) => boolean` — Does this answer say the call failed? Asked after a call a person approved in chat, so its card never says "done" over a failure.
 - `cards?(result: string, input: Input): readonly UnitChatCard[]` — **Cards for the chat** (`UnitChatCard`).
 - `mcp?: ToolMcpOptions` — How the tool reads to an MCP client.
 - `remoteMcp?: { readonly serverId: string; readonly slug: string }` — **A remote MCP server's tool**, offered here by `kit:integrations`.

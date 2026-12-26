@@ -126,7 +126,9 @@ describe('the hand-over', () => {
 
   it("reuses its mirror when git's insteadOf rewrites kit.repo (an SSH rule for GitHub)", () => {
     const dir = mkdtempSync(path.join(os.tmpdir(), 'rf-insteadof-'))
-    made.push({ cleanup: () => rmSync(dir, { recursive: true, force: true }) })
+    made.push({
+      cleanup: () => rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }),
+    })
     const url = 'https://github.example/kit/rocketflare.git'
     writeFileSync(path.join(dir, 'gitconfig'), `[url "${kit.dir}"]\n\tinsteadOf = ${url}\n`)
     const saved = process.env.GIT_CONFIG_GLOBAL

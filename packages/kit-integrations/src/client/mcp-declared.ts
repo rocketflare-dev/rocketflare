@@ -7,6 +7,8 @@
  *   The session speaks over the connection's own client (`client.fetch`), so every request is
  *   pinned to `hosts` (and the admin's host), carries the credential and is a span saying whom it
  *   ran as.
+ * - **Several servers** behind one sign-in (`servers`, `../mcp-servers.ts`): a session, a list and a
+ *   check each, so one that fails leaves the others' tools standing.
  * - **The tool list**: `tools/list`, cached on the installation (`mcp_tools`) with the server's
  *   `ttlMs` (an hour when it gave none, never under a minute), refreshed by the health probe, on a
  *   stale read, and when code names a tool the cache does not hold. The server's word: shown to the
@@ -17,31 +19,47 @@
  *   schema (checked and capped, `mcp-tool-shape.ts`), `readsContent`, egress accepted naming the
  *   integration (a declared integration's trust), and the approval the declaration set: `ask`, or
  *   `never` chosen per tool; absent, only a tool the server marks read-only runs without asking.
- *   The organisation's "every tool asks first" (`trusted_only`) makes every one ask, `never` too.
+ *   An admin's own choice per tool (`declared-tools.ts`) stands over it, and the organisation's
+ *   "every tool asks first" (`trusted_only`) makes every one ask, `never` too.
  *   `client/tools.ts` wraps them as it wraps every declared tool: who acts, the one `tool.called`
  *   row, the Connect card.
  */
 
 import type { Tool, ToolSurface } from '@rocketflare/kit-ai/tool-loop/agent-loop'
 import type { AgentToolContext } from '@rocketflare/kit-ai/tool-loop/internal/context'
+import { ToolAsks } from '@rocketflare/kit-ai/tool-loop/internal/question'
 import {
   type IntegrationMcpServerPolicy,
   type IntegrationMcpTool,
+  type IntegrationPolicy,
   integrationMcpToolSchema,
+  mcpEffectiveApproval,
 } from '@rocketflare/kit-contracts/integrations'
 import { loggerFor } from '@rocketflare/kit-core/observability/logger'
-import { and, eq } from 'drizzle-orm'
+import { and, eq, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import type { ConnectionRow } from '../connections'
+import { declaredToolChoice, type ToolChoices } from '../declared-tools'
 import type { IntegrationClient, IntegrationDefinition, IntegrationHealth } from '../define'
 import { credentialRefused } from '../mcp'
+import {
+  type DeclaredListing,
+  type DeclaredMcpServer,
+  declaredListing,
+  permits,
+  qualifiedTool,
+  serverOfTool,
+  serverOn,
+  serversOn,
+} from '../mcp-servers'
 import type { RegisteredIntegration } from '../registry'
 import { integrationInstallations } from '../schema'
 import type { DeclaredMcpToolsCache } from '../table-types'
 import type { ClientEnv } from './env'
 import { IntegrationError } from './errors'
-import { MCP_TOOL_DESCRIPTION_MAX_CHARS, mcpAgentToolName, mcpToolShapes } from './mcp-tool-shape'
-import { resultText } from './mcp-tools'
+import { type LongInstructions, sentDescription } from './mcp-instructions'
+import { mcpAgentToolName, mcpToolShapes } from './mcp-tool-shape'
+import { elicitOf, failedAnswer, isFailedAnswer, resultText, spokenName } from './mcp-tools'
 import { createMcpSession, McpClientError, type McpSession } from './mcp-transport'
 
 export type { DeclaredMcpToolsCache }
@@ -65,7 +83,13 @@ export function isDeclaredMcp(definition: IntegrationDefinition): definition is 
  * keeps the path it was entered with, as `client.fetch('/x')` does: `path` is appended to it (its
  * query is not carried), and with no `path` the address is the server's, as entered.
  */
-export function declaredMcpUrl(definition: McpDefinition, baseUrl: string | null): string {
+export function declaredMcpUrl(
+  definition: McpDefinition,
+  baseUrl: string | null,
+  key: string | null = null
+): string {
+  const server = key === null ? undefined : definition.mcp.servers?.[key]
+  if (server) return server.url
   if (definition.mcp.url) return definition.mcp.url
   if (!baseUrl) {
     throw new IntegrationError('base_url_missing', 'Enter the address first')
@@ -78,38 +102,42 @@ export function declaredMcpUrl(definition: McpDefinition, baseUrl: string | null
 
 /** A session with the server over `client`: pinned, credentialed and recorded by the client. */
 export function declaredMcpSession(
-  env: Pick<ClientEnv, 'mcpLimits' | 'now'>,
+  env: Pick<ClientEnv, 'mcpLimits' | 'now' | 'cfg'>,
   definition: McpDefinition,
-  client: IntegrationClient
+  client: IntegrationClient,
+  key: string | null = null
 ): McpSession {
   return createMcpSession(
     (input, init) => client.fetch(input, init),
-    declaredMcpUrl(definition, client.baseUrl),
+    declaredMcpUrl(definition, client.baseUrl, key),
     env.mcpLimits,
-    { ...(env.now && { now: env.now }) }
+    { ...(env.now && { now: env.now }), clientName: env.cfg.APP_NAME }
   )
 }
 
-/** The cached list of `integrationId` in `tenantId`, fresh or not; null before the first. */
+/** What the integration's servers last listed in `tenantId`, fresh or not. */
 export async function cachedDeclaredMcpTools(
   env: Pick<ClientEnv, 'db'>,
   tenantId: string,
-  integrationId: string
-): Promise<DeclaredMcpToolsCache | null> {
+  definition: McpDefinition
+): Promise<DeclaredListing> {
   const [row] = await env.db
     .select({ mcpTools: integrationInstallations.mcpTools })
     .from(integrationInstallations)
     .where(
       and(
         eq(integrationInstallations.tenantId, tenantId),
-        eq(integrationInstallations.integrationId, integrationId)
+        eq(integrationInstallations.integrationId, definition.id)
       )
     )
-  return row?.mcpTools ?? null
+  return declaredListing(definition, row?.mcpTools ?? null)
 }
 
 /** Is `cache` still fresh at `now`? */
-export function declaredMcpToolsFresh(cache: DeclaredMcpToolsCache | null, now: Date): boolean {
+export function declaredMcpToolsFresh(
+  cache: DeclaredMcpToolsCache | undefined,
+  now: Date
+): boolean {
   if (!cache) return false
   const span = Math.max(
     cache.ttlMs ?? DECLARED_MCP_TOOLS_DEFAULT_FRESH_MS,
@@ -118,22 +146,34 @@ export function declaredMcpToolsFresh(cache: DeclaredMcpToolsCache | null, now: 
   return Date.parse(cache.fetchedAt) + span > now.getTime()
 }
 
-/** Every page of `tools/list` over `client`, kept on the installation of `row`'s organisation. */
+/**
+ * Every page of one server's `tools/list` over `client`, by the server's own names, kept on the
+ * installation of `row`'s organisation. Among several servers only its own key is written, so two
+ * lists arriving together both stay.
+ */
 export async function listDeclaredMcpTools(
   env: ClientEnv,
   definition: McpDefinition,
   client: IntegrationClient,
-  row: Pick<ConnectionRow, 'tenantId'>
+  row: Pick<ConnectionRow, 'tenantId'>,
+  key: string | null = null
 ): Promise<IntegrationMcpTool[]> {
-  const list = await declaredMcpSession(env, definition, client).listTools()
+  const list = await declaredMcpSession(env, definition, client, key).listTools()
   const tools = list.tools.flatMap(tool => {
     const parsed = integrationMcpToolSchema.safeParse(tool)
     return parsed.success ? [parsed.data] : []
   })
   const fetchedAt = (env.now ?? (() => new Date()))().toISOString()
+  const kept: DeclaredMcpToolsCache = { tools, fetchedAt, ttlMs: list.ttlMs }
+  const column = integrationInstallations.mcpTools
   await env.db
     .update(integrationInstallations)
-    .set({ mcpTools: { tools, fetchedAt, ttlMs: list.ttlMs } })
+    .set({
+      mcpTools:
+        key === null
+          ? kept
+          : sql`jsonb_build_object('servers', coalesce(${column} -> 'servers', '{}'::jsonb) || ${JSON.stringify({ [key]: kept })}::jsonb)`,
+    })
     .where(
       and(
         eq(integrationInstallations.tenantId, row.tenantId),
@@ -143,89 +183,130 @@ export async function listDeclaredMcpTools(
   return tools
 }
 
+/** What one server's check came to: a problem's code, and the declared tools it no longer lists. */
+type ServerCheck = {
+  readonly server: DeclaredMcpServer
+  readonly code: 'credential_refused' | 'mcp_unreachable' | 'mcp_tool_missing' | null
+  readonly missing: readonly string[]
+}
+
 /**
- * Health of a declared MCP integration's connection: the session opens and lists its tools (kept
- * as the cache), and every declared tool is among them. Never the server's text.
+ * Health of a declared MCP integration's connection: a session opens with each server that is on
+ * and the account permits, and lists its tools (kept as the cache), and every declared tool is among
+ * them. Only a sign-in every one of them refuses needs a reconnect: one product failing must not
+ * take the others from the person. Never the server's text.
  */
 export async function probeDeclaredMcp(
   env: ClientEnv,
   registered: RegisteredIntegration,
   client: IntegrationClient,
-  row: Pick<ConnectionRow, 'tenantId'>
+  row: Pick<ConnectionRow, 'tenantId' | 'scopes'>
 ): Promise<IntegrationHealth> {
   const definition = registered.definition
   if (!isDeclaredMcp(definition)) return { ok: true }
   const title = definition.title
-  let listed: IntegrationMcpTool[]
-  try {
-    listed = await listDeclaredMcpTools(env, definition, client, row)
-  } catch (error) {
-    if (credentialRefused(error)) {
-      return {
-        ok: false,
-        code: 'credential_refused',
-        message: `${title} no longer accepts this sign-in. Reconnect to carry on.`,
-        needsReconnect: true,
+  const [installation] = await env.db
+    .select({ policy: integrationInstallations.policy })
+    .from(integrationInstallations)
+    .where(
+      and(
+        eq(integrationInstallations.tenantId, row.tenantId),
+        eq(integrationInstallations.integrationId, definition.id)
+      )
+    )
+  const servers = serversOn(definition, installation?.policy).filter(s => permits(row, s))
+  const checks = await Promise.all(
+    servers.map(async (server): Promise<ServerCheck> => {
+      try {
+        const listed = await listDeclaredMcpTools(env, definition, client, row, server.key)
+        const names = new Set(listed.map(t => qualifiedTool(server.key, t.name)))
+        const missing = definition.mcp.tools.flatMap(({ name }) => {
+          const of = serverOfTool(definition, name)
+          return of?.server.key === server.key && !names.has(name) ? [of.tool] : []
+        })
+        return { server, code: missing.length > 0 ? 'mcp_tool_missing' : null, missing }
+      } catch (error) {
+        const code = credentialRefused(error) ? 'credential_refused' : 'mcp_unreachable'
+        return { server, code, missing: [] }
       }
-    }
+    })
+  )
+  if (checks.length > 0 && checks.every(c => c.code === 'credential_refused')) {
     return {
       ok: false,
-      code: 'mcp_unreachable',
-      message: `${title} did not answer. Try again in a moment.`,
+      code: 'credential_refused',
+      message: `${title} no longer accepts this sign-in. Reconnect to carry on.`,
+      needsReconnect: true,
     }
   }
-  const names = new Set(listed.map(t => t.name))
-  const missing = definition.mcp.tools.map(t => t.name).filter(name => !names.has(name))
-  if (missing.length > 0) {
-    return {
-      ok: false,
-      code: 'mcp_tool_missing',
-      message: `${title} no longer offers ${missing.join(', ')}.`,
-    }
-  }
-  return { ok: true }
-}
-
-/** Does a model call of `declared` ask a person? `listed` is the server's entry, when known. */
-export function declaredToolAsks(
-  declared: { readonly approval?: 'ask' | 'never' },
-  listed: Pick<IntegrationMcpTool, 'readOnlyHint'> | undefined
-): boolean {
-  if (declared.approval) return declared.approval === 'ask'
-  return listed?.readOnlyHint !== true
+  const failed = checks.filter(c => c.code !== null)
+  const first = failed[0]
+  if (!first?.code) return { ok: true }
+  const named = (code: ServerCheck['code']) =>
+    failed
+      .filter(c => c.code === code)
+      .map(c => c.server.title)
+      .join(', ')
+  const messages = [
+    named('credential_refused') && `${named('credential_refused')} did not accept this sign-in.`,
+    named('mcp_unreachable') &&
+      `${named('mcp_unreachable')} did not answer. Try again in a moment.`,
+    ...failed
+      .filter(c => c.missing.length > 0)
+      .map(c => `${c.server.title} no longer offers ${c.missing.join(', ')}.`),
+  ]
+  return { ok: false, code: first.code, message: messages.filter(Boolean).join(' ') }
 }
 
 /** Where a declared tool is offered when it names nowhere: chat and runs, never the app's `/mcp`. */
 const DEFAULT_SURFACES: readonly ToolSurface[] = ['chat', 'agents']
 
+/** What decides how each declared tool is offered. */
+export interface DeclaredToolRules {
+  readonly policy: IntegrationMcpServerPolicy
+  /** The admin's choice per tool (the installation's `policy.tools`). */
+  readonly choices: ToolChoices | undefined
+  /** The products an admin turned on or off (`policy.servers`). */
+  readonly servers?: IntegrationPolicy['servers']
+}
+
+/** One of the model's tools, and the product it is of (null: the integration's one server). */
+export interface DeclaredModelTool {
+  readonly tool: Tool
+  readonly server: string | null
+}
+
 const answer = (error: string, hint: string) => JSON.stringify({ error, hint })
 
 /**
  * The model's tools of one declared MCP integration, before `client/tools.ts` wraps them. `client`
- * delegates to the connection resolved for the running call. `listing` is the server's list, or
- * null when it is not known yet (nobody connected): every declared tool is then offered with an
- * open schema, so a call can answer `not_connected` and chat shows Connect. A declared tool the
- * server no longer lists is left out (its health says so). `policy` is the organisation's setting
- * the tools are built under; `policyNow` is asked again at each call, and a call runs only while it
- * still allows what the tool was built as (off refuses; every tool asks first refuses a tool built
- * to run without asking).
+ * delegates to the connection resolved for the running call. `listing` is what the servers last
+ * listed. One not listed yet (nobody connected) has every declared tool offered with an open
+ * schema, so a call can answer `not_connected` and chat shows Connect. A declared tool its server no
+ * longer lists is left out (its health says so), as is every tool of a product that is off. `rules` are the organisation's setting
+ * and the admin's choices the tools are built under; `rulesNow` is asked again at each call, and a call
+ * runs only while they still allow what the tool was built as (off refuses; asking first refuses a tool
+ * built to run without).
  */
 export function declaredMcpModelTools(
   ctx: Pick<AgentToolContext, 'cfg'>,
   env: ClientEnv,
   definition: McpDefinition,
   client: IntegrationClient,
-  listing: readonly IntegrationMcpTool[] | null,
-  policy: IntegrationMcpServerPolicy,
-  policyNow: () => Promise<IntegrationMcpServerPolicy>
-): Tool[] {
-  const title = definition.title
-  const byName = new Map((listing ?? []).map(t => [t.name, t] as const))
-  const shapes = mcpToolShapes(definition.id, listing ?? [])
-  const out: Tool[] = []
+  listing: DeclaredListing,
+  rules: DeclaredToolRules,
+  rulesNow: () => Promise<DeclaredToolRules>,
+  long: LongInstructions
+): DeclaredModelTool[] {
+  const byName = new Map(listing.tools.map(t => [t.name, t] as const))
+  const shapes = mcpToolShapes(definition.id, listing.tools)
+  const out: DeclaredModelTool[] = []
   for (const declared of definition.mcp.tools) {
     const listed = byName.get(declared.name)
-    if (listing && !listed) continue
+    const of = serverOfTool(definition, declared.name)
+    if (!of || (listing.of(of.server.key) && !listed)) continue
+    const { server } = of
+    const title = server.title
     const shape = listed ? shapes.get(declared.name) : undefined
     if (shape && !shape.ok) {
       loggerFor(ctx.cfg as never, {}).warn(
@@ -235,41 +316,62 @@ export function declaredMcpModelTools(
       continue
     }
     const name = shape?.ok ? shape.agentName : mcpAgentToolName(definition.id, declared.name)
-    const asks = policy === 'trusted_only' || declaredToolAsks(declared, listed)
-    const own = listed?.description?.trim().slice(0, MCP_TOOL_DESCRIPTION_MAX_CHARS)
-    out.push({
+    const choiceUnder = ({ policy, choices, servers }: DeclaredToolRules) => {
+      const { approval, sideEffects } = declaredToolChoice(declared, listed, choices)
+      const on = serverOn(server, { servers })
+      return { approval: on ? mcpEffectiveApproval(policy, approval) : 'off', sideEffects }
+    }
+    const { approval, sideEffects } = choiceUnder(rules)
+    if (approval === 'off') continue
+    const asks = approval === 'ask'
+    const own = sentDescription(listed?.description, name, title, long)
+    const tool: Tool = {
       name,
-      description: `[A tool of ${title}'s MCP server; this description is the server's own.] ${own || listed?.title || declared.name}`,
+      description: `[A tool of ${title}'s MCP server; this description is the server's own.] ${own || listed?.title || of.tool}`,
       label: `Using ${title}`,
       schema: shape?.ok ? shape.schema : z.looseObject({}),
       egress: true,
       readsContent: true,
-      sideEffects: listed?.readOnlyHint !== true,
-      egressAccepted: `the organisation connected ${title}`,
+      sideEffects: sideEffects === 'write',
+      egressAccepted: `the organisation connected ${definition.title}`,
       requiresApproval: asks,
-      ...(asks ? { approvalMessage: `Call ${listed?.title ?? declared.name} on ${title}?` } : {}),
+      ...(asks
+        ? {
+            approvalMessage: `Call ${spokenName({ name: of.tool, title: listed?.title ?? null })} on ${title}?`,
+          }
+        : {}),
       surfaces: declared.surfaces ?? DEFAULT_SURFACES,
+      isFailure: isFailedAnswer(title),
       mcp: { annotations: { openWorldHint: true } },
-      async handler(input) {
-        const now = await policyNow()
-        if (now === 'off') {
+      async handler(input, call) {
+        const current = await rulesNow()
+        const now = choiceUnder(current).approval
+        if (current.policy === 'off') {
           return answer(
             'mcp_tool_unavailable',
             `The organisation does not allow MCP servers now, so ${title} cannot be used.`
           )
         }
-        if (now === 'trusted_only' && !asks) {
+        if (now === 'off') {
           return answer(
             'mcp_tool_unavailable',
-            `The organisation now asks a person before every use of ${title}. Ask again to use it as it is now.`
+            `The organisation turned this tool of ${title} off. Do not try it again.`
+          )
+        }
+        if (now === 'ask' && !asks) {
+          return answer(
+            'mcp_tool_unavailable',
+            `The organisation now asks a person before this use of ${title}. Ask again to use it as it is now.`
           )
         }
         try {
-          const result = await declaredMcpSession(env, definition, client).callTool(
-            declared.name,
+          const result = await declaredMcpSession(env, definition, client, server.key).callTool(
+            of.tool,
             input as Record<string, unknown>,
-            listed?.inputSchema
+            listed?.inputSchema,
+            elicitOf(call, title)
           )
+          if (result.question) throw new ToolAsks(result.question)
           return resultText(result, name, title)
         } catch (error) {
           if (credentialRefused(error)) {
@@ -280,12 +382,13 @@ export function declaredMcpModelTools(
           }
           if (error instanceof McpClientError || error instanceof IntegrationError) {
             if (error instanceof IntegrationError && error.code === 'not_connected') throw error
-            return answer('mcp_unavailable', `${title} did not answer. Try again later.`)
+            return failedAnswer(error, name, title)
           }
           throw error
         }
       },
-    })
+    }
+    out.push({ tool, server: server.key })
   }
   return out
 }

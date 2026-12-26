@@ -103,7 +103,7 @@ function ChatBubbleImpl({
         )}
       </div>
       <div
-        className={`chat-bubble min-w-0 [overflow-wrap:anywhere] ${mine ? 'chat-bubble-primary' : ''} ${wide ? 'max-w-full' : 'max-w-[80%]'}`}
+        className={`chat-bubble min-w-0 [overflow-wrap:anywhere] ${mine ? 'chat-bubble-primary' : ''} ${wide || cards?.length ? 'max-w-full' : 'max-w-[80%]'}`}
       >
         {toolSteps && toolSteps.length > 0 && (
           <ul className="mb-1 space-y-0.5 text-xs text-muted">

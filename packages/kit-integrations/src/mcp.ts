@@ -1044,6 +1044,7 @@ export function mcpSessionFor(
   return createMcpSession(mcpClientFor(env, server, row, acting).fetch, server.url, env.mcpLimits, {
     known: server.protocol,
     now: env.now,
+    clientName: env.cfg.APP_NAME,
     onProtocol: record => rememberProtocol(env, server, record),
   })
 }

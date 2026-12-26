@@ -166,9 +166,15 @@ All three sit under the organisation's MCP policy (`off` refuses everything) and
   (`baseUrl` + `path` for a per-organisation address). An ordinary integration (card, switch, connections, health);
   its named tools reach the model as `<id>_<tool>`, egress accepted, `readsContent`. Leave `approval` out unless you
   mean it: absent, only a tool the server marks read-only runs without asking. `'never'` is a reviewed choice per
-  tool, and the card's Technical details lists it. A named tool the server drops is a health problem; never a `tools()` or
+  tool, and the card's Technical details lists it. `reads: true` on a tool that only reads lets Settings say so before anyone has connected; calls go by the server's word. A named tool the server drops is a health problem; never a `tools()` or
   `health` of your own. A server that takes OAuth declares `oauth2Auth({ discover: true, scopes: [], pkce: true, flows: ['auth_code'] })`:
   no endpoint, no app of your own, the app's metadata document is its client id
+- **A vendor with one server per product: `servers: { calendar: { title, url, scopes, permissions, tools, startsOn } }`**
+  instead of `url` and `tools`, never one integration each: a person signs in once, an admin turns each product on
+  (`policy.servers`), and the sign-in asks only for what is on. Put a product's scopes on it, not on `oauth2Auth`, or an
+  account that lacks them is never told. Tools are `<id>_<server>_<tool>`, code uses `mcp('<id>/<server>')`
+- **`account({ idToken })`** names the account and lets an admin limit which domains connect (`policy.allowedDomains`).
+  Take `domain` from the vendor's own claim, never from an email address
 - **The organisation adds it: an AI tool connection** (`docs/CONCEPTS.md` §17). Never wrap one in a declared
   integration, and never set `remoteMcp` on a tool of your own. They reach chat and runs, never `/mcp`. Each tool
   has ONE choice, `allow`, `ask` or `off` (`mcpDefaultApproval` starts it, an admin changes it), and the

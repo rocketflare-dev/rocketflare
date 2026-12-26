@@ -21,7 +21,11 @@ import {
   kitAguiEventSchema,
   parseKitCustom,
 } from '@rocketflare/kit-contracts/ai/agui'
-import type { ChatContextHint, TokenUsage } from '@rocketflare/kit-contracts/ai/chat'
+import {
+  CHAT_TIME_ZONE_HEADER,
+  type ChatContextHint,
+  type TokenUsage,
+} from '@rocketflare/kit-contracts/ai/chat'
 import type { DocumentCard } from '@rocketflare/kit-contracts/ai/embeddings'
 import type { ApiErrorBody } from '@rocketflare/kit-contracts/errors'
 import {
@@ -137,6 +141,7 @@ export async function runChatTurn({
         ...(body ? { 'Content-Type': 'application/json' } : {}),
         Accept: 'text/event-stream',
         'X-Requested-With': 'fetch',
+        [CHAT_TIME_ZONE_HEADER]: Intl.DateTimeFormat().resolvedOptions().timeZone,
       },
       ...(body ? { body } : {}),
       signal,

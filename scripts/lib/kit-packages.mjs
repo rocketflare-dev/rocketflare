@@ -1813,6 +1813,7 @@ export const INTERNAL_ENTRIES = Object.freeze({
     'knowledge/tools/internal/event-summary',
     'tool-loop/internal/governance',
     'tool-loop/internal/requester-urls',
+    'tool-loop/internal/question',
     'tool-loop/internal/surfaces',
     'tool-loop/internal/surface-limits',
     'tool-loop/internal/untrusted',

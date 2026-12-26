@@ -35,6 +35,7 @@ const STREAM_HEADERS = {
   accept: 'text/event-stream',
   'content-type': 'application/json',
   'x-requested-with': 'fetch',
+  'x-time-zone': expect.any(String),
 }
 
 describe('chat: what each hook requests', () => {
