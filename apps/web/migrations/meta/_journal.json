@@ -540,6 +540,13 @@
       "when": 1798209789455,
       "tag": "0076_native_sign_in",
       "breakpoints": true
+    },
+    {
+      "idx": 77,
+      "version": "7",
+      "when": 1798270427590,
+      "tag": "0077_run_child_indexes",
+      "breakpoints": true
     }
   ]
 }

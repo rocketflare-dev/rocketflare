@@ -537,6 +537,12 @@ function generate(dir: string): string {
   }
 }
 
+/** Indexes 1.x replaced with one led by another column: the drop loses no data, and a person explains it. */
+const REPLACED_INDEXES = [
+  'DROP INDEX "agent_runs_tenant_parent_idx"',
+  'DROP INDEX "ai_usage_tenant_run_idx"',
+]
+
 describe.skipIf(OTHER_PLUGINS)("drizzle-kit over a replanted app's migrations", () => {
   it('without the carry: one ALTER POLICY … TO per policy, never a drop and create', () => {
     const sql = generate(copyFolder('fixture_desk_app'))
@@ -549,7 +555,7 @@ describe.skipIf(OTHER_PLUGINS)("drizzle-kit over a replanted app's migrations", 
     expect(statements.some(s => /^(DROP|CREATE) POLICY/.test(s) && !onNewTable(s))).toBe(false)
   })
 
-  it('after the carry: no policy statement; the one drop is the supplement’s, and then all is additive', () => {
+  it('after the carry: no policy statement; the drops are the supplement’s and the replaced indexes, and the rest is additive', () => {
     const dir = copyFolder('fixture_desk_app')
     carryMigrations(dir, 'fixture_desk_app')
     const sql = generate(dir)
@@ -560,16 +566,17 @@ describe.skipIf(OTHER_PLUGINS)("drizzle-kit over a replanted app's migrations", 
     expect(policies.every(s => s.startsWith('CREATE POLICY') && onNewTable(s))).toBe(true)
     expect(destructiveStatements(sql).map(f => f.text)).toEqual([
       'ALTER TABLE "ai_usage" DROP CONSTRAINT "ai_usage_agent_run_id_agent_runs_id_fk"',
+      ...REPLACED_INDEXES,
     ])
     const { text, removed } = removeSupersededDrops(sql)
     expect(removed).toHaveLength(1)
-    expect(destructiveStatements(text)).toEqual([])
+    expect(destructiveStatements(text).map(f => f.text)).toEqual(REPLACED_INDEXES)
     // What is left only adds: a replant never drops or rewrites the database. (Not compared to
     // the kit's migrations statement for statement: drizzle-kit creates a later-widened table
     // whole, so that broke on every legitimate 1.x migration and proved nothing more.)
     const left = splitStatements(text).map(s => s.text)
     expect(left.length).toBeGreaterThan(0)
-    expect(left.filter(s => !ADDITIVE.test(s))).toEqual([])
+    expect(left.filter(s => !ADDITIVE.test(s))).toEqual(REPLACED_INDEXES)
   })
 })
 

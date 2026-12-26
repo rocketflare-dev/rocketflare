@@ -64,10 +64,9 @@ export const aiUsage = pgTable(
   },
   table => [
     index('ai_usage_tenant_at_idx').on(table.tenantId, table.at.desc()),
-    // A run's spend so far — read before every metered call to enforce its budget.
-    index('ai_usage_tenant_run_idx')
-      .on(table.tenantId, table.agentRunId)
-      .where(sql`${table.agentRunId} IS NOT NULL`),
+    // A run's spend so far — read before every metered call to enforce its budget. Led by the run, not
+    // the organisation: deleting a run looks its usage up by this column alone.
+    index('ai_usage_run_idx').on(table.agentRunId).where(sql`${table.agentRunId} IS NOT NULL`),
     tenantIsolation('ai_usage'),
   ]
 )
