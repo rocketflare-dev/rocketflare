@@ -513,7 +513,7 @@ function Card({ item, scope, returnTo }: { item: Item; scope: 'org' | 'mine'; re
         </button>
       )}
       {/* Nothing of the organisation's to turn off, and still on: people may connect their own. */}
-      {active.length === 0 && mayConfigure && !off && integration.ownership !== 'org' && (
+      {active.length === 0 && mayConfigure && on && integration.ownership !== 'org' && (
         <button
           type="button"
           className="btn btn-sm btn-outline pointer-coarse:min-h-11"

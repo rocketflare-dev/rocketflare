@@ -292,7 +292,7 @@
     "kit-sdk/./integrations#IntegrationWebhooks": { "kind": "interface", "tier": "public", "hash": "f13435eb5571", "refs": ["IntegrationClient","IntegrationEvents","IntegrationWebhookContext","IntegrationWebhookEvent","IntegrationWebhookHandshake","IntegrationWebhookMode","IntegrationWebhookRequest","IntegrationWebhookSubscribeContext","IntegrationWebhookSubscription","IntegrationWebhookVerifier"] },
     "kit-sdk/./integrations#McpIntegrationDeclaration": { "kind": "interface", "tier": "public", "hash": "fab46ad4b9f4", "refs": ["IntegrationDefinition","McpIntegrationServer","McpIntegrationTool"] },
     "kit-sdk/./integrations#McpIntegrationServer": { "kind": "interface", "tier": "public", "hash": "fecfbcc0e13c", "refs": ["McpIntegrationTool"] },
-    "kit-sdk/./integrations#McpIntegrationTool": { "kind": "interface", "tier": "public", "hash": "a2bad2c3c405", "refs": ["McpToolApproval","ToolSurface"] },
+    "kit-sdk/./integrations#McpIntegrationTool": { "kind": "interface", "tier": "public", "hash": "7b98ff45179e", "refs": ["McpToolApproval","ToolSurface"] },
     "kit-sdk/./integrations#McpToolApproval": { "kind": "type", "tier": "public", "hash": "5a526d9bfe73", "refs": [] },
     "kit-sdk/./integrations#NoAuth": { "kind": "interface", "tier": "public", "hash": "68796a0de73a", "refs": [] },
     "kit-sdk/./integrations#NotConnectedError": { "kind": "class", "tier": "public", "hash": "3a780d9ab7d1", "refs": ["IntegrationError"] },

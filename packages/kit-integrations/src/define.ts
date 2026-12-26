@@ -627,6 +627,11 @@ export interface McpIntegrationTool {
    * else `ask`. Where the tool starts: an admin may choose otherwise. Code that calls the tool itself (`ctx.integrations.mcp`) never asks.
    */
   readonly approval?: McpToolApproval
+  /**
+   * It only reads, so Settings can say so before anyone has connected and the server been asked. Shown,
+   * never trusted: a call goes by what the server lists.
+   */
+  readonly reads?: true
   /** Where the model is offered it; absent: chat and agent runs (never the app's own `/mcp`). */
   readonly surfaces?: readonly ToolSurface[]
 }

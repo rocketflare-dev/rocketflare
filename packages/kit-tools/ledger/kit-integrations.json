@@ -109,7 +109,7 @@
     "kit-integrations/./define#McpIntegrationDeclaration": { "kind": "interface", "tier": "public", "hash": "fab46ad4b9f4", "refs": ["IntegrationDefinition","McpIntegrationServer","McpIntegrationTool"] },
     "kit-integrations/./define#McpIntegrationServer": { "kind": "interface", "tier": "public", "hash": "fecfbcc0e13c", "refs": ["McpIntegrationTool"] },
     "kit-integrations/./define#McpIntegrationSpec": { "kind": "interface", "tier": "public", "hash": "a8a6477c32c5", "refs": ["McpIntegrationServer","McpIntegrationTool"] },
-    "kit-integrations/./define#McpIntegrationTool": { "kind": "interface", "tier": "public", "hash": "a2bad2c3c405", "refs": ["McpToolApproval","ToolSurface"] },
+    "kit-integrations/./define#McpIntegrationTool": { "kind": "interface", "tier": "public", "hash": "7b98ff45179e", "refs": ["McpToolApproval","ToolSurface"] },
     "kit-integrations/./define#McpToolApproval": { "kind": "type", "tier": "public", "hash": "5a526d9bfe73", "refs": [] },
     "kit-integrations/./define#NoAuth": { "kind": "interface", "tier": "public", "hash": "68796a0de73a", "refs": [] },
     "kit-integrations/./define#OAuth2Auth": { "kind": "interface", "tier": "public", "hash": "2bf7436b70b7", "refs": ["IntegrationOAuthFlow"] },

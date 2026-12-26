@@ -20,6 +20,12 @@ import { type DeclaredListing, declaredServers, serverOfTool } from './mcp-serve
 
 export type ToolChoices = NonNullable<IntegrationPolicy['tools']>
 
+/** What the server lists, or until it has been asked, what the code says of the tool. */
+const listedOr = (
+  declared: McpIntegrationTool,
+  listed: IntegrationMcpTool | undefined
+): Pick<IntegrationMcpTool, 'readOnlyHint'> => listed ?? { readOnlyHint: declared.reads ?? null }
+
 /** One tool's choice now, and whether it changes things. An unlisted tool counts as one that does. */
 export function declaredToolChoice(
   declared: McpIntegrationTool,
@@ -57,7 +63,10 @@ export function mergeToolChoices(
   const after: ToolChoices = { ...before }
   for (const [name, change] of Object.entries(changes)) {
     const tool = declared.get(name) as McpIntegrationTool
-    const listed = listing.tools.find(t => t.name === name)
+    const listed = listedOr(
+      tool,
+      listing.tools.find(t => t.name === name)
+    )
     const was = declaredToolChoice(tool, listed, before)
     const next = { ...before?.[name], ...change }
     const now = declaredToolChoice(tool, listed, { [name]: next })
@@ -106,14 +115,18 @@ export function declaredTools(
   const tools = definition.mcp.tools.flatMap(declared => {
     const listed = listing.tools.find(t => t.name === declared.name)
     if (known(declared.name) && !listed) return []
-    const { approval, sideEffects } = declaredToolChoice(declared, listed, choices)
+    const { approval, sideEffects } = declaredToolChoice(
+      declared,
+      listedOr(declared, listed),
+      choices
+    )
     const shape = shapes.get(declared.name)
     return [
       {
         name: declared.name,
         title: listed?.title ?? null,
         description: listed?.description?.slice(0, MCP_TOOL_DESCRIPTION_MAX_CHARS) ?? null,
-        readOnlyHint: listed?.readOnlyHint ?? null,
+        readOnlyHint: listedOr(declared, listed).readOnlyHint,
         approval,
         sideEffects: choices?.[declared.name]?.sideEffects ?? null,
         effectiveSideEffects: sideEffects,

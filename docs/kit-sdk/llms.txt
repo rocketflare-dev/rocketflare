@@ -296,17 +296,17 @@ IntegrationWebhookVerdict integrations:506-515 type — A verifier's answer.
 IntegrationWebhookVerifier integrations:516-524 type — A provider's own signature check (an HMAC of its making), in place of Standard Webhooks.
 McpIntegrationDeclaration integrations-2:9-24 interface — A vendor's MCP server, declared in code.
 McpIntegrationServer integrations-2:25-41 interface — One of several MCP servers of a vendor behind one sign-in.
-McpIntegrationTool integrations-2:42-55 interface — One tool of a declared MCP integration the app uses, by its name on the server.
-McpToolApproval integrations-2:56-65 type — Whether a person approves each model call of a declared MCP tool.
-noAuth integrations-2:66-75 const — A connection with no credential (a public API, a webhook-only integration).
-NoAuth integrations-2:76-85 interface
-NotConnectedError integrations-2:86-97 class — No connection may act for this call (see `acting.ts`).
-oauth2Auth integrations-2:98-107 function — `oauth2Auth({ authorizeUrl, tokenUrl, scopes, pkce: true, flows })`.
-OAuth2Auth integrations-2:108-129 interface — An OAuth 2 credential.
-on integrations-2:130-139 function — `outbound: { order_placed: on('shop.order_placed', 'When an order is placed', handler) }`.
-signStandardWebhook integrations-2:140-149 function — A Promise of the `webhook-*` headers (async: the HMAC is Web Crypto's) that sign `body` with `secret` (`whsec_` and the base64 of the key), as a sender writes them.
-standardWebhooks integrations-2:150-159 const — For an outbound handler whose target expects Standard Webhooks.
-WebhookTarget integrations-2:160-171 interface — Which route a delivery came to, and the id in its path.
+McpIntegrationTool integrations-2:42-56 interface — One tool of a declared MCP integration the app uses, by its name on the server.
+McpToolApproval integrations-2:57-66 type — Whether a person approves each model call of a declared MCP tool.
+noAuth integrations-2:67-76 const — A connection with no credential (a public API, a webhook-only integration).
+NoAuth integrations-2:77-86 interface
+NotConnectedError integrations-2:87-98 class — No connection may act for this call (see `acting.ts`).
+oauth2Auth integrations-2:99-108 function — `oauth2Auth({ authorizeUrl, tokenUrl, scopes, pkce: true, flows })`.
+OAuth2Auth integrations-2:109-130 interface — An OAuth 2 credential.
+on integrations-2:131-140 function — `outbound: { order_placed: on('shop.order_placed', 'When an order is placed', handler) }`.
+signStandardWebhook integrations-2:141-150 function — A Promise of the `webhook-*` headers (async: the HMAC is Web Crypto's) that sign `body` with `secret` (`whsec_` and the base64 of the key), as a sender writes them.
+standardWebhooks integrations-2:151-160 const — For an outbound handler whose target expects Standard Webhooks.
+WebhookTarget integrations-2:161-172 interface — Which route a delivery came to, and the id in its path.
 backgroundMethods jobs:13-22 function — Shared by `JobCtx`, `CronCtx`, `EmailCtx` and the public-mount context (`./public`).
 BackgroundMethods jobs:23-42 interface — What every background context can do, tenant supplied per call.
 cronCtx jobs:43-52 function — Adapt the core `TaskContext`.

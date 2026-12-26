@@ -58,7 +58,10 @@ const suite = defineIntegration({
       url: `https://${HOSTS.calendar}/mcp`,
       scopes: ['calendar.all'],
       permissions: ['Read and change calendars'],
-      tools: [{ name: 'list' }, { name: 'create', approval: 'never' }],
+      tools: [
+        { name: 'list', reads: true },
+        { name: 'create', approval: 'never' },
+      ],
     },
     files: {
       title: 'Files',
@@ -85,9 +88,9 @@ const tool = (name: string, description: string, read = true): FakeTool => ({
 const ACME = { id: 'a-1', label: 'ada@acme.com', domain: 'acme.com' }
 
 /** Both products and the sign-in behind one `fetch`; `grants` and `account` may change between calls. */
-function fakeSuite() {
+function fakeSuite({ listReads = true } = {}) {
   const calendar = fakeMcpServer({
-    tools: [tool('list', 'List events'), tool('create', 'Create an event', false)],
+    tools: [tool('list', 'List events', listReads), tool('create', 'Create an event', false)],
   })
   const files = fakeMcpServer({ tools: [tool('list', 'List files')] })
   const state = {
@@ -220,7 +223,7 @@ describe('one sign-in for several MCP servers', () => {
     await setUp(w, { servers: { files: true }, tools: { 'files.list': { approval: 'ask' } } })
     const seen = await item(w, 'admin')
     expect(seen.declaredTools?.tools.map(t => [t.name, t.approval])).toEqual([
-      ['calendar.list', 'ask'],
+      ['calendar.list', 'allow'],
       ['calendar.create', 'allow'],
       ['files.list', 'ask'],
     ])
@@ -233,6 +236,29 @@ describe('one sign-in for several MCP servers', () => {
     expect(JSON.parse(await call(tools, 'suite_files_list'))).toMatchObject({
       error: 'not_connected',
     })
+  })
+
+  it('shows what the code says a tool does until the server is asked, then the server’s word', async () => {
+    const w = await world(db)
+    await setUp(w)
+    const shown = async () => {
+      const { items } = await integrationOverviewAs(as(w, 'admin'))
+      const found = items.find(i => i.integration.id === 'suite')?.declaredTools?.tools ?? []
+      return Object.fromEntries(found.map(t => [t.name, `${t.effectiveSideEffects} ${t.approval}`]))
+    }
+    expect(await shown()).toMatchObject({
+      'calendar.list': 'read allow',
+      'calendar.create': 'write allow',
+    })
+    // The server says otherwise of `list`: its word is what is shown, and what runs.
+    const fake = fakeSuite({ listReads: false })
+    await connect(w, fake)
+    const tools = await offered(w, fake)
+    expect(await shown()).toMatchObject({
+      'calendar.list': 'write ask',
+    })
+    // What runs is the server's word too: an approval, not a call.
+    expect(tools.find(t => t.name === 'suite_calendar_list')?.requiresApproval).toBe(true)
   })
 
   it('keeps every product’s list when two arrive together', async () => {

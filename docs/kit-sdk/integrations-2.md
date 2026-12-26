@@ -51,6 +51,7 @@ interface McpIntegrationTool
 
 - `readonly name: string` — The tool's name as the server lists it (`create_issue`).
 - `readonly approval?: McpToolApproval` — `ask`.
+- `readonly reads?: true` — It only reads, so Settings can say so before anyone has connected and the server been asked.
 - `readonly surfaces?: readonly ToolSurface[]` — Where the model is offered it; absent.
 
 ## McpToolApproval

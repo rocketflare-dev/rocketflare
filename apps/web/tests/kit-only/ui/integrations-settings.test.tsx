@@ -359,7 +359,9 @@ describe('Settings → Integrations', () => {
       })
       await renderAdminTab(role, 'notes')
       expect(screen.queryByRole('button', { name: 'Connect' })).toBeNull()
-      fireEvent.click(await screen.findByRole('button', { name: 'Turn on' }))
+      const turnOn = await screen.findByRole('button', { name: 'Turn on' })
+      expect(screen.queryByRole('button', { name: 'Turn off' })).toBeNull()
+      fireEvent.click(turnOn)
       await waitFor(() => expect(requestBody(fetchMock, PUT)).toEqual({ enabled: true }))
     })
 
