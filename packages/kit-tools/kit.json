@@ -503,6 +503,7 @@
     "scripts/lib/replant-entity-types.d.mts",
     "scripts/codemod/**",
     "scripts/placement-probe/**",
+    "scripts/load-test/**",
     "scripts/lib/test-homes.mjs",
     "scripts/lib/test-homes.json",
     "scripts/kit-boundaries.mjs",

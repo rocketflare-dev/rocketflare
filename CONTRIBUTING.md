@@ -105,6 +105,20 @@ Commands, conventions and where a test lives: `.claude/rules/kit/testing.md`. Th
   push with the command in the header of `apps/web/docker/Dockerfile.neon-proxy`, then put the new digest in both. Never
   bind-mount the script: some Docker contexts cannot see the checkout, and mount an empty directory.
 
+### <a name="load-test"></a> Load test (`scripts/load-test/load.mjs`)
+
+Run it by hand when a change could make a list, the session or the database slower. Nothing runs it for you.
+
+```bash
+DATABASE_URL=… node scripts/load-test/load.mjs seed    # one large organisation, many small ones
+node scripts/load-test/load.mjs run --url http://localhost:3000    # half a minute of mixed traffic
+DATABASE_URL=… node scripts/load-test/load.mjs clean
+```
+
+- Compare two runs from the same machine, before and after. A route that is slower for the large organisation
+  than for the others reads more than its page
+- The rest is in the script's header: the flags, a deployed app, what the numbers cannot tell you
+
 ### <a name="ci-local"></a> Every CI job, locally (`pnpm ci:local`)
 
 `pnpm gate` is one job of a pull request. The others, in `.github/workflows/kit.yml`, gate a copy made from the tree:
