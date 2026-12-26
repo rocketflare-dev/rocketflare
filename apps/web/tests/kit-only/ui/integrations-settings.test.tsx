@@ -323,14 +323,51 @@ describe('Settings → Integrations', () => {
         [PUT]: installation('notes'),
       })
       await renderAdminTab(role, 'notes')
-      expect(await screen.findByRole('region', { name: /^Pages tools/ })).toBeInTheDocument()
+      fireEvent.click(await screen.findByRole('tab', { name: 'Tools' }))
+      expect(screen.getByRole('region', { name: /^Pages tools/ })).toBeInTheDocument()
       expect(screen.queryByRole('region', { name: /^Files tools/ })).toBeNull()
-      expect(screen.getByText('Can read pages', { selector: 'li' })).toBeInTheDocument()
+      // One product is on: there is no other to choose.
+      expect(screen.queryByRole('combobox', { name: 'Product' })).toBeNull()
       expect(screen.queryByText('Not connected')).toBeNull()
+      fireEvent.click(screen.getByRole('tab', { name: 'Products' }))
+      expect(screen.getByText('Can read pages')).toBeInTheDocument()
       fireEvent.click(screen.getByRole('checkbox', { name: 'Files' }))
       await waitFor(() =>
         expect(requestBody(fetchMock, PUT)).toEqual({ policy: { servers: { files: true } } })
       )
+    })
+
+    it('opens on its products, keeps the rest in tabs, and shows one product’s tools at a time', async () => {
+      const role = manager()
+      if (!role) return
+      const both = [product('pages', 'Pages', true), product('files', 'Files', true)]
+      stub({ '/api/integrations': { items: [item({ products: both })] } })
+      await renderAdminTab(role, 'notes')
+      expect((await screen.findAllByRole('tab', { selected: true })).at(-1)).toHaveTextContent(
+        'Products'
+      )
+      expect(screen.getByRole('region', { name: 'Products' })).toBeInTheDocument()
+      expect(screen.queryByRole('region', { name: 'Technical details' })).toBeNull()
+      fireEvent.click(screen.getByRole('tab', { name: 'Tools' }))
+      expect(screen.queryByRole('region', { name: 'Products' })).toBeNull()
+      fireEvent.change(screen.getByRole('combobox', { name: 'Product' }), {
+        target: { value: 'files' },
+      })
+      expect(screen.getByRole('region', { name: /^Files tools/ })).toBeInTheDocument()
+      expect(screen.queryByRole('region', { name: /^Pages tools/ })).toBeNull()
+      fireEvent.click(screen.getByRole('tab', { name: 'Configuration' }))
+      expect(screen.getByRole('region', { name: 'Who can connect' })).toBeInTheDocument()
+      expect(screen.getByRole('region', { name: 'Technical details' })).toBeInTheDocument()
+    })
+
+    it('says where to turn a product on when none is', async () => {
+      const role = manager()
+      if (!role) return
+      const none = [product('pages', 'Pages', false)]
+      stub({ '/api/integrations': { items: [item({ products: none })] } })
+      await renderAdminTab(role, 'notes')
+      fireEvent.click(await screen.findByRole('tab', { name: 'Tools' }))
+      expect(screen.getByText('No product is on')).toBeInTheDocument()
     })
 
     it('saves a tool’s choice under its product', async () => {
@@ -341,7 +378,8 @@ describe('Settings → Integrations', () => {
         [PUT]: installation('notes'),
       })
       await renderAdminTab(role, 'notes')
-      fireEvent.click(await screen.findByRole('button', { name: /^list: Always allow/ }))
+      fireEvent.click(await screen.findByRole('tab', { name: 'Tools' }))
+      fireEvent.click(screen.getByRole('button', { name: /^list: Always allow/ }))
       fireEvent.click(screen.getByRole('menuitemradio', { name: /^Off/ }))
       await waitFor(() =>
         expect(requestBody(fetchMock, PUT)).toEqual({

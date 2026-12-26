@@ -2515,7 +2515,7 @@
     "kit-ui": {
       "name": "@rocketflare/kit-ui",
       "version": "1.20.0",
-      "digest": "accaf50a56f7098e97d87d3cafcc59f08c8792ee97ca2ab8f74fa675d5ee0e86",
+      "digest": "4393210dd0103bd0b40229b56e93ecc55ec4abf922d3c91468d9aae1b7673000",
       "dependencies": {
         "@casl/ability": "7.1.1",
         "@heroicons/react": "2.2.0",
@@ -2609,9 +2609,9 @@
         "src/components/integrations/CardSection.tsx": "fc3f50d86b18a6924fb5f8a7375b9257648259751303bcc86f7c4188b0360370",
         "src/components/integrations/ConnectIntegrationCard.tsx": "edb26e029da65c3701f41e41618fb592539df7bcf218c69a3d245a6d350b469a",
         "src/components/integrations/EditMcpServerForm.tsx": "7bd2e02cc8c98063207960553bda2b4999e07ca295eac8e2eadfb608057e5a99",
-        "src/components/integrations/IntegrationCards.tsx": "0409062a7f91d52ab408b6c32f75939f3429aefb93022fb48cb397b83cd51726",
+        "src/components/integrations/IntegrationCards.tsx": "ec8f170bb92e1604347f593d407edd879eb52a53cbafdddca5c4b4562e75483d",
         "src/components/integrations/IntegrationOutbound.tsx": "e2c2bae0e8bae8284be687837946a70eb084d89f8132e6a03f455256b5092cbb",
-        "src/components/integrations/IntegrationProducts.tsx": "e2bc4ce25ed393168cc6d91eff717abbe2b8c35ea2238622a72974f62b883a62",
+        "src/components/integrations/IntegrationProducts.tsx": "63afa4ad1691b82ef8cd5f0d0a0b62708994da8e8ec44e7bcf9b202235875d9d",
         "src/components/integrations/IntegrationUpdates.tsx": "a6854eb20ab129231692178ed5913911d846da6839cba8a1259f00447f1d2bd6",
         "src/components/integrations/McpOverview.tsx": "161749c4f6957c0d4985ec43c2effe7831fc0806b8f6611980431916a80fc037",
         "src/components/integrations/McpServerCard.tsx": "229370b6269725c3f9fd2ba1cdb7034a004cae35e79730f0959b09c06a3dd877",

@@ -53,7 +53,15 @@ import {
 } from '../../hooks/useIntegrations'
 import { usePermissions } from '../../hooks/usePermissions'
 import { instanceOf } from '../permissions/AbilityContext'
-import { ConfirmModal, EmptyState, SectionPanelSkeleton, SettingToggle, ShowMore } from '../shared'
+import {
+  ConfirmModal,
+  EmptyState,
+  SectionPanelSkeleton,
+  SettingToggle,
+  ShowMore,
+  type TabConfig,
+  URLTabs,
+} from '../shared'
 import { AllowedDomainsField } from './AllowedDomainsField'
 import { ApiKeyForm } from './ApiKeyForm'
 import { BaseUrlField } from './BaseUrlField'
@@ -73,7 +81,7 @@ import {
   IntegrationOutbound,
   IntegrationOutboundFacts,
 } from './IntegrationOutbound'
-import { IntegrationProducts } from './IntegrationProducts'
+import { IntegrationProducts, IntegrationProductTools } from './IntegrationProducts'
 import { IntegrationUpdates, IntegrationUpdatesFacts } from './IntegrationUpdates'
 import { McpToolPicker } from './McpToolPicker'
 import { OwnAppSection } from './OwnAppSection'
@@ -529,100 +537,41 @@ function Card({ item, scope, returnTo }: { item: Item; scope: 'org' | 'mine'; re
     </>
   )
 
-  return (
-    <li className="space-y-4" aria-label={integration.title}>
-      <CardHeader
-        mark={<IntegrationMark title={integration.title} iconUrl={integration.iconUrl} />}
-        title={integration.title}
-        status={
-          <>
-            {peopleOnly ? (
-              <span
-                className={`badge ${on ? 'badge-success' : 'badge-neutral'} badge-soft shrink-0`}
-              >
-                {on ? 'On' : 'Turned off'}
-              </span>
-            ) : (
-              <StatusBadge status={status} off={off} />
-            )}
-            {checked && <span className="text-xs text-muted">{checked}</span>}
-          </>
-        }
-        sentence={
-          <>
-            <Sentence item={item} status={status} showProblem={!(failed && !several)} />
-            {owed && !several && <Owed words={why(owed)} />}
-            {reason && <p className="text-sm text-muted">{reason}</p>}
-          </>
-        }
-        outcome={several ? undefined : <TestOutcome title={integration.title} result={result} />}
-        actions={actions}
-      >
-        {permissions.length > 0 && (
-          <CardBlock title="What it can do">
-            <ul className="list-disc space-y-0.5 pl-5 text-sm text-secondary">
-              {permissions.map(p => (
-                <li key={p}>{p}</li>
-              ))}
-            </ul>
-          </CardBlock>
-        )}
-        {mayConfigure && integration.baseUrl && (
-          <div className="border-t border-[color:var(--border-subtle)] pt-4">
-            <BaseUrlField
-              field={integration.baseUrl}
-              installation={installation}
-              busy={busy}
-              inputId={addressFieldId(integration.id)}
-              onSave={baseUrl =>
-                update.mutateAsync({ integrationId: integration.id, body: { baseUrl } })
-              }
-            />
-          </div>
-        )}
-        {several && (
-          <CardBlock title="Connected accounts">
-            <ul className={ROWS_CLASS}>
-              {connections.map(c => (
-                <ConnectionRow
-                  key={c.id}
-                  title={integration.title}
-                  connection={c}
-                  owed={why(c)}
-                  result={result?.connectionId === c.id ? result : null}
-                  canAct={mayManage && ready}
-                  busy={busy}
-                  testing={testingId === c.id}
-                  canReconnect={integration.auth.some(a => a !== 'none')}
-                  onTest={() => runTest(c.id)}
-                  onReconnect={() => void start(c.id)}
-                  onTurnOff={() => {
-                    setResult(null)
-                    setConfirming(c)
-                  }}
-                />
-              ))}
-            </ul>
-          </CardBlock>
-        )}
-      </CardHeader>
-
-      {mayConfigure && item.declaredTools && item.products && installation && (
-        <IntegrationProducts
-          integrationId={integration.id}
-          title={integration.title}
-          products={item.products}
-          tools={item.declaredTools}
-        />
-      )}
-      {mayConfigure && item.declaredTools && !item.products && installation && (
+  // Its tools are a long list of their own, so a card that has them is in tabs; any other is short.
+  const configurable = mayConfigure && installation ? item.declaredTools : undefined
+  const tabs: TabConfig[] = []
+  if (configurable && item.products) {
+    const shared = { integrationId: integration.id, title: integration.title }
+    tabs.push(
+      {
+        id: 'products',
+        label: 'Products',
+        content: <IntegrationProducts {...shared} products={item.products} />,
+      },
+      {
+        id: 'tools',
+        label: 'Tools',
+        content: (
+          <IntegrationProductTools {...shared} products={item.products} tools={configurable} />
+        ),
+      }
+    )
+  } else if (configurable) {
+    tabs.push({
+      id: 'tools',
+      label: 'Tools',
+      content: (
         <McpToolPicker
           title={integration.title}
-          policy={item.declaredTools.policy}
-          declared={{ integrationId: integration.id, list: item.declaredTools }}
+          policy={configurable.policy}
+          declared={{ integrationId: integration.id, list: configurable }}
         />
-      )}
+      ),
+    })
+  }
 
+  const configuration = (
+    <div className="space-y-4">
       {mayConfigure && integration.ownership !== 'org' && installation && (
         <CardSection title="Who can connect">
           <SettingToggle
@@ -718,6 +667,98 @@ function Card({ item, scope, returnTo }: { item: Item; scope: 'org' | 'mine'; re
           <IntegrationOutboundFacts integration={integration} installation={installation} />
         )}
       </TechnicalDetails>
+    </div>
+  )
+
+  return (
+    <li className="space-y-4" aria-label={integration.title}>
+      <CardHeader
+        mark={<IntegrationMark title={integration.title} iconUrl={integration.iconUrl} />}
+        title={integration.title}
+        status={
+          <>
+            {peopleOnly ? (
+              <span
+                className={`badge ${on ? 'badge-success' : 'badge-neutral'} badge-soft shrink-0`}
+              >
+                {on ? 'On' : 'Turned off'}
+              </span>
+            ) : (
+              <StatusBadge status={status} off={off} />
+            )}
+            {checked && <span className="text-xs text-muted">{checked}</span>}
+          </>
+        }
+        sentence={
+          <>
+            <Sentence item={item} status={status} showProblem={!(failed && !several)} />
+            {owed && !several && <Owed words={why(owed)} />}
+            {reason && <p className="text-sm text-muted">{reason}</p>}
+          </>
+        }
+        outcome={several ? undefined : <TestOutcome title={integration.title} result={result} />}
+        actions={actions}
+      >
+        {/* The Products tab says it of each product. */}
+        {permissions.length > 0 && !(configurable && item.products) && (
+          <CardBlock title="What it can do">
+            <ul className="list-disc space-y-0.5 pl-5 text-sm text-secondary">
+              {permissions.map(p => (
+                <li key={p}>{p}</li>
+              ))}
+            </ul>
+          </CardBlock>
+        )}
+        {mayConfigure && integration.baseUrl && (
+          <div className="border-t border-[color:var(--border-subtle)] pt-4">
+            <BaseUrlField
+              field={integration.baseUrl}
+              installation={installation}
+              busy={busy}
+              inputId={addressFieldId(integration.id)}
+              onSave={baseUrl =>
+                update.mutateAsync({ integrationId: integration.id, body: { baseUrl } })
+              }
+            />
+          </div>
+        )}
+        {several && (
+          <CardBlock title="Connected accounts">
+            <ul className={ROWS_CLASS}>
+              {connections.map(c => (
+                <ConnectionRow
+                  key={c.id}
+                  title={integration.title}
+                  connection={c}
+                  owed={why(c)}
+                  result={result?.connectionId === c.id ? result : null}
+                  canAct={mayManage && ready}
+                  busy={busy}
+                  testing={testingId === c.id}
+                  canReconnect={integration.auth.some(a => a !== 'none')}
+                  onTest={() => runTest(c.id)}
+                  onReconnect={() => void start(c.id)}
+                  onTurnOff={() => {
+                    setResult(null)
+                    setConfirming(c)
+                  }}
+                />
+              ))}
+            </ul>
+          </CardBlock>
+        )}
+      </CardHeader>
+
+      {tabs.length > 0 ? (
+        // Kept mounted: a half-typed domain or App ID outlives a look at another tab.
+        <URLTabs
+          param="view"
+          keepMounted
+          tabs={[...tabs, { id: 'configuration', label: 'Configuration', content: configuration }]}
+        />
+      ) : (
+        configuration
+      )}
 
       <ApiKeyForm
         open={keyFormFor !== null}
