@@ -31,8 +31,9 @@ conformance suites: `packages/kit-testkit/README.md`.
   `apps/web`: `pnpm test api tests/<domain>/api/<file>.test.ts`
 - A kit package's: `pnpm test api packages/kit-mcp/tests/api`. In an app add `--kit <folder>`
   (`pnpm test --kit kit-mcp …`): the app's gate never runs a kit package's tests
-- `--changed` runs a test that reads files or starts processes whatever you edited, because nothing shows
-  what it depends on. A slow one says so in its first lines: `// @covers <glob> <glob>`
+- `--changed` runs what imports the change, the kit checks, and your own tests that read files or start
+  processes. A slow one of those says what it is about in its first lines: `// @covers <glob> <glob>`.
+  The full gate runs every test
 - After a full run fails, `pnpm test --failed` re-runs only the failed files; repeat until it
   passes, then run the full gate before a push
 - Run web tests through `pnpm test`, not `vitest` directly: it adds the kit checks and the database

@@ -1,3 +1,4 @@
+// @covers apps/** packages/** scripts/**
 /**
  * The boundary lint over THIS checkout (`pnpm kit:boundaries`): every file in scope is placed exactly once, the import graph and the binding
  * reads, the imports between kit-ai's contexts and the imports past each package's entries each
@@ -484,7 +485,7 @@ describe('the Cloudflare names', () => {
 describe('pnpm gate --changed', () => {
   // The check reads the whole tree, so vitest's import graph never links it to the file that
   // changed. It runs because a change in SCOPE always reaches the web tests (or makes the gate
-  // full), and this file reads the repository (`node:fs`), which `selectTests` always runs.
+  // full), and this file's first line (`// @covers`) names every folder of the scope.
   it("selects this check for a change anywhere in the map's SCOPE or in a package folder", () => {
     const self = path.relative(REPO_ROOT, import.meta.filename)
     const all = [{ file: self, project: 'kit-only' }]

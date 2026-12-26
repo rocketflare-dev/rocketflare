@@ -148,12 +148,36 @@ describe('which web tests run', () => {
     expect(select(['apps/web/src/a.ts'], related).api).toEqual(['apps/web/tests/api/a.test.ts'])
   })
 
-  it('always runs a test that reads files and declares no inputs, directly or through a helper', () => {
+  it('always runs an app test that reads files and declares no inputs, directly or through a helper', () => {
     const chosen = select(['apps/web/src/a.ts'])
     expect(chosen.config).toEqual([
       'apps/web/tests/config/guard.test.ts',
       'apps/web/tests/config/helper-user.test.ts',
     ])
+  })
+
+  it('runs a test that reads files by where it lives', () => {
+    const files = {
+      check: 'packages/kit-testkit/checks/config/node-apis.test.ts',
+      tools: 'packages/kit-tools/tests/config/map-lib.test.ts',
+      ui: 'packages/kit-ui/tests/config/look.test.ts',
+      kitOnly: 'apps/web/tests/kit-only/doc-links.test.ts',
+    }
+    const chosen = (...changed: string[]) =>
+      selectTests({
+        all: Object.values(files).map(file => ({ file, project: 'config' })),
+        related: [],
+        sources: Object.fromEntries(Object.values(files).map(f => [f, FS])),
+        changed,
+      }).config
+    // `pnpm kit:regen` rewrites the release manifest after any package edit.
+    expect(chosen('packages/kit-ui/src/a.tsx', 'packages/kit-tools/release.json')).toEqual([
+      files.check,
+      files.ui,
+    ])
+    expect(chosen('packages/kit-tools/src/map/a.mjs')).toEqual([files.check, files.tools])
+    expect(chosen('docs/CONCEPTS.md')).toEqual([files.check, files.kitOnly])
+    expect(chosen('apps/web/src/a.ts')).toEqual([files.check])
   })
 
   it('runs a changed test file even when nothing imports it', () => {

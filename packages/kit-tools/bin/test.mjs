@@ -18,8 +18,8 @@
  * are one-line aliases for these, so no `package.json` names a vitest project.
  *
  * `--changed=<base>` (what `pnpm gate --changed` runs) narrows the run to the tests the change
- * reaches: vitest's import graph, plus every test that reads the repository through the
- * filesystem and does not say what it covers (`// @covers`, `src/gate/gate-changed.mjs`).
+ * reaches: vitest's import graph, plus the tests that read the repository through the
+ * filesystem and may be about the change (`// @covers`, `readerRuns` in `src/gate/gate-changed.mjs`).
  *
  * `--failed` re-runs what the last full run left failing: each web step narrowed to its failed
  * files, a step that failed outside any file or never ran whole (`src/gate/test-record.mjs`).

@@ -5,8 +5,9 @@
  * `packages/kit-tools/tests/config/gate-changed.test.ts`; the `gate` and `test` commands
  * (`packages/kit-tools/bin/`) do the git and the spawning.
  *
- * The rule of the whole file: when in doubt, run more. A path this cannot reason about —
- * configuration, the lockfile, the test harness, the gate itself — makes the run the full gate.
+ * A path this cannot reason about (configuration, the lockfile, the test harness, the gate itself)
+ * makes the run the full gate. A test whose inputs vitest cannot see runs by where it lives
+ * (`readerRuns`): what that misses, the full gate finds.
  */
 
 /**
@@ -148,10 +149,9 @@ function buildInputChanged(dir, changed) {
  *     // @covers packages/kit-tools/src/** packages/kit-tools/bin/**
  *
  * For a test that runs a command in child processes over repositories of its own: vitest's import
- * graph cannot see the command, and without the line `--changed` runs the test whatever changed.
- * It names what the test is ABOUT, not each file it happens to read, and it decides alone: the graph
- * also reaches every test from any server file, through the setup file that loads the app. The full gate runs every test,
- * so a glob missing here is caught before a merge. Null when the file has no such line.
+ * graph cannot see the command. It names what the test is ABOUT, not each file it happens to read,
+ * and it decides alone: the graph also reaches every test from any server file, through the setup
+ * file that loads the app. Null when the file has no such line.
  * @param {string} source
  * @returns {string[] | null}
  */
@@ -165,12 +165,34 @@ export function coveredGlobs(source) {
 
 /**
  * A test file that reads the repository through the filesystem or a child process: what it
- * depends on is invisible to vitest's import graph, so `--changed` runs it every time, unless it
- * says what it covers (`coveredGlobs`).
+ * depends on is invisible to vitest's import graph, so `readerRuns` decides, unless the test says
+ * what it covers (`coveredGlobs`).
  */
 export function readsFiles(source, fsHelpers = []) {
   if (/from ['"](node:)?(fs|fs\/promises|child_process)['"]/.test(source)) return true
   return fsHelpers.some(h => source.includes(h))
+}
+
+/** Written by `pnpm kit:regen` after an edit to any package: no sign that kit-tools changed. */
+const GENERATED_IN_PACKAGES = ['packages/kit-tools/release.json', 'packages/kit-tools/ledger/**']
+
+/**
+ * Whether a change runs a test that reads files and does not say what it covers, by where it lives:
+ *
+ * - a package's test reads its own package, so a change there runs it;
+ * - a check of the kit's own checkout (`tests/kit-only`) is about its documents, scripts and
+ *   workflows, so a change outside `apps/` and `packages/` runs it;
+ * - any other, a kit check (isolation, secrets, Node APIs) or an app's own test, runs every time:
+ *   any edit can break it.
+ * @param {string} file
+ * @param {string[]} changed
+ */
+function readerRuns(file, changed) {
+  const pkg = /^(packages\/[^/]+\/)tests\//.exec(file)?.[1]
+  if (pkg) return changed.some(f => f.startsWith(pkg) && !matchesAny(f, GENERATED_IN_PACKAGES))
+  if (file.startsWith('apps/web/tests/kit-only/'))
+    return changed.some(f => !/^(apps|packages)\//.test(f))
+  return true
 }
 
 /**
@@ -194,7 +216,8 @@ export function selectTests({ all, related, sources, changed, fsHelpers = [] }) 
       changed.includes(t.file) ||
       (covers
         ? changed.some(f => matchesAny(f, covers))
-        : relatedKeys.has(`${t.project}\0${t.file}`) || readsFiles(source, fsHelpers))
+        : relatedKeys.has(`${t.project}\0${t.file}`) ||
+          (readsFiles(source, fsHelpers) && readerRuns(t.file, changed)))
     if (!run) continue
     out[t.project] = [...(out[t.project] ?? []), t.file]
   }
