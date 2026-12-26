@@ -1557,7 +1557,10 @@ export const CHECKS = [
       const plan = gates.planOver({ root: copyRoot, base, target, work: path.join(workDir, 'w') })
       const summary = gates.noteSummary(plan, version)
       const problems = gates.gatedStepProblems(plan, version)
-      if (!summary.byState['not-applicable']) {
+      // The copy is this tree under the last release's version, so a file changed since reads as the app's
+      // edit and `edited <that file>` is true: `info` is as good a proof that conditions are read.
+      const gated = (summary.byState['not-applicable'] ?? 0) + (summary.byState.info ?? 0)
+      if (gated === 0) {
         problems.push('no step was gated out on the copy: the conditions were not evaluated')
       }
       const states = Object.entries(summary.byState)
