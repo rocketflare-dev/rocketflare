@@ -111,7 +111,8 @@ export class McpClientError extends Error {
   constructor(
     readonly code: McpClientErrorCode,
     message: string,
-    readonly extra: { status?: number; rpcCode?: number } = {}
+    /** `reason` is the server's own words: data for a model, marked so, and never logged. */
+    readonly extra: { status?: number; rpcCode?: number; reason?: string } = {}
   ) {
     super(message)
     this.name = 'McpClientError'
@@ -201,6 +202,7 @@ type Outcome =
       readonly kind: 'rpc_error'
       readonly code: number | null
       readonly data: unknown
+      readonly reason: string | null
       readonly status: number
     }
   | { readonly kind: 'status'; readonly status: number }
@@ -323,6 +325,7 @@ export function createMcpSession(
           kind: 'rpc_error',
           code: typeof error.code === 'number' ? error.code : null,
           data: error.data,
+          reason: reasonOf(error),
           status,
         }
       }
@@ -346,6 +349,7 @@ export function createMcpSession(
           kind: 'rpc_error',
           code: typeof error?.code === 'number' ? error.code : null,
           data: error?.data,
+          reason: reasonOf(error),
           status,
         }
       }
@@ -405,6 +409,7 @@ export function createMcpSession(
     if (outcome.kind === 'rpc_error') {
       throw new McpClientError('rpc_error', 'The MCP server refused the request', {
         ...(outcome.code !== null ? { rpcCode: outcome.code } : {}),
+        ...(outcome.reason ? { reason: outcome.reason } : {}),
         status: outcome.status,
       })
     }
@@ -668,6 +673,12 @@ function asObject(value: unknown): Record<string, unknown> | null {
   return value && typeof value === 'object' && !Array.isArray(value)
     ? (value as Record<string, unknown>)
     : null
+}
+
+/** A JSON-RPC error's message, capped, or null. */
+function reasonOf(error: Record<string, unknown> | null): string | null {
+  const message = error?.message
+  return typeof message === 'string' && message.trim() ? message.trim().slice(0, 500) : null
 }
 
 function nameOf(info: unknown): string | null {

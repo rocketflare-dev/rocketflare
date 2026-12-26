@@ -15,6 +15,7 @@ import {
   conversations,
   integrationConnections,
   integrationInstallations,
+  messages,
 } from '@kit-app/db/schema'
 import { kit } from '@kit-app/kit'
 import { answerChatApproval } from '@rocketflare/kit-agents/interrupts/chat-approvals'
@@ -498,6 +499,78 @@ describe('R1 a declared MCP integration: the model’s tools with the approval s
       },
     })
   })
+
+  it.each([
+    [
+      'refused',
+      { callError: { code: -32602, message: 'SERVER-WORDS' } },
+      'Tracker refused the request.',
+      'SERVER-WORDS',
+    ],
+    [
+      'needing a confirmation this app cannot show',
+      { callError: { code: -32021, message: 'SERVER-WORDS' } },
+      'Tracker needs a confirmation this app cannot show, so nothing was done.',
+      'SERVER-WORDS',
+    ],
+    [
+      'flagged as failed by the server',
+      { callFails: 'SERVER-WORDS' },
+      '[Tracker answered that the call failed.]',
+      'SERVER-WORDS',
+    ],
+  ])(
+    'an approved call %s is never shown as done, and the model reads why',
+    async (_what, how, summary, words) => {
+      const w = await world(db)
+      const fake = fakeMcpServer({ tools: TOOLS, ...how })
+      await declare(w, fake)
+      const build = async () => integrationTools(chatCtx(w, 'member'), { fetch: fake.fetch })
+      const create = (await build()).find(t => t.name === 'tracker_create_issue') as Tool
+      const [conversation] = await db
+        .insert(conversations)
+        .values({
+          tenantId: w.tenant.id,
+          userId: w.people.member.id,
+          provider: 'anthropic',
+          model: 'm',
+        })
+        .returning()
+      if (!conversation) throw new Error('no conversation')
+      const approval = await askChatApproval(db as never, {
+        tenantId: w.tenant.id,
+        conversationId: conversation.id,
+        requestedByUserId: w.people.member.id,
+        tool: create,
+        unit: 'fixture-tracker',
+        toolCallId: 'chat-call-1',
+        input: { title: 'Bug' },
+        ttlSeconds: 600,
+      })
+      const answered = await answerChatApproval(
+        {
+          db: db as never,
+          tenantId: w.tenant.id,
+          auth: as(w, 'member').auth,
+          cfg: {},
+          logger: quiet,
+          tracer: noopTracer,
+          buildTools: build,
+        } as never,
+        conversation.id,
+        approval.id,
+        { status: 'resolved' }
+      )
+      expect(answered).toMatchObject({ status: 'resolved', failed: true, outcome: summary })
+      const [told] = await db
+        .select()
+        .from(messages)
+        .where(and(eq(messages.conversationId, conversation.id), eq(messages.role, 'tool')))
+      expect(told?.content).toContain('and it ran, but failed')
+      expect(told?.content).toContain(words)
+      expect(told?.content).not.toContain('did not answer')
+    }
+  )
 
   it('R1 an ask tool asks in chat, and runs once a person approves it', async () => {
     const w = await world(db)

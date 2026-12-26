@@ -37,3 +37,13 @@ export function asUntrusted(source: string, text: string, max: number): string {
 export function fenced(what: string, text: string, code: string = crypto.randomUUID()): string {
   return `[${what} ${code}]\n${text.replaceAll(code, '-')}\n[End of ${what} ${code}]`
 }
+
+/** Is this answer a tool's own dead end (`{ error }`)? What `Tool.isFailure` defaults to. */
+export function answersError(text: string): boolean {
+  if (!text.startsWith('{')) return false
+  try {
+    return typeof (JSON.parse(text) as { error?: unknown }).error === 'string'
+  } catch {
+    return false
+  }
+}

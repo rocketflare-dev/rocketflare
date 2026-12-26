@@ -86,6 +86,7 @@
     "kit-contracts/./ai/chat#CHAT_HISTORY_MAX_MESSAGES": { "kind": "const", "tier": "public", "hash": "da0cd0067117", "refs": [] },
     "kit-contracts/./ai/chat#CHAT_MAX_TOOL_TURNS": { "kind": "const", "tier": "public", "hash": "ff00d872d6bf", "refs": [] },
     "kit-contracts/./ai/chat#CHAT_SUMMARY_MAX_CHARS": { "kind": "const", "tier": "public", "hash": "fd7fe33ad833", "refs": [] },
+    "kit-contracts/./ai/chat#CHAT_TIME_ZONE_HEADER": { "kind": "const", "tier": "public", "hash": "134fe4fdc02e", "refs": [] },
     "kit-contracts/./ai/chat#CONVERSATION_TITLE_LENGTH": { "kind": "const", "tier": "public", "hash": "62ebb37c89b2", "refs": [] },
     "kit-contracts/./ai/chat#ChatApproval": { "kind": "type", "tier": "public", "hash": "ea9734edc5f1", "refs": ["chatApprovalSchema"] },
     "kit-contracts/./ai/chat#ChatApprovalCardValue": { "kind": "type", "tier": "public", "hash": "9118ad0970c0", "refs": ["chatApprovalCardValueSchema"] },

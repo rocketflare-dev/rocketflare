@@ -172,12 +172,16 @@ const TITLES: Record<string, string> = {
 }
 
 /** One integration's page: `/settings/integrations/:id` lands on `?tab=integration-<id>`. */
-async function renderAdminTab(role: NonNullable<ReturnType<typeof manager>>, id = 'calendar') {
+async function renderAdminTab(
+  role: NonNullable<ReturnType<typeof manager>>,
+  id = 'calendar',
+  title = TITLES[id]
+) {
   const view = renderWithProviders(<SettingsLayout />, {
     route: `/settings?tab=integration-${id}`,
     session: sessionFor(role),
   })
-  await screen.findByRole('heading', { name: TITLES[id] })
+  await screen.findByRole('heading', { name: title })
   return view
 }
 
@@ -217,6 +221,35 @@ describe('Settings → Integrations', () => {
     fireEvent.click(screen.getByRole('tab', { name: /Ledger/ }))
     const ledger = await screen.findByRole('listitem', { name: 'Ledger' })
     expect(mainButton(ledger, 'Connect')).toBeInTheDocument()
+  })
+
+  it('R2: Connect turns on an integration nobody ever set up, then starts the sign-in', async ({
+    skip,
+  }) => {
+    const role = manager()
+    if (!role) return skip('no role of this app manages integrations')
+    const assign = vi.fn()
+    vi.stubGlobal('location', { ...window.location, assign })
+    const fresh = {
+      integration: descriptor({ id: 'fresh', title: 'Fresh' }),
+      installation: null,
+      organisationConnections: [],
+      myConnections: [],
+    }
+    const fetchMock = stub({
+      '/api/integrations': { items: [...overview.items, fresh] },
+      'PUT /api/integrations/fresh/installation': installation('fresh'),
+      'POST /api/integrations/fresh/connections': {
+        kind: 'redirect',
+        url: 'https://login.example.test/go',
+      },
+    })
+    await renderAdminTab(role, 'fresh', 'Fresh')
+    fireEvent.click(mainButton(screen.getByRole('listitem', { name: 'Fresh' }), 'Connect'))
+    await waitFor(() => expect(assign).toHaveBeenCalledWith('https://login.example.test/go'))
+    expect(requestBody(fetchMock, 'PUT /api/integrations/fresh/installation')).toEqual({
+      enabled: true,
+    })
   })
 
   it('R2: Reconnect starts a sign-in for that connection and follows the address it answers', async ({

@@ -49,6 +49,7 @@ import {
   transcriptCalls,
   urlCredentialProblem,
 } from './internal/egress-guard'
+import { answersError } from './internal/untrusted'
 import { toolCallLabel } from './tool-label'
 
 // ---- Prompt caching ------------------------------------------------------------------------
@@ -295,6 +296,11 @@ export interface Tool<Input = unknown> {
    * `['mcp', 'agents']`.
    */
   surfaces?: readonly ToolSurface[]
+  /**
+   * Does this answer say the call failed? Asked after a call a person approved in chat, so its card
+   * never says "done" over a failure. Absent: a JSON answer with an `error` is one.
+   */
+  isFailure?: (text: string) => boolean
   /**
    * **Cards for the chat** (`UnitChatCard`): what of this call's result the person should see as
    * a card under the answer — a proposal to confirm, a record it found. A pure mapper of the
@@ -1238,7 +1244,12 @@ export function runApprovedToolCall(
   /** The state of the card it was approved by, where it had one ({@link ToolCallInfo.approvedState}). */
   approved?: Pick<ToolCallInfo, 'approvedState'>
 ): Promise<{ text: string; isError: boolean }> {
-  return runHandler(tool, tool.name, input, toolCallId, { ...approved, surface: 'chat' })
+  return runHandler(tool, tool.name, input, toolCallId, { ...approved, surface: 'chat' }).then(
+    result => ({
+      ...result,
+      isError: result.isError || (tool.isFailure ?? answersError)(result.text),
+    })
+  )
 }
 
 /**

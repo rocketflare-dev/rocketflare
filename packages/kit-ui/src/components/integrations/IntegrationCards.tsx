@@ -382,9 +382,9 @@ function Card({ item, scope, returnTo }: { item: Item; scope: 'org' | 'mine'; re
     return !connections.some(c => c.id !== connection.id && c.state !== 'disconnected')
   }
 
-  /** Connecting an integration an admin turned off turns it back on first. */
+  /** Connecting turns the integration on first: one an admin turned off, or one never set up. */
   async function ensureOn() {
-    if (scope === 'org' && mayConfigure && installation?.enabled === false) {
+    if (scope === 'org' && mayConfigure && !installation?.enabled) {
       await update.mutateAsync({ integrationId: integration.id, body: { enabled: true } })
     }
   }

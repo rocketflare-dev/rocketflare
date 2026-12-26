@@ -166,6 +166,13 @@ export type CreateConversationRequest = z.infer<typeof createConversationRequest
 /** Longest user turn accepted (characters). */
 export const MAX_MESSAGE_LENGTH = 32_000
 
+/**
+ * The person's time zone (`Europe/Amsterdam`), sent by the browser with a message and with a
+ * continuation, so the assistant knows what day it is for them. Absent or unknown: the
+ * organisation's own setting.
+ */
+export const CHAT_TIME_ZONE_HEADER = 'X-Time-Zone'
+
 export const sendMessageRequestSchema = z.object({
   content: z.string().trim().min(1).max(MAX_MESSAGE_LENGTH),
 })

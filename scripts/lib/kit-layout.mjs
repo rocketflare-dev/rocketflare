@@ -733,6 +733,7 @@ export const LAYOUT = Object.freeze({
       'chat/chat-runs.ts': 'new in 1.x: a chat reply being written: started, asked to stop, ended',
       'chat/internal/contexts.ts':
         "new in 1.x: what a chat on a page is about, opened for the person, and the tools it narrows to, kit-internal: the turn and kit-agents' answer",
+      'chat/chat-today.ts': 'what day it is for the person, told to the model on every chat turn',
       'chat/internal/approvals.ts':
         "new in 1.x: chat's half of asking a person about a tool call: the ask, its card and what the person is shown",
       'knowledge/unit.ts':

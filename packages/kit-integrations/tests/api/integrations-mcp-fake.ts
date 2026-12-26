@@ -62,6 +62,10 @@ export interface FakeMcpOptions {
   challengeMetadataUrl?: string
   /** What the token endpoint answers a form. */
   token?: (form: URLSearchParams) => Response
+  /** Every `tools/call` is refused with this JSON-RPC error, as an HTTP 400. */
+  callError?: { code: number; message: string }
+  /** Every `tools/call` answers this text flagged `isError`. */
+  callFails?: string
   /** The MCP endpoint never answers. */
   hang?: boolean
   /** The MCP endpoint answers `tools/list` with this many bytes of padding. */
@@ -200,6 +204,9 @@ export function fakeMcpServer(options: FakeMcpOptions = {}) {
         },
       })
     }
+    if (method === 'tools/call' && opts.callError) {
+      return json({ jsonrpc: '2.0', id, error: opts.callError }, { status: 400 })
+    }
     if (method === 'tools/list' || method === 'tools/call') {
       const legacy = listOrCall(id, method, params)
       const result = (legacy as { result?: Record<string, unknown> }).result
@@ -252,7 +259,9 @@ export function fakeMcpServer(options: FakeMcpOptions = {}) {
     return {
       jsonrpc: '2.0',
       id,
-      result: { content: [{ type: 'text', text: JSON.stringify(call.arguments) }] },
+      result: opts.callFails
+        ? { content: [{ type: 'text', text: opts.callFails }], isError: true }
+        : { content: [{ type: 'text', text: JSON.stringify(call.arguments) }] },
     }
   }
 

@@ -41,7 +41,7 @@ import type { DeclaredMcpToolsCache } from '../table-types'
 import type { ClientEnv } from './env'
 import { IntegrationError } from './errors'
 import { MCP_TOOL_DESCRIPTION_MAX_CHARS, mcpAgentToolName, mcpToolShapes } from './mcp-tool-shape'
-import { resultText } from './mcp-tools'
+import { failedAnswer, isFailedAnswer, resultText } from './mcp-tools'
 import { createMcpSession, McpClientError, type McpSession } from './mcp-transport'
 
 export type { DeclaredMcpToolsCache }
@@ -249,6 +249,7 @@ export function declaredMcpModelTools(
       requiresApproval: asks,
       ...(asks ? { approvalMessage: `Call ${listed?.title ?? declared.name} on ${title}?` } : {}),
       surfaces: declared.surfaces ?? DEFAULT_SURFACES,
+      isFailure: isFailedAnswer(title),
       mcp: { annotations: { openWorldHint: true } },
       async handler(input) {
         const now = await policyNow()
@@ -280,7 +281,7 @@ export function declaredMcpModelTools(
           }
           if (error instanceof McpClientError || error instanceof IntegrationError) {
             if (error instanceof IntegrationError && error.code === 'not_connected') throw error
-            return answer('mcp_unavailable', `${title} did not answer. Try again later.`)
+            return failedAnswer(error, name, title)
           }
           throw error
         }

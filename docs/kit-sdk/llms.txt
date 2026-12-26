@@ -79,10 +79,10 @@ StopReason ai-2:386-393 type
 StreamingToolCall ai-2:394-408 interface
 StructuredCallOptions ai-2:409-429 interface — What `ctx.ai.structured` takes.
 StructuredOutputError ai-2:430-439 class
-Tool ai-2:440-473 interface — A tool the model may call.
-ToolApproval ai-2:474-491 interface — An answered gate, as the loop consumes it — keyed by `toolCallId` in RunToolLoopOptions.approvals, built by the runtime from the resolved rows.
-ToolApprovalCard ai-2:492-507 type — What Tool.approvalCard returns.
-ToolAuthorization ai-2:508-516 type — `true` / `{ allow: true }` runs the call; `false` / `{ allow: false, reason }` refuses it.
+Tool ai-2:440-474 interface — A tool the model may call.
+ToolApproval ai-2:475-492 interface — An answered gate, as the loop consumes it — keyed by `toolCallId` in RunToolLoopOptions.approvals, built by the runtime from the resolved rows.
+ToolApprovalCard ai-2:493-508 type — What Tool.approvalCard returns.
+ToolAuthorization ai-2:509-517 type — `true` / `{ allow: true }` runs the call; `false` / `{ allow: false, reason }` refuses it.
 ToolCallInfo ai-3:9-25 interface — What a handler is told about the call it is answering.
 ToolCallToAuthorize ai-3:26-40 interface — What RunToolLoopOptions.authorizeTool is asked about.
 toolCtx ai-3:41-50 function — Adapt the runtime's tool context.

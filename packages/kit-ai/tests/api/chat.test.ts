@@ -197,7 +197,11 @@ describe('POST /api/chat/conversations/:id/messages (AG-UI stream)', () => {
 
     // The system prompt came from the `chat` registry entry with variables interpolated.
     const params: ChatParams | undefined = client.calls[0]
-    expect(String(params?.system)).toContain(`helping ${a.user.name} at ${a.tenant.name}`)
+    const system = params?.system as { stable: string; volatile?: string }
+    expect(system.stable).toContain(`helping ${a.user.name} at ${a.tenant.name}`)
+    // What day it is, in the half that is not cached; with no browser zone, the organisation's.
+    expect(system.volatile).toContain(`Today is `)
+    expect(system.volatile).toContain('in UTC')
     // Tools are on by default now (`CHAT_KNOWLEDGE_TOOLS`); `chat-tools.test.ts` covers them.
     // The three built-in tools lead; an installed plugin's tools follow, hence the prefix.
     expect(params?.tools?.map(t => t.name).slice(0, 3)).toEqual([

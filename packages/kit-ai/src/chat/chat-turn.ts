@@ -43,6 +43,7 @@ import {
 } from '@rocketflare/kit-contracts/ai/agui'
 import {
   CHAT_HISTORY_MAX_MESSAGES,
+  CHAT_TIME_ZONE_HEADER,
   type ChatContextHint,
   CONVERSATION_TITLE_LENGTH,
   type TokenUsage,
@@ -69,6 +70,7 @@ import { authRequester } from '@rocketflare/kit-core/permissions/internal/member
 import type { Defer } from '@rocketflare/kit-core/platform/types'
 import { and, desc, eq } from 'drizzle-orm'
 import { stream } from 'hono/streaming'
+import type { AiDatabase } from '../internal/database'
 import { ownTool, toolsFor, unitOfTool } from '../knowledge/tools'
 import { CHAT_GET_DOCUMENT_MAX_CHARS } from '../knowledge/tools/get-document'
 import { workersAiStreamsTools } from '../models/internal/client'
@@ -103,6 +105,7 @@ import {
   withUserTurn,
 } from './chat-history'
 import { chatRunStopRequested, endChatRun, startChatRun } from './chat-runs'
+import { knownTimeZone, todayLine, withToday } from './chat-today'
 import {
   aguiTextSegmenter,
   aguiToolEvents,
@@ -705,7 +708,7 @@ export async function prepareChatTurn(
       .where(and(eq(messages.conversationId, conversationId), eq(messages.tenantId, tenantId)))
       .orderBy(desc(messages.createdAt), desc(messages.id))
       .limit(HISTORY_FETCH_LIMIT)
-  const [conversation, answered, context, , resolved, system, recent, replayed, unknown] =
+  const [conversation, answered, context, , resolved, prompt, recent, replayed, unknown, timeZone] =
     await inOrder([
       conversationRead,
       afterApprovalId
@@ -739,7 +742,9 @@ export async function prepareChatTurn(
       options.conversationId
         ? unknownOf(options.conversationId)
         : conversationRead.then(row => unknownOf(row.id)),
+      personTimeZone(c, db, tenantId),
     ])
+  const system = withToday(prompt, todayLine(new Date(), timeZone))
   const history = recent.reverse()
   const earlier = replayed ? history.filter(m => m.id !== replayed.id) : history
   const isFirstUserTurn = !answered && !earlier.some(m => m.role === 'user')
@@ -859,6 +864,17 @@ export async function prepareChatTurn(
     notices,
     runId: options.runId,
   }
+}
+
+/** The browser's time zone, else the organisation's setting (read only then), else UTC. */
+async function personTimeZone(c: AppContext, db: AiDatabase, tenantId: string): Promise<string> {
+  const sent = knownTimeZone(c.req.header(CHAT_TIME_ZONE_HEADER))
+  if (sent) return sent
+  const row = await db.query.tenantSettings.findFirst({
+    columns: { timezone: true },
+    where: (settings, { eq }) => eq(settings.tenantId, tenantId),
+  })
+  return knownTimeZone(row?.timezone) ?? 'UTC'
 }
 
 /**
