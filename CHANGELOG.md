@@ -7,6 +7,11 @@ copy of the kit forward without recreating anything its owner deleted.
 If you are running a copy: `pnpm kit:upgrade` tells you which of these you are missing. The 0.x
 notes are on the [`0.52` branch](https://github.com/rocketflare-dev/rocketflare/tree/0.52/docs/upgrades).
 
+## 1.19.0 — 2026-12-26
+
+Lists, people look-ups, invitations and deleting an organisation stay fast as organisations grow, a knowledge search by an owner or an admin finds the best passages in a large one, and a statement inside a transaction takes one round trip under the `postgres` driver.
+[Porting note](docs/upgrades/1.19.0.md).
+
 ## 1.18.1 — 2026-12-26
 
 Live pages catch up after a lost connection, a file somebody lost access to no longer opens from their browser, a log service receives the Worker's lines, and parallel MCP calls no longer fail at the call limit.
