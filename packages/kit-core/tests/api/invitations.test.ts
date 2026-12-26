@@ -80,6 +80,17 @@ describe('POST /api/invitations', () => {
     expect(denied.status).toBe(403)
   })
 
+  it('says nothing of a member of another organisation, or of an invitation there', async () => {
+    const { cookie } = await tenantWithOwner()
+    const other = await tenantWithOwner()
+    const invitedThere = newEmail()
+    const invite = (headers: Record<string, string>, email: string) =>
+      request('/api/invitations', { method: 'POST', headers }, { json: { email } })
+    expect((await invite(other.cookie, invitedThere)).status).toBe(201)
+    expect((await invite(cookie, invitedThere)).status).toBe(201)
+    expect((await invite(cookie, other.owner.email)).status).toBe(201)
+  })
+
   it('409 already_invited / already_member; 400 for role support', async () => {
     const { tenant, cookie, owner } = await tenantWithOwner()
     const email = newEmail()

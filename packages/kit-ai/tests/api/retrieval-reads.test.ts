@@ -43,7 +43,7 @@ if (ai) {
 const cfg = loadConfig(env)
 
 describe('searchChunks', () => {
-  it('reads what needs no vector alongside the embedding: three round trips in all', async () => {
+  it('reads what needs no vector alongside the embedding: four round trips in all', async () => {
     const { user, tenant } = await createTestTenantWithUser(db, 'member')
     for (const [title, text] of [
       ['Volcanoes', 'A volcano erupts lava. Volcano monitoring matters.'],
@@ -57,7 +57,7 @@ describe('searchChunks', () => {
         { units: testHost.units, contracts: testHost.contracts, jobs: testPlatform(env).jobs }
       )
     }
-    const { instrument, timeline } = statementRecorder()
+    const { instrument, timeline, statements } = statementRecorder()
     const handle = cloudflareDatabase(env, cfg, registeredSchema, { instrument })
     try {
       const hits = await searchChunks(
@@ -71,7 +71,12 @@ describe('searchChunks', () => {
     } finally {
       await handle.close()
     }
-    // The configs, the terms check and the lexical leg; the dense leg; the passages and usage.
-    expect(roundTrips(timeline)).toBe(3)
+    // The configs, the terms check and the lexical leg; the dense leg's setting, then the leg; the
+    // passages and usage.
+    expect(roundTrips(timeline)).toBe(4)
+    // For a reader who sees everything too: the index holds every organisation's passages, and stops
+    // at about 40 of them without it.
+    const vector = statements.findIndex(s => s.includes('<=>'))
+    expect(statements.slice(0, vector).join()).toContain('hnsw.iterative_scan = relaxed_order')
   })
 })

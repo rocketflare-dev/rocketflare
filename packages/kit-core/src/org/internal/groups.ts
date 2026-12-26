@@ -105,7 +105,7 @@ type GroupReader = Pick<AuthContext, 'ability'> | undefined
 // ---- Groups ----------------------------------------------------------------------------------
 
 /** The columns of a {@link Group}, its count over the members `reader` may know of. */
-const groupSelect = (reader: GroupReader) => ({
+const groupSelect = (tenantId: string, reader: GroupReader) => ({
   id: groups.id,
   tenantId: groups.tenantId,
   groupTypeId: groups.groupTypeId,
@@ -114,7 +114,7 @@ const groupSelect = (reader: GroupReader) => ({
   description: groups.description,
   createdAt: groups.createdAt,
   updatedAt: groups.updatedAt,
-  memberCount: sql<number>`(select count(*) from "group_members" gm where gm.group_id = ${groups.id} and ${visibleGroupMembers(reader, sql`gm`)})`,
+  memberCount: sql<number>`(select count(*) from "group_members" gm where gm.group_id = ${groups.id} and ${visibleGroupMembers(reader, sql`gm`, tenantId)})`,
 })
 
 const toGroup = (row: Record<string, unknown>): Group =>
@@ -127,7 +127,7 @@ export async function listGroups(
   reader?: GroupReader
 ): Promise<Group[]> {
   const rows = await db
-    .select(groupSelect(reader))
+    .select(groupSelect(tenantId, reader))
     .from(groups)
     .innerJoin(groupTypes, eq(groupTypes.id, groups.groupTypeId))
     .where(
@@ -147,7 +147,7 @@ export async function getGroup(
   reader?: GroupReader
 ): Promise<GroupDetail> {
   const [row] = await db
-    .select(groupSelect(reader))
+    .select(groupSelect(tenantId, reader))
     .from(groups)
     .innerJoin(groupTypes, eq(groupTypes.id, groups.groupTypeId))
     .where(and(eq(groups.id, id), eq(groups.tenantId, tenantId)))
@@ -176,7 +176,7 @@ export async function listGroupMembers(
       and(
         eq(groupMembers.tenantId, tenantId),
         eq(groupMembers.groupId, groupId),
-        visibleGroupMembers(reader, sql`${groupMembers}`)
+        visibleGroupMembers(reader, sql`${groupMembers}`, tenantId)
       )
     )
     .orderBy(asc(users.name))
