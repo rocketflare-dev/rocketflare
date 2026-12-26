@@ -39,7 +39,7 @@ import {
   redactSecrets,
 } from '../../src/models/internal/errors'
 import { providerInfo, WORKERS_AI_TOOL_CHOICE_MODELS } from '../../src/models/providers'
-import { type ChatDelta, textOf } from '../../src/models/types'
+import { type ChatDelta, type ChatParams, textOf } from '../../src/models/types'
 
 interface Captured {
   url: string
@@ -1303,6 +1303,55 @@ describe('Workers AI chat client', () => {
     expect(workersAiSupportsToolChoice(legacy)).toBe(false)
     expect(workersAiChatInputs({ ...forced, model: legacy }, false).tool_choice).toBeUndefined()
     expect(forcedToolInstruction({ ...forced, model: legacy })).toContain('"x"')
+  })
+
+  it('sends GLM 5.3 the level as reasoning_effort, and every other model nothing', () => {
+    const effort = (
+      model: string,
+      reasoning?: ChatParams['reasoning'],
+      defaults?: Parameters<typeof workersAiChatInputs>[3]
+    ) =>
+      workersAiChatInputs(
+        { model, messages, maxTokens: 8, ...(reasoning && { reasoning }) },
+        false,
+        false,
+        defaults
+      ).reasoning_effort
+    const glm = '@cf/zai-org/glm-5.3'
+    expect(effort(glm, 'light')).toBe('low')
+    expect(effort(glm, 'standard')).toBe('high')
+    expect(effort(glm, 'max')).toBe('max')
+    expect(effort(glm, undefined, { thinking: { enabled: true, level: 'light' } })).toBe('low')
+    expect(effort(glm, 'deep', { thinking: { enabled: true, level: 'light' } })).toBe('high')
+    // It cannot stop: "off", and no setting at all, leave Cloudflare's default.
+    expect(effort(glm, 'off')).toBeUndefined()
+    expect(effort(glm)).toBeUndefined()
+    for (const other of ['@cf/zai-org/glm-4.7-flash', '@cf/zai-org/glm-5.2']) {
+      expect(effort(other, 'light', { thinking: { enabled: true, level: 'max' } })).toBeUndefined()
+    }
+  })
+
+  it('sends it whole and streamed, from the config’s setting', async () => {
+    const sent: Record<string, unknown>[] = []
+    const client = createChatClient({
+      provider: 'workers_ai',
+      defaults: { thinking: { enabled: true, level: 'light' } },
+      ai: {
+        run: async (_model: string, inputs: Record<string, unknown>) => {
+          sent.push(inputs)
+          return { response: 'ok' }
+        },
+      } as never,
+    })
+    const ask = { model: '@cf/zai-org/glm-5.3', messages, maxTokens: 8 }
+    await client.complete(ask)
+    for await (const _ of client.stream(ask)) {
+      // drained
+    }
+    expect(sent.map(inputs => [inputs.stream, inputs.reasoning_effort])).toEqual([
+      [false, 'low'],
+      [true, 'low'],
+    ])
   })
 
   it('the picker offers only models a forced tool can constrain', () => {

@@ -25,7 +25,7 @@ export const MODEL_TRAITS_CHECKED = '2026-12-19'
  * - `extended`: the manual `{ type: 'enabled', budget_tokens }` mode (Claude 4.5 and earlier).
  * - `adaptive`: `{ type: 'adaptive' }`, depth steered by effort (Claude 4.6+); `budget_tokens` is
  *   refused from 4.7 on, so a stored budget is ignored rather than sent.
- * - `effort`: OpenAI reasoning models — `reasoning.effort`, no switch.
+ * - `effort`: a word for the depth, no switch (OpenAI reasoning models, Gemini, GLM 5.3).
  */
 type ThinkingMode = 'none' | 'extended' | 'adaptive' | 'effort'
 
@@ -227,6 +227,17 @@ export const WORKERS_AI_VISION_MODELS: readonly string[] = [
   '@cf/meta/llama-3.2-11b-vision-instruct',
 ]
 
+/**
+ * The Workers AI models the kit sends `reasoning_effort` to: they take `low`, `high` and `max`, always
+ * reason, and are at `max` when told nothing. Checked against the model pages and the input types
+ * `wrangler types` writes, 2026-12-26. Any other word (`medium`) counts as `max`. GLM 5.2 takes other values, and
+ * GLM 4.7 Flash none.
+ */
+const WORKERS_AI_EFFORT_MODELS: ReadonlySet<string> = new Set([
+  '@cf/zai-org/glm-5.3',
+  '@cf/zai-org/glm-5.3-flash',
+])
+
 const VISION_MODELS: ReadonlySet<string> = new Set(WORKERS_AI_VISION_MODELS)
 
 // ---- Per provider --------------------------------------------------------------------------------
@@ -244,8 +255,15 @@ export function modelTraits(provider: string, model: string): ModelTraits {
       return { ...PERMISSIVE, thinking: 'extended', thinkingOff: 'disabled' }
     case 'openai':
       return openAiModelTraits(model)
-    case 'workers_ai':
-      return { ...PERMISSIVE, images: VISION_MODELS.has(model.trim().toLowerCase()) }
+    case 'workers_ai': {
+      const id = model.trim().toLowerCase()
+      const effort = WORKERS_AI_EFFORT_MODELS.has(id)
+      return {
+        ...PERMISSIVE,
+        ...(effort && { thinking: 'effort' as const, thinksAnyway: true }),
+        images: VISION_MODELS.has(id),
+      }
+    }
     case 'openai_compatible':
       // Gemini on Google's OpenAI-compatible endpoint: `reasoning_effort`, and Gemini 3 and later
       // cannot stop reasoning ("Reasoning cannot be turned off"): off sends none, Google's default.
@@ -297,7 +315,7 @@ export interface ReasoningOption {
  * adapters (what to send), so the three cannot disagree.
  * - `budget`: `thinking.budget_tokens` (Claude 4.5 and earlier, Anthropic-compatible vendors);
  * - `effort`: OpenAI's `reasoning.effort`, Claude's `output_config.effort` (4.6 and later), or
- *   Gemini's `reasoning_effort`;
+ *   the `reasoning_effort` of Gemini and of GLM 5.3 on Workers AI;
  * - `none`: no control; a level is ignored.
  * `canTurnOff` is false where the model always reasons: "off" is then its Default, which sends no
  * setting, so the provider's recommended depth applies.
@@ -351,6 +369,9 @@ export function reasoningControl(provider: string, model: string): ReasoningCont
   if (provider === 'anthropic') {
     // Adaptive Claude: `output_config.effort` (low · medium · high · xhigh · max).
     return effortControl({ light: 'low', standard: 'medium', deep: 'high', max: 'max' }, canTurnOff)
+  }
+  if (provider === 'workers_ai') {
+    return effortControl({ light: 'low', standard: 'high', deep: 'high', max: 'max' }, canTurnOff)
   }
   if (provider === 'openai_compatible') {
     return effortControl(
