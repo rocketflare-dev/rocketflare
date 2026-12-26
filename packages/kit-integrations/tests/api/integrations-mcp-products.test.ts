@@ -8,6 +8,7 @@ import { kit } from '@kit-app/kit'
 import type { Tool } from '@rocketflare/kit-ai/tool-loop/agent-loop'
 import type { AgentToolContext } from '@rocketflare/kit-ai/tool-loop/internal/context'
 import { personActor } from '@rocketflare/kit-core/permissions/internal/actor'
+import { linkUserToTenant } from '@rocketflare/kit-testkit/fixtures/auth'
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { and, eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
@@ -449,6 +450,26 @@ describe('who may set it, and whose it is', () => {
       ['files', false, null],
     ])
     expect(theirs.organisationConnections.concat(theirs.myConnections)).toEqual([])
+  })
+
+  it('never uses, in one organisation, the account the same person connected in another', async () => {
+    const w = await world(db)
+    const second = await world(db)
+    const person = w.people.member
+    await linkUserToTenant(db, person.id, second.tenant.id, 'member')
+    const other = { ...second, people: { ...second.people, member: person } }
+    const fake = fakeSuite()
+    await setUp(w)
+    await setUp(other)
+    await connect(w, fake)
+    fake.calendar.calls.length = 0
+    const tools = await offered(other, fake)
+    expect(JSON.parse(await call(tools, 'suite_calendar_list')).error).toBe('not_connected')
+    await expect(
+      code(other, fake, 'member', 'suite/calendar').callTool('list')
+    ).rejects.toMatchObject({ code: 'not_connected' })
+    expect(fake.calendar.calls).toHaveLength(0)
+    expect((await item(other, 'member')).myConnections).toEqual([])
   })
 })
 
