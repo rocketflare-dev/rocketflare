@@ -800,7 +800,14 @@ export async function loadRecordRows(
       .from(agentRunTurns)
       .where(and(eq(agentRunTurns.tenantId, tenantId), eq(agentRunTurns.runId, runId))),
   ])
-  return { decisions, effects, interrupts, steering, turns }
+  return {
+    decisions,
+    effects,
+    // A service's own state is no part of what a run did, and a recording is a file people keep.
+    interrupts: interrupts.map(row => ({ ...row, questionResume: null })),
+    steering,
+    turns,
+  }
 }
 
 function recordOf(rows: RecordRows): RunRecord {

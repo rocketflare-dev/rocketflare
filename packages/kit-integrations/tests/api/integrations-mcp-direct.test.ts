@@ -20,6 +20,7 @@ import {
 import { kit } from '@kit-app/kit'
 import { answerChatApproval } from '@rocketflare/kit-agents/interrupts/chat-approvals'
 import { askChatApproval } from '@rocketflare/kit-ai/chat/internal/approvals'
+import { toolsFor } from '@rocketflare/kit-ai/knowledge/tools'
 import type { Tool } from '@rocketflare/kit-ai/tool-loop/agent-loop'
 import { callNeedsApproval } from '@rocketflare/kit-ai/tool-loop/agent-loop'
 import type { AgentToolContext } from '@rocketflare/kit-ai/tool-loop/internal/context'
@@ -85,7 +86,7 @@ const tracker = defineIntegration({
   tools: [
     { name: 'search' },
     { name: 'create.issue', approval: 'ask' },
-    { name: 'close.issue', approval: 'never' },
+    { name: 'close.issue', approval: 'never', approvalInRuns: 'ask' },
   ],
 })
 
@@ -819,6 +820,36 @@ describe('R1 a declared MCP integration: the model’s tools with the approval s
       expect(text).toContain('mcp_not_supported')
       expect(sent()[0]._meta['io.modelcontextprotocol/clientCapabilities']).toEqual({})
     })
+  })
+
+  it('asks in agent runs alone, until an admin chooses for the tool', async () => {
+    const w = await world(db)
+    await declare(w, fakeMcpServer({ tools: TOOLS }))
+    const asks = async (surface: 'chat' | 'agents') => {
+      const contributes = { id: 'fixture-tools', kind: 'plugin', tools: integrationTools }
+      const tools = await toolsFor(surface, {
+        ...chatCtx(w, 'member'),
+        units: [...units, contributes] as never,
+      })
+      const close = tools.find(t => t.name === 'tracker_close_issue') as Tool
+      return callNeedsApproval(close, { id: '1' })
+    }
+    const shown = async () =>
+      (await integrationOverviewAs(as(w, 'admin'))).items
+        .find(i => i.integration.id === 'tracker')
+        ?.declaredTools?.tools.find(t => t.name === 'close.issue')
+    expect([await asks('chat'), await asks('agents')]).toEqual([false, true])
+    expect(await shown()).toMatchObject({ approval: 'allow', asksInRuns: true })
+
+    const choose = (approval: 'allow' | 'ask') =>
+      updateInstallationAs(as(w, 'admin'), 'tracker', {
+        policy: { tools: { 'close.issue': { approval } } },
+      })
+    await choose('allow')
+    expect([await asks('chat'), await asks('agents')]).toEqual([false, false])
+    expect(await shown()).not.toHaveProperty('asksInRuns')
+    await choose('ask')
+    expect([await asks('chat'), await asks('agents')]).toEqual([true, true])
   })
 
   it('R1 an ask tool asks in chat, and runs once a person approves it', async () => {

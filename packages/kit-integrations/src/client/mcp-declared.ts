@@ -317,11 +317,12 @@ export function declaredMcpModelTools(
     }
     const name = shape?.ok ? shape.agentName : mcpAgentToolName(definition.id, declared.name)
     const choiceUnder = ({ policy, choices, servers }: DeclaredToolRules) => {
-      const { approval, sideEffects } = declaredToolChoice(declared, listed, choices)
+      const { approval, sideEffects, asksInRuns } = declaredToolChoice(declared, listed, choices)
       const on = serverOn(server, { servers })
-      return { approval: on ? mcpEffectiveApproval(policy, approval) : 'off', sideEffects }
+      const effective = on ? mcpEffectiveApproval(policy, approval) : 'off'
+      return { approval: effective, sideEffects, asksInRuns: effective === 'allow' && asksInRuns }
     }
-    const { approval, sideEffects } = choiceUnder(rules)
+    const { approval, sideEffects, asksInRuns } = choiceUnder(rules)
     if (approval === 'off') continue
     const asks = approval === 'ask'
     const own = sentDescription(listed?.description, name, title, long)
@@ -335,7 +336,8 @@ export function declaredMcpModelTools(
       sideEffects: sideEffects === 'write',
       egressAccepted: `the organisation connected ${definition.title}`,
       requiresApproval: asks,
-      ...(asks
+      ...(asksInRuns && { asksInRuns: true as const }),
+      ...(asks || asksInRuns
         ? {
             approvalMessage: `Call ${spokenName({ name: of.tool, title: listed?.title ?? null })} on ${title}?`,
           }
@@ -345,7 +347,7 @@ export function declaredMcpModelTools(
       mcp: { annotations: { openWorldHint: true } },
       async handler(input, call) {
         const current = await rulesNow()
-        const now = choiceUnder(current).approval
+        const { approval: now, asksInRuns: runsAskNow } = choiceUnder(current)
         if (current.policy === 'off') {
           return answer(
             'mcp_tool_unavailable',
@@ -358,7 +360,8 @@ export function declaredMcpModelTools(
             `The organisation turned this tool of ${title} off. Do not try it again.`
           )
         }
-        if (now === 'ask' && !asks) {
+        const unasked = call?.surface === 'agents' && runsAskNow && !asksInRuns
+        if ((now === 'ask' || unasked) && !asks) {
           return answer(
             'mcp_tool_unavailable',
             `The organisation now asks a person before this use of ${title}. Ask again to use it as it is now.`

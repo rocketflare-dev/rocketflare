@@ -21,7 +21,11 @@
  * that owns the lifecycle.
  */
 
-import { type ToolApproval, toolInputSchema } from '@rocketflare/kit-ai/tool-loop/agent-loop'
+import {
+  type ToolApproval,
+  type ToolQuestionAnswer,
+  toolInputSchema,
+} from '@rocketflare/kit-ai/tool-loop/agent-loop'
 import type {
   AgentInterruptSpec,
   AgentInterruptStatus,
@@ -75,6 +79,8 @@ export interface RequestInterruptInput {
   key: string
   spec: AgentInterruptSpec
   toolCallId?: string | null
+  /** A service's question ({@link AgentRunInterruptRow.questionResume}): what its handler left. */
+  question?: { readonly resume: unknown }
   expiresAt?: Date | null
   /** When the sweeper reminds whoever can answer (`meta.hitl.remindAfter`); null = never. */
   remindAt?: Date | null
@@ -140,6 +146,7 @@ export async function requestInterrupt(
       toolCallId,
       responseSchema: responseSchemaFor(input.spec),
       spec: input.spec,
+      questionResume: input.question ? { resume: input.question.resume ?? null } : null,
       status: 'pending',
       expiresAt: input.expiresAt ?? null,
       remindAt: input.remindAt ?? null,
@@ -291,6 +298,12 @@ export async function expireInterrupts(
   return rows
 }
 
+/** What a run's settled asks answer: its gated tool calls, and what tools' services asked. */
+export interface RunAnswers {
+  approvals: Map<string, ToolApproval>
+  questions: Map<string, ToolQuestionAnswer>
+}
+
 /**
  * The answers to this run's gated TOOL calls, keyed by the model's `toolCallId` — what
  * `runToolLoop` consumes as `approvals`. Only settled rows appear: a pending ask is not an answer,
@@ -304,6 +317,18 @@ export async function approvalsForRun(
   tenantId: string,
   runId: string
 ): Promise<Map<string, ToolApproval>> {
+  return (await answersForRun(db, tenantId, runId)).approvals
+}
+
+/**
+ * {@link approvalsForRun}, and beside it the latest answer to what each call's service asked
+ * (`ctx.journal.questions`). One call may have both: approved by a person, then asked about.
+ */
+export async function answersForRun(
+  db: AgentsDatabase,
+  tenantId: string,
+  runId: string
+): Promise<RunAnswers> {
   const rows = await db
     .select()
     .from(agentRunInterrupts)
@@ -316,8 +341,25 @@ export async function approvalsForRun(
     )
     .orderBy(asc(agentRunInterrupts.createdAt))
   const approvals = new Map<string, ToolApproval>()
+  const questions = new Map<string, ToolQuestionAnswer>()
   for (const row of rows) {
     if (!row.toolCallId) continue
+    if (row.questionResume) {
+      const answer = (row.payload ?? {}) as { note?: string; value?: string }
+      const asked = row.spec.kind === 'choice' ? row.spec.tool : undefined
+      const answered = row.status === 'resolved' && answer.value !== undefined
+      questions.set(row.toolCallId, {
+        interruptId: row.id,
+        status: answered ? 'resolved' : 'cancelled',
+        ...(answered && { choice: answer.value }),
+        ...(answer.note ? { note: answer.note } : {}),
+        resume: row.questionResume.resume,
+        askedCall: asked ? { name: asked.name, input: asked.input } : null,
+        round: (questions.get(row.toolCallId)?.round ?? 0) + 1,
+        answeredByUserId: row.resolvedByUserId,
+      })
+      continue
+    }
     const payload = (row.payload ?? {}) as { note?: string; editedInput?: unknown }
     const shown = row.spec.kind === 'approval' ? row.spec.tool : undefined
     approvals.set(row.toolCallId, {
@@ -330,7 +372,7 @@ export async function approvalsForRun(
       approvedByUserId: row.resolvedByUserId,
     })
   }
-  return approvals
+  return { approvals, questions }
 }
 
 // ---- Expiry -------------------------------------------------------------------------------------

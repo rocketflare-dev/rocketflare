@@ -15,7 +15,12 @@ import {
 } from '@rocketflare/kit-contracts/ai/chat'
 import { aiProviderSchema } from '@rocketflare/kit-contracts/ai/config'
 import type { ApprovalCard } from '@rocketflare/kit-contracts/ai/internal/approval-card'
-import type { AgentInterruptSpec, JsonSchema } from '@rocketflare/kit-contracts/ai/interrupts'
+import {
+  type AgentInterruptSpec,
+  INTERRUPT_MESSAGE_MAX_CHARS,
+  INTERRUPT_TITLE_MAX_CHARS,
+  type JsonSchema,
+} from '@rocketflare/kit-contracts/ai/interrupts'
 import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
 import type { AgentPolicy } from '@rocketflare/kit-contracts/registry/agents'
 import { hashToken } from '@rocketflare/kit-core/crypto/internal/hash'
@@ -248,6 +253,11 @@ export interface Tool<Input = unknown> {
    */
   requiresApprovalWhen?(input: Input): boolean
   /**
+   * In an agent run it asks a person before every call, as {@link requiresApproval} does, though in chat
+   * it does not: for a tool whose service asks the person itself before most changes, but not all.
+   */
+  asksInRuns?: true
+  /**
    * In a chat on a page (`defineChatContext`), the kit refuses a call that acts and names another record
    * than the open one in a field the context's ref has too (`leadId`). A tool that answers for that
    * itself says here how, in words: it compares {@link ToolCallInfo.context} under another name, or it
@@ -400,7 +410,10 @@ export interface ToolCallInfo {
    * an agent run, a connected app's call, a handler run by hand). It is never the model's or the client's to set.
    */
   approvedState?: ApprovalCardState
-  /** The kit can put a service's question to the person from this call: chat only. */
+  /**
+   * The kit can put a service's question to a person from this call: in chat, and in an agent run
+   * ({@link ToolLoopJournal.questions}), where whoever may approve that agent's calls answers.
+   */
   canAsk?: true
   /** The person's answer to the question this call stopped at, and what the handler left with it. */
   answered?: { readonly choice: string; readonly resume: unknown }
@@ -498,6 +511,11 @@ export interface InterruptRequest {
   spec: AgentInterruptSpec
   /** The model's id for the call this ask gates, when it gates one. */
   toolCallId?: string
+  /**
+   * Set on a question a tool's service asks before it acts: what the handler needs to send the call
+   * again. Stored beside the ask, and never shown to a person, the model or a log.
+   */
+  question?: { readonly resume: unknown }
 }
 
 /**
@@ -549,6 +567,23 @@ export interface ToolApproval {
   approvedCall: { name: string; input: unknown } | null
   /** Who answered — what the audit record names as the approver. Null for an expired ask. */
   approvedByUserId?: string | null
+}
+
+/** A person's answer to a question a tool's service asked in a run, as the loop consumes it. */
+export interface ToolQuestionAnswer {
+  interruptId: string
+  /** `cancelled`: they declined, or nobody answered in time. The call is not sent again. */
+  status: 'resolved' | 'cancelled'
+  /** The `value` of the choice they picked; set when `resolved`. */
+  choice?: string
+  note?: string
+  /** What the handler left with the question. */
+  resume: unknown
+  /** The call the service asked about. Only that call is sent again. */
+  askedCall: { name: string; input: unknown } | null
+  /** Which question of this call's it was, from 1: a service may ask again. */
+  round: number
+  answeredByUserId?: string | null
 }
 
 /**
@@ -895,6 +930,12 @@ export interface ToolLoopJournal {
    * `'user'` source of a tool's {@link Tool.egressGuard}. Absent: no URL counts as the person's.
    */
   requesterUrls?: ReadonlySet<string>
+  /**
+   * The answers to what tools' services asked in this run, by the model's `toolCallId`. Present, even
+   * empty, where the run can park for a person: the runtime always sets it. Absent (a loop outside the
+   * runtime, a replay), a service that asks has its call refused, with nothing done.
+   */
+  questions?: ReadonlyMap<string, ToolQuestionAnswer>
 }
 
 /**
@@ -1284,6 +1325,50 @@ export function runApprovedToolCall(
   }))
 }
 
+/** Carries an asking call out of `runApproved`, which would otherwise record it as the result. */
+class CallAsks extends Error {
+  constructor(readonly outcome: unknown) {
+    super('The service asks the person before it does this')
+  }
+}
+
+const QUESTION_TOO_LONG =
+  'The service asked for a confirmation too long to show here, so nothing was done. Do not try it again.'
+
+/**
+ * A service's question as a run's ask: its words, its choices, and the call they are about. Null when
+ * it does not fit: nothing is cut, so nobody answers what they could not read.
+ */
+function questionAsk(
+  tool: Tool,
+  toolCallId: string,
+  input: unknown,
+  { shown, resume }: ToolQuestion,
+  round: number
+): InterruptRequest | null {
+  const heading = shown.title.length <= INTERRUPT_TITLE_MAX_CHARS
+  const message = heading
+    ? shown.text || shown.title
+    : [shown.title, shown.text].filter(Boolean).join('\n\n')
+  const parsed = tool.schema.safeParse(input)
+  if (message.length > INTERRUPT_MESSAGE_MAX_CHARS || !parsed.success) return null
+  return {
+    // Stable across attempts: the call's id is replayed, and the round counts its answered questions.
+    key: `question:${toolCallId}:${round}`,
+    toolCallId,
+    question: { resume },
+    spec: {
+      kind: 'choice',
+      ...(heading && { title: shown.title }),
+      message,
+      options: shown.choices.map(({ value, label }) => ({ value, label })),
+      allowOther: false,
+      tool: { name: tool.name, input: parsed.data },
+      ...(shown.declineLabel && { rejectLabel: shown.declineLabel }),
+    },
+  }
+}
+
 /**
  * Does this call of `tool` ask a person first? `requiresApprovalWhen` decides when the tool has
  * one (a predicate that throws asks, fail closed), else `requiresApproval`. An input that does not
@@ -1623,7 +1708,34 @@ export async function runToolLoop(
     return canonicalJson(parsed.data) === canonicalJson(call.input)
   }
 
-  type ToolOutcome = { text: string; isError: boolean; served?: boolean }
+  /** `ask`: the tool's service asks the person first and did nothing, so the call has no result yet. */
+  type ToolOutcome = {
+    text: string
+    isError: boolean
+    served?: boolean
+    ask?: InterruptRequest
+  }
+
+  const questions = opts.journal?.questions
+
+  /** Run the handler, told the person's answer where the service asked; a new question is an ask. */
+  const callHandler = async (
+    tool: Tool | undefined,
+    block: ToolUseBlock,
+    input: unknown,
+    answer: ToolQuestionAnswer | undefined
+  ): Promise<ToolOutcome> => {
+    const { question, ...result } = await runHandler(tool, block.name, input, block.id, {
+      surface: 'agents',
+      ...(questions && { canAsk: true }),
+      ...(answer?.choice !== undefined && {
+        answered: { choice: answer.choice, resume: answer.resume },
+      }),
+    })
+    if (!question || !tool) return result
+    const ask = questionAsk(tool, block.id, input, question, (answer?.round ?? 0) + 1)
+    return ask ? { ...result, ask } : { text: QUESTION_TOO_LONG, isError: true }
+  }
 
   /**
    * One call through the journal: a settled record is the answer (nothing runs); a `started`
@@ -1652,6 +1764,11 @@ export async function runToolLoop(
       if (risky && err instanceof InterruptRequested) await record.forgetToolCall(block.id)
       throw err
     }
+    if (outcome.ask) {
+      // Nor did one whose service asked: nothing was done, and the answer sends it again.
+      if (risky) await record.forgetToolCall(block.id)
+      return outcome
+    }
     await record.settleToolCall(turn, block.id, block.name, outcome)
     return outcome
   }
@@ -1670,6 +1787,44 @@ export async function runToolLoop(
           ? `A person declined this action: ${approval.note}`
           : 'A person declined this action. Do not try it again; continue another way.',
         isError: false,
+      }
+    }
+    const answer = questions?.get(block.id)
+    if (answer?.status === 'cancelled') {
+      return {
+        text: answer.note
+          ? `A person was asked to confirm this and declined: ${answer.note}. Nothing was done.`
+          : 'A person was asked to confirm this and did not, so nothing was done. Do not try it again; continue another way.',
+        isError: false,
+      }
+    }
+    /** An answer is good for one sending of the very call the service asked about. */
+    const mayAnswer = (input: unknown) => {
+      if (!answer) return true
+      const asked = answer.askedCall
+      const parsed = tool?.schema.safeParse(input)
+      if (spentApprovals.has(answer.interruptId) || !parsed?.success || !asked) return false
+      if (asked.name !== block.name) return false
+      if (canonicalJson(parsed.data) !== canonicalJson(asked.input)) return false
+      spentApprovals.add(answer.interruptId)
+      return true
+    }
+    const notAnswered = {
+      text: 'This call is not the one a person answered a question about. It did not run.',
+      isError: true,
+    }
+    /** At most once across attempts. An ask is no result: it leaves nothing recorded. */
+    const once = async (interruptId: string, run: () => Promise<ToolOutcome>) => {
+      if (!opts.runApproved) return await run()
+      try {
+        return await opts.runApproved(`tool:${interruptId}`, async () => {
+          const outcome = await run()
+          if (outcome.ask) throw new CallAsks(outcome)
+          return outcome
+        })
+      } catch (err) {
+        if (err instanceof CallAsks) return err.outcome as ToolOutcome
+        throw err
       }
     }
     if (approval) {
@@ -1692,6 +1847,7 @@ export async function runToolLoop(
       // `authorize` judged the model's input; an approver's edit is judged too, by the same policy,
       // immediately before the handler would run it.
       const judged = !edits(block.input, input)
+      if (!mayAnswer(input)) return notAnswered
       const run = async () => {
         if (!judged && opts.authorizeTool) {
           const decision = isAllowed(
@@ -1706,13 +1862,15 @@ export async function runToolLoop(
             }
           }
         }
-        return runHandler(tool, block.name, input, block.id, { surface: 'agents' })
+        return callHandler(tool, block, input, answer)
       }
-      return opts.runApproved
-        ? await opts.runApproved(`tool:${approval.interruptId}`, run)
-        : await run()
+      return await once((answer ?? approval).interruptId, run)
     }
-    return await runHandler(tool, block.name, block.input, block.id, { surface: 'agents' })
+    if (answer) {
+      if (!mayAnswer(block.input)) return notAnswered
+      return await once(answer.interruptId, () => callHandler(tool, block, block.input, answer))
+    }
+    return await callHandler(tool, block, block.input, undefined)
   }
 
   /**
@@ -1722,13 +1880,17 @@ export async function runToolLoop(
    * Executes via a single bounded worker pool (size = min(maxConcurrentToolCalls, toolUses.length)).
    * Emits each `tool_result` event progressively as soon as that result and all preceding results
    * in model-request order are ready, preserving transcript order and live timeline updates.
+   *
+   * A call whose service asks the person does not stop the others: they settle, and every question of
+   * the turn is one park (`asks`). The turn then has no results yet; the resumed attempt serves the
+   * settled ones from the journal and sends the answered ones again.
    */
   const executeToolUses = async (
     toolUses: ToolUseBlock[],
     turn: number,
     denied: ReadonlyMap<string, string | undefined>
-  ): Promise<ContentBlock[]> => {
-    if (toolUses.length === 0) return []
+  ): Promise<{ results: ContentBlock[]; asks: InterruptRequest[] }> => {
+    if (toolUses.length === 0) return { results: [], asks: [] }
 
     // Calls already answered before this turn, for `maxToolCalls`. Every call in the turn still
     // gets a result — a `tool_use` left unanswered is a 400 on the NEXT request, the salvage's.
@@ -1756,6 +1918,8 @@ export async function runToolLoop(
             const index = nextEmitIndex++
             const block = toolUses[index]
             const outcome = task.outcome
+            // It asked: its result comes once it is answered.
+            if (outcome.ask) continue
             // Served from the journal: the attempt that recorded it already put it on the timeline.
             if (outcome.served && !record?.reemitServed) continue
             try {
@@ -1853,6 +2017,11 @@ export async function runToolLoop(
       }
     }
 
+    const asks = outcomes.flatMap(task =>
+      task?.kind === 'result' && task.outcome.ask ? [task.outcome.ask] : []
+    )
+    if (asks.length > 0) return { results: [], asks }
+
     const results: ContentBlock[] = []
     for (let i = 0; i < toolUses.length; i++) {
       const block = toolUses[i]
@@ -1868,7 +2037,7 @@ export async function runToolLoop(
       })
     }
 
-    return results
+    return { results, asks: [] }
   }
 
   /** Fold `beforeTurn`'s (or a recorded turn's) messages into the transcript. */
@@ -1951,7 +2120,9 @@ export async function runToolLoop(
     const denied = await authorize(pending, turns)
     const stillGated = collectGates(pending, denied)
     if (stillGated.length > 0) return await raise(stillGated)
-    messages.push({ role: 'user', content: await executeToolUses(pending, turns, denied) })
+    const { results, asks } = await executeToolUses(pending, turns, denied)
+    if (asks.length > 0) return await raise(asks)
+    messages.push({ role: 'user', content: results })
     await checkpoint()
   }
 
@@ -2042,7 +2213,9 @@ export async function runToolLoop(
     // Checkpoint BEFORE the tools run: a retry that dies among them resumes on the pending path
     // with this assistant turn, instead of asking the model for it again.
     await checkpoint()
-    messages.push({ role: 'user', content: await executeToolUses(toolUses, turns, denied) })
+    const { results, asks } = await executeToolUses(toolUses, turns, denied)
+    if (asks.length > 0) return await raise(asks)
+    messages.push({ role: 'user', content: results })
     await checkpoint()
   }
 

@@ -71,6 +71,13 @@ export function InterruptFields({
       return (
         <fieldset className="space-y-1.5" disabled={disabled}>
           <legend className="sr-only">Choose an answer</legend>
+          {spec.tool && (
+            <ToolCallPreview
+              tool={{ ...spec.tool, allowEdits: false }}
+              edited={null}
+              onEdit={() => {}}
+            />
+          )}
           {spec.options.map(option => (
             <label
               key={option.value}

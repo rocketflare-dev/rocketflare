@@ -57,7 +57,6 @@ import {
   InterruptRequested,
   modelCallParams,
   StructuredOutputError,
-  type ToolApproval,
   ToolLoopExhaustedError,
   ToolLoopNotAdmittedError,
   tightenModelCall,
@@ -129,8 +128,9 @@ import { runLoopAdmission } from '../../governance/internal/loop-admission'
 import type { AgentsDatabase } from '../../internal/database'
 import { askTiming, notifyApprovers } from '../../interrupts/internal/hitl'
 import {
-  approvalsForRun,
+  answersForRun,
   expireInterrupts,
+  type RunAnswers,
   requestInterrupt,
 } from '../../interrupts/internal/interrupts'
 import { toAgentArtifact, upsertArtifact } from '../../runs/internal/artifacts'
@@ -516,7 +516,7 @@ function startRunReads(
       })
     ),
     requester: started(runRequester(db, cfg, options, tenantId, run.requestedByUserId)),
-    approvals: started(approvalsForRun(db, tenantId, runId)),
+    answers: started(answersForRun(db, tenantId, runId)),
     chain: started(
       resolveBudgetChain(db, cfg, options.agents, options.units, tenantId, meta.key, run.domain)
     ),
@@ -656,7 +656,7 @@ export async function executeRun(
     const actingPlatform = platformActingAs(options.platform, actor)
     // Answers to this run's gated tool calls, read ONCE per attempt and handed to the agent as
     // `ctx.approvals`. The agent never queries for them, so there is one set of approval rules.
-    const approvals: ReadonlyMap<string, ToolApproval> = await prelude.approvals
+    const { approvals, questions }: RunAnswers = await prelude.answers
     const timing = askTiming(cfg, agent.meta.hitl)
     // Keys are claimed per ATTEMPT: across attempts the same key is how a retry finds its work.
     const onceKeys = attemptKeys('once', { orderDerived: agent.meta.pinned === true })
@@ -756,6 +756,7 @@ export async function executeRun(
           actorUserId: run.requestedByUserId,
           actor,
           approvals,
+          questions,
           fullArgs: cfg.AGENT_AUDIT_FULL_ARGS,
           logger,
         }
@@ -836,6 +837,8 @@ export async function executeRun(
             onEvent: loopEventSink(emit),
             // A source rule's 'user' source: the URLs in the input the requester submitted.
             requesterUrls: requesterUrlsForRun(run, input),
+            // Always there: a run has somebody to ask, its agent's `approvers`, else the admins.
+            questions,
           },
           // Every tool loop, with a journal or without: refused above `maxAutonomy` (or the
           // organisation's limit), or holding the trifecta, before its first turn; under a limit,
@@ -1015,6 +1018,7 @@ export async function executeRun(
             key: request.key,
             spec: request.spec,
             toolCallId: request.toolCallId ?? null,
+            ...(request.question && { question: request.question }),
             ...askTiming(cfg, agent.meta.hitl),
           })
         )

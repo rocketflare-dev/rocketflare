@@ -8,6 +8,7 @@
 import { CALLBACK_ERROR_CODES } from '@rocketflare/kit-integrations/callback'
 import { roleThatCan, roleThatCannot } from '@rocketflare/kit-testkit/fixtures/roles'
 import { CALLBACK_ERROR_WORDS } from '@rocketflare/kit-ui/display/integrations'
+import { ASKS_IN_RUNS_WORDS } from '@rocketflare/kit-ui/display/mcp'
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { Route, Routes, useLocation } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -269,6 +270,42 @@ describe('Settings → Integrations', () => {
       })
     )
     expect(screen.queryByRole('button', { name: /Check for new tools/ })).toBeNull()
+  })
+
+  it('says a tool asks in agent runs, and Always allow can be chosen again to end that', async () => {
+    const role = manager()
+    if (!role) return
+    const PUT = 'PUT /api/integrations/calendar/installation'
+    const [calendar, ...rest] = overview.items
+    const tool = {
+      name: 'create_event',
+      title: null,
+      description: null,
+      readOnlyHint: false,
+      approval: 'allow',
+      asksInRuns: true,
+      sideEffects: null,
+      effectiveSideEffects: 'write',
+      agentName: 'calendar_create_event',
+      problem: null,
+    }
+    const declaredTools = { policy: 'any', fetchedAt: null, missing: [], tools: [tool] }
+    const fetchMock = stub({
+      '/api/integrations': { items: [{ ...calendar, declaredTools }, ...rest] },
+      [PUT]: installation('calendar'),
+    })
+    await renderAdminTab(role)
+    expect(await screen.findByRole('img', { name: ASKS_IN_RUNS_WORDS })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /^create.event: Always allow/i }))
+    fireEvent.click(screen.getByRole('menuitemradio', { name: /^Always allow/ }))
+    fireEvent.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: /allow/i })
+    )
+    await waitFor(() =>
+      expect(requestBody(fetchMock, PUT)).toEqual({
+        policy: { tools: { create_event: { approval: 'allow' } } },
+      })
+    )
   })
 
   describe('an integration with several products', () => {

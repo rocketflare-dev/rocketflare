@@ -22,8 +22,9 @@ import {
   InterruptRequested,
   type Tool,
   type ToolApproval,
+  type ToolQuestionAnswer,
 } from '@rocketflare/kit-ai/tool-loop/agent-loop'
-import type { ToolQuestion } from '@rocketflare/kit-ai/tool-loop/internal/question'
+import { ToolAsks, type ToolQuestion } from '@rocketflare/kit-ai/tool-loop/internal/question'
 import {
   AUDIT_EXPORT_MAX_LIMIT,
   type AuditEvent,
@@ -129,6 +130,8 @@ export interface ToolAuditDeps {
   actor: Actor | null | undefined
   /** The run's answered gates, by tool call id — who approved a gated call. */
   approvals: ReadonlyMap<string, ToolApproval>
+  /** The answers to what tools' services asked, by tool call id — who let the call go on. */
+  questions?: ReadonlyMap<string, ToolQuestionAnswer>
   /** `AGENT_AUDIT_FULL_ARGS`. */
   fullArgs: boolean
   logger: Logger
@@ -159,6 +162,7 @@ export function auditedTools(tools: readonly Tool[], deps: ToolAuditDeps): Tool[
       ...tool,
       handler: async (input, call) => {
         const approval = call?.toolCallId ? deps.approvals.get(call.toolCallId) : undefined
+        const answer = call?.toolCallId ? deps.questions?.get(call.toolCallId) : undefined
         let id: string
         try {
           const [row] = await deps.db
@@ -185,6 +189,12 @@ export function auditedTools(tools: readonly Tool[], deps: ToolAuditDeps): Tool[
                           approvedByUserId: approval.approvedByUserId ?? null,
                         }
                       : null,
+                  ...(answer?.status === 'resolved' && {
+                    answered: {
+                      interruptId: answer.interruptId,
+                      answeredByUserId: answer.answeredByUserId ?? null,
+                    },
+                  }),
                   outcome: 'started',
                 },
               })
@@ -220,7 +230,7 @@ export function auditedTools(tools: readonly Tool[], deps: ToolAuditDeps): Tool[
         } catch (err) {
           // An interrupt raised from inside a handler is an ask, not a failure: the resumed attempt
           // calls the handler again, which is recorded as its own call.
-          const asked = err instanceof InterruptRequested
+          const asked = err instanceof InterruptRequested || err instanceof ToolAsks
           await settleToolCall(deps, id, {
             ...notes,
             outcome: asked ? 'interrupted' : 'error',

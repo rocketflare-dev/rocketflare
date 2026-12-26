@@ -201,7 +201,9 @@ export function ActionRequiredPanel({
                   disabled={resolve.isPending}
                   onClick={submit('cancelled')}
                 >
-                  {spec.kind === 'approval' ? (spec.rejectLabel ?? 'Reject') : 'Decline'}
+                  {spec.kind === 'approval'
+                    ? (spec.rejectLabel ?? 'Reject')
+                    : (spec.kind === 'choice' && spec.rejectLabel) || 'Decline'}
                 </button>
                 <span className="text-xs text-muted">
                   {rejection === 'cancel_run'

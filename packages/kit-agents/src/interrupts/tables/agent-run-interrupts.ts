@@ -67,6 +67,12 @@ export const agentRunInterrupts = pgTable(
      * so the route's 400 and the UI's draft check cannot disagree.
      */
     payload: jsonb('payload'),
+    /**
+     * Set on a question a tool's service asks before it acts, and only there: what the handler needs to
+     * send the call again, under `resume`. The service's own, so it never leaves the server. Who may
+     * answer is decided as for any other ask: the agent's `approvers`.
+     */
+    questionResume: jsonb('question_resume').$type<{ resume: unknown }>(),
     expiresAt: timestamp('expires_at', { withTimezone: true }),
     /**
      * Named assignees (`spec.assignees`), denormalised so the inbox can find "asks for me" in SQL:
