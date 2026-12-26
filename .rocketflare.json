@@ -5,7 +5,7 @@
   "kit": {
     "name": "rocketflare",
     "repo": "https://github.com/rocketflare-dev/rocketflare.git",
-    "version": "1.18.0",
+    "version": "1.18.1",
     "commit": null
   },
   "app": null,
@@ -43,7 +43,7 @@
       "source": {
         "repo": "https://github.com/rocketflare-dev/rocketflare.git",
         "subdir": "",
-        "version": "1.18.0",
+        "version": "1.18.1",
         "commit": null
       },
       "installedAt": "2026-09-16",

@@ -7,6 +7,11 @@ copy of the kit forward without recreating anything its owner deleted.
 If you are running a copy: `pnpm kit:upgrade` tells you which of these you are missing. The 0.x
 notes are on the [`0.52` branch](https://github.com/rocketflare-dev/rocketflare/tree/0.52/docs/upgrades).
 
+## 1.18.1 — 2026-12-26
+
+Live pages catch up after a lost connection, a file somebody lost access to no longer opens from their browser, a log service receives the Worker's lines, and parallel MCP calls no longer fail at the call limit.
+[Porting note](docs/upgrades/1.18.1.md).
+
 ## 1.18.0 — 2026-12-25
 
 A plugin may bring a phone or desktop app of its own, with sign-in through the system browser, and a person can sign out of every session they have.
