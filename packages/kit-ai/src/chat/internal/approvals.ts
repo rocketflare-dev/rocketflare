@@ -41,11 +41,13 @@ export function approvalMessageOf(
 }
 
 /** The model's result for a call that is waiting on a person. */
-export function awaitingApprovalResult(toolName: string): string {
+export function awaitingApprovalResult(toolName: string, asked = false): string {
   return JSON.stringify({
     status: 'awaiting_approval',
     tool: toolName,
-    hint: 'The person was asked to approve this call, with Approve and Cancel under your answer. It has not run. Tell them it is waiting for their approval, and do not call it again; once they answer, its outcome reaches you and you go on from it.',
+    hint: asked
+      ? 'The service asks the person to confirm this call, with its own question and buttons under your answer. Nothing was done yet. Say it is waiting for their answer there, without naming a button, and do not call it again; once they answer, its outcome reaches you and you go on from it.'
+      : 'The person was asked to approve this call, with Approve and Cancel under your answer. It has not run. Tell them it is waiting for their approval, and do not call it again; once they answer, its outcome reaches you and you go on from it.',
   })
 }
 

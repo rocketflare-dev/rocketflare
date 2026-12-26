@@ -1,0 +1,114 @@
+/**
+ * How an organisation's chat and agents may use each tool of a declared MCP integration: the choice
+ * its code starts it with (`approval`), under the admin's own, kept per tool on the installation
+ * (`policy.tools`). The same three choices an AI tool connection's tools have, by the same rules.
+ */
+import {
+  type IntegrationDeclaredTools,
+  type IntegrationMcpServerPolicy,
+  type IntegrationMcpSideEffects,
+  type IntegrationMcpTool,
+  type IntegrationMcpToolApproval,
+  type IntegrationPolicy,
+  mcpDefaultApproval,
+  mcpToolSideEffects,
+} from '@rocketflare/kit-contracts/integrations'
+import { BadRequestError } from '@rocketflare/kit-core/http/errors'
+import { mcpToolShapes } from './client/mcp-tool-shape'
+import type { IntegrationDefinition, McpIntegrationTool } from './define'
+import type { DeclaredMcpToolsCache } from './table-types'
+
+export type ToolChoices = NonNullable<IntegrationPolicy['tools']>
+
+/** One tool's choice now, and whether it changes things. An unlisted tool counts as one that does. */
+export function declaredToolChoice(
+  declared: McpIntegrationTool,
+  listed: Pick<IntegrationMcpTool, 'readOnlyHint'> | undefined,
+  choices: ToolChoices | undefined
+): { approval: IntegrationMcpToolApproval; sideEffects: IntegrationMcpSideEffects } {
+  const own = choices && Object.hasOwn(choices, declared.name) ? choices[declared.name] : undefined
+  const tool = listed ?? { readOnlyHint: null }
+  const override = own?.sideEffects ?? null
+  const coded = declared.approval && (declared.approval === 'never' ? 'allow' : 'ask')
+  return {
+    approval: own?.approval ?? coded ?? mcpDefaultApproval(tool, override),
+    sideEffects: mcpToolSideEffects(tool, override),
+  }
+}
+
+/**
+ * The choices once `changes` are laid over `before`: a field left out keeps its value. Only a tool the
+ * code declares can be chosen (400). A tool now said to change things, with no choice in the same
+ * entry, asks: nobody chose to let that run unasked.
+ */
+export function mergeToolChoices(
+  definition: IntegrationDefinition,
+  cache: DeclaredMcpToolsCache | null,
+  before: ToolChoices | undefined,
+  changes: ToolChoices
+): ToolChoices {
+  const declared = new Map((definition.mcp?.tools ?? []).map(t => [t.name, t]))
+  const unknown = Object.keys(changes).filter(name => !declared.has(name))
+  if (unknown.length > 0) {
+    throw new BadRequestError(`${definition.title} has no tool of that name`, 'unknown_tool', {
+      unknown: unknown.slice(0, 20),
+    })
+  }
+  const after: ToolChoices = { ...before }
+  for (const [name, change] of Object.entries(changes)) {
+    const tool = declared.get(name) as McpIntegrationTool
+    const listed = cache?.tools.find(t => t.name === name)
+    const was = declaredToolChoice(tool, listed, before)
+    const next = { ...before?.[name], ...change }
+    const now = declaredToolChoice(tool, listed, { [name]: next })
+    if (
+      change.approval === undefined &&
+      now.approval === 'allow' &&
+      was.sideEffects === 'read' &&
+      now.sideEffects === 'write'
+    ) {
+      next.approval = 'ask'
+    }
+    after[name] = next
+  }
+  return after
+}
+
+/** The declared tools as an admin's list shows them, or undefined for any other integration. */
+export function declaredTools(
+  definition: IntegrationDefinition,
+  cache: DeclaredMcpToolsCache | null,
+  choices: ToolChoices | undefined,
+  policy: IntegrationMcpServerPolicy
+): IntegrationDeclaredTools | undefined {
+  if (!definition.mcp) return undefined
+  const listing = cache?.tools ?? []
+  const shapes = mcpToolShapes(definition.id, listing)
+  const tools = definition.mcp.tools.flatMap(declared => {
+    const listed = listing.find(t => t.name === declared.name)
+    if (cache && !listed) return []
+    const { approval, sideEffects } = declaredToolChoice(declared, listed, choices)
+    const shape = shapes.get(declared.name)
+    return [
+      {
+        name: declared.name,
+        title: listed?.title ?? null,
+        description: listed?.description ?? null,
+        readOnlyHint: listed?.readOnlyHint ?? null,
+        approval,
+        sideEffects: choices?.[declared.name]?.sideEffects ?? null,
+        effectiveSideEffects: sideEffects,
+        agentName: shape?.ok ? shape.agentName : null,
+        problem: shape && !shape.ok ? shape.problem : null,
+      },
+    ]
+  })
+  return {
+    policy,
+    fetchedAt: cache ? new Date(cache.fetchedAt) : null,
+    tools,
+    missing: cache
+      ? definition.mcp.tools.map(t => t.name).filter(n => !listing.some(t => t.name === n))
+      : [],
+  }
+}

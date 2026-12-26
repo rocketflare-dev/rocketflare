@@ -36,6 +36,32 @@ exports:
     change: compatible
   - row: kit-sdk/./ai#ToolCallInfo
     change: compatible
+  - row: kit-contracts/./integrations#integrationInstallationSchema
+    change: compatible
+  - row: kit-contracts/./integrations#integrationOverviewItemSchema
+    change: compatible
+  - row: kit-contracts/./integrations#integrationOverviewResponseSchema
+    change: compatible
+  - row: kit-contracts/./integrations#integrationPolicySchema
+    change: compatible
+  - row: kit-contracts/./integrations#updateIntegrationInstallationRequestSchema
+    change: compatible
+  - row: kit-contracts/./routes/integrations#getIntegrationOverviewRoute
+    change: compatible
+  - row: kit-contracts/./routes/integrations#updateIntegrationInstallationRoute
+    change: compatible
+  - row: kit-integrations/./connections#assertMayConnect
+    change: compatible
+  - row: kit-integrations/./mcp#ensureMcpInstallation
+    change: compatible
+  - row: kit-integrations/./schema#integrationInstallations
+    change: compatible
+  - row: kit-sdk/./schema-symbols#integrationInstallations
+    change: compatible
+  - row: kit-ui/./hooks/useIntegrations#useIntegrationOverview
+    change: compatible
+  - row: kit-ui/./hooks/useIntegrations#useUpdateIntegrationInstallation
+    change: compatible
 ---
 
 ## What changed
@@ -47,12 +73,14 @@ Chat knows what day it is for the person, an approved tool call that failed is s
 - A remote MCP server that refuses a call is said to have refused it, and the model reads the server's reason, marked as untrusted. Before, every refusal read "did not answer". The reason is never logged.
 - A remote MCP server that asks the person something before it acts (MCP form elicitation, as Google's servers do before a write) has its question shown on the approval card in chat, with its own choices; the same call is then sent again with the answer. It holds for declared MCP integrations and AI tool connections alike, whatever the server. A tool set to run without asking shows only the server's question; one that asks shows the kit's card first, then the server's.
 - A question the app cannot show (free text, several fields, a page to open), and any question in an agent run, fails with that reason, and the model is told not to try again.
+- An admin chooses Always allow, Needs approval or Off for each tool of a declared MCP integration, on its card in Settings → Integrations, as for an AI tool connection. The `approval` its code sets is where each tool starts. The choices are kept in the installation's `policy.tools`, and a change is in the activity log.
 - Connect in Settings → Integrations turns on an integration that has never been set up. Before, it was refused as turned off until an admin turned it off and on.
 
 ## How to apply
 
 - A tool of the app's own that answers `{ error }` for something that is not a failure, and asks for approval: set `isFailure: () => false` on it. <!-- applies: info -->
 
+- A declared MCP integration whose server asks the person itself: give its write tools `approval: 'never'` and `surfaces: ['chat']`, so only the server's question shows, and no agent run makes the change with nobody asked. A change the server does not question then runs at once.
 - Generate and run the migration: two nullable columns on `chat_tool_approvals`.
 
 ## Conflicts to expect

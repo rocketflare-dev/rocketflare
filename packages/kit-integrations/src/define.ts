@@ -603,7 +603,7 @@ export interface McpIntegrationTool {
   /**
    * `ask`: a person approves every model call. `never`: the model calls it with no approval, a
    * reviewed choice made per tool. Absent: `never` only when the server marks the tool read-only,
-   * else `ask`. Code that calls the tool itself (`ctx.integrations.mcp`) never asks.
+   * else `ask`. Where the tool starts: an admin may choose otherwise. Code that calls the tool itself (`ctx.integrations.mcp`) never asks.
    */
   readonly approval?: McpToolApproval
   /** Where the model is offered it; absent: chat and agent runs (never the app's own `/mcp`). */

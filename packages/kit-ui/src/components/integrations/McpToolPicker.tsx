@@ -30,6 +30,9 @@
  * back to the organisation's setting (and above the list, a way back for all). One the organisation
  * turned Off shows Off with a lock and cannot be chosen. There is no "Check for new tools" and no
  * correction of what a tool does: those are the admin's.
+ *
+ * **With `declared` the list is an integration's the code declares**, saved on its installation: the
+ * same choices, and no "Check for new tools", for the code says which there are.
  */
 import {
   ArrowPathIcon,
@@ -45,6 +48,7 @@ import {
   WrenchScrewdriverIcon,
 } from '@heroicons/react/24/outline'
 import type {
+  IntegrationDeclaredTools,
   IntegrationMcpMyTool,
   IntegrationMcpServerPolicy,
   IntegrationMcpServerTool,
@@ -82,6 +86,7 @@ import {
   TOOL_PROBLEM_WORDS,
   toolHeading,
 } from '../../display/mcp'
+import { useUpdateIntegrationInstallation } from '../../hooks/useIntegrations'
 import {
   useMcpServerTools,
   useMyMcpTools,
@@ -103,7 +108,7 @@ const GROUP_INITIAL = 8
  * A tool as the list shows it. In a person's own list `approval` is what they see (their own
  * choice, else the organisation's), `floor` the organisation's, `own` theirs.
  */
-type PickerTool = IntegrationMcpServerTool & {
+type PickerTool = Omit<IntegrationMcpServerTool, 'inputSchema'> & {
   floor?: IntegrationMcpToolApproval
   own?: IntegrationMcpMyTool['mine']
 }
@@ -496,31 +501,36 @@ function Group({
 }
 
 export function McpToolPicker({
-  serverId,
+  serverId = '',
   title,
-  canRefresh,
+  canRefresh = false,
   policy,
   connectionId,
+  declared,
 }: {
-  serverId: string
+  /** The AI tool connection; absent with `declared`. */
+  serverId?: string
   title: string
   /** The service has a connection to ask: without one, "Check for new tools" cannot work. */
-  canRefresh: boolean
+  canRefresh?: boolean
   /** The organisation's setting, which may override every tool's own choice. */
   policy: IntegrationMcpServerPolicy
   /** The reader's own connection: the list is theirs to make stricter, not the organisation's to set. */
   connectionId?: string
+  declared?: { integrationId: string; list: IntegrationDeclaredTools }
 }) {
   const personal = connectionId !== undefined
-  const adminTools = useMcpServerTools(serverId, !personal)
+  const adminTools = useMcpServerTools(serverId, !personal && !declared)
   const myTools = useMyMcpTools(connectionId ?? '', personal)
   const refresh = useRefreshMcpTools(serverId)
-  const update = useUpdateMcpTools(serverId)
+  const serverUpdate = useUpdateMcpTools(serverId)
+  const installationUpdate = useUpdateIntegrationInstallation()
   const mineUpdate = useUpdateMyMcpTools(connectionId ?? '')
   const mineReset = useResetMyMcpTools(connectionId ?? '')
-  const isLoading = personal ? myTools.isLoading : adminTools.isLoading
+  const isLoading = declared ? false : personal ? myTools.isLoading : adminTools.isLoading
   const data: { fetchedAt: Date | null; missing: string[]; tools: PickerTool[] } | undefined =
-    personal
+    declared?.list ??
+    (personal
       ? myTools.data && {
           fetchedAt: myTools.data.fetchedAt,
           missing: [] as string[],
@@ -533,14 +543,15 @@ export function McpToolPicker({
             })
           ),
         }
-      : adminTools.data
+      : adminTools.data)
   /** Changes that let a tool that changes things run without asking, until the admin confirms. */
   const [confirming, setConfirming] = useState<{
     changes: Change[]
     tool: string | null
     count: number
   } | null>(null)
-  const busy = refresh.isPending || update.isPending || mineUpdate.isPending || mineReset.isPending
+  const saving = serverUpdate.isPending || installationUpdate.isPending
+  const busy = refresh.isPending || saving || mineUpdate.isPending || mineReset.isPending
   if (isLoading) return <SectionPanelSkeleton rows={2} />
   // A person's own list the service would not give (nothing of theirs to choose): no list.
   if (!data) return null
@@ -556,7 +567,15 @@ export function McpToolPicker({
   const asksAnyway = rule === 'trusted_only'
   const anyOwn = tools.some(t => t.own)
   const save = (changes: Change[]) => {
-    if (changes.length > 0) update.mutate({ tools: changes })
+    if (changes.length === 0) return
+    const done = { onSuccess: () => setConfirming(null) }
+    if (declared) {
+      const tools = Object.fromEntries(changes.map(({ name, ...change }) => [name, change]))
+      installationUpdate.mutate(
+        { integrationId: declared.integrationId, body: { policy: { tools } } },
+        done
+      )
+    } else serverUpdate.mutate({ tools: changes }, done)
   }
   const set: SetTools = (chosen, approval, single) => {
     if (personal) {
@@ -592,7 +611,7 @@ export function McpToolPicker({
         onCorrect={(tool, sideEffects) => save([{ name: tool.name, sideEffects }])}
       />
     )
-  const headAction = personal ? (
+  const headAction = declared ? undefined : personal ? (
     anyOwn && (
       <button
         type="button"
@@ -697,12 +716,9 @@ export function McpToolPicker({
         message={words?.message ?? ''}
         confirmText={words?.confirm ?? 'Always allow'}
         confirmButtonClass="btn-warning"
-        isLoading={update.isPending}
+        isLoading={saving}
         onCancel={() => setConfirming(null)}
-        onConfirm={() =>
-          confirming &&
-          update.mutate({ tools: confirming.changes }, { onSuccess: () => setConfirming(null) })
-        }
+        onConfirm={() => confirming && save(confirming.changes)}
       />
     </CardSection>
   )

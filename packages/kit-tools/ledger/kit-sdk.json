@@ -448,7 +448,7 @@
     "kit-sdk/./schema-symbols#groupTypes": { "kind": "const", "tier": "public", "hash": "4bf67ed3b731", "refs": [] },
     "kit-sdk/./schema-symbols#groups": { "kind": "const", "tier": "public", "hash": "b735e2be63f3", "refs": [] },
     "kit-sdk/./schema-symbols#integrationConnections": { "kind": "const", "tier": "public", "hash": "1cfb60cb0002", "refs": ["IntegrationConnectionState","IntegrationOwnerType"] },
-    "kit-sdk/./schema-symbols#integrationInstallations": { "kind": "const", "tier": "public", "hash": "ebdd38a66176", "refs": ["DeclaredMcpToolsCache","IntegrationAppMode"] },
+    "kit-sdk/./schema-symbols#integrationInstallations": { "kind": "const", "tier": "public", "hash": "24b9e6ec4145", "refs": ["DeclaredMcpToolsCache","IntegrationAppMode"] },
     "kit-sdk/./schema-symbols#membershipIsolation": { "kind": "function", "tier": "public", "hash": "7dbc6ac643a8", "refs": [] },
     "kit-sdk/./schema-symbols#tenantIsolation": { "kind": "function", "tier": "public", "hash": "5fa3c8d82585", "refs": [] },
     "kit-sdk/./schema-symbols#tenantRef": { "kind": "function", "tier": "public", "hash": "0471e4e1b5bc", "refs": [] },

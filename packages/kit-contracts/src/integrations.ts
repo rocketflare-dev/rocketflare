@@ -80,6 +80,19 @@ export const integrationAppModeSchema = z.enum(INTEGRATION_APP_MODES)
 export type IntegrationAppMode = z.infer<typeof integrationAppModeSchema>
 
 /**
+ * How one tool of a remote MCP server may be used: `allow` runs without asking (Always allow),
+ * `ask` asks a person before each call (Needs approval), `off` is never offered.
+ */
+export const INTEGRATION_MCP_TOOL_APPROVALS = ['allow', 'ask', 'off'] as const
+export const integrationMcpToolApprovalSchema = z.enum(INTEGRATION_MCP_TOOL_APPROVALS)
+export type IntegrationMcpToolApproval = z.infer<typeof integrationMcpToolApprovalSchema>
+
+/** What the admin decided a tool does, over the server's own `readOnlyHint`. Unset: the hint decides. */
+export const INTEGRATION_MCP_SIDE_EFFECTS = ['read', 'write'] as const
+export const integrationMcpSideEffectsSchema = z.enum(INTEGRATION_MCP_SIDE_EFFECTS)
+export type IntegrationMcpSideEffects = z.infer<typeof integrationMcpSideEffectsSchema>
+
+/**
  * An installation's policy. Configuration that narrows what the role matrix allows, never a
  * power: a member connects their own account only when the matrix lets them AND
  * `allowUserConnections` is on. The organisation's MCP server policy is not here: it is one per
@@ -89,6 +102,22 @@ export const integrationPolicySchema = z.object({
   allowUserConnections: z.boolean(),
   /** Extra OAuth scopes to request beyond the integration's own; never fewer. */
   extraScopes: z.array(z.string().min(1).max(200)).max(50),
+  /**
+   * A declared MCP integration's tools an admin chose for, by the server's name for each: over the
+   * choice its code starts it with. In an update, the tools and the fields named change.
+   */
+  tools: z
+    .record(
+      z.string().min(1).max(128),
+      z
+        .object({
+          approval: integrationMcpToolApprovalSchema.optional(),
+          /** `null` hands the decision back to the server's hint. */
+          sideEffects: integrationMcpSideEffectsSchema.nullable().optional(),
+        })
+        .strict()
+    )
+    .optional(),
 })
 export type IntegrationPolicy = z.infer<typeof integrationPolicySchema>
 
@@ -309,23 +338,6 @@ export const integrationConnectionSchema = z.object({
 })
 export type IntegrationConnection = z.infer<typeof integrationConnectionSchema>
 
-/** One card of `GET /api/integrations`: the integration, its installation, and what the reader may see. */
-export const integrationOverviewItemSchema = z.object({
-  integration: integrationDescriptorSchema,
-  /** Null until an admin first turns it on or connects it. */
-  installation: integrationInstallationSchema.nullable(),
-  /** The organisation's connections (state only for a reader who cannot manage them). */
-  organisationConnections: z.array(integrationConnectionSchema),
-  /** The reader's own connections. */
-  myConnections: z.array(integrationConnectionSchema),
-})
-export type IntegrationOverviewItem = z.infer<typeof integrationOverviewItemSchema>
-
-export const integrationOverviewResponseSchema = z.object({
-  items: z.array(integrationOverviewItemSchema),
-})
-export type IntegrationOverviewResponse = z.infer<typeof integrationOverviewResponseSchema>
-
 /** `GET /api/integrations/connections` — `owner` narrows to the organisation's or the reader's own. */
 export const integrationConnectionListQuerySchema = z.object({
   owner: z.enum(['org', 'mine', 'all']).default('all'),
@@ -500,14 +512,6 @@ export type UpdateIntegrationMcpPolicyRequest = z.infer<
 >
 
 /**
- * How one tool of a remote MCP server may be used: `allow` runs without asking (Always allow),
- * `ask` asks a person before each call (Needs approval), `off` is never offered.
- */
-export const INTEGRATION_MCP_TOOL_APPROVALS = ['allow', 'ask', 'off'] as const
-export const integrationMcpToolApprovalSchema = z.enum(INTEGRATION_MCP_TOOL_APPROVALS)
-export type IntegrationMcpToolApproval = z.infer<typeof integrationMcpToolApprovalSchema>
-
-/**
  * A server's slug: it names its tools `<slug>_<tool>`, unique in the organisation. Lower case,
  * digits and single `-` inside, at most 24 characters. No `_`, so the first `_` of a tool's name
  * always ends the slug.
@@ -589,11 +593,6 @@ export const integrationMcpAuthSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('oauth2') }).strict(),
 ])
 export type IntegrationMcpAuth = z.infer<typeof integrationMcpAuthSchema>
-
-/** What the admin decided a tool does, over the server's own `readOnlyHint`. Unset: the hint decides. */
-export const INTEGRATION_MCP_SIDE_EFFECTS = ['read', 'write'] as const
-export const integrationMcpSideEffectsSchema = z.enum(INTEGRATION_MCP_SIDE_EFFECTS)
-export type IntegrationMcpSideEffects = z.infer<typeof integrationMcpSideEffectsSchema>
 
 /**
  * One tool as the server listed it (`tools/list`), cached. Everything in it is the server's word,
@@ -801,6 +800,37 @@ export const integrationMcpServerToolSchema = integrationMcpToolSchema.extend({
   problem: integrationMcpToolProblemSchema.nullable(),
 })
 export type IntegrationMcpServerTool = z.infer<typeof integrationMcpServerToolSchema>
+
+/** A declared MCP integration's tools and the organisation's choice for each, as its card lists them. */
+export const integrationDeclaredToolsSchema = z.object({
+  /** The organisation's setting, laid over every tool's own choice. */
+  policy: integrationMcpServerPolicySchema,
+  /** When the server last listed them; null before the first connection. */
+  fetchedAt: z.coerce.date().nullable(),
+  tools: z.array(integrationMcpServerToolSchema.omit({ inputSchema: true })),
+  /** Tools the code names that the server no longer lists. */
+  missing: z.array(z.string()),
+})
+export type IntegrationDeclaredTools = z.infer<typeof integrationDeclaredToolsSchema>
+
+/** One card of `GET /api/integrations`: the integration, its installation, and what the reader may see. */
+export const integrationOverviewItemSchema = z.object({
+  integration: integrationDescriptorSchema,
+  /** Null until an admin first turns it on or connects it. */
+  installation: integrationInstallationSchema.nullable(),
+  /** The organisation's connections (state only for a reader who cannot manage them). */
+  organisationConnections: z.array(integrationConnectionSchema),
+  /** The reader's own connections. */
+  myConnections: z.array(integrationConnectionSchema),
+  /** A declared MCP integration's tools, for a reader who may change them. Absent for any other. */
+  declaredTools: integrationDeclaredToolsSchema.optional(),
+})
+export type IntegrationOverviewItem = z.infer<typeof integrationOverviewItemSchema>
+
+export const integrationOverviewResponseSchema = z.object({
+  items: z.array(integrationOverviewItemSchema),
+})
+export type IntegrationOverviewResponse = z.infer<typeof integrationOverviewResponseSchema>
 
 /**
  * `GET|PUT /api/integrations/mcp/servers/:id/tools`, `POST …/tools/refresh`. `missing` names the

@@ -28,6 +28,7 @@ import { sealSecret } from '@rocketflare/kit-core/identity/providers/internal/ke
 import { assertCanOn } from '@rocketflare/kit-core/permissions/internal/assert-can'
 import { tenantInstance } from '@rocketflare/kit-core/permissions/internal/subjects'
 import { and, eq, inArray, ne, or } from 'drizzle-orm'
+import { policyOf } from './client/mcp-tools'
 import {
   admitIntegrations,
   type ConnectionRow,
@@ -37,6 +38,7 @@ import {
   toConnection,
   toConnectionStatus,
 } from './connections'
+import { declaredTools, mergeToolChoices } from './declared-tools'
 import { ownAppSecretAad } from './internal/credentials'
 import { describeIntegration, registeredIntegration, registeredIntegrations } from './registry'
 import { integrationConnections, integrationCredentials, integrationInstallations } from './schema'
@@ -174,6 +176,9 @@ export async function integrationOverviewAs(
         )
       ),
   ])
+  const mcpPolicy = visible.some(v => v.definition.mcp)
+    ? await policyOf({ db, cfg } as Parameters<typeof policyOf>[0], tenantId)
+    : 'off'
   const installationOf = new Map(installations.map(i => [i.integrationId, i]))
   const wire = (row: ConnectionRow): IntegrationConnection =>
     auth.ability.can('read', connectionInstance(row, tenantId))
@@ -185,25 +190,24 @@ export async function integrationOverviewAs(
       const mine = connections.filter(
         c => c.integrationId === entry.definition.id && c.ownerUserId === auth.user.id
       )
+      const canManage = auth.ability.can(
+        'update',
+        tenantInstance('Integration', { tenantId, integrationId: entry.definition.id }, tenantId)
+      )
+      const tools = declaredTools(
+        entry.definition,
+        installation?.mcpTools ?? null,
+        installation?.policy.tools,
+        mcpPolicy
+      )
       return {
         integration: describeIntegration(entry, cfg as unknown as Record<string, unknown>),
-        installation: installation
-          ? toInstallation(
-              installation,
-              auth.ability.can(
-                'update',
-                tenantInstance(
-                  'Integration',
-                  { tenantId, integrationId: entry.definition.id },
-                  tenantId
-                )
-              )
-            )
-          : null,
+        installation: installation ? toInstallation(installation, canManage) : null,
         organisationConnections: connections
           .filter(c => c.integrationId === entry.definition.id && c.ownerType === 'org')
           .map(wire),
         myConnections: mine.map(toConnection),
+        ...(canManage && tools && { declaredTools: tools }),
       }
     }),
   }
@@ -266,6 +270,14 @@ export async function updateInstallationAs(
   const policy: IntegrationPolicy = {
     ...(existing?.policy ?? defaultPolicy(definition.ownership)),
     ...request.policy,
+  }
+  if (request.policy?.tools) {
+    policy.tools = mergeToolChoices(
+      definition,
+      existing?.mcpTools ?? null,
+      existing?.policy.tools,
+      request.policy.tools
+    )
   }
   const own: Partial<typeof integrationInstallations.$inferInsert> = {}
   if (request.ownApp) {
@@ -348,6 +360,7 @@ export async function updateInstallationAs(
         metadata: {
           integrationId,
           changed: Object.keys(request),
+          ...(request.policy?.tools && { tools: request.policy.tools }),
           // Which host it moved from and to; never the path or query, which may hold a token.
           ...(addressChanged && {
             baseUrlFrom: existing?.baseUrl ? new URL(existing.baseUrl).origin : null,

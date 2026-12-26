@@ -72,6 +72,7 @@ import {
   IntegrationOutboundFacts,
 } from './IntegrationOutbound'
 import { IntegrationUpdates, IntegrationUpdatesFacts } from './IntegrationUpdates'
+import { McpToolPicker } from './McpToolPicker'
 import { OwnAppSection } from './OwnAppSection'
 
 export interface IntegrationCardsProps {
@@ -569,6 +570,14 @@ function Card({ item, scope, returnTo }: { item: Item; scope: 'org' | 'mine'; re
         )}
       </CardHeader>
 
+      {mayConfigure && item.declaredTools && installation && (
+        <McpToolPicker
+          title={integration.title}
+          policy={item.declaredTools.policy}
+          declared={{ integrationId: integration.id, list: item.declaredTools }}
+        />
+      )}
+
       {mayConfigure && integration.ownership !== 'org' && installation && (
         <CardSection title="Who can connect">
           <SettingToggle
@@ -617,22 +626,24 @@ function Card({ item, scope, returnTo }: { item: Item; scope: 'org' | 'mine'; re
             {integration.oauthFlows.length > 0 && (
               <Fact name="Sign-in">{integration.oauthFlows.join(', ')}</Fact>
             )}
-            {integration.usedWithoutAsking && integration.usedWithoutAsking.length > 0 && (
-              <Fact name="Used without asking in">
-                <ShowMore items={integration.usedWithoutAsking} noun="tools used without asking">
-                  {shown => (
-                    <ul className="space-y-0.5">
-                      {shown.map(u => (
-                        <li key={u.tool}>
-                          <span className="break-all">{u.tool}</span> (
-                          {u.surfaces.map(s => SURFACE_WORDS[s] ?? s).join(', ')})
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </ShowMore>
-              </Fact>
-            )}
+            {!item.declaredTools &&
+              integration.usedWithoutAsking &&
+              integration.usedWithoutAsking.length > 0 && (
+                <Fact name="Used without asking in">
+                  <ShowMore items={integration.usedWithoutAsking} noun="tools used without asking">
+                    {shown => (
+                      <ul className="space-y-0.5">
+                        {shown.map(u => (
+                          <li key={u.tool}>
+                            <span className="break-all">{u.tool}</span> (
+                            {u.surfaces.map(s => SURFACE_WORDS[s] ?? s).join(', ')})
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </ShowMore>
+                </Fact>
+              )}
           </Facts>
         </FactGroup>
         {connections.length === 0 ? (

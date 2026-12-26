@@ -38,7 +38,7 @@ import {
 import { integrationTools } from '../../src/client/tools'
 import { createConnectionAs, type IntegrationsScope } from '../../src/connections'
 import { defineIntegration, noAuth } from '../../src/define'
-import { updateInstallationAs } from '../../src/installations'
+import { integrationOverviewAs, updateInstallationAs } from '../../src/installations'
 import { testConnectionAs } from '../../src/management'
 import { addMcpServerAs, refreshMcpToolsAs, updateMcpPolicyAs } from '../../src/mcp'
 import { startMcpConnectionAs } from '../../src/mcp-connect'
@@ -571,6 +571,86 @@ describe('R1 a declared MCP integration: the model’s tools with the approval s
       expect(told?.content).not.toContain('did not answer')
     }
   )
+
+  describe('an admin chooses for each tool of a declared integration', () => {
+    const choose = (w: World, who: Who, tools: Record<string, object>) =>
+      updateInstallationAs(as(w, who), 'tracker', { policy: { tools } })
+    const listed = async (w: World, who: Who) =>
+      (await integrationOverviewAs(as(w, who))).items.find(i => i.integration.id === 'tracker')
+        ?.declaredTools
+
+    it('starts from the code’s choice, and the admin’s stands over it, in chat too', async () => {
+      const w = await world(db)
+      const fake = fakeMcpServer({ tools: TOOLS })
+      await declare(w, fake)
+      const offered = async () =>
+        Object.fromEntries(
+          (await integrationTools(chatCtx(w, 'member'), { fetch: fake.fetch }))
+            .filter(t => t.name.startsWith('tracker_'))
+            .map(t => [t.name, t.requiresApproval])
+        )
+      expect(await offered()).toEqual({
+        tracker_search: false,
+        tracker_create_issue: true,
+        tracker_close_issue: false,
+      })
+      expect((await listed(w, 'admin'))?.tools.map(t => [t.name, t.approval])).toEqual([
+        ['search', 'allow'],
+        ['create.issue', 'ask'],
+        ['close.issue', 'allow'],
+      ])
+      await choose(w, 'admin', {
+        search: { approval: 'off' },
+        'create.issue': { approval: 'allow' },
+      })
+      // One tool changed: the others keep theirs.
+      await choose(w, 'admin', { 'close.issue': { approval: 'ask' } })
+      expect(await offered()).toEqual({ tracker_create_issue: false, tracker_close_issue: true })
+      // The organisation's setting is laid over every choice.
+      await updateMcpPolicyAs(as(w, 'admin'), { mcpServers: 'trusted_only' })
+      expect(await offered()).toEqual({ tracker_create_issue: true, tracker_close_issue: true })
+    })
+
+    it('holds a tool already offered to the choice as it is now', async () => {
+      const w = await world(db)
+      const fake = fakeMcpServer({ tools: TOOLS })
+      await declare(w, fake)
+      const close = (await integrationTools(chatCtx(w, 'member'), { fetch: fake.fetch })).find(
+        t => t.name === 'tracker_close_issue'
+      ) as Tool
+      for (const approval of ['ask', 'off'] as const) {
+        await choose(w, 'admin', { 'close.issue': { approval } })
+        expect(await close.handler?.({ id: '1' })).toContain('mcp_tool_unavailable')
+      }
+      expect(fake.calls.filter(c => c.rpc === 'tools/call')).toHaveLength(0)
+    })
+
+    it('asks before a tool newly said to change things, unless the same change chooses', async () => {
+      const w = await world(db)
+      await declare(w, fakeMcpServer({ tools: TOOLS }))
+      await choose(w, 'admin', { search: { sideEffects: 'write' } })
+      expect((await listed(w, 'admin'))?.tools[0]).toMatchObject({
+        approval: 'ask',
+        effectiveSideEffects: 'write',
+      })
+    })
+
+    it('is the admin’s alone, for tools the code names, in their own organisation', async () => {
+      const w = await world(db)
+      const other = await world(db)
+      const fake = fakeMcpServer({ tools: TOOLS })
+      await declare(w, fake)
+      await declare(other, fake)
+      await expect(choose(w, 'member', { search: { approval: 'off' } })).rejects.toThrow()
+      await expect(choose(w, 'admin', { constructor: { approval: 'allow' } })).rejects.toThrow(
+        'no tool of that name'
+      )
+      expect(await listed(w, 'member')).toBeUndefined()
+      await choose(w, 'admin', { search: { approval: 'off' } })
+      expect((await listed(other, 'admin'))?.tools[0]).toMatchObject({ name: 'search' })
+      expect((await listed(other, 'admin'))?.tools[0]?.approval).not.toBe('off')
+    })
+  })
 
   describe('a server that asks the person before it acts (MCP elicitation)', () => {
     const FORM = {

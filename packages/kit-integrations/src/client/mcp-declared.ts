@@ -17,7 +17,8 @@
  *   schema (checked and capped, `mcp-tool-shape.ts`), `readsContent`, egress accepted naming the
  *   integration (a declared integration's trust), and the approval the declaration set: `ask`, or
  *   `never` chosen per tool; absent, only a tool the server marks read-only runs without asking.
- *   The organisation's "every tool asks first" (`trusted_only`) makes every one ask, `never` too.
+ *   An admin's own choice per tool (`declared-tools.ts`) stands over it, and the organisation's
+ *   "every tool asks first" (`trusted_only`) makes every one ask, `never` too.
  *   `client/tools.ts` wraps them as it wraps every declared tool: who acts, the one `tool.called`
  *   row, the Connect card.
  */
@@ -29,11 +30,13 @@ import {
   type IntegrationMcpServerPolicy,
   type IntegrationMcpTool,
   integrationMcpToolSchema,
+  mcpEffectiveApproval,
 } from '@rocketflare/kit-contracts/integrations'
 import { loggerFor } from '@rocketflare/kit-core/observability/logger'
 import { and, eq } from 'drizzle-orm'
 import { z } from 'zod'
 import type { ConnectionRow } from '../connections'
+import { declaredToolChoice, type ToolChoices } from '../declared-tools'
 import type { IntegrationClient, IntegrationDefinition, IntegrationHealth } from '../define'
 import { credentialRefused } from '../mcp'
 import type { RegisteredIntegration } from '../registry'
@@ -187,17 +190,15 @@ export async function probeDeclaredMcp(
   return { ok: true }
 }
 
-/** Does a model call of `declared` ask a person? `listed` is the server's entry, when known. */
-export function declaredToolAsks(
-  declared: { readonly approval?: 'ask' | 'never' },
-  listed: Pick<IntegrationMcpTool, 'readOnlyHint'> | undefined
-): boolean {
-  if (declared.approval) return declared.approval === 'ask'
-  return listed?.readOnlyHint !== true
-}
-
 /** Where a declared tool is offered when it names nowhere: chat and runs, never the app's `/mcp`. */
 const DEFAULT_SURFACES: readonly ToolSurface[] = ['chat', 'agents']
+
+/** What decides how each declared tool is offered. */
+export interface DeclaredToolRules {
+  readonly policy: IntegrationMcpServerPolicy
+  /** The admin's choice per tool (the installation's `policy.tools`). */
+  readonly choices: ToolChoices | undefined
+}
 
 const answer = (error: string, hint: string) => JSON.stringify({ error, hint })
 
@@ -206,10 +207,10 @@ const answer = (error: string, hint: string) => JSON.stringify({ error, hint })
  * delegates to the connection resolved for the running call. `listing` is the server's list, or
  * null when it is not known yet (nobody connected): every declared tool is then offered with an
  * open schema, so a call can answer `not_connected` and chat shows Connect. A declared tool the
- * server no longer lists is left out (its health says so). `policy` is the organisation's setting
- * the tools are built under; `policyNow` is asked again at each call, and a call runs only while it
- * still allows what the tool was built as (off refuses; every tool asks first refuses a tool built
- * to run without asking).
+ * server no longer lists is left out (its health says so). `rules` are the organisation's setting
+ * and the admin's choices the tools are built under; `rulesNow` is asked again at each call, and a call
+ * runs only while they still allow what the tool was built as (off refuses; asking first refuses a tool
+ * built to run without).
  */
 export function declaredMcpModelTools(
   ctx: Pick<AgentToolContext, 'cfg'>,
@@ -217,8 +218,8 @@ export function declaredMcpModelTools(
   definition: McpDefinition,
   client: IntegrationClient,
   listing: readonly IntegrationMcpTool[] | null,
-  policy: IntegrationMcpServerPolicy,
-  policyNow: () => Promise<IntegrationMcpServerPolicy>
+  rules: DeclaredToolRules,
+  rulesNow: () => Promise<DeclaredToolRules>
 ): Tool[] {
   const title = definition.title
   const byName = new Map((listing ?? []).map(t => [t.name, t] as const))
@@ -236,7 +237,13 @@ export function declaredMcpModelTools(
       continue
     }
     const name = shape?.ok ? shape.agentName : mcpAgentToolName(definition.id, declared.name)
-    const asks = policy === 'trusted_only' || declaredToolAsks(declared, listed)
+    const choiceUnder = ({ policy, choices }: DeclaredToolRules) => {
+      const { approval, sideEffects } = declaredToolChoice(declared, listed, choices)
+      return { approval: mcpEffectiveApproval(policy, approval), sideEffects }
+    }
+    const { approval, sideEffects } = choiceUnder(rules)
+    if (approval === 'off') continue
+    const asks = approval === 'ask'
     const own = listed?.description?.trim().slice(0, MCP_TOOL_DESCRIPTION_MAX_CHARS)
     out.push({
       name,
@@ -245,7 +252,7 @@ export function declaredMcpModelTools(
       schema: shape?.ok ? shape.schema : z.looseObject({}),
       egress: true,
       readsContent: true,
-      sideEffects: listed?.readOnlyHint !== true,
+      sideEffects: sideEffects === 'write',
       egressAccepted: `the organisation connected ${title}`,
       requiresApproval: asks,
       ...(asks
@@ -257,17 +264,24 @@ export function declaredMcpModelTools(
       isFailure: isFailedAnswer(title),
       mcp: { annotations: { openWorldHint: true } },
       async handler(input, call) {
-        const now = await policyNow()
-        if (now === 'off') {
+        const current = await rulesNow()
+        const now = choiceUnder(current).approval
+        if (current.policy === 'off') {
           return answer(
             'mcp_tool_unavailable',
             `The organisation does not allow MCP servers now, so ${title} cannot be used.`
           )
         }
-        if (now === 'trusted_only' && !asks) {
+        if (now === 'off') {
           return answer(
             'mcp_tool_unavailable',
-            `The organisation now asks a person before every use of ${title}. Ask again to use it as it is now.`
+            `The organisation turned this tool of ${title} off. Do not try it again.`
+          )
+        }
+        if (now === 'ask' && !asks) {
+          return answer(
+            'mcp_tool_unavailable',
+            `The organisation now asks a person before this use of ${title}. Ask again to use it as it is now.`
           )
         }
         try {

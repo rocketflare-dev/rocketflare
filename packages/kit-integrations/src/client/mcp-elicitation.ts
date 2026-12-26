@@ -47,7 +47,7 @@ const INVISIBLE = /[\u200b\u2060\ufeff]/g
 
 /**
  * A server's Markdown as plain text: marks off, escapes undone, and what is still hidden marked. A
- * link keeps its address unless its words are already in it, so none can say one thing and be another.
+ * link is its words alone (nothing here can be followed), and a long bare address its host.
  */
 export function readable(markdown: string): string {
   const literal: string[] = []
@@ -57,11 +57,8 @@ export function readable(markdown: string): string {
     // An escaped character is text: set aside so no rule below reads it as a mark.
     .replace(/\\([!-/:-@[-`{-~])/g, (_, char: string) => `\ue000${literal.push(char) - 1}\ue001`)
     .replace(/(?: {2,}|\\)\n/g, '\n')
-    .replace(
-      /!?\[([^\]\n]*)\]\(<?([^)\s>]*)>?(?: "[^"\n]*")?\)/g,
-      (_, words: string, url: string) =>
-        words && url.includes(words) ? words : `${words} (${url})`.trim()
-    )
+    .replace(/!?\[([^\]\n]*)\]\(<?[^)\s>]*>?(?: "[^"\n]*")?\)/g, '$1')
+    .replace(/https?:\/\/([^\s/]+)\/\S{40,}/g, '$1/…')
     .replace(/^ {0,3}#{1,6} +/gm, '')
     .replace(/^( *)[*+-] +/gm, '$1• ')
     .replace(/(\*\*|__)(?=\S)(.+?)(?<=\S)\1/g, '$2')

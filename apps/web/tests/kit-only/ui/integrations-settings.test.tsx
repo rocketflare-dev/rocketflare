@@ -223,6 +223,54 @@ describe('Settings → Integrations', () => {
     expect(mainButton(ledger, 'Connect')).toBeInTheDocument()
   })
 
+  it('an integration the code declares lists its tools, and a choice is saved for that tool', async () => {
+    const role = manager()
+    if (!role) return
+    const tool = (name: string, over: Record<string, unknown> = {}) => ({
+      name,
+      title: null,
+      description: null,
+      readOnlyHint: false,
+      approval: 'ask',
+      sideEffects: null,
+      effectiveSideEffects: 'write',
+      agentName: `calendar_${name}`,
+      problem: null,
+      ...over,
+    })
+    const [calendar, ...rest] = overview.items
+    const fetchMock = stub({
+      '/api/integrations': {
+        items: [
+          {
+            ...calendar,
+            declaredTools: {
+              policy: 'any',
+              fetchedAt: '2026-12-26T10:00:00.000Z',
+              missing: [],
+              tools: [tool('create_event')],
+            },
+          },
+          ...rest,
+        ],
+      },
+      'PUT /api/integrations/calendar/installation': installation('calendar'),
+    })
+    await renderAdminTab(role)
+    fireEvent.click(await screen.findByRole('button', { name: /^create.event: Needs approval/i }))
+    fireEvent.click(screen.getByRole('menuitemradio', { name: /^Always allow/ }))
+    // A tool that changes things is confirmed first.
+    fireEvent.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: /allow/i })
+    )
+    await waitFor(() =>
+      expect(requestBody(fetchMock, 'PUT /api/integrations/calendar/installation')).toEqual({
+        policy: { tools: { create_event: { approval: 'allow' } } },
+      })
+    )
+    expect(screen.queryByRole('button', { name: /Check for new tools/ })).toBeNull()
+  })
+
   it('R2: Connect turns on an integration nobody ever set up, then starts the sign-in', async ({
     skip,
   }) => {

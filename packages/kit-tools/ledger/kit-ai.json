@@ -54,7 +54,7 @@
     "kit-ai/./chat/internal/approvals#approvalMessageOf": { "kind": "function", "tier": "kit-internal", "hash": "ec4a038e62ac", "refs": ["Tool"] },
     "kit-ai/./chat/internal/approvals#approvalOutcomeSummary": { "kind": "function", "tier": "kit-internal", "hash": "c177c7915666", "refs": [] },
     "kit-ai/./chat/internal/approvals#askChatApproval": { "kind": "function", "tier": "kit-internal", "hash": "1922f4414e04", "refs": ["AiDatabase","ChatContextRef","ChatToolApprovalRow","MadeCard","Tool","ToolQuestion"] },
-    "kit-ai/./chat/internal/approvals#awaitingApprovalResult": { "kind": "function", "tier": "kit-internal", "hash": "88e09c945565", "refs": [] },
+    "kit-ai/./chat/internal/approvals#awaitingApprovalResult": { "kind": "function", "tier": "kit-internal", "hash": "426c1fdd000d", "refs": [] },
     "kit-ai/./chat/internal/approvals#claimApprovalContinuation": { "kind": "function", "tier": "kit-internal", "hash": "2934bffe3ad3", "refs": ["AiDatabase","ChatToolApprovalRow"] },
     "kit-ai/./chat/internal/approvals#continuableApproval": { "kind": "function", "tier": "kit-internal", "hash": "b8a85ee6bfa5", "refs": ["AiDatabase","ChatToolApprovalRow"] },
     "kit-ai/./chat/internal/approvals#notContinuable": { "kind": "function", "tier": "kit-internal", "hash": "047f1934208f", "refs": ["ApprovalContinuationRefusal","ConflictError"] },

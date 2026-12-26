@@ -390,7 +390,7 @@ export function streamChatTurn(c: AppContext, params: ChatTurnParams): Response 
                 ttlSeconds: cfg.CHAT_APPROVAL_TTL_SECONDS,
               })
               asked.set(toolUseId, approvalCard(unit, row.id))
-              return awaitingApprovalResult(tool.name)
+              return awaitingApprovalResult(tool.name, question !== undefined)
             },
             ...(params.egress && { egress: params.egress }),
           })

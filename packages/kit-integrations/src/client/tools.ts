@@ -186,9 +186,23 @@ async function declaredMcpTools(
   const { definition } = registered
   if (!isDeclaredMcp(definition)) return []
   const tenantId = ctx.scope.tenantId
-  const policyNow = () => policyOf(env, tenantId)
-  const policy = await policyNow()
-  if (policy === 'off') return []
+  const rulesNow = async () => {
+    const [policy, [row]] = await Promise.all([
+      policyOf(env, tenantId),
+      env.db
+        .select({ policy: integrationInstallations.policy })
+        .from(integrationInstallations)
+        .where(
+          and(
+            eq(integrationInstallations.tenantId, tenantId),
+            eq(integrationInstallations.integrationId, definition.id)
+          )
+        ),
+    ])
+    return { policy, choices: row?.policy.tools }
+  }
+  const rules = await rulesNow()
+  if (rules.policy === 'off') return []
   const cache = await cachedDeclaredMcpTools(env, tenantId, definition.id)
   let listing = cache?.tools ?? null
   if (!declaredMcpToolsFresh(cache, (env.now ?? (() => new Date()))())) {
@@ -222,8 +236,8 @@ async function declaredMcpTools(
     definition,
     delegating(definition.id),
     listing,
-    policy,
-    policyNow
+    rules,
+    rulesNow
   )
 }
 

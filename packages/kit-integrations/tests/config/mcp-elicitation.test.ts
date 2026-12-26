@@ -46,7 +46,9 @@ describe('a server’s question', () => {
       '**Chat**  \nYou, [ann@example.com](https://contacts.example.com/ann@example.com)\u200b\\*\n\n\\*Calendar not visible',
       'Chat\nYou, ann@example.com*\n\n*Calendar not visible',
     ],
-    ['[your bank](https://evil.example.com/x)', 'your bank (https://evil.example.com/x)'],
+    ['[Chat](https://calendar.example.com/event?eid=abc) moved', 'Chat moved'],
+    [`see https://a.example.com/${'x'.repeat(50)} now`, 'see a.example.com/… now'],
+    ['see https://a.example.com/x', 'see https://a.example.com/x'],
     ['## Plan\n- *one*\n- `two`', 'Plan\n• one\n• two'],
     [
       'use create_event, 2 * 3 * 4, \\*\\*not bold\\*\\*',
