@@ -7,6 +7,11 @@ copy of the kit forward without recreating anything its owner deleted.
 If you are running a copy: `pnpm kit:upgrade` tells you which of these you are missing. The 0.x
 notes are on the [`0.52` branch](https://github.com/rocketflare-dev/rocketflare/tree/0.52/docs/upgrades).
 
+## 1.20.0 — 2026-12-26
+
+Tests and CI finish sooner: `pnpm test` runs its steps side by side and shares its database connections, `pnpm gate --changed` runs fewer tests, and merging a pull request no longer repeats the gate on `main`.
+[Porting note](docs/upgrades/1.20.0.md).
+
 ## 1.19.0 — 2026-12-26
 
 Lists, people look-ups, invitations and deleting an organisation stay fast as organisations grow, a knowledge search by an owner or an admin finds the best passages in a large one, and a statement inside a transaction takes one round trip under the `postgres` driver.
