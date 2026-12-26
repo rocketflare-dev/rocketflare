@@ -22,6 +22,23 @@ interface McpIntegrationDeclaration<Settings extends z.ZodType = z.ZodType> exte
 - `readonly tools?: readonly McpIntegrationTool[]` — The server's tools the app uses; with `servers`, each server has its own.
 - `readonly servers?: Readonly<Record<string, McpIntegrationServer>>` — Several servers behind one sign-in, by key (`calendar`), instead of `url` and `tools`.
 
+## McpIntegrationServer
+
+interface. Declared in `packages/kit-integrations/src/define.ts`.
+
+One of several MCP servers of a vendor behind one sign-in.
+
+```ts
+interface McpIntegrationServer
+```
+
+- `readonly title: string` — Its name under the integration's.
+- `readonly url: string` — Its address (https, its host on `hosts`).
+- `readonly scopes?: readonly string[]` — The scopes it needs, beside `oauth2Auth`'s own.
+- `readonly permissions?: readonly string[]` — What it may do, as plain sentences.
+- `readonly tools: readonly McpIntegrationTool[]`
+- `readonly startsOn?: boolean` — On until an admin says otherwise; `false` starts it off.
+
 ## McpIntegrationTool
 
 interface. Declared in `packages/kit-integrations/src/define.ts`.

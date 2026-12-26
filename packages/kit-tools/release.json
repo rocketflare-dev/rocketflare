@@ -1527,7 +1527,7 @@
     "kit-sdk": {
       "name": "@rocketflare/kit-sdk",
       "version": "1.20.0",
-      "digest": "4151ba6e23312be292b5a6179b8c577bb16d2a7844f5febbb82bc8ea780fa477",
+      "digest": "745696b69da5e8c548c90c41b20d64b0a5488bed740ce83e5f7ba83029318212",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "hono": "4.13.16",
@@ -1560,7 +1560,7 @@
         "src/events.ts": "a3e921cc9e35eaf8c2f522fc8be10e0fec96ccfe34befd62fe4efaf6357ccfa8",
         "src/http.ts": "f46169366928521eb73ca96b20ac21db5182872d537266d878c1577705328293",
         "src/identity.ts": "4f107d5d90e60750c547efa7b483707e06063ae219511dfa59bc1fc54617f727",
-        "src/integrations.ts": "2023233d21af9d62a8c5f567eeb7b6a7537ebde7998222d1b2f74a76d6ada632",
+        "src/integrations.ts": "1e61561a04d6b6cde5354ee5e44a45f57e0cfd77bfcddbdd9731112726cccae6",
         "src/jobs.ts": "aeeb805813bbd5cc0ba88c73236a5fdc1e844ae4cc545f2d829057d1bf49c78a",
         "src/knowledge.ts": "af20b15a2dc76cf37716b6934c1674598fed733ca63f5b8cc7d1f00bc7fc4b24",
         "src/observability.ts": "302f8da4602dff4e15bc51680cb7f882ef49365c9e67f208e8752650c5df9961",
@@ -2022,7 +2022,7 @@
     "kit-tools": {
       "name": "@rocketflare/kit-tools",
       "version": "1.20.0",
-      "digest": "f95bb2a53ef5649787cf863a03b1678e985fd9633a8694fadbc161fbf19e46c4",
+      "digest": "982057e65acefa213a40ce7bd41a653ee0f8e16fbc5853823dc9b695b8fca289",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "oxc-parser": "0.160.0",
@@ -2099,12 +2099,12 @@
         "ledger/kit-integrations.json": "a1f20caae3429539690ebfac64fdf69d23a12c009a0b8197a6fef5deb4b1382b",
         "ledger/kit-mcp.json": "1241dc5bd21109b614fca44e46f222e16c626b05a72c017329f0b1f814d7e7d3",
         "ledger/kit-platform-cloudflare.json": "3a6a5ca5ce524f6fa89f8913030e0ed7cf3797d705d5bc60954c23bffe2c49f6",
-        "ledger/kit-sdk.json": "2dbd3145023034f0110878f106ff8f47dd48a431ec3cd9bb2cc88993a10c1d17",
+        "ledger/kit-sdk.json": "aa409ae0d2d29121da86cd12ae8c053db12bee8e9f8901666ebf10a1fb96ab22",
         "ledger/kit-testkit.json": "a649c346bd754c44f421b4ee87784c9ad6b6c8fbc73920e7f3c4a46d7a8560d5",
         "ledger/kit-tools.json": "e309ef91f9c5ee0417a39ed403f2276d761ff1c53160c3ba548148bc7c7b7085",
         "ledger/kit-ui.json": "228566640309ef2bacae47693cc147c5d5f05000a227c0a9828311b2a94329d3",
         "package.json": "c6f1d40f97be59a9819978e497151d4da29121f35b8b96b92ebc54da14193123",
-        "plugin-surface.json": "4a40c1668987f5f9b2953e9d81a5077132a2008fa69edef0b9fb1c19f5d1911f",
+        "plugin-surface.json": "95c97a5a432b9959c085339c29c0b74d78ae426a480fd304297f0a221940c445",
         "src/checks/driver-results.ts": "fc78f37dbd3f987cb1b14658c4a2d89d3e98b3f6980d6952abbd7926198b6fcd",
         "src/checks/instance-checks.ts": "5b939903366d2e25894b60fe2c48d44607d0033a4f2380318dcfd2990bdbfa24",
         "src/checks/node-apis.ts": "a3679f1739df824a800cb1be7db8bd7844397ef8f37abf944820353d3a928d5c",
