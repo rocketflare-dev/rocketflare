@@ -11,8 +11,9 @@
  * before any filter.
  */
 import type { ActivityListQuery, ActivityMetadata } from '@rocketflare/kit-contracts/activity'
-import { and, desc, eq, gte, lte, sql } from 'drizzle-orm'
+import { and, eq, gte, lte, sql } from 'drizzle-orm'
 import type { KitDatabase } from '../db/client'
+import { newestFirst } from '../db/internal/order'
 import { ForbiddenError } from '../http/errors'
 import { holdsIn } from '../http/middleware/internal/permissions'
 import { asCount, pageWindow } from '../http/pagination'
@@ -88,7 +89,7 @@ export async function listActivity(scope: ActivityReadScope, query: ActivityList
       .from(activityEvents)
       .leftJoin(users, eq(users.id, activityEvents.userId))
       .where(where)
-      .orderBy(desc(activityEvents.createdAt))
+      .orderBy(newestFirst(activityEvents.createdAt))
       .limit(limit)
       .offset(offset),
     db.select({ count: sql`count(*)` }).from(activityEvents).where(where),

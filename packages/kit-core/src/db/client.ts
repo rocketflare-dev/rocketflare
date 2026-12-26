@@ -274,6 +274,7 @@ export function createDatabase<S extends DatabaseSchema>(
     ...(pipeline ? {} : { max_pipeline: 1 }),
     // Unnamed statements. Named ones save nothing on a client that lives for one request, and they
     // turn on Hyperdrive's read cache, which would answer a session or role read after it changed.
+    // What that costs, and where it is avoided: `untypedAsUnknown`.
     prepare: false,
     // Skips the startup round-trip that lists custom types; the app only uses builtins
     // (pgvector's `vector` is sent/received as text by drizzle).
@@ -283,6 +284,8 @@ export function createDatabase<S extends DatabaseSchema>(
   const instrument = options.instrument?.postgres
   // Before the hook wraps them: it is given the scoped client itself (below), never what that
   // client sends inside, so nothing a hook does can part a statement from its scope.
+  // postgres.js 4 (`stats`); 3.4, which an app may pin, is left as it is.
+  if ('stats' in client) typeTransactions(client)
   const raw = { reserve: client.reserve.bind(client), begin: client.begin.bind(client) }
   instrument?.(client, url)
   const db = fenceTransactions(drizzlePostgres(client, { schema }) as unknown as SchemaDatabase<S>)
@@ -696,6 +699,48 @@ export async function asTenant<D extends object, T>(
   return result
 }
 
+/** Postgres's `unknown`: the server works the type out from the query, as it does when told nothing. */
+const UNKNOWN_OID = 705
+
+/**
+ * `params` marked `unknown`, so the statement is sent whole. Given a parameter with no type,
+ * postgres.js first asks the server for it and waits: a round trip for each statement, during which
+ * Hyperdrive keeps a pooled connection.
+ *
+ * **Only for a statement inside a transaction.** Sent whole outside one, a statement is something
+ * Hyperdrive's read cache answers (on unless its config turns it off), and a session or a role read
+ * after it changed comes back old. The two-step form is never cached, so the others keep it.
+ *
+ * Text means the same under either form for these values. Any other (an array, bytes) is left alone,
+ * and its statement takes the two steps.
+ */
+function untypedAsUnknown(client: Pick<postgres.Sql, 'typed'>, params: unknown[] | undefined) {
+  return params?.map(value =>
+    value === null || ['string', 'number', 'bigint', 'boolean'].includes(typeof value)
+      ? client.typed((value === null ? null : String(value)) as never, UNKNOWN_OID)
+      : value
+  )
+}
+
+/** Every statement of `client`'s transactions, savepoints included, through {@link untypedAsUnknown}. */
+function typeTransactions(client: postgres.Sql): void {
+  type Nested = (...args: unknown[]) => unknown
+  const within = (target: { unsafe: unknown; savepoint?: unknown }) => {
+    const send = (target.unsafe as Nested).bind(target)
+    target.unsafe = (query: string, params?: unknown[], ...rest: unknown[]) =>
+      send(query, untypedAsUnknown(client, params), ...rest)
+    if (target.savepoint) target.savepoint = around((target.savepoint as Nested).bind(target))
+    return target
+  }
+  const around =
+    (open: Nested): Nested =>
+    (...args) => {
+      const body = args.at(-1) as (tx: unknown) => unknown
+      return open(...args.slice(0, -1), (tx: { unsafe: unknown }) => body(within(tx)))
+    }
+  client.begin = around(client.begin.bind(client) as Nested) as unknown as typeof client.begin
+}
+
 /** How many scoped statements may share one hold on the connection. */
 const MAX_SHARED = 100
 
@@ -733,7 +778,7 @@ function scopedPostgres(
       const connection = await hold.lease
       // Sent together, answered in order: no round trip beyond the statement's own. A failure aborts the rest, and COMMIT of
       // an aborted transaction is a ROLLBACK.
-      const statement = connection.unsafe(query, params as never)
+      const statement = connection.unsafe(query, untypedAsUnknown(client, params) as never)
       const sent = [
         connection.unsafe(`begin; ${scope}`),
         values ? statement.values() : statement,

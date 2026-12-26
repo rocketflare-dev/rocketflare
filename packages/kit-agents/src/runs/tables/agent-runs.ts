@@ -183,8 +183,10 @@ export const agentRuns = pgTable(
     index('agent_runs_tenant_batch_idx')
       .on(table.tenantId, table.batchId)
       .where(sql`${table.batchId} IS NOT NULL`),
-    index('agent_runs_tenant_parent_idx')
-      .on(table.tenantId, table.parentRunId)
+    // Led by the parent, not the organisation: deleting a run makes Postgres look for its children by
+    // this column alone, and an index that starts with another is a scan of the table for each run.
+    index('agent_runs_parent_idx')
+      .on(table.parentRunId)
       .where(sql`${table.parentRunId} IS NOT NULL`),
     // `GET /runs?subjectType=&subjectId=`, and a record's page listing the runs about it.
     index('agent_runs_tenant_subject_idx')

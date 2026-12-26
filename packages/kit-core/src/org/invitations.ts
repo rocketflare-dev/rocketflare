@@ -276,19 +276,25 @@ export async function createInvitation(
   assertMayIssueRole(input.actor, input.role)
   const email = input.email.toLowerCase()
   assertInvitableDomain(cfg, email)
-  const member = await db
-    .select({ userId: tenantUsers.userId })
-    .from(tenantUsers)
-    .innerJoin(users, eq(users.id, tenantUsers.userId))
-    .where(and(eq(tenantUsers.tenantId, input.tenantId), sql`lower(${users.email}) = ${email}`))
-    .limit(1)
+  // As the owner, still in this organisation alone: under row-level security `lower()` cannot use its
+  // index, and both would read everybody the organisation has, once for each address invited.
+  const [member, pending] = await asDatabaseOwner(db, owner =>
+    Promise.all([
+      owner
+        .select({ userId: tenantUsers.userId })
+        .from(tenantUsers)
+        .innerJoin(users, eq(users.id, tenantUsers.userId))
+        .where(and(eq(tenantUsers.tenantId, input.tenantId), sql`lower(${users.email}) = ${email}`))
+        .limit(1),
+      owner.query.teamInvitations.findFirst({
+        where: and(pendingWhere(input.tenantId), sql`lower(${teamInvitations.email}) = ${email}`),
+      }),
+    ])
+  )
   if (member.length > 0)
     // Said of an external user too, whoever asks: hiding it would tell the sender an untruth.
     throw new ConflictError('Already a member of this organisation', 'already_member')
 
-  const pending = await db.query.teamInvitations.findFirst({
-    where: and(pendingWhere(input.tenantId), sql`lower(${teamInvitations.email}) = ${email}`),
-  })
   if (pending)
     throw new ConflictError('An invitation is already pending for this address', 'already_invited')
 

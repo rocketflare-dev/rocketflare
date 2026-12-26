@@ -33,6 +33,7 @@ import type { KitContracts } from '@rocketflare/kit-contracts/registry/contracts
 import { recordActivityAs } from '@rocketflare/kit-core/activity/activity'
 import { asAppConfig } from '@rocketflare/kit-core/config/registry'
 import { asAppDatabase, ownerDatabase } from '@rocketflare/kit-core/db/client'
+import { newestFirst } from '@rocketflare/kit-core/db/internal/order'
 import { hasFeature } from '@rocketflare/kit-core/features/internal/flags'
 import { shipsCoreFeature } from '@rocketflare/kit-core/features/internal/resolve'
 import { NotFoundError } from '@rocketflare/kit-core/http/errors'
@@ -45,7 +46,7 @@ import { actorOfAuth } from '@rocketflare/kit-core/permissions/internal/actor'
 import { assertCan, requireUuid } from '@rocketflare/kit-core/permissions/internal/assert-can'
 import type { Platform } from '@rocketflare/kit-core/platform/types'
 import type { CoreUnit } from '@rocketflare/kit-core/units/units'
-import { and, desc, eq } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 import type { z } from 'zod'
 import type { McpConfig } from './config'
 import {
@@ -240,7 +241,7 @@ export async function listMcpToolCallsAs(
         query.userId ? eq(mcpToolCalls.userId, query.userId) : undefined
       )
     )
-    .orderBy(desc(mcpToolCalls.createdAt))
+    .orderBy(newestFirst(mcpToolCalls.createdAt))
     .limit(query.limit)
   return {
     items: rows.map(row => ({

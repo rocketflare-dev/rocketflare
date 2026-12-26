@@ -15,8 +15,8 @@ gaps: `docs/CONCEPTS.md` §9.
 - **A hidden document, another organisation's and an unknown id get the same answer**
 - Dense search reads only the chunks embedded by the query's own model. Keyword search matches any query
   word: never `websearch_to_tsquery`, which ANDs filler words into no hits
-- Keep `hnsw.iterative_scan` (`SET LOCAL`, in a transaction) wherever a visibility predicate applies, or
-  the index runs out of candidates and the search returns nothing
+- Keep `hnsw.iterative_scan` (`SET LOCAL`, in a transaction) on every vector search, an admin's too: the
+  index holds every organisation's chunks, and without it a search returns a few passages, not the best
 - Order by score and then by `chunks.id`: ties left to the plan change the fused order between two
   identical searches
 - Keep `internal/fusion.ts` free of imports: the plugin API re-exports it

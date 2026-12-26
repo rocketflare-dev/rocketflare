@@ -69,6 +69,9 @@ database, the driver seam, the RLS helpers and a kit table's checklist:
 
 - `id: uuid('id').primaryKey().defaultRandom()`, `...timestamps()` (`timestamptz`), the array form of
   `extraConfig`, `export type X = typeof x.$inferSelect`
+- **An index on a sorted column has no `.desc()`**: a plain one serves `desc()` and `asc()`. Drizzle's `.desc()`
+  sorts nulls the other way from a query's `desc(column)`, so the list reads every row. A list over a kit
+  table that has one orders by `newestFirst(column)` (`@rocketflare/kit-sdk/db`)
 - `pgEnum` for a closed set; append values last, because a migration cannot use a value it adds
 - `jsonb` is typed with `$type<>()` from a zod schema in the contracts
 - **Restrictable rows**: a `visibility` column plus a junction table to `groups`. The column is the

@@ -36,6 +36,8 @@ What each one does:
 | URL, the first that is set | `PREVIEW_DATABASE_URL`, `DATABASE_URL` | `PREVIEW_DATABASE_URL`, the `HYPERDRIVE` binding, `DATABASE_URL` |
 | With none of them | the config is refused at startup | opening the database fails |
 
+- Under `postgres` a statement in a transaction is one round trip and one outside it is two, on purpose: Hyperdrive's
+  read cache would answer the one-trip form (`untypedAsUnknown` in `client.ts`). Never make them alike
 - The deployed Worker reads `DATABASE_DRIVER` from the toml (the kit's: `neon`), `pnpm dev` from `.dev.vars`,
   which wins over it, and the tests from `.env.test` (both `postgres`). **A script reads the environment only,
   never a toml**: `pnpm db:migrate:ci` uses postgres.js unless CI sets the variable

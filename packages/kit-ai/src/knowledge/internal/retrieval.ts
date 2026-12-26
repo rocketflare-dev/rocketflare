@@ -191,13 +191,12 @@ export interface SearchRerankOutcome
  * is no separate `tenantId` argument to keep in step with it; the visibility predicate is ANDed
  * with the tenant predicate on both halves, never substituted for it.
  *
- * **Recall under a restrictive scope.** The dense half orders by `<=>` over the HNSW index and
- * takes the first `pool` rows that ALSO satisfy the predicate. An approximate index can exhaust
- * its candidate list before filling that pool, so a reader who may see one document out of a
- * thousand could get an empty dense half while the lexical half carries the whole result.
- * `hnsw.iterative_scan = relaxed_order` (pgvector ≥ 0.8) is the fix, and it is set `LOCAL` in a
- * transaction around the vector scan ALONE — only when a predicate is actually in play, so an
- * admin's search still costs one statement. A server whose pgvector predates the setting treats
+ * **Recall.** The dense half orders by `<=>` over the HNSW index and takes the first `pool` rows
+ * that ALSO satisfy the predicate. The index holds every organisation's chunks and gives about 40
+ * candidates, so most of them are somebody else's: without more, even a reader who sees everything
+ * in a large organisation gets a few passages and not the best ones, and nothing says so.
+ * `hnsw.iterative_scan = relaxed_order` (pgvector ≥ 0.8) keeps looking until the pool is full. It is
+ * set `LOCAL` in a transaction around the vector scan, for every reader. A server whose pgvector predates the setting treats
  * `hnsw.iterative_scan` as a custom GUC placeholder and accepts it, which is why this is safe to
  * set unconditionally rather than probing the version.
  *
@@ -545,8 +544,7 @@ async function runSearch(
       .orderBy(sql`${chunks.embedding} <=> ${vector.literal}::vector`, chunks.id)
       .limit(pool)
   // The platform corpus: `tenant_id IS NULL` and a named source, never anything else — and only
-  // the documents embedded by THIS query vector's model. Always under the iterative scan: the
-  // source predicate is as restrictive as any visibility one.
+  // the documents embedded by THIS query vector's model.
   const platformDenseQuery = (vector: QueryVector) =>
     db.transaction(async tx => {
       await tx.execute(sql`set local hnsw.iterative_scan = relaxed_order`)
@@ -564,12 +562,10 @@ async function runSearch(
   const tenantDense = (): Promise<Candidate[]> => {
     const vector = tenantVector
     if (!vector) return Promise.resolve([])
-    return visible
-      ? db.transaction(async tx => {
-          await tx.execute(sql`set local hnsw.iterative_scan = relaxed_order`)
-          return denseQuery(tx, vector)
-        })
-      : denseQuery(db, vector)
+    return db.transaction(async tx => {
+      await tx.execute(sql`set local hnsw.iterative_scan = relaxed_order`)
+      return denseQuery(tx, vector)
+    })
   }
   const sharedDense = (vector: QueryVector): Promise<Candidate[]> =>
     db.transaction(async tx => {

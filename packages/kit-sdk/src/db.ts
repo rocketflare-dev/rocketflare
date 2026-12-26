@@ -55,6 +55,13 @@ export {
  */
 export { containsPattern, escapeLike, prefixPattern } from '@rocketflare/kit-core/db/internal/like'
 /**
+ * `orderBy(newestFirst(table.createdAt))` for a list over a table whose index declares the column
+ * with `.desc()`, the kit's activity, runs and documents among them: a plain `desc()` cannot use
+ * that index, and sorts every row the organisation has. Your own index needs no `.desc()`: a plain
+ * one serves `desc()` as it is.
+ */
+export { newestFirst } from '@rocketflare/kit-core/db/internal/order'
+/**
  * A fact remembered for the rest of ONE invocation (a request, a queue message, a cron tick, a
  * Workflow step): `rememberForRequest(ctx.db, key, load)` runs `load()` once per invocation and
  * key, and parallel callers share the one in-flight load. The cache lives on the invocation's own

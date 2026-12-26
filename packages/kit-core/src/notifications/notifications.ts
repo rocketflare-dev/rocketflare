@@ -17,9 +17,10 @@ import type {
   NotificationData,
   NotificationListQuery,
 } from '@rocketflare/kit-contracts/notifications'
-import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm'
+import { and, eq, inArray, isNull, sql } from 'drizzle-orm'
 import type { KitDatabase } from '../db/client'
 import { afterCommit } from '../db/internal/ended-transactions'
+import { newestFirst } from '../db/internal/order'
 import { asCount, pageWindow } from '../http/pagination'
 import type { AuthContext } from '../http/types'
 import { assertCan } from '../permissions/internal/assert-can'
@@ -224,7 +225,7 @@ export async function listMyNotifications(
       .select()
       .from(notifications)
       .where(where)
-      .orderBy(desc(notifications.createdAt))
+      .orderBy(newestFirst(notifications.createdAt))
       .limit(limit)
       .offset(offset),
     db.select({ count: sql`count(*)` }).from(notifications).where(where),

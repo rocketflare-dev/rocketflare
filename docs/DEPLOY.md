@@ -109,7 +109,7 @@ say `neon`. Locally `.dev.vars` overrides it. How the two differ for code:
 | Reaches | Neon only, over HTTPS and WebSocket | any Postgres, through Hyperdrive |
 | The Worker holds | the `DATABASE_URL` secret, the **pooled** URL | the `[[hyperdrive]]` binding, on the **direct** host |
 | `[[hyperdrive]]` block | in neither toml: a deploy naming a missing id is refused | in both |
-| Read cache | none | none: the kit's statements are unnamed, which Hyperdrive does not cache |
+| Read cache | none | none: `pnpm provision` creates the config with it off, and the kit sends nothing it would answer |
 | Connections one request may open | one | five, for reads started together |
 | Limit | none | one Hyperdrive config per environment, 100 per account on Workers Paid |
 

@@ -210,7 +210,8 @@ ensure_hyperdrive() {
   echo "hyperdrive  ${name}  creating…"
   local status
   set +e
-  OUT="$(wr hyperdrive create "$name" --connection-string="$NEON_DATABASE_URL" 2>&1 | redact)"
+  # No read cache: it answers a read after the row it read has changed, and nothing clears it.
+  OUT="$(wr hyperdrive create "$name" --caching-disabled --connection-string="$NEON_DATABASE_URL" 2>&1 | redact)"
   status=$?
   set -e
   RESULT_ID=""

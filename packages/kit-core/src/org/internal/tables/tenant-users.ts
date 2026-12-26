@@ -53,6 +53,8 @@ export const tenantUsers = pgTable(
     index('tenant_users_user_idx').on(table.userId, table.joinedAt),
     // Members list filtered by role (owners for ownership checks).
     index('tenant_users_tenant_role_idx').on(table.tenantId, table.role),
+    // The members page, oldest first.
+    index('tenant_users_tenant_joined_idx').on(table.tenantId, table.joinedAt),
     tenantIsolation('tenant_users'),
   ]
 )

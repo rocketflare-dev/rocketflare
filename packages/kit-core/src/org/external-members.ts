@@ -28,15 +28,16 @@ export function visibleMembers(auth: Reader): SQL | undefined {
 
 /**
  * The same over `group_members` (`alias`: that table's name in the query), for a group in which one
- * was left. No reader is the kit's own bookkeeping, which leaves nobody out.
+ * was left. No reader is the kit's own bookkeeping, which leaves nobody out. The organisation is a value and
+ * not the row's own column, so that Postgres reads who is external once and not for each membership.
  */
-export function visibleGroupMembers(auth: Reader | undefined, alias: SQL): SQL {
+export function visibleGroupMembers(auth: Reader | undefined, alias: SQL, tenantId: string): SQL {
   if (!auth || seesExternal(auth)) return sql`true`
   const staff = sql.join(
     staffRoles(rolesOf(auth)).map(role => sql`${role}`),
     sql`, `
   )
-  return sql`not exists (select 1 from "tenant_users" tu where tu.tenant_id = ${alias}.tenant_id and tu.user_id = ${alias}.user_id and tu.role not in (${staff}))`
+  return sql`${alias}.user_id not in (select tu.user_id from "tenant_users" tu where tu.tenant_id = ${tenantId} and tu.role not in (${staff}))`
 }
 
 /** An activity row, as far as it says whose it is. */

@@ -19,11 +19,12 @@ import type {
   AgentRunWithEvents,
 } from '@rocketflare/kit-contracts/registry/agents'
 import { isRunActive } from '@rocketflare/kit-contracts/registry/agents'
+import { newestFirst } from '@rocketflare/kit-core/db/internal/order'
 import { NotFoundError } from '@rocketflare/kit-core/http/errors'
 import { pageWindow } from '@rocketflare/kit-core/http/pagination'
 import { users } from '@rocketflare/kit-core/identity/tables/users'
 import { assertCan, requireUuid } from '@rocketflare/kit-core/permissions/internal/assert-can'
-import { and, count, desc, eq, gte, isNull, lt } from 'drizzle-orm'
+import { and, count, eq, gte, isNull, lt } from 'drizzle-orm'
 import { runAssignedTo } from '../interrupts/internal/hitl'
 import { listInterrupts, toAgentRunInterrupt } from '../interrupts/internal/interrupts'
 import { listDecisions } from '../runtime/internal/decisions'
@@ -187,7 +188,7 @@ export async function listRuns(
       .from(agentRuns)
       .leftJoin(users, eq(users.id, agentRuns.requestedByUserId))
       .where(where)
-      .orderBy(desc(agentRuns.createdAt))
+      .orderBy(newestFirst(agentRuns.createdAt))
       .limit(limit)
       .offset(offset),
     db.select({ n: count() }).from(agentRuns).where(where),

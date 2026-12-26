@@ -11,7 +11,8 @@
  * comes back empty, so an unfiltered list here would leak every restricted title in the tenant.
  */
 import { KNOWLEDGE_TOOLS } from '@rocketflare/kit-contracts/ai/embeddings'
-import { and, desc, eq } from 'drizzle-orm'
+import { newestFirst } from '@rocketflare/kit-core/db/internal/order'
+import { and, eq } from 'drizzle-orm'
 import { z } from 'zod'
 import { documents } from '../../schema'
 import type { Tool } from '../../tool-loop/agent-loop'
@@ -88,7 +89,7 @@ export async function listKnowledgeDocuments(
       })
       .from(documents)
       .where(where)
-      .orderBy(desc(documents.createdAt))
+      .orderBy(newestFirst(documents.createdAt))
       .limit(limit)
       .offset(offset),
     ctx.db.$count(documents, where),

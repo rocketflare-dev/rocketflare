@@ -253,7 +253,9 @@ export async function resolveSession(
     LEFT JOIN LATERAL (
       SELECT a.status
       FROM access_requests a
-      WHERE lower(a.email) = lower(u.email)
+      -- Lower-cased when written, so the plain column: lower(a.email) reads the whole table, on
+      -- every request with a cookie.
+      WHERE a.email = lower(u.email)
       ORDER BY a.created_at DESC
       LIMIT 1
     ) ar ON true

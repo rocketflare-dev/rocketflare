@@ -1726,6 +1726,7 @@ export const INTERNAL_ENTRIES = Object.freeze({
     'db/internal/in-order',
     'db/internal/read-only',
     'db/internal/ended-transactions',
+    'db/internal/order',
     'org/internal/tenant-creation',
     // Dispatch: jobs, crons, events, email, realtime, storage, flags, the per-tenant task runner.
     'email/internal/inbound',
