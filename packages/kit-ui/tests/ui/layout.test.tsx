@@ -96,6 +96,38 @@ describe('the drawer', () => {
   })
 })
 
+describe('navPanel', () => {
+  it('is drawn in the drawer in place of the side nav, told whether it shows and able to close it', () => {
+    const toggle = renderShell({
+      sidebarFooter: <span>Acme · Owner</span>,
+      navPanel: ({ open, close }) => (
+        <button type="button" onClick={close}>
+          {open ? 'Shown' : 'Hidden'}
+        </button>
+      ),
+    })
+    const side = document.getElementById('app-drawer-side') as HTMLElement
+    expect(within(side).queryByRole('navigation')).toBeNull()
+    expect(screen.queryByText('Acme · Owner')).toBeNull()
+    expect(within(side).getByRole('button')).toHaveTextContent('Hidden')
+    fireEvent.click(menuButton())
+    fireEvent.click(within(side).getByRole('button', { name: 'Shown' }))
+    expect(toggle.checked).toBe(false)
+    expect(within(side).getByRole('button')).toHaveTextContent('Hidden')
+  })
+
+  it('without one, the side nav is drawn', () => {
+    renderShell()
+    const side = document.getElementById('app-drawer-side') as HTMLElement
+    expect(within(side).getByRole('navigation')).toBeInTheDocument()
+  })
+
+  it('is not drawn where the app has no side nav', () => {
+    renderShell({ navPanel: () => <span>The panel</span> }, { sideNav: false })
+    expect(screen.queryByText('The panel')).toBeNull()
+  })
+})
+
 describe('the brand in the top bar', () => {
   it('draws the mark and the name as a link home below lg, and the side nav drops its own there', () => {
     renderShell()

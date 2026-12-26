@@ -39,6 +39,40 @@ describe('createLogger in a Worker (pino browser mode)', () => {
     expect(written.err.stack).toContain('boom')
   })
 
+  it('writes the fields every line carries, on a child too, and holds the level', () => {
+    const lines: Record<string, unknown>[] = []
+    const write = (line: Record<string, unknown>) => lines.push(JSON.parse(JSON.stringify(line)))
+    vi.spyOn(console, 'info').mockImplementation(write)
+    vi.spyOn(console, 'debug').mockImplementation(write)
+    const logger = createLogger({ level: 'info', base: { env: 'staging', release: '1.2.3' } })
+    logger.info({ a: 1 }, 'root')
+    logger.child({ requestId: 'r1' }).info('child')
+    logger.debug('below the level')
+    expect(lines).toEqual([
+      expect.objectContaining({ level: 30, env: 'staging', release: '1.2.3', a: 1, msg: 'root' }),
+      expect.objectContaining({ env: 'staging', release: '1.2.3', requestId: 'r1', msg: 'child' }),
+    ])
+  })
+
+  it('hands a log transmit each line at its level, its fields and errors scrubbed', () => {
+    captureError()
+    const sent: { level: string; line: string }[] = []
+    const logger = createLogger({
+      level: 'info',
+      base: { release: '1.2.3' },
+      transmit: { send: (level, event) => sent.push({ level, line: JSON.stringify(event) }) },
+    })
+    logger.debug('below the level')
+    logger.error({ err: failedQuery(), e: failedQuery() }, 'save failed')
+    logger.error(failedQuery())
+    expect(sent.map(s => s.level)).toEqual(['error', 'error'])
+    for (const { line } of sent) {
+      expect(line).toContain('Failed query')
+      expect(line).toContain('"release":"1.2.3"')
+      expect(line).not.toContain('alice@example.com')
+    }
+  })
+
   it('logs an Error passed as the only argument with its message and stack', () => {
     const lines = captureError()
     createLogger({ level: 'info' }).error(new Error('kaput'))

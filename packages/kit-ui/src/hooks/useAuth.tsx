@@ -161,6 +161,13 @@ export function sessionQueryOptions() {
   })
 }
 
+/** How often the session is asked again while an access request waits for an administrator. */
+const APPROVAL_POLL_MS = 30_000
+
+/** Signed in, in no organisation, their request undecided: an approval arrives by asking. */
+const awaitsApproval = (session: SessionResponse | null | undefined) =>
+  !session?.tenant && session?.accessRequest?.status === 'pending'
+
 /** Everything except the session itself and the immutable app info. */
 const isTenantScoped = (key: readonly unknown[]) => key[0] !== 'auth' && key[0] !== 'app-info'
 
@@ -179,7 +186,13 @@ function replaceSession(queryClient: QueryClient, session: SessionResponse | nul
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient()
-  const sessionQuery = useQuery(sessionQueryOptions())
+  // Nobody with no organisation has a socket, so an approval cannot be nudged. The interval pauses
+  // while the tab is hidden, and coming back to it asks at once.
+  const sessionQuery = useQuery({
+    ...sessionQueryOptions(),
+    refetchInterval: query => (awaitsApproval(query.state.data) ? APPROVAL_POLL_MS : false),
+    refetchOnWindowFocus: query => (awaitsApproval(query.state.data) ? 'always' : false),
+  })
 
   // The guard under the page sees the session go before the login page has loaded, and redirects too.
   const left = useRef<{ from: string; to: string } | null>(null)

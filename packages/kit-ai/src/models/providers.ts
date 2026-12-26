@@ -187,7 +187,8 @@ export const PROVIDERS: readonly ProviderInfo[] = [
     scopes: ['chat', 'embeddings', 'rerank'],
     needsApiKey: false,
     needsBaseUrl: false,
-    supportsThinking: false,
+    // GLM 5.3 and its Flash alone (`reasoningControl`); any other model offers no reasoning setting.
+    supportsThinking: true,
     supportsServiceTier: false,
     defaultModel: DEFAULT_MODELS.workers_ai,
     presets: [],

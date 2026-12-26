@@ -18,6 +18,9 @@
  *   (`INLINE_MIME_TYPES`) are `inline`, everything else an `attachment`, so a stored `text/html` or
  *   SVG can never execute; only a proven framable type (`isEmbeddableMimeType`, a PDF) asks for the
  *   relaxed framing headers (`embeddable`).
+ * - **The browser asks every time** (`private, no-cache`, with an `ETag` a 304 answers): access to a
+ *   file can end (its record, its unit, the membership), and a copy kept without asking would still
+ *   open. An avatar is kept for an hour: the whole organisation sees it, on every page.
  * - Delete: a file with an owner is 409 with the owner's code (`owned_by_document`: delete the
  *   document instead); else its uploader or `delete File` (403).
  *
@@ -117,12 +120,30 @@ function ownerOf(
   return found.owner ?? null
 }
 
+/**
+ * `attachment`, naming the file. A header holds ASCII only, so another name also goes as `filename*`
+ * (RFC 5987), which a browser prefers.
+ */
+function attachmentNamed(filename: string): string {
+  const ascii = filename.replace(/[^ -~]/g, '_')
+  const named = `attachment; filename="${ascii.replace(/["\\]/g, '')}"`
+  if (ascii === filename) return named
+  // A lone surrogate, which `encodeURIComponent` throws on, becomes U+FFFD.
+  const wellFormed = new TextDecoder().decode(new TextEncoder().encode(filename))
+  const encoded = encodeURIComponent(wellFormed).replace(
+    /['()*]/g,
+    c => `%${c.charCodeAt(0).toString(16).toUpperCase()}`
+  )
+  return `${named}; filename*=UTF-8''${encoded}`
+}
+
 /** The headers a stored object is served with — the inline/attachment rule lives here. */
 function fileResponseHeaders(
-  row: Pick<FileRow, 'contentType' | 'filename'>,
+  row: Pick<FileRow, 'contentType' | 'filename' | 'scope'>,
   object: { etag: string; size: number }
 ): Pick<FileDownload, 'cacheHeaders' | 'headers'> {
-  const cacheHeaders = { 'Cache-Control': 'private, max-age=3600', ETag: object.etag }
+  const cacheControl = row.scope === 'avatars' ? 'private, max-age=3600' : 'private, no-cache'
+  const cacheHeaders = { 'Cache-Control': cacheControl, ETag: object.etag }
   return {
     cacheHeaders,
     headers: {
@@ -134,7 +155,7 @@ function fileResponseHeaders(
       // own viewer, which does not run the file's script in this document's context.
       'Content-Disposition': isInlineMimeType(row.contentType)
         ? 'inline'
-        : `attachment; filename="${row.filename.replace(/"/g, '')}"`,
+        : attachmentNamed(row.filename),
     },
   }
 }

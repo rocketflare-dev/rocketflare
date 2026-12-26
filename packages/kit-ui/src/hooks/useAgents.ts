@@ -108,6 +108,7 @@ export function agentRunsQueryOptions(contracts: AgentContracts, filters: AgentR
     queryKey: queryKeys.agentRuns.list(cleanFilters(filters)),
     queryFn: () => callRoute(listAgentRunsRoute, { query: filters, contracts }),
     placeholderData: keepPreviousData,
+    meta: { refetchOnSocketOpen: true },
   })
 }
 
@@ -117,6 +118,7 @@ export function agentRunRowQueryOptions(contracts: AgentContracts, id: string) {
     queryKey: queryKeys.agentRuns.row(id),
     queryFn: () =>
       callRoute(getAgentRunRowRoute, { params: { id }, query: { events: 0 }, contracts }),
+    meta: { refetchOnSocketOpen: true },
   })
 }
 
@@ -124,6 +126,7 @@ export function agentRunQueryOptions(contracts: AgentContracts, id: string) {
   return queryOptions({
     queryKey: queryKeys.agentRuns.detail(id),
     queryFn: () => callRoute(getAgentRunRoute, { params: { id }, contracts }),
+    meta: { refetchOnSocketOpen: true },
   })
 }
 
@@ -281,5 +284,6 @@ export function useAwaitingInterruptCount(enabled = true) {
       }),
     enabled,
     select: data => data.pagination.total,
+    meta: { refetchOnSocketOpen: true },
   })
 }

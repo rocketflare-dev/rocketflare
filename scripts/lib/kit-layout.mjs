@@ -456,6 +456,8 @@ export const LAYOUT = Object.freeze({
         "the words of a 400 validation_failed message in the app's chosen wording (`VALIDATION_MESSAGES`), private beside `validate`, which is its only caller",
       'http/internal/public-site-hosts.ts':
         "the one parser of a public site's hosts var, kit-internal: the public-sites middleware, provisioning and kit-sdk (for plugins) read it",
+      'http/middleware/request-log.ts':
+        'what a request’s log line says of it: the host and the redacted path; private: the request logger writes it',
       'http/middleware/internal/public-site-binding.ts':
         "the binding of the public host a request arrived on, kit-internal: the public-sites middleware records it, kit-sdk's `publicCtx` reads it",
       'http/middleware/internal/public-site-visitor.ts':
@@ -1189,6 +1191,8 @@ export const LAYOUT = Object.freeze({
         'the output view a unit registers for its agent (`agentOutputs`): the twin of `forms/`, named as it is',
     },
     added: {
+      'streams/refresher.ts':
+        'invalidates for a burst of realtime events without cancelling the refetch under way; private: the socket’s provider calls it',
       'hooks/useChatPanel.ts':
         'which chat panel is open, and what a page’s own button asks of it: light, so a page imports it without the chat',
       'components/chat/ChatThread.tsx':

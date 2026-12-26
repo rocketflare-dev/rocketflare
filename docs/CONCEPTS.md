@@ -171,8 +171,8 @@ against Cloudflare's message.
 
 Email goes through the sender `EMAIL_SENDER` names, by an outbox row and a job; unconfigured, it is logged. Files live
 in R2 under `tenants/<tenantId>/…`, named to a browser only by their `files` row, and downloads stream through the
-Worker under the tenant and visibility checks; a file of a unit's upload target also behind that unit's access mode
-and kill switch. An upload is three steps (prepare, a signed `PUT`, confirm) through an
+Worker under the tenant and visibility checks, which run on every open (only an avatar is cached); a file of a unit's
+upload target also behind that unit's access mode and kill switch. An upload is three steps (prepare, a signed `PUT`, confirm) through an
 upload target, never a route body. Only allowlisted types render inline.
 
 **Read**

@@ -70,7 +70,8 @@ Each has a test. Never loosen one to make a change pass.
 - **One call per request**: a JSON-RPC batch is refused before the SDK sees it, or one request passes the
   limits once for many calls. `listChanged` stays false, so no request is held open
 - The limits run in order: connection, person, organisation. They answer as a tool error, never a 429. A
-  limiter that cannot be read fails the call
+  limiter that cannot be read or written is skipped, with a warning, and the call runs: KV takes about one write a
+  second per key, so parallel calls would fail unrun. Never move that into the limiter itself: sign-in stays closed
 - **The call log never stores arguments or results.** Never add a column for either
 - **The client document's fetch is a request to an address a stranger chose** (`cimd.ts`): keep every guard
   in its header. Every refusal of a fetched document shows the one `CIMD_UNUSABLE` page, and never echo what

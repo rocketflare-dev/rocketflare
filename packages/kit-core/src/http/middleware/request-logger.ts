@@ -19,6 +19,9 @@ import { createLogger, type Logger, loggerOptionsFor } from '../../observability
 import type { Telemetry } from '../../observability/telemetry'
 import type { ConfigLoader, PlatformFactory } from '../../platform/host'
 import type { AppContext, AppEnv } from '../types'
+import { requestLogBindings } from './request-log'
+
+export { requestLogPath } from './request-log'
 
 const rootLoggers = new WeakMap<object, Logger>()
 
@@ -43,14 +46,6 @@ function rootLoggerFor<E>(env: object, load: ConfigLoader, platform?: PlatformFa
   }
   rootLoggers.set(env, logger)
   return logger
-}
-
-/**
- * The path as it goes into a log line: the token in `/api/invite/:token` is a credential until the
- * invitation is accepted, so it never reaches the logs.
- */
-export function requestLogPath(path: string): string {
-  return path.replace(/^\/api\/invite\/[^/]+/, '/api/invite/[redacted]')
 }
 
 /** Row-level security for this request: on in this deployment, and holding its database handle. */
@@ -84,7 +79,7 @@ export const requestLogger = <E>(
       // hono-pino reads `requestId` from context (set by requestIdMiddleware just before).
       referRequestIdKey: 'requestId',
       // One compact line per request; the defaults dump every request/response header.
-      onReqBindings: c => ({ req: { method: c.req.method, url: requestLogPath(c.req.path) } }),
+      onReqBindings: c => requestLogBindings(c.req.method, c.req.url, c.req.path),
       onResBindings: c => ({ res: { status: c.res.status }, ...rlsBindings(c as AppContext) }),
       // hono-pino's default message is the raw `c.error.message`: a failed query's values. The
       // error's scrubbed message instead (`serializeError`).

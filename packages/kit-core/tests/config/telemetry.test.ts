@@ -134,7 +134,10 @@ describe('the app log transmit', () => {
       ['info', 'processing'],
       ['warn', 'slow'],
     ])
-    expect(sent[1]?.bindings).toEqual([{ job: 'j1' }])
+    expect(sent[1]?.bindings).toEqual([
+      expect.objectContaining({ env: 'development', handler: 'queue' }),
+      { job: 'j1' },
+    ])
   })
 
   it('without one, nothing is transmitted (createLogger as before)', () => {

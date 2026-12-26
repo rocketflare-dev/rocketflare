@@ -55,7 +55,16 @@ export interface LayoutProps {
    * and the page exactly fills the viewport under the header, scrolling only its own panes.
    */
   workspace?: boolean
+  /**
+   * The app's own navigation, drawn in place of `SideNav` (whose `sidebarFooter` it then draws
+   * itself, if it wants one). Below `lg` it is in the drawer: `open` says whether that shows, and
+   * `close` is for a choice that changes no route (a change of route closes it). Not drawn with
+   * `createKitUi({ shell: { sideNav: false } })`.
+   */
+  navPanel?: (drawer: { open: boolean; close: () => void }) => ReactNode
 }
+
+const closeDrawer = () => setDrawerOpen(false)
 
 // Literal class strings, so the Tailwind scan emits them. The brand hides while `headerStart`'s
 // wrapper (`.app-header-start`) holds anything.
@@ -105,6 +114,7 @@ export default function Layout({
   headerEnd,
   sidebarFooter,
   workspace = false,
+  navPanel,
 }: LayoutProps) {
   const { pathname, state } = useLocation()
   const { sideNav } = useShell()
@@ -200,7 +210,11 @@ export default function Layout({
       <div id="app-drawer-side" className="drawer-side z-40">
         {/* The pointer's way out; the keyboard's are the menu button and Escape. */}
         <label htmlFor={DRAWER_TOGGLE_ID} aria-hidden="true" className="drawer-overlay" />
-        <SideNav footer={sidebarFooter} forceCollapsed={workspace} />
+        {navPanel ? (
+          navPanel({ open, close: closeDrawer })
+        ) : (
+          <SideNav footer={sidebarFooter} forceCollapsed={workspace} />
+        )}
       </div>
     </div>
   )

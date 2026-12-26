@@ -111,7 +111,9 @@ What `/mcp` and `/oauth/*` hold (`docs/CONCEPTS.md` §19). Each is a finding if 
   is always a write, never lists as read-only, is refused under either autonomy limit on its unit, is told the call is
   over MCP and never that it was approved, and does not run unless its audit row is written first. The gate fails a
   reason that is blank or contradicts the tool.
-- Rate limits (per connection, per person and per organisation) and the organisation's cost caps hold over MCP.
+- Rate limits (per connection, per person and per organisation) and the organisation's cost caps hold over MCP. A call
+  limit whose store fails is skipped with a warning and the call runs (parallel calls exceed KV's write rate for one
+  key); the cost caps still hold. A sign-in limit whose store fails refuses the request.
 - Nothing a client or person sees names the product: `APP_NAME` and the organisation only.
 
 ### Domains, grants, access and the kill switch

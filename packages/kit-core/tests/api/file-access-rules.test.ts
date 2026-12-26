@@ -287,7 +287,7 @@ describe('a documents-scope file', () => {
     expect(file.embeddable).toBe(true)
     expect(file.headers['Content-Disposition']).toBe('inline')
     expect(file.cacheHeaders).toEqual({
-      'Cache-Control': 'private, max-age=3600',
+      'Cache-Control': 'private, no-cache',
       ETag: file.etag,
     })
   })
@@ -368,6 +368,44 @@ describe('who may delete a file', () => {
     await opened.body.cancel()
     expect(opened.embeddable).toBe(false)
     expect(opened.headers['Content-Disposition']).toBe('attachment; filename="pagex.html"')
+  })
+
+  it('the browser asks again for every file but an avatar', async () => {
+    const cacheControlOf = async (scope: 'uploads' | 'avatars') => {
+      const file = await insertFile({
+        tenantId: tenantA.id,
+        ownerUserId: ownerUser.id,
+        scope,
+        filename: 'me.png',
+        contentType: 'image/png',
+      })
+      const opened = await openFile({ ...scopeOf(owner), storage, logger: quietLogger }, file.id)
+      await opened.body.cancel()
+      return opened.cacheHeaders['Cache-Control']
+    }
+    expect(await cacheControlOf('uploads')).toBe('private, no-cache')
+    expect(await cacheControlOf('avatars')).toBe('private, max-age=3600')
+  })
+
+  it.each([
+    [
+      'Résumé (2).txt',
+      `filename="R_sum_ (2).txt"; filename*=UTF-8''R%C3%A9sum%C3%A9%20%282%29.txt`,
+    ],
+    ['日本"語.txt', `filename="___.txt"; filename*=UTF-8''%E6%97%A5%E6%9C%AC%22%E8%AA%9E.txt`],
+    ['a\r\nb.txt', `filename="a__b.txt"; filename*=UTF-8''a%0D%0Ab.txt`],
+  ])('names %j in a header it can be sent in', async (filename, expected) => {
+    const file = await insertFile({
+      tenantId: tenantA.id,
+      ownerUserId: ownerUser.id,
+      scope: 'uploads',
+      filename,
+      contentType: 'text/plain',
+    })
+    const opened = await openFile({ ...scopeOf(owner), storage, logger: quietLogger }, file.id)
+    await opened.body.cancel()
+    const sent = new Headers(opened.headers).get('Content-Disposition')
+    expect(sent).toBe(`attachment; ${expected}`)
   })
 
   it("an orphaned original is hidden, even when another tenant's document names it", async () => {

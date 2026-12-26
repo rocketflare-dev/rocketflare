@@ -168,6 +168,20 @@ function anthropicEffort(
     : undefined
 }
 
+/**
+ * `reasoning_effort` for a model that takes one (Gemini, GLM 5.3), or undefined to send none: with no
+ * level, and for "off" on a model that cannot stop, the provider's own default applies.
+ */
+function reasoningEffort(
+  provider: AiProvider,
+  params: ChatParams,
+  defaults: RequestDefaults | undefined
+): number | string | undefined {
+  if (modelTraits(provider, params.model).thinking !== 'effort') return undefined
+  const { on, level } = reasoningFor(params, defaults)
+  return on && level ? reasoningValue(reasoningControl(provider, params.model), level) : undefined
+}
+
 /** The body params a config's defaults imply. Thinking is sent EXPLICITLY when the model takes it. */
 function anthropicDefaults(
   provider: AiProvider,
@@ -841,16 +855,8 @@ function openAiBody(
   }
   if (stream) body.stream_options = { include_usage: true }
   if (params.temperature !== undefined) body.temperature = params.temperature
-  // Gemini on Google's endpoint: the level's `reasoning_effort`. Gemini 3+ cannot stop, so "off"
-  // (its Default) sends none and Google's recommended depth applies.
-  if (modelTraits(provider, params.model).thinking === 'effort') {
-    const reasoning = reasoningFor(params, defaults)
-    const effort =
-      reasoning.on && reasoning.level
-        ? reasoningValue(reasoningControl(provider, params.model), reasoning.level)
-        : undefined
-    if (effort) body.reasoning_effort = effort
-  }
+  const effort = reasoningEffort(provider, params, defaults)
+  if (effort) body.reasoning_effort = effort
   if (params.tools?.length) {
     body.tools = params.tools.map(t => ({
       type: 'function',
@@ -1571,7 +1577,8 @@ export function isWorkersAiSchemaError(err: unknown): boolean {
 export function workersAiChatInputs(
   params: ChatParams,
   stream: boolean,
-  flatten = false
+  flatten = false,
+  defaults?: RequestDefaults
 ): Record<string, unknown> {
   const instruction = forcedToolInstruction(params)
   const system = instruction ? appendSystem(params.system, instruction) : params.system
@@ -1585,6 +1592,8 @@ export function workersAiChatInputs(
     stream,
   }
   if (params.temperature !== undefined) inputs.temperature = params.temperature
+  const effort = reasoningEffort('workers_ai', params, defaults)
+  if (effort) inputs.reasoning_effort = effort
   if (params.tools?.length && params.toolChoice?.type !== 'none') {
     inputs.tools = params.tools.map(t => ({
       type: 'function',
@@ -2036,7 +2045,7 @@ function createWorkersAiChatClient(opts: ChatClientOptions): ChatClient {
     refuseStrict(params)
     const call = async (flatten: boolean) =>
       withDeadline(
-        ai.run(params.model, workersAiChatInputs(params, false, flatten)),
+        ai.run(params.model, workersAiChatInputs(params, false, flatten, opts.defaults)),
         timeoutMs,
         params.signal
       )
@@ -2085,11 +2094,11 @@ function createWorkersAiChatClient(opts: ChatClientOptions): ChatClient {
       let body: unknown
       try {
         try {
-          body = await ai.run(params.model, workersAiChatInputs(params, true))
+          body = await ai.run(params.model, workersAiChatInputs(params, true, false, opts.defaults))
         } catch (err) {
           // Same schema fallback as `complete` — a chat transcript can carry tool turns too.
           if (!isWorkersAiSchemaError(err) || hasImages(params)) throw err
-          body = await ai.run(params.model, workersAiChatInputs(params, true, true))
+          body = await ai.run(params.model, workersAiChatInputs(params, true, true, opts.defaults))
         }
       } catch (err) {
         throw normalizeAiError(err, 'workers_ai')

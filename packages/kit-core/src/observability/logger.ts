@@ -80,7 +80,9 @@ export function loggerSettings(options: LoggerOptions) {
 }
 
 export function createLogger(options: LoggerOptions): Logger {
-  return guardLoneErrors(pino(loggerSettings(options)))
+  // `base` as a child's bindings: the browser build ignores it as a setting.
+  const { base, ...settings } = loggerSettings(options)
+  return guardLoneErrors(pino({ ...settings, base: {} }).child({ ...base }))
 }
 
 const LEVELS = new Set(['fatal', 'error', 'warn', 'info', 'debug', 'trace'])

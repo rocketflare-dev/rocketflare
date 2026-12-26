@@ -46,3 +46,21 @@ describe('the request log line of a failed request', () => {
     expect(written.join('\n')).not.toContain('alice@example.com')
   })
 })
+
+describe('the request log line', () => {
+  it('carries the host and the path without its query string', async () => {
+    const lines: string[] = []
+    vi.spyOn(console, 'info').mockImplementation((line: unknown) => {
+      lines.push(JSON.stringify(line))
+    })
+    const app = new Hono()
+    app.use('*', requestIdMiddleware as never, requestLogger(() => CONFIG as never) as never)
+    app.get('/ok', c => c.text('ok'))
+    await app.request('https://partners.example.test/ok?token=notasecret', {}, {})
+    expect(lines).toHaveLength(1)
+    const line = JSON.parse(lines[0] ?? '{}')
+    expect(line.req).toEqual({ method: 'GET', host: 'partners.example.test', url: '/ok' })
+    expect(line).toMatchObject({ env: 'test', release: 'test', reqId: expect.any(String) })
+    expect(lines[0]).not.toContain('notasecret')
+  })
+})

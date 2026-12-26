@@ -35,6 +35,22 @@ describe('authRateLimit on /auth/magic-link/request', () => {
     expect(other.status).toBe(202)
   })
 
+  it('stays closed when the store fails: no sign-in mail, no session', async () => {
+    for (const broken of ['get', 'put'] as const) {
+      const kv = new MemoryKV()
+      kv[broken] = async () => {
+        throw new Error('KV failed: 429 Too Many Requests')
+      }
+      const env = createTestEnv({ RATE_LIMIT_KV: kv as unknown as KVNamespace })
+      const json = { email: `closed_${uniqueId().toLowerCase()}@example.test` }
+      for (const path of ['/auth/magic-link/request', '/auth/dev-login']) {
+        const res = await request(path, { method: 'POST' }, { json, env })
+        expect(res.status, `${path}, ${broken}`).toBe(500)
+        expect(res.headers.get('set-cookie')).toBeNull()
+      }
+    }
+  })
+
   it('is a no-op without the KV binding', async () => {
     const env = createTestEnv({ RATE_LIMIT_KV: undefined })
     const headers = { 'cf-connecting-ip': '203.0.113.9' }

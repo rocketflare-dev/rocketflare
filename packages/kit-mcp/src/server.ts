@@ -27,7 +27,7 @@ import { READ_ONLY_VIOLATION } from '@rocketflare/kit-core/db/internal/read-only
 import { isApiError } from '@rocketflare/kit-core/http/errors'
 import type { Defer } from '@rocketflare/kit-core/http/route-helpers'
 import type { Tracer } from '@rocketflare/kit-core/observability/internal/tracer'
-import type { RateLimiter } from '@rocketflare/kit-core/platform/types'
+import type { RateLimitDecision, RateLimiter } from '@rocketflare/kit-core/platform/types'
 import type { PinoLogger } from 'hono-pino'
 import { z } from 'zod'
 import type { McpConfig } from './config'
@@ -135,18 +135,38 @@ function logCall(
  * The per-connection, then per-person, then per-organisation cap; `null` when the call may go
  * ahead. The person's bucket sits between the two, so one member holding several connections
  * cannot spend the whole organisation's minute.
+ *
+ * **Open on a store that fails**, unlike the sign-in limits, whose failure refuses: Cloudflare KV
+ * takes about one write a second per key, so parallel calls on one connection make the write throw,
+ * and every one would fail unrun. The caller is already signed in, and the cost caps hold without
+ * this. The bucket that threw is skipped, with one warning a call that never holds its key.
  */
 async function rateLimited(ctx: McpServerContext): Promise<CallResult | null> {
   const limiter = ctx.rateLimiter
   if (!limiter) return null
   const { caller, cfg } = ctx
   const { tenantId, user } = caller.auth
-  for (const [key, max] of [
-    [`rl:mcp:grant:${caller.grant.id}`, cfg.MCP_CALLS_PER_GRANT_PER_MINUTE],
-    [`rl:mcp:user:${tenantId}:${user.id}`, cfg.MCP_CALLS_PER_USER_PER_MINUTE],
-    [`rl:mcp:tenant:${tenantId}`, cfg.MCP_CALLS_PER_TENANT_PER_MINUTE],
+  let warned = false
+  for (const [kind, key, max] of [
+    ['connection', `rl:mcp:grant:${caller.grant.id}`, cfg.MCP_CALLS_PER_GRANT_PER_MINUTE],
+    ['person', `rl:mcp:user:${tenantId}:${user.id}`, cfg.MCP_CALLS_PER_USER_PER_MINUTE],
+    ['organisation', `rl:mcp:tenant:${tenantId}`, cfg.MCP_CALLS_PER_TENANT_PER_MINUTE],
   ] as const) {
-    const decision = await limiter.check(key, { max, windowSeconds: 60 })
+    let decision: RateLimitDecision
+    try {
+      decision = await limiter.check(key, { max, windowSeconds: 60 })
+    } catch (err) {
+      if (!warned) {
+        warned = true
+        // The store's own message may name the key, whole or encoded.
+        const reason = [caller.grant.id, user.id, tenantId].reduce(
+          (text, id) => text.replaceAll(id, '…'),
+          err instanceof Error ? err.message : 'unknown'
+        )
+        ctx.logger.warn({ limit: kind, reason }, 'MCP call limit unavailable: the call goes ahead')
+      }
+      continue
+    }
     if (!decision.allowed) {
       return errorResult('rate_limited', 'Too many calls in the last minute.', {
         retryAfterSeconds: decision.retryAfterSeconds,
@@ -218,8 +238,6 @@ export async function runMcpToolCall(
 
   let raw: string
   try {
-    // Inside the try: a limiter that cannot be read fails the call closed — the tool does not
-    // run — as every other limiter in the app does, but as a tool error, logged, never a throw.
     const limited = await rateLimited(ctx)
     if (limited) return finish(limited, 'rate_limited', 'rate_limited')
     if (!tool.handler)

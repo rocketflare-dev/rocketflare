@@ -3,7 +3,9 @@
  * switch, turns events into `queryKeys` invalidations (`notification.created` → `['notifications']`
  * + a toast) and the invalidation table only names real query-key families: the app's, as its UI
  * assembly merges them (`kitUi.queryKeys`), so a unit's `realtimeRoots` are checked as well.
- * Reconnect/backoff mechanics are covered in websocket-client.test.ts.
+ * A burst of events never cancels the refetch under way, and a socket that opens again after a loss
+ * refetches the queries marked `refetchOnSocketOpen`. Reconnect/backoff mechanics are covered in
+ * websocket-client.test.ts.
  */
 
 import { REALTIME_INVALIDATIONS } from '@kit-app/shared/realtime'
@@ -13,13 +15,23 @@ import {
   makeSession,
   makeTenant,
   renderWithProviders,
+  stubFetch,
 } from '@rocketflare/kit-testkit/integration'
-import { act, cleanup, waitFor } from '@testing-library/react'
+import { useQuery } from '@tanstack/react-query'
+import { act, cleanup, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { queryKeys } from '../../src/api/query-keys'
 import { useToastStore } from '../../src/components/shared/Toast'
 import { WebSocketProvider } from '../../src/components/shell/WebSocketProvider'
 import { WebSocketStatus } from '../../src/components/shell/WebSocketStatus'
+import {
+  useAgentRun,
+  useAgentRunRow,
+  useAgentRuns,
+  useAwaitingInterruptCount,
+} from '../../src/hooks/useAgents'
+import { useMyReviewCount } from '../../src/hooks/useKnowledgeReviewCount'
+import { useNotifications, useUnreadCount } from '../../src/hooks/useNotifications'
 import { websocketClient } from '../../src/streams/internal/websocketClient'
 import { useWebSocketStore } from '../../src/streams/internal/websocketStore'
 
@@ -90,6 +102,7 @@ describe('WebSocketProvider', () => {
     useWebSocketStore.getState().reset()
     useToastStore.setState({ toasts: [] })
     vi.unstubAllGlobals()
+    vi.restoreAllMocks()
   })
 
   it('does not connect while signed out', async () => {
@@ -208,5 +221,153 @@ describe('WebSocketProvider', () => {
     })
     await waitFor(() => expect(latest().closedWith).toEqual([1000, 'client disconnect']))
     expect(useWebSocketStore.getState().status).toBe('closed')
+  })
+
+  const membersChanged = () => ({
+    type: 'entity.changed',
+    tenantId: IDS.tenant,
+    at: new Date().toISOString(),
+    payload: { entity: 'members' },
+  })
+
+  /** A page over one query whose answers the test gives by hand. */
+  function pageWithHeldAnswers() {
+    const answers: ((value: string) => void)[] = []
+    const fetchRows = vi.fn(() => new Promise<string>(resolve => answers.push(resolve)))
+    function Page() {
+      const { data } = useQuery({ queryKey: ['members'], queryFn: fetchRows })
+      return <p>{data ?? 'nothing yet'}</p>
+    }
+    const view = renderWithProviders(
+      <WebSocketProvider>
+        <Page />
+      </WebSocketProvider>,
+      { session: makeSession() }
+    )
+    return { ...view, fetchRows, answer: (i: number, value: string) => answers[i]?.(value) }
+  }
+
+  it('a burst of events lets the refetch under way finish, then runs one more', async () => {
+    const { fetchRows, answer } = pageWithHeldAnswers()
+    await waitFor(() => expect(FakeSocket.instances).toHaveLength(1))
+    act(() => latest().open())
+    await act(async () => answer(0, 'first'))
+    expect(await screen.findByText('first')).toBeInTheDocument()
+
+    act(() => {
+      for (let i = 0; i < 20; i++) latest().message(membersChanged())
+    })
+    expect(fetchRows).toHaveBeenCalledTimes(2)
+    await act(async () => answer(1, 'during the burst'))
+    expect(await screen.findByText('during the burst')).toBeInTheDocument()
+    await waitFor(() => expect(fetchRows).toHaveBeenCalledTimes(3))
+    await act(async () => answer(2, 'after it'))
+    expect(await screen.findByText('after it')).toBeInTheDocument()
+    expect(fetchRows).toHaveBeenCalledTimes(3)
+  })
+
+  it('an event during a first load is followed by a refetch, since the load may predate it', async () => {
+    const { fetchRows, answer } = pageWithHeldAnswers()
+    await waitFor(() => expect(FakeSocket.instances).toHaveLength(1))
+    act(() => latest().open())
+    act(() => latest().message(membersChanged()))
+    expect(fetchRows).toHaveBeenCalledTimes(1)
+    await act(async () => answer(0, 'before the event'))
+    await waitFor(() => expect(fetchRows).toHaveBeenCalledTimes(2))
+    await act(async () => answer(1, 'after the event'))
+    expect(await screen.findByText('after the event')).toBeInTheDocument()
+    expect(fetchRows).toHaveBeenCalledTimes(2)
+  })
+
+  it('a refetch that never answers holds the next event back for five seconds at most', async () => {
+    const { fetchRows, answer } = pageWithHeldAnswers()
+    await waitFor(() => expect(FakeSocket.instances).toHaveLength(1))
+    act(() => latest().open())
+    await act(async () => answer(0, 'first'))
+    expect(await screen.findByText('first')).toBeInTheDocument()
+    vi.useFakeTimers()
+    try {
+      act(() => latest().message(membersChanged()))
+      act(() => latest().message(membersChanged()))
+      expect(fetchRows).toHaveBeenCalledTimes(2)
+      await act(() => vi.advanceTimersByTimeAsync(5000))
+      expect(fetchRows).toHaveBeenCalledTimes(3)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('refetches the marked queries when the socket opens again, never on its first open', async () => {
+    const marked = vi.fn(async () => 1)
+    const plain = vi.fn(async () => 1)
+    function Page() {
+      useQuery({ queryKey: ['marked'], queryFn: marked, meta: { refetchOnSocketOpen: true } })
+      useQuery({ queryKey: ['plain'], queryFn: plain })
+      return null
+    }
+    renderWithProviders(
+      <WebSocketProvider>
+        <Page />
+      </WebSocketProvider>,
+      { session: makeSession() }
+    )
+    await waitFor(() => expect(FakeSocket.instances).toHaveLength(1))
+    await waitFor(() => expect(marked).toHaveBeenCalledTimes(1))
+    await act(async () => latest().open())
+    expect(marked).toHaveBeenCalledTimes(1)
+
+    vi.spyOn(Math, 'random').mockReturnValue(0)
+    // 1012: the Worker was replaced.
+    act(() => FakeSocket.instances[0]?.onclose?.({ code: 1012, reason: '' }))
+    await waitFor(() => expect(FakeSocket.instances).toHaveLength(2))
+    expect(marked).toHaveBeenCalledTimes(1)
+    act(() => latest().open())
+    await waitFor(() => expect(marked).toHaveBeenCalledTimes(2))
+    expect(plain).toHaveBeenCalledTimes(1)
+  })
+
+  it('refetches them too when the first attempt failed: events were lost since the page loaded', async () => {
+    const marked = vi.fn(async () => 1)
+    function Page() {
+      useQuery({ queryKey: ['marked'], queryFn: marked, meta: { refetchOnSocketOpen: true } })
+      return null
+    }
+    renderWithProviders(
+      <WebSocketProvider>
+        <Page />
+      </WebSocketProvider>,
+      { session: makeSession() }
+    )
+    await waitFor(() => expect(FakeSocket.instances).toHaveLength(1))
+    await waitFor(() => expect(marked).toHaveBeenCalledTimes(1))
+    vi.spyOn(Math, 'random').mockReturnValue(0)
+    act(() => latest().onclose?.({ code: 1006, reason: '' }))
+    await waitFor(() => expect(FakeSocket.instances).toHaveLength(2))
+    act(() => latest().open())
+    await waitFor(() => expect(marked).toHaveBeenCalledTimes(2))
+  })
+
+  it('marks the kit’s own live queries: the bell, the runs and the nav’s counts', async () => {
+    stubFetch({
+      '/api/notifications/unread-count': { count: 0 },
+      '/api/': { items: [], pagination: { page: 1, pageSize: 1, total: 0, totalPages: 0 } },
+    })
+    function Page() {
+      useUnreadCount()
+      useNotifications()
+      useAgentRuns()
+      useAgentRun('run-1')
+      useAgentRunRow('run-1')
+      useAwaitingInterruptCount()
+      useMyReviewCount()
+      return null
+    }
+    const { queryClient } = renderWithProviders(<Page />, { session: makeSession() })
+    const unmarked = queryClient
+      .getQueryCache()
+      .getAll()
+      .filter(query => query.queryKey[0] !== 'auth' && !query.meta?.refetchOnSocketOpen)
+    expect(unmarked.map(query => query.queryKey)).toEqual([])
+    expect(queryClient.getQueryCache().getAll().length).toBeGreaterThan(6)
   })
 })
