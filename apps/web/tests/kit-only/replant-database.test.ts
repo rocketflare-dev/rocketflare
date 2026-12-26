@@ -543,6 +543,10 @@ const REPLACED_INDEXES = [
   'DROP INDEX "ai_usage_tenant_run_idx"',
 ]
 
+/** The rule on `users` 1.x says in other words, which a person explains too. */
+const isRewordedRule = (s: string) =>
+  s.startsWith('ALTER POLICY "users_tenant_isolation" ON "users"')
+
 describe.skipIf(OTHER_PLUGINS)("drizzle-kit over a replanted app's migrations", () => {
   it('without the carry: one ALTER POLICY … TO per policy, never a drop and create', () => {
     const sql = generate(copyFolder('fixture_desk_app'))
@@ -555,28 +559,35 @@ describe.skipIf(OTHER_PLUGINS)("drizzle-kit over a replanted app's migrations", 
     expect(statements.some(s => /^(DROP|CREATE) POLICY/.test(s) && !onNewTable(s))).toBe(false)
   })
 
-  it('after the carry: no policy statement; the drops are the supplement’s and the replaced indexes, and the rest is additive', () => {
+  it('after the carry: no policy statement but those on users; the drops are the supplement’s and the replaced indexes, and the rest is additive', () => {
     const dir = copyFolder('fixture_desk_app')
     carryMigrations(dir, 'fixture_desk_app')
     const sql = generate(dir)
-    // The only policies are those of the tables 1.x creates, created with them.
+    // The only policies are those of the tables 1.x creates, created with them, and the two on `users`
+    // 1.x added or reworded.
     const policies = splitStatements(sql)
       .map(s => s.text)
-      .filter(s => /POLICY/.test(s))
+      .filter(s => /POLICY/.test(s) && !/POLICY "users_\w+" ON "users"/.test(s))
     expect(policies.every(s => s.startsWith('CREATE POLICY') && onNewTable(s))).toBe(true)
-    expect(destructiveStatements(sql).map(f => f.text)).toEqual([
+    const flagged = destructiveStatements(sql).map(f => f.text)
+    expect(flagged.filter(isRewordedRule)).toHaveLength(1)
+    expect(flagged.filter(s => !isRewordedRule(s))).toEqual([
       'ALTER TABLE "ai_usage" DROP CONSTRAINT "ai_usage_agent_run_id_agent_runs_id_fk"',
       ...REPLACED_INDEXES,
     ])
     const { text, removed } = removeSupersededDrops(sql)
     expect(removed).toHaveLength(1)
-    expect(destructiveStatements(text).map(f => f.text)).toEqual(REPLACED_INDEXES)
+    expect(
+      destructiveStatements(text)
+        .map(f => f.text)
+        .filter(s => !isRewordedRule(s))
+    ).toEqual(REPLACED_INDEXES)
     // What is left only adds: a replant never drops or rewrites the database. (Not compared to
     // the kit's migrations statement for statement: drizzle-kit creates a later-widened table
     // whole, so that broke on every legitimate 1.x migration and proved nothing more.)
     const left = splitStatements(text).map(s => s.text)
     expect(left.length).toBeGreaterThan(0)
-    expect(left.filter(s => !ADDITIVE.test(s))).toEqual(REPLACED_INDEXES)
+    expect(left.filter(s => !ADDITIVE.test(s) && !isRewordedRule(s))).toEqual(REPLACED_INDEXES)
   })
 })
 
@@ -616,7 +627,10 @@ function replantedFolder(target = role): string {
       const text = fs.readFileSync(path.join(MIGRATIONS, `${tag}.sql`), 'utf8')
       fs.writeFileSync(
         path.join(dir, `${tag}.sql`),
-        text.replaceAll('"rocketflare_app"', `"${target}"`)
+        // `ALTER POLICY … TO` is the one statement drizzle-kit writes the role in unquoted.
+        text
+          .replaceAll('"rocketflare_app"', `"${target}"`)
+          .replaceAll(' TO rocketflare_app ', ` TO "${target}" `)
       )
     }
   }
@@ -739,9 +753,13 @@ describe.skipIf(EPHEMERAL || OTHER_PLUGINS)(
         roleMap: { [legacy]: role },
         added: new Set(TABLES_SINCE_0X),
       })
-      // The one rule 1.x added to a table 0.x had: reading people who are no longer members.
+      // The rules on `users`, the one table 0.x had whose rules 1.x changed: a new one, for reading people
+      // who are no longer members, and the same people in other words
+      // (`packages/kit-core/tests/api/security/people-visibility.test.ts`).
       expect(
-        compared.differences.filter(d => !d.includes('users.users_former_member_read')),
+        compared.differences.filter(
+          d => !/ users\.users_(former_member_read|tenant_isolation) /.test(d)
+        ),
         'after'
       ).toEqual([])
       expect(compared.added.filter(l => l.startsWith('table ')).sort()).toEqual(
@@ -773,7 +791,8 @@ describe.skipIf(EPHEMERAL || OTHER_PLUGINS)(
       expect(await policyRoles(databases.copy)).toEqual([legacy])
       expect(
         diffParity(before, await snapshotDatabase(urlOf(databases.copy), env)).filter(
-          l => !onNewTable(l)
+          // The reworded rule stays: it lets the same people through, and 0.x never reads its text.
+          l => !onNewTable(l) && !/ users\.users_tenant_isolation /.test(l)
         )
       ).toEqual([])
     })

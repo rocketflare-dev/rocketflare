@@ -7,7 +7,7 @@
  * verified email is required before `BOOTSTRAP_ADMIN_EMAILS` promotion.
  */
 import { sql } from 'drizzle-orm'
-import { boolean, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
+import { boolean, index, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
 import { timestamps } from '../../db/internal/columns'
 import { formerMemberReadable, membershipIsolation } from '../../db/internal/rls'
 
@@ -61,6 +61,8 @@ export const users = pgTable(
   table => [
     // Case-insensitive uniqueness without citext (not guaranteed on every Postgres host).
     uniqueIndex('users_email_lower_idx').on(sql`lower(${table.email})`),
+    // The admin console's list, newest first.
+    index('users_created_idx').on(table.createdAt),
     // Scoped by MEMBERSHIP of the active tenant — see rls.ts.
     membershipIsolation(),
     formerMemberReadable(),
