@@ -129,6 +129,7 @@ Chat knows what day it is for the person, an approved tool call that failed is s
 - The chat's Connect card offers Reconnect for an account that must be connected again. It said the account was connected before.
 - A failing `onConnected` after a sign-in is logged. Before, it left no trace.
 - Connect in Settings → Integrations turns on an integration that has never been set up. Before, it was refused as turned off until an admin turned it off and on.
+- A new `.gitattributes` has GitHub collapse Drizzle's schema snapshots in a pull request.
 
 ## How to apply
 
@@ -139,7 +140,7 @@ Chat knows what day it is for the person, an approved tool call that failed is s
 
 ## Conflicts to expect
 
-None.
+- A `.gitattributes` of the app's own: keep it, and add the kit's one line.
 
 ## Verify
 
