@@ -19,6 +19,12 @@ installNetworkGuard()
 // The app the test kit drives, handed in by `tests/test-app.ts`: loaded after the file's mocks.
 beforeAll(preloadTestApp)
 
+// Requests share the file's connections, as they share Hyperdrive's in production.
+beforeAll(async () => {
+  const { lendClientsForTests } = await import('@rocketflare/kit-core/db/internal/lent-clients')
+  lendClientsForTests(true)
+})
+
 afterAll(async () => {
   // `api` shares a module registry, and Vitest undoes spies after each file but not stubs.
   vi.unstubAllGlobals()

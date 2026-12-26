@@ -8,6 +8,7 @@ import { testDatabaseUrl } from '@rocketflare/kit-testkit/fixtures/db'
 import { sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { type DatabaseHandle, openDatabase, tenantDatabase } from '../../src/db/client'
+import { lendClientsForTests } from '../../src/db/internal/lent-clients'
 import * as schema from '../../src/schema'
 
 const TENANT = '00000000-0000-4000-8000-000000000001'
@@ -35,6 +36,8 @@ function messages(on: (type: string, body: Buffer) => void, skipFirst: boolean) 
 }
 
 beforeAll(async () => {
+  // The client a Worker opens, not the one a test run lends.
+  lendClientsForTests(false)
   const target = new URL(testDatabaseUrl())
   const real = { port: Number(target.port || 5432), host: target.hostname }
   server = net.createServer(client => {
