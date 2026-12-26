@@ -624,7 +624,7 @@
     "kit-core": {
       "name": "@rocketflare/kit-core",
       "version": "1.18.0",
-      "digest": "49f98ac7764e2103ccce89f5422c2dbb76c8d39da506f73c4fbf01ea3cc3c34a",
+      "digest": "30796e3aa68b6437ae8dc210f0c792e8a19d20d852807bfecafb0b531585ef73",
       "dependencies": {
         "@casl/ability": "7.1.1",
         "@hono/zod-validator": "0.9.1",
@@ -920,7 +920,7 @@
         "tests/api/feature-flags.test.ts": "356c9bf8a754150653478e5e726d40f62e70c24d2cfda8dcb214004e8c1d54d7",
         "tests/api/feature-gate-no-tenant.test.ts": "7ddcfc9b70da0bc51f8b7016c8b9c7f9257196f77e2bd17bf3e9ec09a1d3621f",
         "tests/api/file-access-rules.test.ts": "048b02b5cbf64da188e09518fb896c4330ff679ccec6dd5888632f0ed9102f71",
-        "tests/api/files.test.ts": "b6ab6f7ddcfd96c89467ebe9d2e271e97e7567d11bd6c2c4420b27a20ffb077e",
+        "tests/api/files.test.ts": "ac297c4b5c71eb79affa08a444505a74614492092aa8d535f8a2a0e90459d24b",
         "tests/api/fixtures/owner-of-record-pins.json": "4c29ebfb77a97fb7a321ec16d663c68e092a9e88db6b262ef544912fe0cb3981",
         "tests/api/fixtures/roster-readiness-pins.json": "93d5fd32aca439e1903a2a9bcc9e1ec1c5852c370e093cfd4604599ddfa9ed11",
         "tests/api/group-admin-rules.test.ts": "2f99c3d0d93f0f4e4eb84f12bac8c2125ab5e02ac1199c48860c457a47f0cf9e",
