@@ -1626,7 +1626,7 @@
     "kit-testkit": {
       "name": "@rocketflare/kit-testkit",
       "version": "1.18.1",
-      "digest": "b29feb4fffe60250a181d85f86f15592f1244abee19145de016c6e4164d788b1",
+      "digest": "23d03c22d5ffaa2b9bf63772a29a49c8d03db78aa72ae2822de5dfce7f6f04d6",
       "dependencies": {
         "@iarna/toml": "2.2.5",
         "@modelcontextprotocol/client": "2.4.0",
@@ -1970,7 +1970,7 @@
         "src/setup/setup.ts": "184502dc38ad35114a74fcf1e0b0e7ee3e584a8aaa574fefc958148927578cf4",
         "src/startup-error.ts": "93d3beb449207f3c013b63d68e3f6327fc6f02b3798da6ba9b5a11d7c32fad92",
         "src/unit.ts": "4b224c70b7f483f2dd9aa79f5ef0eafcea45f4dad7953794ef63a1f3621e3c49",
-        "tests/api/newest-first-plans.test.ts": "2c6aecc3fe897538e0f7e543ba136a0a0b3a8a3c7437cc243c20204dfa8758c6",
+        "tests/api/newest-first-plans.test.ts": "7eccbe487b4b2169f51fdb3d30b9d94fc339e34feae5d05b3c2670d4b33c6c78",
         "tests/api/roles-conformance-matrices.test.ts": "79032f948cb45afba1d60f6146a981e0583ebc109a01657eaf528bdf27becccf",
         "tests/api/route-conformance-cohort.test.ts": "141f1582ff75c720d3958a73f1f6ce7f411d21f3137c93fb7ff4d8a5ada6ddb3",
         "tests/api/test-database.test.ts": "49a3f49b2a4ec8046202f71a37168311dd64090d4f3c46cdb2f13ccb155e1b7b",

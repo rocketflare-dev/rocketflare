@@ -12,6 +12,7 @@ manual: false
 With row-level security on, a list that shows people's names no longer reads every user of the deployment. The same people are visible to the same organisations.
 
 - The two policies on `users` look each person up by id. With 200,000 users, the query for a page of agent runs with their names took 62 ms and takes 0.6 ms.
+- An app with row-level security off (`TENANT_SCOPE_MODE=off`, or `TENANCY_MODE=single`) connects as the tables' owner, which no policy applies to: it gains the indexes, and the migration is the same.
 - New indexes: `tenant_users_tenant_joined_idx` for the members page and `users_created_idx` for the admin console's list of users.
 
 ## How to apply
