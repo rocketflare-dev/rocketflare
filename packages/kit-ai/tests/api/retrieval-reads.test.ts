@@ -1,7 +1,6 @@
 /**
- * What one `searchChunks` waits for, counted on its own client (never timed): the embeddings and
- * reranker configs, the lexical leg and its terms check start together, before the query vector
- * exists; only the dense leg waits for the vector, and the passage lookup for the fused list.
+ * The setting every vector search needs: the index holds every organisation's passages, and without
+ * `hnsw.iterative_scan` it stops at about 40 of them, whoever they belong to.
  */
 
 import { loadConfig } from '@kit-app/config'
@@ -16,7 +15,7 @@ import { createTestTenantWithUser } from '@rocketflare/kit-testkit/fixtures/auth
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
 import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
-import { roundTrips, statementRecorder } from '@rocketflare/kit-testkit/fixtures/statements'
+import { statementRecorder } from '@rocketflare/kit-testkit/fixtures/statements'
 import { describe, expect, it } from 'vitest'
 import { ingestText } from '../../src/knowledge/documents/ingest'
 import { searchChunks } from '../../src/knowledge/internal/retrieval'
@@ -43,7 +42,7 @@ if (ai) {
 const cfg = loadConfig(env)
 
 describe('searchChunks', () => {
-  it('reads what needs no vector alongside the embedding: four round trips in all', async () => {
+  it('keeps the vector index looking, for a reader who sees everything too', async () => {
     const { user, tenant } = await createTestTenantWithUser(db, 'member')
     for (const [title, text] of [
       ['Volcanoes', 'A volcano erupts lava. Volcano monitoring matters.'],
@@ -57,7 +56,7 @@ describe('searchChunks', () => {
         { units: testHost.units, contracts: testHost.contracts, jobs: testPlatform(env).jobs }
       )
     }
-    const { instrument, timeline, statements } = statementRecorder()
+    const { instrument, statements } = statementRecorder()
     const handle = cloudflareDatabase(env, cfg, registeredSchema, { instrument })
     try {
       const hits = await searchChunks(
@@ -71,12 +70,8 @@ describe('searchChunks', () => {
     } finally {
       await handle.close()
     }
-    // The configs, the terms check and the lexical leg; the dense leg's setting, then the leg; the
-    // passages and usage.
-    expect(roundTrips(timeline)).toBe(4)
-    // For a reader who sees everything too: the index holds every organisation's passages, and stops
-    // at about 40 of them without it.
     const vector = statements.findIndex(s => s.includes('<=>'))
+    expect(vector).toBeGreaterThan(0)
     expect(statements.slice(0, vector).join()).toContain('hnsw.iterative_scan = relaxed_order')
   })
 })

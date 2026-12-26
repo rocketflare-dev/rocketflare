@@ -160,7 +160,7 @@
     "kit-ai": {
       "name": "@rocketflare/kit-ai",
       "version": "1.18.1",
-      "digest": "255b8e6ae36aa149ccf782783208801980ce2e23ad6b847680e4d5730ff0693a",
+      "digest": "f1107d25d92cb2c9b3794073adc10a3790658db045c0c31a639074e43376bc9c",
       "dependencies": {
         "@ag-ui/encoder": "1.0.4",
         "@anthropic-ai/sdk": "1.23.0",
@@ -363,7 +363,7 @@
         "tests/api/plugin-ingest.test.ts": "216bc1ac00ad42b0871abcad80aea1666135ac9482c3c4ec8af9b4a9c646948a",
         "tests/api/plugin-tools.test.ts": "518f8cc1dab1681a9e8cd50fa806276be39b86d18b068905061ac7ada38f24e7",
         "tests/api/prompt-visibility-rules.test.ts": "468b40171b5d359299cce98a43e9b7e996bcca079e25e9db7205b6463858519c",
-        "tests/api/retrieval-reads.test.ts": "3cd759c33756ebe598fee15d65833b79e02f06cdb97580ea2c1356c03e5e9ac5",
+        "tests/api/retrieval-reads.test.ts": "2e1e938a8d0ec87db2c0950a3847dbaf132805d5feca7fc062a8f85b7ab2c195",
         "tests/api/roles-chat-only-member.test.ts": "4e23fad55671b8dde09863edcdbc08755e7ed738f04ce462792e26b7e4785bf7",
         "tests/api/security/ai-config-stored-credential.test.ts": "5fff3c8a57f13b6c286b7c84a5da150bfac973c4635fe4160756b17b42631af2",
         "tests/api/security/ai-config-test-verdict.test.ts": "73c1afbd49b43d205556e6d9103633d2c808c6cd9959a4f051d37f404252afa2",
