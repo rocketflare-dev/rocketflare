@@ -667,6 +667,8 @@ describe('R1 a declared MCP integration: the model’s tools with the approval s
 
       const done = await answer({ status: 'resolved', cardDigest, choice: 'ALLOW_ONCE' })
       expect(done).toMatchObject({ status: 'resolved', failed: false })
+      // The card's line is for a person: never the notice the model reads.
+      expect(done.outcome ?? '').not.toContain('Data returned by')
       const [first, second] = sent()
       expect(sent()).toHaveLength(2)
       expect(second.arguments).toEqual(first.arguments)

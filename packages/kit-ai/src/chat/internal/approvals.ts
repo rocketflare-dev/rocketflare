@@ -19,7 +19,7 @@ import type { AiDatabase } from '../../internal/database'
 import { redactForReader } from '../../models/internal/errors'
 import type { Tool } from '../../tool-loop/agent-loop'
 import type { ToolQuestion } from '../../tool-loop/internal/question'
-import { cutText } from '../../tool-loop/internal/untrusted'
+import { cutText, withoutNotice } from '../../tool-loop/internal/untrusted'
 import { toolCallLabel } from '../../tool-loop/tool-label'
 import { messages } from '../tables/messages'
 import { type ChatToolApprovalRow, chatToolApprovals } from '../tables/tool-approvals'
@@ -199,7 +199,8 @@ export const APPROVAL_OUTCOME_MAX_CHARS = 140
  * for a failure, of the error), redacted and capped. Null when the result says nothing short (JSON
  * without a summary, or nothing at all). Pure.
  */
-export function approvalOutcomeSummary(result: string, isError: boolean): string | null {
+export function approvalOutcomeSummary(answer: string, isError: boolean): string | null {
+  const result = withoutNotice(answer)
   let line: string | undefined
   try {
     const parsed: unknown = JSON.parse(result)
@@ -212,7 +213,8 @@ export function approvalOutcomeSummary(result: string, isError: boolean): string
       line = parsed
     }
   } catch {
-    line = result
+    // JSON cut short says nothing to a person.
+    line = /^\s*[{[]\s*(\n|")/.test(result) ? undefined : result
   }
   const first = line
     ?.split('\n')

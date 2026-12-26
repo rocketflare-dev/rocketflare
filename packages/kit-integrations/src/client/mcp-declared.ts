@@ -42,7 +42,7 @@ import type { DeclaredMcpToolsCache } from '../table-types'
 import type { ClientEnv } from './env'
 import { IntegrationError } from './errors'
 import { MCP_TOOL_DESCRIPTION_MAX_CHARS, mcpAgentToolName, mcpToolShapes } from './mcp-tool-shape'
-import { elicitOf, failedAnswer, isFailedAnswer, resultText } from './mcp-tools'
+import { elicitOf, failedAnswer, isFailedAnswer, resultText, spokenName } from './mcp-tools'
 import { createMcpSession, McpClientError, type McpSession } from './mcp-transport'
 
 export type { DeclaredMcpToolsCache }
@@ -248,7 +248,11 @@ export function declaredMcpModelTools(
       sideEffects: listed?.readOnlyHint !== true,
       egressAccepted: `the organisation connected ${title}`,
       requiresApproval: asks,
-      ...(asks ? { approvalMessage: `Call ${listed?.title ?? declared.name} on ${title}?` } : {}),
+      ...(asks
+        ? {
+            approvalMessage: `Call ${spokenName(listed ?? { name: declared.name, title: null })} on ${title}?`,
+          }
+        : {}),
       surfaces: declared.surfaces ?? DEFAULT_SURFACES,
       isFailure: isFailedAnswer(title),
       mcp: { annotations: { openWorldHint: true } },

@@ -252,7 +252,7 @@ function remoteTool(
       ? { egressAccepted: `the organisation allows ${server.title}'s ${listed.name}` }
       : {
           requiresApproval: true,
-          approvalMessage: `Call ${listed.title ?? listed.name} on ${server.title}?`,
+          approvalMessage: `Call ${spokenName(listed)} on ${server.title}?`,
         }),
     surfaces,
     isFailure: isFailedAnswer(server.title),
@@ -498,6 +498,11 @@ export function resultText(result: McpToolResult, tool: string, title: string): 
 export function elicitOf(call: ToolCallInfo | undefined, server: string): McpCallOptions {
   if (!call?.canAsk) return {}
   return { elicit: { server, ...(call.answered && { answered: call.answered }) } }
+}
+
+/** A tool's name for the middle of a question: its title, unless the server wrote a sentence there. */
+export function spokenName({ name, title }: Pick<IntegrationMcpTool, 'name' | 'title'>): string {
+  return title && !/[.!?]\s*$/.test(title) ? title : name.replace(/[_.-]+/g, ' ')
 }
 
 const failedLine = (title: string) => `[${title} answered that the call failed.]`

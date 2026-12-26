@@ -149,7 +149,7 @@ function ApprovalCard({
   const failure = unanswered ? problem : null
   return (
     <div
-      className="surface-panel space-y-2 p-3"
+      className="surface-panel w-[42rem] max-w-full space-y-3 p-4"
       role="group"
       aria-label={title}
       data-testid="approve-tool-call-card"
@@ -167,7 +167,7 @@ function ApprovalCard({
       {card && <ToolApprovalCard card={card} />}
       {question?.text && (
         <p
-          className={`surface-inset whitespace-pre-wrap px-2 py-1 text-sm [overflow-wrap:anywhere] ${SENTENCE}`}
+          className={`surface-inset whitespace-pre-wrap px-3 py-2 text-base [overflow-wrap:anywhere] ${SENTENCE}`}
         >
           {question.text}
         </p>

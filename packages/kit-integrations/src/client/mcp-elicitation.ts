@@ -42,9 +42,34 @@ const formSchema = z.object({
 /** A value that means no. Unrecognised, it stays a choice the person may pick. */
 const REFUSAL = /^(deny|decline|reject|refuse|cancel|no)(?=_|-|$)/i
 
-/** Markdown's bold marks and hard breaks taken off, and what cannot be seen marked. */
-const readable = (text: string) =>
-  plainText(text.replace(/\*\*(.+?)\*\*/g, '$1').replace(/(?: {2,}|\\)\n/g, '\n')).text.trim()
+/** Shows as nothing and changes nothing around it: a zero-width space, a word joiner, a BOM. */
+const INVISIBLE = /[\u200b\u2060\ufeff]/g
+
+/**
+ * A server's Markdown as plain text: marks off, escapes undone, and what is still hidden marked. A
+ * link keeps its address unless its words are already in it, so none can say one thing and be another.
+ */
+export function readable(markdown: string): string {
+  const literal: string[] = []
+  const text = markdown
+    .replace(INVISIBLE, '')
+    .replace(/[\ue000\ue001]/g, '\ufffd')
+    // An escaped character is text: set aside so no rule below reads it as a mark.
+    .replace(/\\([!-/:-@[-`{-~])/g, (_, char: string) => `\ue000${literal.push(char) - 1}\ue001`)
+    .replace(/(?: {2,}|\\)\n/g, '\n')
+    .replace(
+      /!?\[([^\]\n]*)\]\(<?([^)\s>]*)>?(?: "[^"\n]*")?\)/g,
+      (_, words: string, url: string) =>
+        words && url.includes(words) ? words : `${words} (${url})`.trim()
+    )
+    .replace(/^ {0,3}#{1,6} +/gm, '')
+    .replace(/^( *)[*+-] +/gm, '$1• ')
+    .replace(/(\*\*|__)(?=\S)(.+?)(?<=\S)\1/g, '$2')
+    .replace(/(?<![\w*])\*(?=[^\s*])([^*\n]+?)(?<=\S)\*(?![\w*])/g, '$1')
+    .replace(/`([^`\n]+)`/g, '$1')
+    .replace(/\ue000(\d+)\ue001/g, (_, i: string) => literal[Number(i)] ?? '')
+  return plainText(text).text.trim()
+}
 
 /** The question in an `input_required` result, or null for one this app cannot ask. */
 export function readQuestion(result: Record<string, unknown>, server: string): ToolQuestion | null {

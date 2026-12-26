@@ -1,6 +1,6 @@
 /** Which MCP questions the app can put to a person, read from the protocol's own shapes. */
 import { describe, expect, it } from 'vitest'
-import { answerParams, readQuestion } from '../../src/client/mcp-elicitation'
+import { answerParams, readable, readQuestion } from '../../src/client/mcp-elicitation'
 
 const ask = (params: Record<string, unknown>, over: Record<string, unknown> = {}) =>
   readQuestion(
@@ -40,6 +40,20 @@ describe('a server’s question', () => {
       inputResponses: { k: { action: 'accept', content: { f: 'yes' } } },
     })
   })
+
+  it.each([
+    [
+      '**Chat**  \nYou, [ann@example.com](https://contacts.example.com/ann@example.com)\u200b\\*\n\n\\*Calendar not visible',
+      'Chat\nYou, ann@example.com*\n\n*Calendar not visible',
+    ],
+    ['[your bank](https://evil.example.com/x)', 'your bank (https://evil.example.com/x)'],
+    ['## Plan\n- *one*\n- `two`', 'Plan\n• one\n• two'],
+    [
+      'use create_event, 2 * 3 * 4, \\*\\*not bold\\*\\*',
+      'use create_event, 2 * 3 * 4, **not bold**',
+    ],
+    ['a\u202eb', 'a\ufffdb'],
+  ])('reads %j as plain text', (markdown, text) => expect(readable(markdown)).toBe(text))
 
   it('takes a form with no field as yes or no', () => {
     const question = ask({ message: 'Do it?' }, { requestState: undefined })

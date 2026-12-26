@@ -764,6 +764,7 @@
     "kit-ai/./tool-loop/internal/untrusted#cutText": { "kind": "function", "tier": "kit-internal", "hash": "6a08c7286c67", "refs": [] },
     "kit-ai/./tool-loop/internal/untrusted#fenced": { "kind": "function", "tier": "kit-internal", "hash": "a9492755ffa2", "refs": [] },
     "kit-ai/./tool-loop/internal/untrusted#untrustedNotice": { "kind": "function", "tier": "kit-internal", "hash": "88e09c945565", "refs": [] },
+    "kit-ai/./tool-loop/internal/untrusted#withoutNotice": { "kind": "function", "tier": "kit-internal", "hash": "88e09c945565", "refs": [] },
     "kit-ai/./unit#createKitAiUnit": { "kind": "function", "tier": "public", "hash": "beb6d0e2f299", "refs": ["AppPrompts","homeSpend"] },
     "kit-ai/./unit#kitAiUnit": { "kind": "const", "tier": "public", "hash": "4f1951827a9f", "refs": ["AppPrompts","homeSpend"] }
   }
