@@ -1,3 +1,4 @@
+// @covers .claude/skills/rf-security/** apps/web/tests/kit-only/rf-security/**
 /**
  * A MATERIAL Phase 5 replacement needs a fresh verifier before the record stands (upstream). The
  * runner's `reverify <fingerprint>` writes that verifier's brief from the original's, and

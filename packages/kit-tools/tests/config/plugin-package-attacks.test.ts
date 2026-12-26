@@ -1,3 +1,4 @@
+// @covers packages/kit-tools/src/** packages/kit-tools/bin/** packages/kit-tools/tests/config/fixtures/**
 /**
  * `plugin add|upgrade|remove` for a plugin package, attacked: a release is third-party bytes, so
  * what it names (paths, its package name, its assembly files) is checked before it reaches a write,

@@ -115,7 +115,7 @@ describe('pnpm test --failed', () => {
       ...plan.steps[1].command,
       path.join(ROOT, 'apps/web/tests/api/a.test.ts'),
     ])
-    expect(projectsOf(api.command)).toEqual(['api'])
+    expect(projectsOf(api.command)).toEqual(['api', 'api-isolated', 'api-fixtures', 'driver'])
     expect(api.env.DATABASE_DRIVER).toBe('postgres')
     expect(isolated.command).toEqual(plan.steps[2].command)
     expect(isolated.label).toMatch(/whole: it failed outside any test file/)

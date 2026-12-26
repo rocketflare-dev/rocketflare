@@ -1,3 +1,4 @@
+// @covers .claude/skills/rf-security/** apps/web/tests/kit-only/rf-security/**
 /**
  * Between waves in the rf-security runner: `critic` puts a critic's units in the ledger, `plan-next`
  * writes the next wave's plan, and `hunters` assigns it. Every ledger each step writes must pass

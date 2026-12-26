@@ -1,3 +1,4 @@
+// @covers packages/kit-tools/src/** packages/kit-tools/bin/** packages/kit-tools/tests/config/fixtures/** scripts/** apps/web/tests/kit-only/fixtures/** .claude/skills/rf-replant/**
 /**
  * The replant's import rewriter (`scripts/replant/rewrite.mjs` over `./maps.mjs` and
  * `./rewrite-lib.mjs`) on a git fixture: a small kit

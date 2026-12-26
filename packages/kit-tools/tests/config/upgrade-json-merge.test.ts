@@ -1,3 +1,4 @@
+// @covers packages/kit-tools/src/** packages/kit-tools/bin/** packages/kit-tools/tests/config/fixtures/**
 /**
  * The scaffold's merge of a `package.json` by key (`src/upgrade/json-merge.mjs`), for when its
  * lines do not merge: each key the kit changed and the app did not takes the release's value, each

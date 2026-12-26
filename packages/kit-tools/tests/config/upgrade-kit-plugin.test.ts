@@ -1,3 +1,4 @@
+// @covers packages/kit-tools/src/** packages/kit-tools/bin/** packages/kit-tools/tests/config/fixtures/**
 /**
  * The kit's own plugin package (the vendored example, `packages/plugin-<id>/`, listed in the kit's
  * release manifest) through `kit:upgrade`: a copy that keeps the plugin takes the release's change

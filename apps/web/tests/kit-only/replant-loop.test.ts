@@ -1,3 +1,4 @@
+// @covers packages/kit-tools/src/** packages/kit-tools/bin/** packages/kit-tools/tests/config/fixtures/** scripts/** apps/web/tests/kit-only/fixtures/** .claude/skills/rf-replant/**
 /**
  * The replant's item loop (`next`, `done`, `finish`) over a small worktree made by hand: a plant
  * commit with its trailers, a state file, an inventory in a workbench folder, and the rewriter's

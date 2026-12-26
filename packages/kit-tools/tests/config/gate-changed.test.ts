@@ -11,6 +11,7 @@ import { describe, expect, it } from 'vitest'
 import {
   affectedPackages,
   changedLint,
+  coveredGlobs,
   globToRegExp,
   planChanged,
   readsFiles,
@@ -147,12 +148,36 @@ describe('which web tests run', () => {
     expect(select(['apps/web/src/a.ts'], related).api).toEqual(['apps/web/tests/api/a.test.ts'])
   })
 
-  it('always runs a test that reads files and declares no inputs, directly or through a helper', () => {
+  it('always runs an app test that reads files and declares no inputs, directly or through a helper', () => {
     const chosen = select(['apps/web/src/a.ts'])
     expect(chosen.config).toEqual([
       'apps/web/tests/config/guard.test.ts',
       'apps/web/tests/config/helper-user.test.ts',
     ])
+  })
+
+  it('runs a test that reads files by where it lives', () => {
+    const files = {
+      check: 'packages/kit-testkit/checks/config/node-apis.test.ts',
+      tools: 'packages/kit-tools/tests/config/map-lib.test.ts',
+      ui: 'packages/kit-ui/tests/config/look.test.ts',
+      kitOnly: 'apps/web/tests/kit-only/doc-links.test.ts',
+    }
+    const chosen = (...changed: string[]) =>
+      selectTests({
+        all: Object.values(files).map(file => ({ file, project: 'config' })),
+        related: [],
+        sources: Object.fromEntries(Object.values(files).map(f => [f, FS])),
+        changed,
+      }).config
+    // `pnpm kit:regen` rewrites the release manifest after any package edit.
+    expect(chosen('packages/kit-ui/src/a.tsx', 'packages/kit-tools/release.json')).toEqual([
+      files.check,
+      files.ui,
+    ])
+    expect(chosen('packages/kit-tools/src/map/a.mjs')).toEqual([files.check, files.tools])
+    expect(chosen('docs/CONCEPTS.md')).toEqual([files.check, files.kitOnly])
+    expect(chosen('apps/web/src/a.ts')).toEqual([files.check])
   })
 
   it('runs a changed test file even when nothing imports it', () => {
@@ -162,6 +187,39 @@ describe('which web tests run', () => {
   it('counts the filesystem and child processes as reading files, and nothing else', () => {
     expect(readsFiles("import { spawnSync } from 'node:child_process'")).toBe(true)
     expect(readsFiles("import path from 'node:path'")).toBe(false)
+  })
+})
+
+describe('pnpm test --changed: a test that says what it covers', () => {
+  const file = 'packages/kit-tools/tests/config/upgrade.test.ts'
+  const source =
+    "// @covers packages/kit-tools/src/** scripts/**\nimport { spawnSync } from 'node:child_process'\n"
+  const chosen = (changed: string[], related: { file: string; project: string }[] = []) =>
+    selectTests({
+      all: [{ file, project: 'pkg-config' }],
+      related,
+      sources: { [file]: source },
+      changed,
+    })['pkg-config'] ?? []
+
+  it('runs when what it covers changes, not when anything else does', () => {
+    expect(chosen(['packages/kit-tools/src/upgrade/a.mjs'])).toEqual([file])
+    expect(chosen(['scripts/lib/a.mjs'])).toEqual([file])
+    expect(chosen(['packages/kit-ui/src/a.tsx'])).toEqual([])
+  })
+
+  it('runs when it changed itself; the import graph, which the shared setup widens, has no say', () => {
+    expect(chosen([file])).toEqual([file])
+    expect(chosen(['packages/kit-ui/src/a.tsx'], [{ file, project: 'pkg-config' }])).toEqual([])
+  })
+
+  it('reads the line at the head of the file only, below a marker too', () => {
+    expect(coveredGlobs('// @vitest-isolate\n// why\n// @covers a/** b/*.ts\n')).toEqual([
+      'a/**',
+      'b/*.ts',
+    ])
+    expect(coveredGlobs('// @covers\n')).toBeNull()
+    expect(coveredGlobs(`${'\n'.repeat(9)}// @covers a/**`)).toBeNull()
   })
 })
 
@@ -176,7 +234,9 @@ describe('pnpm test --changed: the modules a test reads the repository through',
     }
     try {
       // The test kit and the helpers beside the tests: one level, as before.
+      // The database fixture is left out: what it reads runs the full gate.
       file('packages/kit-testkit/src/fixtures/db.ts', FS)
+      file('packages/kit-testkit/src/fixtures/source-files.ts', FS)
       file('packages/kit-testkit/src/integration.ts', "import { db } from './fixtures/db'\n")
       file('apps/web/tests/helpers/route-pins.ts', FS)
       file('apps/web/tests/helpers/pure.ts', "import path from 'node:path'\n")
@@ -203,8 +263,8 @@ describe('pnpm test --changed: the modules a test reads the repository through',
         'bin/release-check',
         'database/internal/sql',
         'database/migrate',
-        'fixtures/db',
         'fixtures/seed',
+        'fixtures/source-files',
         'helpers/route-pins',
         'lib/kit-host-pairs',
         'plugins/internal/examples-lib',

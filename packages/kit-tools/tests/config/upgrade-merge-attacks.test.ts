@@ -1,3 +1,4 @@
+// @covers packages/kit-tools/src/** packages/kit-tools/bin/** packages/kit-tools/tests/config/fixtures/**
 /**
  * Attacks on the merge upgrade (A6 review). Each test asserts what SHOULD happen; a failing test is
  * a finding. Local git only (`fixtures/upgrade-kit.ts`).

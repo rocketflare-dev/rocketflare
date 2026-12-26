@@ -19,12 +19,16 @@ import {
   kitAppTypecheckPlan,
   parseGateArgs,
 } from '../../src/gate/gate-lib.mjs'
+import { hostGitDir } from '../../src/gate/host-git.mjs'
 import type { TestPlan } from '../../src/gate/internal/test-plan.d.mts'
 import {
   DEFAULT_TEST_PORTS,
   envTestDatabasePort,
   explainProxyLog,
   failureHint,
+  laneOf,
+  laneWorkers,
+  PARALLEL_CORES,
   PROXY_URL,
   parseTestList,
   planListedTests,
@@ -291,8 +295,8 @@ describe('pnpm test: the plan', () => {
     expect(p.compose).toBe(true)
     expect(p.steps[0]?.command).toEqual(['pnpm', '-r', '--filter', '!./apps/web', 'test'])
     expect(webRuns(p)).toEqual([
-      'api @ postgres',
-      'api-isolated+api-fixtures+driver+ui+ui-isolated+config+config-isolated @ postgres',
+      'api+api-isolated+api-fixtures+driver @ postgres',
+      'ui+ui-isolated+config+config-isolated @ postgres',
       'driver @ neon',
     ])
     expect(p.steps.at(-1)?.env.NEON_LOCAL_PROXY).toBe(PROXY_URL)
@@ -311,8 +315,8 @@ describe('pnpm test: the plan', () => {
 
   it('GATE_SUITE_DRIVER=neon: the suite under neon, the conformance pass under postgres', () => {
     expect(webRuns(plan({ GATE_SUITE_DRIVER: 'neon' }))).toEqual([
-      'api @ neon',
-      'api-isolated+api-fixtures+driver+ui+ui-isolated+config+config-isolated @ neon',
+      'api+api-isolated+api-fixtures+driver @ neon',
+      'ui+ui-isolated+config+config-isolated @ neon',
       'driver @ postgres',
     ])
   })
@@ -322,8 +326,8 @@ describe('pnpm test: the plan', () => {
     expect(p.compose).toBe(false)
     expect(p.banner).toMatch(/gate-ab12cd-1/)
     expect(webRuns(p)).toEqual([
-      'api @ neon',
-      'api-isolated+api-fixtures+driver+ui+ui-isolated+config+config-isolated @ neon',
+      'api+api-isolated+api-fixtures+driver @ neon',
+      'ui+ui-isolated+config+config-isolated @ neon',
     ])
     for (const step of p.steps.filter(s => s.command.includes('vitest'))) {
       expect(step.env).toMatchObject({ TEST_DATABASE_EPHEMERAL: '1', APP_DATABASE_URL: '' })
@@ -346,8 +350,8 @@ describe('pnpm test: the plan', () => {
     const p = planTests({}, { kitOnly: false, seam })
     if ('error' in p) throw new Error(p.error)
     expect(webRuns(p)).toEqual([
-      'api @ postgres',
-      'api-isolated+api-fixtures+driver+ui+ui-isolated+config+config-isolated @ postgres',
+      'api+api-isolated+api-fixtures+driver @ postgres',
+      'ui+ui-isolated+config+config-isolated @ postgres',
     ])
     expect(p.notes).toEqual([
       expect.stringMatching(
@@ -374,11 +378,78 @@ describe('pnpm test: the plan', () => {
   })
 
   it('names the kit-only project only when the checkout carries it', () => {
-    expect(webRuns(plan({}, true))[1]).toBe(
-      'api-isolated+api-fixtures+driver+ui+ui-isolated+config+config-isolated+kit-only+kit-only-ui+kit-only-ui-isolated+kit-only-api @ postgres'
-    )
+    expect(webRuns(plan({}, true)).slice(0, 2)).toEqual([
+      'api+api-isolated+api-fixtures+driver+kit-only-api @ postgres',
+      'ui+ui-isolated+config+config-isolated+kit-only+kit-only-ui+kit-only-ui-isolated @ postgres',
+    ])
     expect(webRuns(plan({}, false)).join('\n')).not.toMatch(/kit-only/)
     expect(existsSync(path.join(PACKAGE_ROOT, 'bin/test.mjs'))).toBe(true)
+  })
+})
+
+describe('pnpm test: the lanes', () => {
+  const kit = (env = {}): TestPlan => {
+    const p = planTests(env, { kitOnly: true, fixture: true })
+    if ('error' in p) throw new Error(p.error)
+    return p
+  }
+
+  it('no two lanes share a test database, whatever the plan', () => {
+    // Which database a project migrates: the app's, or the package tests' own.
+    const database = (project: string) => (project.startsWith('pkg-') ? 'kit' : 'app')
+    const opens = /^(pkg-|kit-only-)?api(-|$)|^driver$/
+    const lanesOf = new Map<string, Set<string>>()
+    const suites = planSuites(
+      {},
+      { suites: ['api', 'config'], files: [], kitOnly: true, fixture: ['kit-core'] }
+    )
+    if ('error' in suites) throw new Error(suites.error)
+    for (const step of [...kit().steps, ...suites.steps]) {
+      for (const project of (step.projects ?? []).filter(p => opens.test(p))) {
+        const lanes = lanesOf.get(database(project)) ?? new Set()
+        lanesOf.set(database(project), lanes.add(laneOf(step)))
+      }
+    }
+    expect(lanesOf).toEqual(
+      new Map([
+        ['app', new Set(['app-db'])],
+        ['kit', new Set(['kit-db'])],
+      ])
+    )
+  })
+
+  it('shares the cores out, two left free, no lane without a worker', () => {
+    for (const cores of [8, 10, 18, 64]) {
+      const lanes = Object.values(laneWorkers(kit(), { cores, kitOnly: true }) ?? {})
+      expect(lanes).toHaveLength(4)
+      expect(Math.min(...lanes)).toBeGreaterThanOrEqual(1)
+      expect(lanes.reduce((n, w) => n + w, 0)).toBeLessThanOrEqual(cores - 2)
+    }
+  })
+
+  it('runs in turn on a small machine, a remote target, or when told to', () => {
+    const big = { cores: 18, kitOnly: true }
+    expect(laneWorkers(kit(), { ...big, cores: PARALLEL_CORES - 1 })).toBeNull()
+    expect(laneWorkers(kit(GATE_BRANCH), big)).toBeNull()
+    expect(laneWorkers(kit(), { ...big, env: { TEST_PARALLEL: 'off' } })).toBeNull()
+    expect(laneWorkers(kit(), { ...big, env: { TEST_MAX_WORKERS: '3' } })).toBeNull()
+  })
+})
+
+describe('the git a test run starts', () => {
+  const real = '/Applications/Xcode.app/Contents/Developer/usr/bin/git'
+  const mac = { platform: 'darwin', pathVar: '/opt/bin:/usr/bin', find: () => real }
+
+  it("is the one behind Apple's launcher, when git is the launcher", () => {
+    expect(hostGitDir({ ...mac, exists: p => p === '/usr/bin/git' || p === real })).toBe(
+      path.posix.dirname(real)
+    )
+  })
+
+  it('is left alone off macOS, when someone installed their own, or when none is found', () => {
+    expect(hostGitDir({ ...mac, platform: 'linux', exists: () => true })).toBeNull()
+    expect(hostGitDir({ ...mac, exists: () => true })).toBeNull()
+    expect(hostGitDir({ ...mac, exists: p => p === '/usr/bin/git', find: () => null })).toBeNull()
   })
 })
 

@@ -1,3 +1,4 @@
+// @covers packages/kit-tools/src/** packages/kit-tools/bin/** packages/kit-tools/tests/config/fixtures/** scripts/** apps/web/tests/kit-only/fixtures/** .claude/skills/rf-replant/**
 /**
  * Where the replant puts a kit example's file. 1.x ships its examples in `packages/kit-examples`
  * and the plant's examples phase copies each one the copy kept into the app (`pnpm examples add`),

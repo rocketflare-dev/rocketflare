@@ -1,3 +1,4 @@
+// @covers packages/kit-tools/src/** packages/kit-tools/bin/** packages/kit-tools/tests/config/fixtures/**
 /**
  * The porting notes are the kit's alone (`docs/upgrades/**` is `kitOnly`), and an upgrade still
  * says what they ask: it reads them from the release it fetched. An app from a release that

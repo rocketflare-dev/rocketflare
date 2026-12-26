@@ -104,7 +104,9 @@ const withoutExt = f => f.replace(/\.(?:tsx?|mjs|js)$/, '')
  *   a guard that calls one reads the tree whatever its own imports say.
  *
  * The test kit stays one level deep on purpose: its harness migrates the database from the
- * migration files, and following that would select every database test.
+ * migration files, and following that would select every database test. `fixtures/db` is left out
+ * for the same reason: it reads only `.env.test` and the migrations, and a change to either runs
+ * the full gate (`FULL_GATE_TRIGGERS`).
  * @param {string} root
  * @returns {string[]} sorted
  */
@@ -114,7 +116,8 @@ export function fsHelpers(root) {
   const tail = f => withoutExt(f).split('/').slice(-2).join('/')
   const testkit = 'packages/kit-testkit/src/'
   for (const f of filesUnder(root, testkit.slice(0, -1), MODULE).filter(NOT_A_TEST)) {
-    if (readsFiles(read(f))) out.add(withoutExt(f.slice(testkit.length)))
+    const name = withoutExt(f.slice(testkit.length))
+    if (name !== 'fixtures/db' && readsFiles(read(f))) out.add(name)
   }
   const helperDirs = [
     'apps/web/tests',

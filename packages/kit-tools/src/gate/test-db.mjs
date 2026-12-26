@@ -73,7 +73,15 @@ export function expandVars(text, env = process.env) {
 
 /** `.env.test`'s `DATABASE_URL`, its `${NAME:-default}` expanded from `env`, or null. */
 export function envTestDatabaseUrl(envTestText, env = process.env) {
-  const raw = /^DATABASE_URL=(\S+)/m.exec(envTestText ?? '')?.[1]
+  return envTestValue(envTestText, 'DATABASE_URL', env)
+}
+
+/** The value `.env.test` gives `name`, expanded from `env`, or null. */
+export function envTestValue(envTestText, name, env = process.env) {
+  const line = String(envTestText ?? '')
+    .split('\n')
+    .find(l => l.startsWith(`${name}=`))
+  const raw = line?.slice(name.length + 1).match(/^\S+/)?.[0]
   return raw ? expandVars(raw, env) : null
 }
 

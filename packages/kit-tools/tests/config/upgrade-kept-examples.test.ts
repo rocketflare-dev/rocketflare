@@ -1,3 +1,4 @@
+// @covers packages/kit-tools/src/** packages/kit-tools/bin/** packages/kit-tools/tests/config/fixtures/**
 /**
  * An example the kit copies into an app from a package (a surface with `copyFrom` in the target
  * release's lists, `pnpm examples add`) is the app's own domain: when the release stops shipping

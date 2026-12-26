@@ -1,3 +1,4 @@
+// @covers .claude/skills/rf-security/** apps/web/tests/kit-only/rf-security/**
 /**
  * The rf-security runner's `ingest` and the steps after it, driven as a child process over a
  * synthetic run. A ledger that does not install must stop the pipeline: `ingest` exits non-zero,

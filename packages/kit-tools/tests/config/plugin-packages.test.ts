@@ -1,3 +1,4 @@
+// @covers packages/kit-tools/src/** packages/kit-tools/bin/** packages/kit-tools/tests/config/fixtures/**
 /**
  * Installed plugin packages (`packages/plugin-<id>/`) through the 1.x machinery: the plugin's own
  * release manifest (`buildPluginRelease`, `readPluginReleaseManifest`), `kit:verify`, and

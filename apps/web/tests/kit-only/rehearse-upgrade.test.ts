@@ -1,3 +1,4 @@
+// @covers packages/kit-tools/src/** packages/kit-tools/bin/** packages/kit-tools/tests/config/fixtures/** scripts/** apps/web/tests/kit-only/fixtures/**
 /**
  * The upgrade rehearsal runner (`scripts/rehearse-upgrade.mjs`, its parts in
  * `scripts/lib/rehearse-upgrade.mjs`). Pinned here: the figures it reads from an upgrade's report,

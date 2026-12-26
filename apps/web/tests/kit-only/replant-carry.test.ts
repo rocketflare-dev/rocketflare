@@ -1,3 +1,4 @@
+// @covers packages/kit-tools/src/** packages/kit-tools/bin/** packages/kit-tools/tests/config/fixtures/** scripts/** apps/web/tests/kit-only/fixtures/** .claude/skills/rf-replant/**
 /**
  * `replant carry` end to end, on a fixture copy at a 0.51-like pin (the REAL 0.51.4 texts of the
  * files the carries read, renamed with that line's own rename) with a custom brand, theme, CLI

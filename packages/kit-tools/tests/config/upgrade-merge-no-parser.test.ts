@@ -1,3 +1,4 @@
+// @covers packages/kit-tools/src/** packages/kit-tools/bin/** packages/kit-tools/tests/config/fixtures/**
 /**
  * The upgrader looks for `oxc-parser` in the app (`package-merge.mjs` `loadParser`): the fetched
  * release has no `node_modules`. When it cannot load there, a clean merge is checked by the

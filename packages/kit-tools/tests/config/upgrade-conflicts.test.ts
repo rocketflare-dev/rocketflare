@@ -1,3 +1,4 @@
+// @covers packages/kit-tools/src/** packages/kit-tools/bin/** packages/kit-tools/tests/config/fixtures/**
 /**
  * A conflict is resolved during the upgrade, as in a git merge, and nothing records it
  * (`package-merge.mjs`): a text conflict is written into the app's file WITH its markers, listed

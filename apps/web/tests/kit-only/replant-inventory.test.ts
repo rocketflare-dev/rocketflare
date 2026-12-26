@@ -1,3 +1,4 @@
+// @covers packages/kit-tools/src/** packages/kit-tools/bin/** packages/kit-tools/tests/config/fixtures/** scripts/** apps/web/tests/kit-only/fixtures/** .claude/skills/rf-replant/**
 /**
  * The replant's inventory (`scripts/replant/inventory.mjs`) on a git fixture: a small kit with three tags (an older release, a 0.51-like pin and a
  * 1.0-like target whose files moved into `packages/`, one split, one deleted), a plugin repository,

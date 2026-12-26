@@ -1,3 +1,4 @@
+// @covers packages/kit-tools/src/** packages/kit-tools/bin/** packages/kit-tools/tests/config/fixtures/**
 /**
  * The upgrader against the shapes a release or an app can take that the central case does not:
  * a file renamed by case only, a file that becomes a folder and back, a release writing where the

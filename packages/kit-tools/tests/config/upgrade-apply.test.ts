@@ -1,3 +1,4 @@
+// @covers packages/kit-tools/src/** packages/kit-tools/bin/** packages/kit-tools/tests/config/fixtures/**
 /**
  * `pnpm kit:upgrade` over a renamed copy (`fixtures/upgrade-kit.ts`): the central case, an app with
  * one touched and one untouched scaffold file, a deleted one, a package file it edited that merges

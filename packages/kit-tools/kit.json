@@ -571,6 +571,8 @@
     "scripts/lib/scratch-checkout.mjs",
     "scripts/lib/note-gates.mjs",
     "scripts/lib/note-gates.d.mts",
+    "scripts/lib/test-container.d.mts",
+    "scripts/lib/test-container.mjs",
     "scripts/rehearse-upgrade.mjs",
     "scripts/lib/rehearse-upgrade.mjs",
     "scripts/lib/rehearse-upgrade.d.mts",

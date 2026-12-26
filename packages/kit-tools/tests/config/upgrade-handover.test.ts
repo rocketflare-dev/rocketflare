@@ -1,3 +1,4 @@
+// @covers packages/kit-tools/src/** packages/kit-tools/bin/** packages/kit-tools/tests/config/fixtures/**
 /**
  * The hand-over and the formatter. Only the target release's upgrader plans and writes: the first
  * one runs it from `.upgrade/<version>/tree/` with `KIT_UPGRADE_ROOT` (as released, whatever the app

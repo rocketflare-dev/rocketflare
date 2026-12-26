@@ -1,3 +1,4 @@
+// @covers .claude/skills/rf-security/** apps/web/tests/kit-only/rf-security/**
 /**
  * `guard snapshot` lists what agents must not change before a wave. A file directly under
  * agents/ is not an agent: the snapshot skips it with a warning (and records it, so one that

@@ -1,3 +1,4 @@
+// @covers packages/kit-tools/src/** packages/kit-tools/bin/** packages/kit-tools/tests/config/fixtures/**
 /**
  * Porting-note steps the upgrade makes itself in files it otherwise leaves to the app
  * (`anchored-edits.mjs`): 1.3.0's `/__internal` patterns in both tomls' `run_worker_first`, and

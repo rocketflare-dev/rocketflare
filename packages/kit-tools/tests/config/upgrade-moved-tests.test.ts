@@ -1,3 +1,4 @@
+// @covers packages/kit-tools/src/** packages/kit-tools/bin/** packages/kit-tools/tests/config/fixtures/**
 /**
  * An app upgrading onto 1.6 (`src/upgrade/moved-tests.mjs`): each test file the release took out
  * of the app's gate carries its why in the report, deleted when the app never changed it, kept when

@@ -1,3 +1,4 @@
+// @covers packages/kit-tools/src/** packages/kit-tools/bin/** packages/kit-tools/tests/config/fixtures/** scripts/** apps/web/tests/kit-only/fixtures/** .claude/skills/rf-replant/**
 /**
  * The replant's database step (kit-only: it runs from a kit checkout against a copy, and never
  * ships): the SQL lexer the checks stand on, the destructive-SQL check and its record of
