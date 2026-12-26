@@ -1259,7 +1259,7 @@
     "kit-integrations": {
       "name": "@rocketflare/kit-integrations",
       "version": "1.20.0",
-      "digest": "7df455b3a43e3184c2bf545d3fee346aa8f3cc643f41827b9d25ed19e0ea6261",
+      "digest": "a5da7f4f79b934b5c9e6eb0c87e08afc75be859db80b01d39ab32c361ebb6ab3",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "hono": "4.13.16",
@@ -1359,7 +1359,7 @@
         "tests/api/integrations-mcp-direct.test.ts": "49fbc8e90557fe8b9d1466cc8007aa7a9c47cec977cf41ad036f302326f8aefb",
         "tests/api/integrations-mcp-fake.ts": "5fae6b40e745d6f8247eb55f7385777d90607185a6ada44a365188f192ae814b",
         "tests/api/integrations-mcp-personal.test.ts": "5a09b4b33f93cdf6e4936f8091dc87d65b385a6657e5a220c01956b14b560b8a",
-        "tests/api/integrations-mcp-products.test.ts": "9d4a0a874db074f484443e783960a2c8c5838b474a07755f6da9573aefdb0623",
+        "tests/api/integrations-mcp-products.test.ts": "364482c8e20b2799c6def892976d323d7989e287f8b6c88cdad9364b8d59dae1",
         "tests/api/integrations-mcp-servers.test.ts": "eb99c643a95ea1564f9537ed513e4b1e6fafd4c8bc6cb0200d2f86f902abe42b",
         "tests/api/integrations-mcp-tables.test.ts": "4bf9a9677d60073dc91f845b84252bddc122f1dc0322083f73e0b810e1f6e67f",
         "tests/api/integrations-mcp-tools.test.ts": "89f1ef3f01e0f49d2018eb62424b5f860e18341e87eee7bffed047dd7132de8b",
