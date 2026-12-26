@@ -104,6 +104,10 @@ exports:
     change: compatible
   - row: kit-ui/./hooks/useMcpServers#useMcpServerConnections
     change: compatible
+  - row: kit-integrations/./define#McpIntegrationTool
+    change: compatible
+  - row: kit-sdk/./integrations#McpIntegrationTool
+    change: compatible
 ---
 
 ## What changed
