@@ -39,9 +39,6 @@ const ALLOWED: Record<string, number> = {
   'scripts/release-site-nudge.mjs': 1,
   // Self-contained: a 0.x copy's upgrade extracts `scripts/lib/` and nothing else.
   'scripts/lib/replant.mjs': 1,
-  // Not the manifest: `app` there is the app's release, `d.app` its version.
-  'scripts/replant/carry-release.mjs': 2,
-  'scripts/replant/auto-close.mjs': 1,
 }
 
 /** The lines of `text` that read `app` inline as a kit test. */

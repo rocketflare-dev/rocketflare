@@ -4208,14 +4208,6 @@
     "reason": "the kit repository"
   },
   {
-    "from": "apps/web/tests/kit-only/replant-entity-types.test.ts",
-    "to": "apps/web/tests/kit-only/replant-entity-types.test.ts",
-    "home": "kit-only",
-    "kind": "kit-only",
-    "rule": "kit-only",
-    "reason": "the kit repository"
-  },
-  {
     "from": "apps/web/tests/kit-only/repo-paths.test.ts",
     "to": "packages/kit-tools/tests/config/repo-paths.test.ts",
     "home": "kit-tools",

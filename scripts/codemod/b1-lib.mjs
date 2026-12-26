@@ -8,8 +8,7 @@
  * (`../lib/kit-packages.mjs`), read through the boundary lint's classifier. This module only maps a
  * classified file to its new home and rewrites what points at it.
  *
- * Kit repository only (`kitOnly`): a copy is never restructured by this script; the replant reuses
- * its specifier rewriting.
+ * Kit repository only (`kitOnly`): a copy is never restructured by this script.
  */
 
 import path from 'node:path'

@@ -22,7 +22,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import * as kitTools from '../../../../packages/kit-tools/src/upgrade/internal/upgrade-lib.mjs'
 import * as replant from '../../../../scripts/lib/replant.mjs'
 
-const { REPLANT_RELEASE } = replant
+const { REPLANT_KIT, REPLANT_RELEASE } = replant
 /**
  * 0.52.3's own guide, which it prints when it refuses a release tag itself, before any hand-over:
  * a released upgrader cannot be changed, so a 0.52.3 copy keeps saying this.
@@ -152,9 +152,9 @@ function expectUntouched(app: string) {
  */
 const refusal = (from: string, to: string) => [
   `error: ${to} is reached by replanting, not by \`kit:upgrade\`. This copy is on ${from}, and no`,
-  `Replant from a checkout of the kit at ${REPLANT_RELEASE}:`,
-  `  git clone --branch ${REPLANT_RELEASE} ${kit} `,
-  `/kit-${REPLANT_RELEASE} && pnpm install`,
+  `Replant from a checkout of the kit at ${REPLANT_KIT}:`,
+  `  git clone --branch ${REPLANT_KIT} ${kit} `,
+  `/kit-${REPLANT_KIT} && pnpm install`,
   '  node scripts/replant.mjs check ',
   'Guide: docs/REPLANT.md in that checkout.',
   `\`pnpm kit:upgrade --to ${LAST_OLD} --apply\``,
@@ -256,7 +256,7 @@ describe(`a ${LAST_OLD} copy`, () => {
     expect(r.stderr).toContain(
       `error: next is reached by replanting, not by \`kit:upgrade\`. This copy is on ${LAST_OLD}`
     )
-    expect(r.stderr).toContain('git clone --branch 1.0.0 ')
+    expect(r.stderr).toContain('git clone --branch 1.19.0 ')
     expect(r.stderr).toContain('/rf-replant ')
     // Already on the newest 0.x release: there is nothing older to suggest.
     expect(r.stderr).not.toContain('fixes meanwhile')
@@ -336,12 +336,12 @@ describe('the replant guide in the refusal', () => {
       'error: 1.0.0 is reached by replanting, not by `kit:upgrade`. This copy is on 0.52.2, and no',
       'kit release from 1.0.0 on is ported into a 0.x copy.',
       '',
-      'Replant from a checkout of the kit at 1.0.0:',
-      '  git clone --branch 1.0.0 https://github.com/acme/kit.git /Users/me/work/kit-1.0.0',
-      '  cd /Users/me/work/kit-1.0.0 && pnpm install',
+      'Replant from a checkout of the kit at 1.19.0:',
+      '  git clone --branch 1.19.0 https://github.com/acme/kit.git /Users/me/work/kit-1.19.0',
+      '  cd /Users/me/work/kit-1.19.0 && pnpm install',
       "  node scripts/replant.mjs check '/Users/me/work/my app'",
-      "Then open Claude Code in /Users/me/work/kit-1.0.0 and run /rf-replant '/Users/me/work/my app'.",
-      'Guide: docs/REPLANT.md in that checkout (to read before cloning: https://github.com/acme/kit/blob/1.0.0/docs/REPLANT.md).',
+      "Then open Claude Code in /Users/me/work/kit-1.19.0 and run /rf-replant '/Users/me/work/my app'.",
+      'Guide: docs/REPLANT.md in that checkout (to read before cloning: https://github.com/acme/kit/blob/1.19.0/docs/REPLANT.md).',
       'Nothing in this app is changed until `plant`, which works on a new branch in its own worktree.',
       '',
       "The 0.x line's fixes meanwhile: `pnpm kit:upgrade --to 0.52.3 --apply`.",
@@ -371,7 +371,7 @@ describe('the replant guide in the refusal', () => {
     expect(r.stderr).toContain(
       'the replant starts from 0.51.0 or later, and this app is on 0.40.0.'
     )
-    expect(r.stderr).toContain(`git clone --branch ${REPLANT_RELEASE} ${kit} `)
+    expect(r.stderr).toContain(`git clone --branch ${REPLANT_KIT} ${kit} `)
     // The first step already names the newest 0.x release: no second pointer to it.
     expect(r.stderr).not.toContain('fixes meanwhile')
     expect(git(old, ['status', '--porcelain', '--untracked-files=all'])).toBe('')
@@ -382,7 +382,7 @@ describe('the replant guide in the refusal', () => {
     const r = handedOver(renamed)
     expect(r.status, r.stderr).toBe(1)
     expect(r.stderr).toContain(`This copy is on ${BEFORE_REFUSAL}`)
-    expect(r.stderr).toContain(`git clone --branch ${REPLANT_RELEASE} ${kit} `)
+    expect(r.stderr).toContain(`git clone --branch ${REPLANT_KIT} ${kit} `)
     expect(r.stderr).toContain(`node scripts/replant.mjs check ${renamed}`)
     const slug = JSON.parse(readFileSync(path.join(REPO, MANIFEST), 'utf8')).kit.name as string
     expect(r.stderr.toLowerCase()).not.toContain(slug.toLowerCase())
@@ -392,6 +392,7 @@ describe('the replant guide in the refusal', () => {
 describe('the refuser and kit-tools agree', () => {
   it('on the replant release, its guide and the hand-over variables', () => {
     expect(replant.REPLANT_RELEASE).toBe(kitTools.REPLANT_RELEASE)
+    expect(replant.REPLANT_KIT).toBe(kitTools.REPLANT_KIT)
     expect(replant.REPLANT_FIRST_PIN).toBe(kitTools.REPLANT_FIRST_PIN)
     expect(replant.REPLANT_DOC).toBe(kitTools.REPLANT_DOC)
     for (const repo of [null, 'https://github.com/acme/kit.git', '/srv/git/kit.git']) {

@@ -1,8 +1,7 @@
 /**
  * The destructive-SQL check over a generated migration: names every statement that is not plainly
  * additive, so nothing that destroys data or protection runs unread. `kit:upgrade` runs it over
- * the migration `drizzle-kit generate` writes (each flagged statement an item in the report); the
- * replant's database step builds its record of explanations on it.
+ * the migration `drizzle-kit generate` writes (each flagged statement an item in the report).
  *
  * It is an ALLOW list, not a deny list: a statement passes only when it is one of the forms below,
  * and everything else is flagged with what it is. That way a form nobody thought of is flagged,
@@ -19,8 +18,7 @@
  * A second list, `reviewStatements`, is what `kit:upgrade` also shows for reading though it is
  * additive: what changes who sees or may write what, or runs code later (`CREATE POLICY`, a
  * `CREATE RULE` or `TRIGGER`, `GRANT`), writes rows (`INSERT`, `ON CONFLICT DO UPDATE` rewriting
- * them), or runs SQL built at run time (`dblink`, `dblink_exec` in a body). The replant's record
- * of explanations covers the first list only.
+ * them), or runs SQL built at run time (`dblink`, `dblink_exec` in a body).
  */
 import { lex, splitStatements } from './sql-lexer.mjs'
 

@@ -44,7 +44,10 @@ export const REPLANT_RELEASE = '1.0.0'
 /** The oldest release a copy replants from: its migrations are the replant release's own. */
 export const REPLANT_FIRST_PIN = '0.51.0'
 
-/** The guide to the replant, in the kit's repository at the replant release. */
+/** The kit release a replant is run from, and lands on: the last one that carries its tool. */
+export const REPLANT_KIT = '1.19.0'
+
+/** The guide to the replant, in the kit's repository at `REPLANT_KIT`. */
 export const REPLANT_DOC = 'docs/REPLANT.md'
 
 const VERSION = /^\d+\.\d+\.\d+$/
@@ -167,7 +170,7 @@ function shellQuote(s) {
  * release's tag, for a repository on GitHub (an `https://` or `git@` address). Null for any other
  * host, whose web address cannot be derived from a clone address.
  */
-export function guideUrl(repo, ref = REPLANT_RELEASE) {
+export function guideUrl(repo, ref = REPLANT_KIT) {
   const m =
     /^(?:https:\/\/|ssh:\/\/git@|git@)github\.com[/:]([\w.-]+)\/([\w.-]+?)(?:\.git)?\/?$/.exec(
       repo ?? ''
@@ -183,7 +186,7 @@ export function guideUrl(repo, ref = REPLANT_RELEASE) {
 export function replantGuideLine({ repo = null } = {}) {
   const url = guideUrl(repo)
   const where = repo ? `the kit's repository (${repo})` : "the kit's repository"
-  return `\`/rf-replant\`, run from a checkout of ${where} at ${REPLANT_RELEASE}; the guide is ${REPLANT_DOC} there${url ? ` (${url})` : ''}`
+  return `\`/rf-replant\`, run from a checkout of ${where} at ${REPLANT_KIT}; the guide is ${REPLANT_DOC} there${url ? ` (${url})` : ''}`
 }
 
 /**
@@ -198,7 +201,7 @@ export function replantGuide(provenance, { root = null, newestOld = null } = {})
   const from = provenance?.version ?? null
   const repo = provenance?.repo ?? null
   const app = root ? shellQuote(root) : "<this app's path>"
-  const bench = shellQuote(siblingOf(root, `kit-${REPLANT_RELEASE}`))
+  const bench = shellQuote(siblingOf(root, `kit-${REPLANT_KIT}`))
   const lines = []
   if (from && VERSION.test(from) && compareVersions(from, REPLANT_FIRST_PIN) < 0) {
     const target = newestOld ?? `the newest ${preReplantLine()} release`
@@ -210,8 +213,8 @@ export function replantGuide(provenance, { root = null, newestOld = null } = {})
   }
   const url = guideUrl(repo)
   lines.push(
-    `Replant from a checkout of the kit at ${REPLANT_RELEASE}:`,
-    `  git clone --branch ${REPLANT_RELEASE} ${repo ? shellQuote(repo) : "<the kit's repository: kit.repo in this app's provenance file>"} ${bench}`,
+    `Replant from a checkout of the kit at ${REPLANT_KIT}:`,
+    `  git clone --branch ${REPLANT_KIT} ${repo ? shellQuote(repo) : "<the kit's repository: kit.repo in this app's provenance file>"} ${bench}`,
     `  cd ${bench} && pnpm install`,
     `  node scripts/replant.mjs check ${app}`,
     `Then open Claude Code in ${bench} and run /rf-replant ${app}.`,

@@ -95,8 +95,8 @@ const LATENCY_FACTOR = latencyFactor(process.env)
  * (a 2 s plugin upgrade measured 6 s under the full suite; the slowest kit-only test, 12 s). Their
  * limit, for tests AND hooks, is a project setting, not a per-test number, and it still scales
  * with the factor: a hook there builds a git fixture or a TypeScript program over the whole
- * repository (up to 10.7 s under the full suite), and a replant walk took over 20 s beside other
- * checkouts' runs: 60 s, three times the base test limit.
+ * repository (up to 10.7 s under the full suite), and more beside other checkouts'
+ * runs: 60 s, three times the base test limit.
  */
 const PROCESS_TEST_TIMEOUT = 60_000 * LATENCY_FACTOR
 

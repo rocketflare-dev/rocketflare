@@ -89,7 +89,7 @@ Commands, conventions and where a test lives: `.claude/rules/kit/testing.md`. Th
 
 - **On a Mac a full run uses a Linux container too** (`scripts/lib/test-container.mjs`; its header says why): the steps
   on no database run in it, on a copy of the working tree, while the database steps run on the Mac. The tests of the
-  upgrader, the plugin commands and the replant start git thousands of times, about 15 times faster there. A run
+  upgrader and the plugin commands start git thousands of times, about 15 times faster there. A run
   narrowed to files stays on the Mac. `TEST_CONTAINER=off pnpm test` runs everything on the Mac: use it before a
   release that changes the upgrader, whose users have Macs.
 - A test of a kit page, a kit route or a kit default is kit-only. `app-tests-scope.test.ts` fails one under
@@ -535,23 +535,15 @@ Never edit one by hand. `pnpm kit:regen` runs the first five, in this order:
 | `apps/web/migrations/` | `pnpm db:generate` |
 | `docs/upgrades/<version>.md`, `CHANGELOG.md` | `pnpm kit:release <version>` |
 
-### <a name="replant"></a> The replant (`scripts/replant.mjs`)
+### <a name="replant"></a> The replant
 
-Moving a 0.x app to 1.x. The person's guide is `docs/REPLANT.md`, the agent's is `.claude/skills/rf-replant/SKILL.md`, and
-the database step is `docs/replant/database.md`. `node scripts/replant.mjs --help` lists the commands.
-0.x releases come from the `0.52` branch, which takes security fixes only.
+Moving a 0.x app to 1.x. Its tool, tests and guide are frozen at the tag 1.19.0 and are not on `main`; `docs/REPLANT.md`
+and `/rf-replant` say how to run it from there. 0.x releases come from the `0.52` branch, which takes security fixes only.
 
-To change the tool:
-
-- A command is `scripts/replant/<command>.mjs` (`tests` is `tests-sort.mjs`, `done` is `next-done.mjs`), with its rules in
-  its header. A carry is `scripts/replant/carry-<seam>.mjs`.
-- **The app's checkout, branches and remote are never written**, and its content is read through git. Only the worktree is.
-- **The commit trailers (`Replant-*`) are the durable record**: `status` rebuilds the state file from them. A new
-  step records its work in one, or a stopped run loses it.
-- What a step cannot settle becomes an item. It never drops anything in silence.
+- **To fix it**: branch from the tag 1.19.0, where its tests are (`apps/web/tests/kit-only/replant-*.test.ts`), and
+  release from that branch. Then point `REPLANT_KIT`, `docs/REPLANT.md` and the skill at the new tag.
 - The refusal a 0.x app sees is `replantGuide()`, kept identical in `packages/kit-tools/src/upgrade/internal/upgrade-lib.mjs`
-  and `scripts/lib/replant.mjs` (`upgrade-replant.test.ts`).
-- Tests: `apps/web/tests/kit-only/replant-*.test.ts`. `REPLANT_KILL_AFTER=<step>` kills a run after a step, to test resuming.
+  and `scripts/lib/replant.mjs` (`upgrade-replant.test.ts`). A 0.x app fetches the second from the newest release, so it stays.
 
 ## Getting help
 

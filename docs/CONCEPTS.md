@@ -341,7 +341,7 @@ later 1.x release, merging three ways.
   `.claude/skills/rf-upgrade/porting.md`); what the upgrader must keep, `packages/kit-tools/README.md`
 - **13.8 Crossing from 0.x: the replant**: an app on 0.x does not upgrade to 1.x: a new 1.x app is made on a branch of
   its repository and its own code, settings and migrations are carried in. `kit:upgrade` refuses the crossing and
-  prints the guide. The database step: `docs/RLS.md`, "After a replant". The `0.52` line takes security fixes only
+  prints the guide, which runs from kit 1.19.0. The database step: `docs/RLS.md`, "After a replant". The `0.52` line takes security fixes only
 - **13.9 How an app is born**: `/rf-start` runs the whole path (detach, setup, the design conversation, the rename),
   `/rf-adapt` the rename alone, `/rf-build` each stage and feature after it (§13.12). A new app starts with no
   examples wired, so there is nothing to remove: they stay in `packages/kit-examples` (§20). `.rocketflare.json` holds the kit release it came from (`kit.version`), the app's

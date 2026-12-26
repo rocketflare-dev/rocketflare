@@ -221,7 +221,7 @@ describe('the shared closed sets', () => {
 })
 
 describe('the stored value_ref', () => {
-  // The replant's rename of a stored type rewrites this format's middle segment in SQL, so the
+  // A migration that renames a stored type rewrites this format's middle segment in SQL, so the
   // format is a storage contract: `<kind>:<type>:<id>`, the id last and free to hold a colon.
   it('is <kind>:<type>:<id>, and reads back with a dotted type and a colon in the id', () => {
     const ref = valueRefOf({ kind: 'domain', type: 'crm.person', id: 'ext:42' })
