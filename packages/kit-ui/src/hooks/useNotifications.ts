@@ -30,6 +30,7 @@ export function notificationsQueryOptions(filters: NotificationsFilters = {}) {
     queryKey: queryKeys.notifications.list(cleanFilters(filters)),
     queryFn: () => callRoute(listNotificationsRoute, { query: filters }),
     placeholderData: keepPreviousData,
+    meta: { refetchOnSocketOpen: true },
   })
 }
 
@@ -38,6 +39,7 @@ export function unreadCountQueryOptions() {
     queryKey: queryKeys.notifications.unreadCount,
     queryFn: () => callRoute(unreadCountRoute, {}),
     refetchInterval: 60_000,
+    meta: { refetchOnSocketOpen: true },
   })
 }
 

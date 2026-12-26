@@ -1,15 +1,17 @@
 /**
  * `lib/websocketClient.ts`: backoff schedule with full jitter, the deploy fast path
- * (close 1001/1012 → 100 ms), heartbeat, event fan-out, tenant switch and disconnect — driven
+ * (close 1001/1012 → 0.1 to 5 s), heartbeat, event fan-out, tenant switch and disconnect — driven
  * through an injected fake socket factory and fake timers, no React.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   computeBackoffDelay,
-  FAST_RECONNECT_MS,
+  computeUpgradeDelay,
   HEARTBEAT_MS,
   isUpgradeClose,
   MAX_BACKOFF_MS,
+  UPGRADE_RECONNECT_MAX_MS,
+  UPGRADE_RECONNECT_MIN_MS,
   websocketClient,
   websocketUrl,
 } from '../../src/streams/internal/websocketClient'
@@ -76,6 +78,14 @@ describe('isUpgradeClose', () => {
   })
 })
 
+describe('computeUpgradeDelay', () => {
+  it('spreads the tabs of one deploy over five seconds', () => {
+    expect(computeUpgradeDelay(() => 0)).toBe(UPGRADE_RECONNECT_MIN_MS)
+    expect(computeUpgradeDelay(() => 0.5)).toBe(2550)
+    expect(computeUpgradeDelay(() => 1)).toBe(UPGRADE_RECONNECT_MAX_MS)
+  })
+})
+
 describe('websocketUrl', () => {
   it('is same-origin, http → ws, with the tenant id encoded', () => {
     expect(websocketUrl('t 1', 'https://app.example')).toBe('wss://app.example/ws?tenantId=t%201')
@@ -94,6 +104,7 @@ describe('websocketClient', () => {
     websocketClient.setFactory(null)
     useWebSocketStore.getState().reset()
     vi.useRealTimers()
+    vi.restoreAllMocks()
   })
 
   it('connects, reports open, and heartbeats with {"type":"ping"}', () => {
@@ -153,12 +164,13 @@ describe('websocketClient', () => {
     expect(status()).toBe('open')
   })
 
-  it('fast path: a 1012 (worker upgraded) close reconnects in 100 ms without counting a failure', () => {
+  it('fast path: a 1012 (worker upgraded) close reconnects soon, without counting a failure', () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0)
     websocketClient.connect('tenant-a')
     latest().open()
     latest().serverClose(1012, 'Worker upgraded')
     expect(useWebSocketStore.getState().attempt).toBe(0)
-    vi.advanceTimersByTime(FAST_RECONNECT_MS - 1)
+    vi.advanceTimersByTime(UPGRADE_RECONNECT_MIN_MS - 1)
     expect(FakeSocket.instances).toHaveLength(1)
     vi.advanceTimersByTime(1)
     expect(FakeSocket.instances).toHaveLength(2)

@@ -15,5 +15,6 @@ export function useMyReviewCount(enabled = true) {
     queryFn: () => callRoute(listKnowledgeReviewRoute, { query: { mine: true, pageSize: 1 } }),
     enabled,
     select: data => data.pagination.total,
+    meta: { refetchOnSocketOpen: true },
   })
 }

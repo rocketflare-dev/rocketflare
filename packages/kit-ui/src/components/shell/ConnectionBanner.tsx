@@ -4,9 +4,11 @@
  * every mutation invalidates), they just stop refreshing live — so the copy says exactly that.
  */
 import { useEffect, useState } from 'react'
+import { UPGRADE_RECONNECT_MAX_MS } from '../../streams/internal/websocketClient'
 import { useWebSocketStore } from '../../streams/internal/websocketStore'
 
-const DEGRADED_AFTER_MS = 5000
+/** Past the longest wait after a deploy, and the connection's own time, so a deploy never shows it. */
+const DEGRADED_AFTER_MS = UPGRADE_RECONNECT_MAX_MS + 3000
 
 function useNow(active: boolean, everyMs = 1000): number {
   const [now, setNow] = useState(() => Date.now())

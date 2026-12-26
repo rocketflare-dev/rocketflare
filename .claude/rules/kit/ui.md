@@ -126,6 +126,8 @@ above. In an app a ban is a warning: new UI follows the rules, and a style the a
   state. Never subscribe from a hook or a component
 - **The `entity` of an `entity.changed` nudge is the query-key root.** A new event type adds its roots to
   `REALTIME_INVALIDATIONS`
+- An event sent while the socket was down is lost. A query with no poll that only a nudge refreshes carries
+  `meta: { refetchOnSocketOpen: true }`: it is asked again when the socket comes back
 - Read SSE with `fetch` through kit-ui's `streams/sse.ts`, never `EventSource`. The event type is in
   the JSON, not the SSE event field. An app's CUSTOM events use its own prefix, never `kit.`
 - `useRunStream` is the only writer of `['agent-run-agui', id]`; keep it out of

@@ -372,7 +372,7 @@
     "kit-ai/./models/internal/client#strictPrivacyFields": { "kind": "function", "tier": "kit-internal", "hash": "515f98b1eaa8", "refs": [] },
     "kit-ai/./models/internal/client#toResponsesInput": { "kind": "function", "tier": "kit-internal", "hash": "391838d8a376", "refs": ["ChatParams"] },
     "kit-ai/./models/internal/client#withDeadline": { "kind": "function", "tier": "kit-internal", "hash": "1f15b01313f3", "refs": [] },
-    "kit-ai/./models/internal/client#workersAiChatInputs": { "kind": "function", "tier": "kit-internal", "hash": "cbcf4c10d006", "refs": ["ChatParams"] },
+    "kit-ai/./models/internal/client#workersAiChatInputs": { "kind": "function", "tier": "kit-internal", "hash": "2781bd3a66f0", "refs": ["ChatParams","RequestDefaults"] },
     "kit-ai/./models/internal/client#workersAiStreamsTools": { "kind": "const", "tier": "kit-internal", "hash": "d20d317d164f", "refs": [] },
     "kit-ai/./models/internal/client#workersAiSupportsToolChoice": { "kind": "const", "tier": "kit-internal", "hash": "d20d317d164f", "refs": [] },
     "kit-ai/./models/internal/database#AiInferenceDatabase": { "kind": "type", "tier": "kit-internal", "hash": "f536bcd4f240", "refs": ["AiInferenceSchema","KitDatabase"] },

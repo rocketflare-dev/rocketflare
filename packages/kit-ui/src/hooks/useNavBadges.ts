@@ -9,7 +9,7 @@
  * or the app declares a source for (`navBadges`, merged by the assembly: `useKitUi().navBadges`).
  * A source is data — a GET path, a cache key and how to read the count — so a unit's main-bundle
  * entry carries no request code. Neither kind polls: a count is refreshed by the realtime nudge
- * that invalidates its key's root, like every other query.
+ * that invalidates its key's root, like every other query, and when a lost socket opens again.
  *
  * Each entry is gated on its guard (the item's own guard for the kit's two), so a member never
  * fires a request for a count they would not be shown, and on the nav naming its key somewhere
@@ -81,6 +81,7 @@ export function useNavBadges(nav?: NavConfig): NavBadges {
       queryFn: () => api.get<unknown>(source.path),
       enabled: named.has(key) && canAccess(source.guard),
       select: source.count ?? paginatedTotal(key, source.path),
+      meta: { refetchOnSocketOpen: true },
     })),
   })
   const badges: NavBadges = {}
