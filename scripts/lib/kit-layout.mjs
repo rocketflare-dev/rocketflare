@@ -1629,6 +1629,9 @@ export const LAYOUT = Object.freeze({
       'gate/host-git.mjs':
         'where the real git is behind the macOS launcher, for the PATH of a test run',
       'gate/host-git.d.mts': 'with its module',
+      'gate/import-graph.mjs':
+        'the tests a change reaches, read from the import lines, or why vitest must be asked',
+      'gate/import-graph.d.mts': 'with its module',
       'gate/internal/test-db-history.mjs':
         'whether a per-checkout test database’s applied migrations are a prefix of the checkout’s journal; kit-internal: the test kit’s setup reads it',
       'gate/internal/test-db-history.d.mts': 'with its module',

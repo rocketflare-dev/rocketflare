@@ -42,6 +42,7 @@ import { fileURLToPath } from 'node:url'
 import { planChanged, selectTests } from '../src/gate/gate-changed.mjs'
 import { changedFiles, fsHelpers, workspacePackages } from '../src/gate/gate-changed-git.mjs'
 import { hostGitDir } from '../src/gate/host-git.mjs'
+import { testsReaching } from '../src/gate/import-graph.mjs'
 import {
   COMPOSE_FILE,
   envTestDatabasePort,
@@ -207,7 +208,15 @@ async function changedPlan(base) {
   }
   let projects = {}
   if (decided.test.web) {
-    const [all, related] = await Promise.all([vitestList([]), vitestList([`--changed=${base}`])])
+    // The import scan answers in under a second; vitest compiles every file to say the same, and
+    // is asked only when the scan is not sure.
+    const reached = testsReaching(ROOT, changed)
+    if ('fallback' in reached) console.log(`· asking vitest what to run: ${reached.fallback}`)
+    const [all, asked] = await Promise.all([
+      vitestList([]),
+      'fallback' in reached ? vitestList([`--changed=${base}`]) : null,
+    ])
+    const related = asked ?? all.filter(t => reached.tests.has(t.file))
     const sources = Object.fromEntries(
       [...new Set(all.map(t => t.file))].map(f => [f, readFileSync(path.join(ROOT, f), 'utf8')])
     )
