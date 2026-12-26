@@ -85,13 +85,22 @@ function up(
   })
 }
 
-/** A port nothing listens on, found by asking the OS. */
+/**
+ * A port nothing listens on, below the ranges Linux (32768 up) and macOS (49152 up) hand out by
+ * themselves: one the OS chose could go to any other process before the script probes it.
+ */
 async function freePort(): Promise<number> {
-  const s = createServer()
-  await new Promise<void>(r => s.listen(0, '127.0.0.1', r))
-  const { port } = s.address() as { port: number }
-  await new Promise(r => s.close(r))
-  return port
+  for (;;) {
+    const port = 20_000 + Math.floor(Math.random() * 10_000)
+    const s = createServer()
+    const free = await new Promise<boolean>(r => {
+      s.once('error', () => r(false))
+      s.listen(port, '127.0.0.1', () => r(true))
+    })
+    if (!free) continue
+    await new Promise(r => s.close(r))
+    return port
+  }
 }
 
 /** A port this test holds on loopback only — what a bind test on 0.0.0.0 alone would miss. */

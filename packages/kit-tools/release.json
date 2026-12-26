@@ -2007,7 +2007,7 @@
     "kit-tools": {
       "name": "@rocketflare/kit-tools",
       "version": "1.19.0",
-      "digest": "4e5aa1b49c49ae42750f9d4059e5a3339966e082b4d11531644b5811c60ccd5c",
+      "digest": "d7ed4fdaa8e09c28a0ce3d489d601091b1e74ee37db8cc49d214265ab4e1009b",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "oxc-parser": "0.160.0",
@@ -2337,7 +2337,7 @@
         "tests/config/design-docs.test.ts": "faba0220ee65620e0642cad1f9e3ea644b95c862119455be8f6c7fb70dcb0b48",
         "tests/config/detach-sh.test.ts": "b612cb0213a2506389acce4dcb4ef9199c57cc2ffb598fc5d4a79a461fd4987b",
         "tests/config/dev-ai.test.ts": "e85b9fd0ae486f8273360569a70e8ae228f2fe74fed4294e536bf0866c366b5b",
-        "tests/config/dev-db-port.test.ts": "5e3f60195fed8b048d1660bd67e9ced3e961b1e16de7b811804df9ee9c726eab",
+        "tests/config/dev-db-port.test.ts": "884e6bf1f51ed3d1cee1087bac741573d6db2d550f75dffe3ef75e704de57427",
         "tests/config/dev-ports.test.ts": "c1a0ea576804c30094afa047684129beaab7108bf4d64b60e606a1aee5de42d8",
         "tests/config/dev-worker.test.ts": "401d8b1d8e02cf7fc76675c812079a8f2752c106021a2b12296e29835eab09ff",
         "tests/config/driver-results.test.ts": "d65f0bc6adac5fee8f57d22aa0446ad1d53cf2757a72c915e926f1026ecbb643",
