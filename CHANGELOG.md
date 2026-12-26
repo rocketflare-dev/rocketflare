@@ -7,6 +7,11 @@ copy of the kit forward without recreating anything its owner deleted.
 If you are running a copy: `pnpm kit:upgrade` tells you which of these you are missing. The 0.x
 notes are on the [`0.52` branch](https://github.com/rocketflare-dev/rocketflare/tree/0.52/docs/upgrades).
 
+## 1.22.0 — 2026-12-26
+
+An agent run can now put a remote server's own question to a person, as chat does: the run waits, and the same call goes out again with the answer.
+[Porting note](docs/upgrades/1.22.0.md).
+
 ## 1.21.0 — 2026-12-26
 
 One integration can hold several of a vendor's MCP servers behind one sign-in, chat puts a remote server's own question to the person and knows today's date, and an approved call that failed is shown as failed.
