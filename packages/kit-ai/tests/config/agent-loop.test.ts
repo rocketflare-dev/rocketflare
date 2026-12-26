@@ -10,6 +10,7 @@ import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import type { ChatClient, ChatDelta } from '../../src/models/types'
 import {
+  type ChatApprovalAsk,
   cachedSystem,
   callStructuredTool,
   parseToolLoopCheckpoint,
@@ -21,6 +22,7 @@ import {
   toolInputSchema,
   withRollingCacheBreakpoints,
 } from '../../src/tool-loop/agent-loop'
+import { ToolAsks } from '../../src/tool-loop/internal/question'
 
 describe('prompt caching helpers', () => {
   it('cachedSystem puts one breakpoint on the stable prefix and none on the volatile tail', () => {
@@ -353,6 +355,45 @@ describe('parseToolLoopCheckpoint', () => {
 })
 
 describe('runStreamingChat', () => {
+  it('puts to the person what a call’s service asks first, and only where somebody can be asked', async () => {
+    const question = {
+      shown: { title: 'Go on?', text: '', choices: [{ value: 'y', label: 'Yes' }] },
+      resume: 'R',
+    }
+    const seen: unknown[] = []
+    const tool: Tool = {
+      name: 'send',
+      description: 'd',
+      schema: z.object({ to: z.string().default('ann') }),
+      egress: false,
+      async handler(_input, call) {
+        seen.push(call?.canAsk)
+        throw new ToolAsks(question)
+      },
+    }
+    const chat = async (askApproval?: (ask: ChatApprovalAsk) => Promise<string>) =>
+      runStreamingChat(
+        new FakeChatClient([{ toolUses: [{ id: 'c1', name: 'send', input: {} }] }, { text: 'ok' }]),
+        {
+          model: 'm',
+          system: 's',
+          messages: [{ role: 'user', content: 'hi' }],
+          tools: [tool],
+          onDelta: () => {},
+          ...(askApproval && { askApproval }),
+        }
+      )
+    const asks: ChatApprovalAsk[] = []
+    const asked = await chat(async ask => {
+      asks.push(ask)
+      return 'waiting'
+    })
+    expect(asks).toMatchObject([{ toolUseId: 'c1', input: { to: 'ann' }, question }])
+    expect(asked.toolCalls).toMatchObject([{ result: 'waiting', isError: false }])
+    expect((await chat()).toolCalls).toMatchObject([{ isError: true }])
+    expect(seen).toEqual([true, undefined])
+  })
+
   it('streams deltas and returns the final text + usage with zero tools', async () => {
     const deltas: string[] = []
     const client = new FakeChatClient([

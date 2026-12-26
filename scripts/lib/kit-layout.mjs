@@ -756,6 +756,8 @@ export const LAYOUT = Object.freeze({
         'the words a person is shown for one call, made from its input, private',
       'tool-loop/internal/tool-person.ts':
         "the person a tool may call a unit's services as, kit-internal: chat and the MCP server attach them, kit-sdk's `ctx.asPerson()` reads them",
+      'tool-loop/internal/question.ts':
+        'a question the service behind a tool puts to the person before it acts, kit-internal: chat asks it, kit-integrations raises it',
       'tool-loop/internal/untrusted.ts':
         'the untrusted-data notice and size cap, shared by the MCP server and the remote MCP tools',
     },
@@ -962,6 +964,8 @@ export const LAYOUT = Object.freeze({
         'new in 1.x: ctx.integrations.mcp, code calling an MCP tool itself under the policy, the switch and the record',
       'client/mcp-transport.ts':
         'new in 1.x: a remote MCP server spoken to over Streamable HTTP, MCP 2026-07-28 first and the 2025 era by fallback, through the pinned client',
+      'client/mcp-elicitation.ts':
+        "a remote MCP server's question to the person before it acts, read from the protocol and answered in it",
       'client/mcp-headers.ts':
         'new in 1.x: the request headers MCP 2026-07-28 mirrors from the body: the value encoding and a tool’s x-mcp-header parameters',
       'client/mcp-oauth.ts':

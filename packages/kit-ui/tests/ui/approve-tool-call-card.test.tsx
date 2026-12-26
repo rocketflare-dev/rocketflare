@@ -60,6 +60,43 @@ const render = (current = true, continueAfterApproval?: (approvalId: string) => 
 afterEach(() => vi.unstubAllGlobals())
 
 describe('the chat approval card', () => {
+  it('puts the service’s own question after Approve, and answers with the choice pressed', async () => {
+    const question = {
+      title: 'Allow this app to add the event?',
+      text: 'Chat about echo\nSunday 09:00',
+      choices: [
+        { value: 'ONCE', label: 'Allow once' },
+        { value: 'ALWAYS', label: 'Always allow' },
+      ],
+      declineLabel: 'Don’t allow',
+    }
+    const goOn = vi.fn()
+    const sent: unknown[] = []
+    stubFetch({
+      [`GET ${PATH}`]: () => jsonResponse(approval()),
+      [`POST ${PATH}`]: (init?: RequestInit) => {
+        sent.push(JSON.parse(String(init?.body)))
+        return jsonResponse(
+          sent.length === 1
+            ? approval({ question, cardDigest: 'sha256:q' })
+            : approval({ question, status: 'resolved', failed: false })
+        )
+      },
+    })
+    render(true, goOn)
+    fireEvent.click(await screen.findByRole('button', { name: 'Approve' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Always allow' }))
+    expect(screen.getByText(/Sunday 09:00/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Don’t allow' })).toBeInTheDocument()
+    expect(goOn).not.toHaveBeenCalled()
+    await screen.findByText('Approved: done.')
+    expect(sent).toEqual([
+      { status: 'resolved' },
+      { status: 'resolved', cardDigest: 'sha256:q', choice: 'ALWAYS' },
+    ])
+    expect(goOn).toHaveBeenCalledTimes(1)
+  })
+
   it('shows what the call will do and send, from the server, with Approve and Cancel', async () => {
     stubFetch({ [`GET ${PATH}`]: () => jsonResponse(approval()) })
     render()

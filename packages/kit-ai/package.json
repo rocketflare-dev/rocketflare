@@ -75,6 +75,7 @@
     "./tool-loop/internal/egress-guard": "./src/tool-loop/internal/egress-guard.ts",
     "./tool-loop/internal/egress-required": "./src/tool-loop/internal/egress-required.ts",
     "./tool-loop/internal/governance": "./src/tool-loop/internal/governance.ts",
+    "./tool-loop/internal/question": "./src/tool-loop/internal/question.ts",
     "./tool-loop/internal/read-only-platform": "./src/tool-loop/internal/read-only-platform.ts",
     "./tool-loop/internal/requester-urls": "./src/tool-loop/internal/requester-urls.ts",
     "./tool-loop/internal/surface-limits": "./src/tool-loop/internal/surface-limits.ts",

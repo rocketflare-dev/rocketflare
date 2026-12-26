@@ -56,7 +56,10 @@ describe.each(['json', 'sse'] as const)('a modern server that answers %s', mode 
       const { method, params } = bodyOf(call)
       const meta = params._meta as Record<string, unknown>
       expect(meta['io.modelcontextprotocol/protocolVersion']).toBe('2026-07-28')
-      expect(meta['io.modelcontextprotocol/clientCapabilities']).toEqual({})
+      // A call made with nobody to ask says so; the list says what the app can do.
+      expect(meta['io.modelcontextprotocol/clientCapabilities']).toEqual(
+        method === 'tools/list' ? { elicitation: { form: {} } } : {}
+      )
       expect(meta['io.modelcontextprotocol/clientInfo']).toMatchObject({ name: expect.any(String) })
       expect(call.headers.get('mcp-protocol-version')).toBe('2026-07-28')
       expect(call.headers.get('mcp-method')).toBe(method)
@@ -327,7 +330,7 @@ describe('results', () => {
       })
     }) as unknown as typeof fetch
 
-  it('a result without resultType is complete; input_required is refused, as this app declares no way to answer it', async () => {
+  it('a result without resultType is complete; input_required is refused where the call declared no way to answer it', async () => {
     expect(await createMcpSession(answering({ content: [] }), MCP_URL).callTool('t', {})).toEqual({
       content: [],
       isError: false,
@@ -338,7 +341,7 @@ describe('results', () => {
         MCP_URL
       ).callTool('t', {})
     )
-    expect(asked.code).toBe('protocol')
+    expect(asked).toMatchObject({ code: 'rpc_error', extra: { rpcCode: -32021 } })
   })
 
   it('a stream that breaks before its answer is sent again once, as a new request with a new id', async () => {

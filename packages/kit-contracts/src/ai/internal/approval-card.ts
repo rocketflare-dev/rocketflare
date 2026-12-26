@@ -77,6 +77,23 @@ export const shownApprovalCardSchema = z.strictObject({
 })
 export type ShownApprovalCard = z.infer<typeof shownApprovalCardSchema>
 
+/**
+ * A question the service behind a tool asks before it acts (MCP elicitation), in its own words made
+ * plain: shown instead of the card, each choice a button.
+ */
+export const approvalQuestionSchema = z.strictObject({
+  title: line(500),
+  text: z.string().max(4_000),
+  /** What the person may pick; the one that means no is `declineLabel`. */
+  choices: z
+    .array(z.strictObject({ value: z.string().min(1).max(200), label: line(120) }))
+    .min(1)
+    .max(10),
+  /** The service's words for no. Absent: Cancel. */
+  declineLabel: line(120).optional(),
+})
+export type ApprovalQuestion = z.infer<typeof approvalQuestionSchema>
+
 /** The characters of every string in it. */
 export function cardLength(value: unknown): number {
   if (typeof value === 'string') return value.length

@@ -66,6 +66,12 @@ export interface FakeMcpOptions {
   callError?: { code: number; message: string }
   /** Every `tools/call` answers this text flagged `isError`. */
   callFails?: string
+  /**
+   * Every `tools/call` asks the person first, as MCP elicitation has it: refused with -32021 from a
+   * caller that cannot, else this form with a `requestState` bound to the arguments, and done only
+   * for the same arguments sent again with an answer.
+   */
+  asks?: { key: string; form: Record<string, unknown> }
   /** The MCP endpoint never answers. */
   hang?: boolean
   /** The MCP endpoint answers `tools/list` with this many bytes of padding. */
@@ -206,6 +212,24 @@ export function fakeMcpServer(options: FakeMcpOptions = {}) {
     }
     if (method === 'tools/call' && opts.callError) {
       return json({ jsonrpc: '2.0', id, error: opts.callError }, { status: 400 })
+    }
+    if (method === 'tools/call' && opts.asks) {
+      const can = meta['io.modelcontextprotocol/clientCapabilities'] as { elicitation?: unknown }
+      if (!can.elicitation) return rpcError(id, -32021)
+      const requestState = `state:${JSON.stringify(params.arguments)}`
+      const response = (params.inputResponses as Record<string, unknown> | undefined)?.[
+        opts.asks.key
+      ]
+      if (!response || params.requestState !== requestState) {
+        const { key, form } = opts.asks
+        const request = { method: 'elicitation/create', params: { mode: 'form', ...form } }
+        const result = {
+          resultType: 'input_required',
+          inputRequests: { [key]: request },
+          requestState,
+        }
+        return answer({ jsonrpc: '2.0', id, result })
+      }
     }
     if (method === 'tools/list' || method === 'tools/call') {
       const legacy = listOrCall(id, method, params)

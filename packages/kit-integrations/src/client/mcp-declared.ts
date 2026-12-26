@@ -24,6 +24,7 @@
 
 import type { Tool, ToolSurface } from '@rocketflare/kit-ai/tool-loop/agent-loop'
 import type { AgentToolContext } from '@rocketflare/kit-ai/tool-loop/internal/context'
+import { ToolAsks } from '@rocketflare/kit-ai/tool-loop/internal/question'
 import {
   type IntegrationMcpServerPolicy,
   type IntegrationMcpTool,
@@ -41,7 +42,7 @@ import type { DeclaredMcpToolsCache } from '../table-types'
 import type { ClientEnv } from './env'
 import { IntegrationError } from './errors'
 import { MCP_TOOL_DESCRIPTION_MAX_CHARS, mcpAgentToolName, mcpToolShapes } from './mcp-tool-shape'
-import { failedAnswer, isFailedAnswer, resultText } from './mcp-tools'
+import { elicitOf, failedAnswer, isFailedAnswer, resultText } from './mcp-tools'
 import { createMcpSession, McpClientError, type McpSession } from './mcp-transport'
 
 export type { DeclaredMcpToolsCache }
@@ -78,7 +79,7 @@ export function declaredMcpUrl(definition: McpDefinition, baseUrl: string | null
 
 /** A session with the server over `client`: pinned, credentialed and recorded by the client. */
 export function declaredMcpSession(
-  env: Pick<ClientEnv, 'mcpLimits' | 'now'>,
+  env: Pick<ClientEnv, 'mcpLimits' | 'now' | 'cfg'>,
   definition: McpDefinition,
   client: IntegrationClient
 ): McpSession {
@@ -86,7 +87,7 @@ export function declaredMcpSession(
     (input, init) => client.fetch(input, init),
     declaredMcpUrl(definition, client.baseUrl),
     env.mcpLimits,
-    { ...(env.now && { now: env.now }) }
+    { ...(env.now && { now: env.now }), clientName: env.cfg.APP_NAME }
   )
 }
 
@@ -251,7 +252,7 @@ export function declaredMcpModelTools(
       surfaces: declared.surfaces ?? DEFAULT_SURFACES,
       isFailure: isFailedAnswer(title),
       mcp: { annotations: { openWorldHint: true } },
-      async handler(input) {
+      async handler(input, call) {
         const now = await policyNow()
         if (now === 'off') {
           return answer(
@@ -269,8 +270,10 @@ export function declaredMcpModelTools(
           const result = await declaredMcpSession(env, definition, client).callTool(
             declared.name,
             input as Record<string, unknown>,
-            listed?.inputSchema
+            listed?.inputSchema,
+            elicitOf(call, title)
           )
+          if (result.question) throw new ToolAsks(result.question)
           return resultText(result, name, title)
         } catch (error) {
           if (credentialRefused(error)) {

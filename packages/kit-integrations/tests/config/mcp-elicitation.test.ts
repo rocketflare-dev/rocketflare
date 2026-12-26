@@ -1,0 +1,66 @@
+/** Which MCP questions the app can put to a person, read from the protocol's own shapes. */
+import { describe, expect, it } from 'vitest'
+import { answerParams, readQuestion } from '../../src/client/mcp-elicitation'
+
+const ask = (params: Record<string, unknown>, over: Record<string, unknown> = {}) =>
+  readQuestion(
+    {
+      resultType: 'input_required',
+      requestState: 'S',
+      inputRequests: { k: { method: 'elicitation/create', params } },
+      ...over,
+    },
+    'Acme'
+  )
+const field = (schema: Record<string, unknown>) => ({
+  mode: 'form',
+  message: 'Do it?',
+  requestedSchema: { type: 'object', properties: { f: schema } },
+})
+
+describe('a server’s question', () => {
+  it('takes a titled choice, and the value that means no as the way to decline', () => {
+    const question = ask(
+      field({
+        type: 'string',
+        oneOf: [
+          { const: 'yes', title: 'Go on' },
+          { const: 'no', title: 'Leave it' },
+        ],
+      })
+    )
+    expect(question?.shown).toEqual({
+      title: 'Acme asks you to confirm',
+      text: 'Do it?',
+      choices: [{ value: 'yes', label: 'Go on' }],
+      declineLabel: 'Leave it',
+    })
+    expect(answerParams(question?.resume, 'yes')).toEqual({
+      requestState: 'S',
+      inputResponses: { k: { action: 'accept', content: { f: 'yes' } } },
+    })
+  })
+
+  it('takes a form with no field as yes or no', () => {
+    const question = ask({ message: 'Do it?' }, { requestState: undefined })
+    expect(question?.shown.choices).toEqual([{ value: 'accept', label: 'Allow' }])
+    expect(answerParams(question?.resume, 'accept')).toEqual({
+      inputResponses: { k: { action: 'accept', content: {} } },
+    })
+  })
+
+  it('does not take a value that only starts like a no for one', () => {
+    const question = ask(field({ type: 'string', enum: ['notify', 'cancel'] }))
+    expect(question?.shown.choices).toEqual([{ value: 'notify', label: 'notify' }])
+    expect(question?.shown.declineLabel).toBe('cancel')
+  })
+
+  it.each([
+    ['free text', ask(field({ type: 'string' }))],
+    ['a web page to open', ask({ mode: 'url', message: 'Go', url: 'https://x.example.com' })],
+    ['no choice but no', ask(field({ type: 'string', enum: ['DENY_ONCE'] }))],
+    ['a message too long to show whole', ask({ message: 'x'.repeat(4_001) })],
+    ['two questions', ask({ message: 'a' }, { inputRequests: { a: {}, b: {} } })],
+    ['no question', ask({}, { inputRequests: undefined })],
+  ])('refuses %s', (_what, question) => expect(question).toBeNull())
+})

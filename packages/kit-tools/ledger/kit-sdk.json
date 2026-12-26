@@ -68,7 +68,7 @@
     "kit-sdk/./ai#ToolApproval": { "kind": "interface", "tier": "public", "hash": "1c7588cefd4b", "refs": [] },
     "kit-sdk/./ai#ToolApprovalCard": { "kind": "type", "tier": "public", "hash": "91a7e3013c8f", "refs": ["ApprovalCard","ApprovalCardState"] },
     "kit-sdk/./ai#ToolAuthorization": { "kind": "type", "tier": "public", "hash": "1a705cf59480", "refs": [] },
-    "kit-sdk/./ai#ToolCallInfo": { "kind": "interface", "tier": "public", "hash": "ae838bb6f041", "refs": ["ApprovalCardState","ChatContextRef","ToolSurface"] },
+    "kit-sdk/./ai#ToolCallInfo": { "kind": "interface", "tier": "public", "hash": "b262d884e77a", "refs": ["ApprovalCardState","ChatContextRef","ToolSurface"] },
     "kit-sdk/./ai#ToolCallToAuthorize": { "kind": "interface", "tier": "public", "hash": "01c7c1960595", "refs": [] },
     "kit-sdk/./ai#ToolCtx": { "kind": "interface", "tier": "public", "hash": "503035c23ced", "refs": ["AbilityCheck","AccessScope","Actor","ContextIntegrations","Database","MembershipRole","PersonCtx","PluginBindings","PluginConfig","PluginContext","PluginPlatform","StorageService","ToolRequester"] },
     "kit-sdk/./ai#ToolLoopCheckpoint": { "kind": "interface", "tier": "public", "hash": "baf5fb1e8222", "refs": ["ChatMessage","TokenUsage"] },

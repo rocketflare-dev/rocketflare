@@ -1,7 +1,8 @@
 /**
  * A remote MCP server, spoken to over Streamable HTTP: a small JSON-RPC client of `server/discover`,
  * `tools/list` (every page) and `tools/call`, in both eras of the protocol. Nothing else of the
- * protocol is spoken: no resources, prompts, sampling, input requests or listen stream.
+ * protocol is spoken: no resources, prompts, sampling or listen stream, and of input requests only
+ * the forms `mcp-elicitation.ts` reads, from a modern server.
  *
  * **Two eras.** MCP 2026-07-28 (modern) has no handshake and no session: every request carries its
  * version, the client's capabilities and identity in `_meta`, and its method (and for `tools/call`
@@ -23,8 +24,9 @@
  *   not probed again until a request fails the way only a legacy server fails, which falls back at
  *   once; a legacy one is re-probed after `MCP_LEGACY_RECHECK_MS`, so a server that upgrades is
  *   spoken to in its new era within a day.
- * - **A result's `resultType`** is `complete` or missing (an earlier server); `input_required` is
- *   refused, since this client declares no capability to answer one.
+ * - **A result's `resultType`** is `complete` or missing (an earlier server). `input_required` is
+ *   taken only by a `tools/call` whose caller can ask a person (`McpCallOptions.elicit`), the only
+ *   call that declares the capability to answer one.
  * - **A broken stream is re-issued once**, as a new request with a new id: there is no resumption.
  *
  * **Why not the official client SDK.** It would bring its own OAuth, its own token store and its
@@ -43,8 +45,10 @@
  * header or a body, so it can be logged and shown.
  */
 
+import type { ToolQuestion } from '@rocketflare/kit-ai/tool-loop/internal/question'
 import type { McpEra, McpProtocolRecord, McpToolsCache } from '../table-types'
 import { IntegrationError } from './errors'
+import { answerParams, readQuestion } from './mcp-elicitation'
 import { encodeMcpHeaderValue, mcpHeaderParams, mcpParamHeaders } from './mcp-headers'
 import { iconsOf, type McpIcon } from './mcp-logo'
 
@@ -147,6 +151,18 @@ export interface McpToolResult {
   readonly content: readonly unknown[]
   readonly isError: boolean
   readonly structuredContent?: unknown
+  /** The server did nothing yet and asks the person this first; only where `elicit` was given. */
+  readonly question?: ToolQuestion
+}
+
+/** A call whose caller can put a server's question to a person. */
+export interface McpCallOptions {
+  readonly elicit?: {
+    /** The server's title, for a question that has none. */
+    readonly server: string
+    /** The person's answer to the question an earlier, identical call stopped at. */
+    readonly answered?: { readonly choice: string; readonly resume: unknown }
+  }
 }
 
 /** Who answered, and in which era. */
@@ -172,7 +188,8 @@ export interface McpSession {
   callTool(
     name: string,
     args: Record<string, unknown>,
-    inputSchema?: Record<string, unknown>
+    inputSchema?: Record<string, unknown>,
+    options?: McpCallOptions
   ): Promise<McpToolResult>
 }
 
@@ -182,6 +199,8 @@ export interface McpSessionOptions {
   /** Told when this session learns the era or it changes, to remember it. */
   readonly onProtocol?: (record: McpProtocolRecord) => void | Promise<void>
   readonly now?: () => Date
+  /** What the app calls itself to the server, which may name it to the person. */
+  readonly clientName?: string
 }
 
 type FetchLike = (input: string | URL, init?: RequestInit) => Promise<Response>
@@ -218,6 +237,7 @@ export function createMcpSession(
 ): McpSession {
   const lim = { ...DEFAULT_MCP_LIMITS, ...limits }
   const now = options.now ?? (() => new Date())
+  const clientInfo = { ...CLIENT_INFO, ...(options.clientName && { name: options.clientName }) }
   let era: McpEra | null = null
   let version: string | null = null
   let sessionId: string | null = null
@@ -276,7 +296,8 @@ export function createMcpSession(
   async function exchange(
     method: string,
     params: Record<string, unknown>,
-    extra: Record<string, string> = {}
+    extra: Record<string, string> = {},
+    elicits = false
   ): Promise<Outcome> {
     const id = nextId++
     const body =
@@ -286,8 +307,10 @@ export function createMcpSession(
             _meta: {
               ...asObject(params._meta),
               [META_VERSION]: version,
-              [META_CAPABILITIES]: {},
-              [META_CLIENT]: CLIENT_INFO,
+              // A list says what the app can do; a call, what this one can: nobody to ask, no form.
+              [META_CAPABILITIES]:
+                elicits || method === 'tools/list' ? { elicitation: { form: {} } } : {},
+              [META_CLIENT]: clientInfo,
             },
           }
         : params
@@ -397,7 +420,7 @@ export function createMcpSession(
   }
 
   /** An outcome as the caller sees it: the result object, or the refusal in our words. */
-  function settle(outcome: Outcome): Record<string, unknown> {
+  function settle(outcome: Outcome, elicits = false): Record<string, unknown> {
     if (outcome.kind === 'broken') {
       throw new McpClientError('protocol', 'The MCP server sent no answer')
     }
@@ -417,7 +440,8 @@ export function createMcpSession(
     if (!result) throw new McpClientError('protocol', 'The MCP server sent no result')
     const resultType = result.resultType
     if (resultType === 'input_required') {
-      throw new McpClientError('protocol', 'The MCP server asked for input this app cannot give')
+      if (elicits) return result
+      throw cannotAsk()
     }
     if (resultType !== undefined && resultType !== 'complete') {
       throw new McpClientError('protocol', 'The MCP server sent a result this app cannot read')
@@ -472,7 +496,7 @@ export function createMcpSession(
       await exchange('initialize', {
         protocolVersion: preferred,
         capabilities: {},
-        clientInfo: CLIENT_INFO,
+        clientInfo,
       })
     )
     const agreed = typeof result.protocolVersion === 'string' ? result.protocolVersion : ''
@@ -547,14 +571,15 @@ export function createMcpSession(
   async function call(
     method: string,
     params: Record<string, unknown>,
-    extra: Record<string, string> = {}
+    extra: Record<string, string> = {},
+    elicits = false
   ): Promise<Record<string, unknown>> {
     await ensureEra()
     let reissued = false
     let renewed = false
     for (let attempt = 0; attempt < 4; attempt++) {
       const current = era
-      const outcome = await exchange(method, params, extra)
+      const outcome = await exchange(method, params, extra, elicits)
       if (outcome.kind === 'broken' && !reissued) {
         reissued = true
         continue
@@ -566,7 +591,7 @@ export function createMcpSession(
           await initializeLegacy(version ?? undefined)
           continue
         }
-        return settle(outcome)
+        return settle(outcome, elicits)
       }
       if (outcome.kind === 'rpc_error' && outcome.code === MCP_UNSUPPORTED_VERSION) {
         await switchTo(mutual(asObject(outcome.data)?.supported))
@@ -577,7 +602,7 @@ export function createMcpSession(
         await initializeLegacy()
         continue
       }
-      return settle(outcome)
+      return settle(outcome, elicits)
     }
     unsupported()
   }
@@ -645,7 +670,7 @@ export function createMcpSession(
       }
     },
 
-    async callTool(name, args, inputSchema) {
+    async callTool(name, args, inputSchema, { elicit } = {}) {
       let extra: Record<string, string> = {}
       if (inputSchema) {
         const headers = mcpHeaderParams(inputSchema)
@@ -654,7 +679,18 @@ export function createMcpSession(
         }
         extra = mcpParamHeaders(headers.params, args)
       }
-      const result = await call('tools/call', { name, arguments: args }, extra)
+      const answer = elicit?.answered
+      const result = await call(
+        'tools/call',
+        { name, arguments: args, ...(answer && answerParams(answer.resume, answer.choice)) },
+        extra,
+        elicit !== undefined
+      )
+      if (elicit && result.resultType === 'input_required') {
+        const question = readQuestion(result, elicit.server)
+        if (!question) throw cannotAsk()
+        return { content: [], isError: false, question }
+      }
       if (!Array.isArray(result.content)) {
         throw new McpClientError('protocol', 'The MCP server sent no tool result')
       }
@@ -668,6 +704,12 @@ export function createMcpSession(
     },
   }
 }
+
+/** The server asks something this app cannot put to a person: as if it had said so itself. */
+const cannotAsk = () =>
+  new McpClientError('rpc_error', 'The MCP server asked for input this app cannot give', {
+    rpcCode: MCP_MISSING_CAPABILITY,
+  })
 
 function asObject(value: unknown): Record<string, unknown> | null {
   return value && typeof value === 'object' && !Array.isArray(value)

@@ -360,16 +360,17 @@ export function streamChatTurn(c: AppContext, params: ChatTurnParams): Response 
             },
             // A gated call is stored and shown as a card; the person's Approve runs it later
             // (`answerChatApproval`), as them, after the tool is checked again.
-            askApproval: async ({ tool, toolUseId, input }) => {
+            askApproval: async ({ tool, toolUseId, input, question }) => {
               if (++asks > MAX_ASKS_PER_REPLY) return { text: TOO_MANY_ASKS, isError: true }
               const about = contextOf(conversation)
               const elsewhere = offContext(tool, input, about)
               if (elsewhere) return { text: elsewhere, isError: true }
-              if (noMoreCards && tool.approvalCard) return { text: CARDS_TOO_SLOW, isError: true }
+              if (noMoreCards && tool.approvalCard && !question)
+                return { text: CARDS_TOO_SLOW, isError: true }
               const unit = unitOfTool(tool)
-              let card: MadeCard | null
+              let card: MadeCard | null = null
               try {
-                card = await makeApprovalCard(tool, input, { signal: abort.signal })
+                if (!question) card = await makeApprovalCard(tool, input, { signal: abort.signal })
               } catch (err) {
                 noMoreCards ||= cardTookTooLong(err)
                 logger.warn({ err, tool: tool.name }, 'chat: no approval card, so nobody was asked')
@@ -384,6 +385,7 @@ export function streamChatTurn(c: AppContext, params: ChatTurnParams): Response 
                 toolCallId: toolUseId,
                 input,
                 card,
+                ...(question && { question }),
                 about,
                 ttlSeconds: cfg.CHAT_APPROVAL_TTL_SECONDS,
               })

@@ -3,6 +3,8 @@
  * wants to do, what it will send (every field the call runs with, each value capped, a secret never
  * shown), and Approve / Cancel. A tool that writes its own card (`Tool.approvalCard`) has that shown
  * instead: its question, its rows and its word for Approve.
+ * A service that asks the person something itself (MCP elicitation) has its question shown instead,
+ * each of its choices a button; it may come back on the same card after Approve.
  * Everything it shows is the server's (`useChatApproval`), never the card's value, which only
  * names the ask. Once answered, expired, or once the person has written again (`current: false`),
  * it is read-only and says the outcome in plain words, with the result's own short summary when the
@@ -130,13 +132,16 @@ function ApprovalCard({
     ) : null
   }
   const outcome = approvalOutcome(data, current, lost)
-  const { card = null, cardDigest } = data
-  const title = card?.title ?? data.message
-  const reply = (status: 'resolved' | 'cancelled') =>
+  const { cardDigest } = data
+  const question = data.question ?? null
+  const card = question ? null : (data.card ?? null)
+  const title = question?.title ?? card?.title ?? data.message
+  const reply = (status: 'resolved' | 'cancelled', choice?: string) =>
     answers.answer(approvalId, {
       status,
       // The digest says this card was shown: without it the server runs nothing.
-      ...(status === 'resolved' && card && cardDigest ? { cardDigest } : {}),
+      ...(status === 'resolved' && (card || question) && cardDigest ? { cardDigest } : {}),
+      ...(choice !== undefined && { choice }),
     })
   const { busy = false, problem = null } = answers.of(approvalId) ?? {}
   // Not once it was answered elsewhere: the outcome is what happened.
@@ -160,7 +165,14 @@ function ApprovalCard({
         <p className={`text-sm font-semibold [overflow-wrap:anywhere] ${SENTENCE}`}>{title}</p>
       )}
       {card && <ToolApprovalCard card={card} />}
-      {!card && data.fields.length > 0 && (
+      {question?.text && (
+        <p
+          className={`surface-inset whitespace-pre-wrap px-2 py-1 text-sm [overflow-wrap:anywhere] ${SENTENCE}`}
+        >
+          {question.text}
+        </p>
+      )}
+      {!card && !question && data.fields.length > 0 && (
         <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm">
           {data.fields.map(field => (
             <div key={field.label} className="contents">
@@ -183,21 +195,26 @@ function ApprovalCard({
       )}
       {!outcome && (
         <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            className={`btn btn-sm h-auto min-h-8 max-w-full whitespace-normal py-1 [overflow-wrap:anywhere] pointer-coarse:min-h-11 ${card?.undo === false ? 'btn-error' : 'btn-primary'}`}
-            disabled={busy}
-            onClick={() => reply('resolved')}
-          >
-            {card?.confirmLabel ?? 'Approve'}
-          </button>
+          {(
+            question?.choices ?? [{ value: undefined, label: card?.confirmLabel ?? 'Approve' }]
+          ).map(({ value, label }, i) => (
+            <button
+              key={value ?? 'approve'}
+              type="button"
+              className={`btn btn-sm h-auto min-h-8 max-w-full whitespace-normal py-1 [overflow-wrap:anywhere] pointer-coarse:min-h-11 ${i > 0 ? '' : card?.undo === false ? 'btn-error' : 'btn-primary'}`}
+              disabled={busy}
+              onClick={() => reply('resolved', value)}
+            >
+              {label}
+            </button>
+          ))}
           <button
             type="button"
             className="btn btn-sm btn-ghost pointer-coarse:min-h-11"
             disabled={busy}
             onClick={() => reply('cancelled')}
           >
-            Cancel
+            {question?.declineLabel ?? 'Cancel'}
           </button>
         </div>
       )}

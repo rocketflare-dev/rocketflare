@@ -8,7 +8,7 @@ import { z } from 'zod'
 import { rowVisibilitySchema } from '../org/domain-grants'
 import { paginationQuerySchema } from '../pagination'
 import { aiProviderSchema } from './config'
-import { shownApprovalCardSchema } from './internal/approval-card'
+import { approvalQuestionSchema, shownApprovalCardSchema } from './internal/approval-card'
 
 const chatRoleSchema = z.enum(['user', 'assistant', 'system', 'tool'])
 export type ChatRole = z.infer<typeof chatRoleSchema>
@@ -423,8 +423,13 @@ export const chatApprovalSchema = z.object({
    */
   card: shownApprovalCardSchema.nullish(),
   /**
-   * Names `card` as it stands here. Approving sends it back, as proof that the card was shown. Null
-   * when there is no card.
+   * What the service behind the tool asks before it acts: shown instead of `card`, and answered with
+   * one of its `choices`. An approved ask may come back `pending` with one.
+   */
+  question: approvalQuestionSchema.nullish(),
+  /**
+   * Names `card`, or `question`, as it stands here. Approving sends it back, as proof that it was
+   * shown. Null when there is neither.
    */
   cardDigest: z.string().nullish(),
   /** `expired` once `expiresAt` passed or the person wrote again, though the row still says `pending`. */
@@ -455,6 +460,8 @@ export const answerChatApprovalRequestSchema = z
      * without it, or with another, is 409 `approval_unavailable` (`card_not_shown`).
      */
     cardDigest: z.string().max(200).optional(),
+    /** The `value` of the choice picked, for an ask with a `question`: required there. */
+    choice: z.string().max(200).optional(),
   })
   .strict()
 export type AnswerChatApprovalRequest = z.infer<typeof answerChatApprovalRequestSchema>

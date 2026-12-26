@@ -259,6 +259,7 @@ export function ChatThread({
         finished({ outcome: 'stopped', settled: true })
       }
     },
+    onAskedAgain: () => finished({ outcome: 'stopped', settled: true }),
     onRefused: error =>
       finished(
         error instanceof StoppedError

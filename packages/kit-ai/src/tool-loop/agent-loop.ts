@@ -49,6 +49,7 @@ import {
   transcriptCalls,
   urlCredentialProblem,
 } from './internal/egress-guard'
+import { ASKED_RESULT, ToolAsks, type ToolQuestion } from './internal/question'
 import { answersError } from './internal/untrusted'
 import { toolCallLabel } from './tool-label'
 
@@ -399,6 +400,10 @@ export interface ToolCallInfo {
    * an agent run, a connected app's call, a handler run by hand). It is never the model's or the client's to set.
    */
   approvedState?: ApprovalCardState
+  /** The kit can put a service's question to the person from this call: chat only. */
+  canAsk?: true
+  /** The person's answer to the question this call stopped at, and what the handler left with it. */
+  answered?: { readonly choice: string; readonly resume: unknown }
   /**
    * What the chat this call was made in is about, for a chat on a page (`defineChatContext`): its kind
    * and ref, from the thread's own row, never the model's or the client's to set. The same when an
@@ -1194,8 +1199,8 @@ function runHandler(
   name: string,
   input: unknown,
   toolUseId: string | undefined,
-  from: Pick<ToolCallInfo, 'surface' | 'approvedState'>
-): Promise<{ text: string; isError: boolean }> {
+  from: Pick<ToolCallInfo, 'surface' | 'approvedState' | 'canAsk' | 'answered'>
+): Promise<HandlerResult> {
   return traceToolCall(name, toolUseId, input, () =>
     executeHandler(tool, name, input, {
       toolCallId: toolUseId,
@@ -1205,12 +1210,15 @@ function runHandler(
   )
 }
 
+/** What a handler came to; `question` when its service asks the person first, and did nothing. */
+type HandlerResult = { text: string; isError: boolean; question?: ToolQuestion }
+
 async function executeHandler(
   tool: Tool | undefined,
   name: string,
   input: unknown,
   call: ToolCallInfo
-) {
+): Promise<HandlerResult> {
   if (!tool) return { text: `Unknown tool: ${name}`, isError: true }
   const parsed = tool.schema.safeParse(input)
   if (!parsed.success) {
@@ -1229,6 +1237,9 @@ async function executeHandler(
     // an `isError` result would leave the model to simply ask the same question again, forever.
     // `runStreamingChat` deliberately does NOT get this rethrow — see the note on its handler loop.
     if (err instanceof InterruptRequested) throw err
+    if (err instanceof ToolAsks && call.canAsk) {
+      return { text: ASKED_RESULT, isError: false, question: err.question }
+    }
     return { text: err instanceof Error ? err.message : 'Tool execution failed', isError: true }
   }
 }
@@ -1242,14 +1253,16 @@ export function runApprovedToolCall(
   input: unknown,
   toolCallId: string,
   /** The state of the card it was approved by, where it had one ({@link ToolCallInfo.approvedState}). */
-  approved?: Pick<ToolCallInfo, 'approvedState'>
-): Promise<{ text: string; isError: boolean }> {
-  return runHandler(tool, tool.name, input, toolCallId, { ...approved, surface: 'chat' }).then(
-    result => ({
-      ...result,
-      isError: result.isError || (tool.isFailure ?? answersError)(result.text),
-    })
-  )
+  approved?: Pick<ToolCallInfo, 'approvedState' | 'answered'>
+): Promise<HandlerResult> {
+  return runHandler(tool, tool.name, input, toolCallId, {
+    ...approved,
+    surface: 'chat',
+    canAsk: true,
+  }).then(result => ({
+    ...result,
+    isError: result.isError || (tool.isFailure ?? answersError)(result.text),
+  }))
 }
 
 /**
@@ -2041,6 +2054,8 @@ export interface ChatApprovalAsk {
    * once they approve. A call whose input does not parse is never asked about.
    */
   input: unknown
+  /** The call was made, and its service asks this before it acts. */
+  question?: ToolQuestion
 }
 
 export interface RunStreamingChatOptions extends ModelCallOptions {
@@ -2251,8 +2266,23 @@ export async function runStreamingChat(
       } else if (tool && askApproval && gated?.success) {
         outcome = askedResult(await askApproval({ tool, toolUseId: block.id, input: gated.data }))
       } else {
-        ran = true
-        outcome = await runHandler(tool, block.name, block.input, block.id, { surface: 'chat' })
+        const made = await runHandler(tool, block.name, block.input, block.id, {
+          surface: 'chat',
+          ...(askApproval && { canAsk: true }),
+        })
+        const input = made.question && tool?.schema.safeParse(block.input)
+        ran = !made.question
+        outcome =
+          tool && askApproval && made.question && input?.success
+            ? askedResult(
+                await askApproval({
+                  tool,
+                  toolUseId: block.id,
+                  input: input.data,
+                  question: made.question,
+                })
+              )
+            : made
       }
       const { text, isError } = outcome
       toolCalls.push({

@@ -29,8 +29,9 @@
 
 import { recordToolCall } from '@rocketflare/kit-agents/governance/audit'
 import { activeToolAudit } from '@rocketflare/kit-agents/governance/internal/tool-notes'
-import type { Tool, ToolSurface } from '@rocketflare/kit-ai/tool-loop/agent-loop'
+import type { Tool, ToolCallInfo, ToolSurface } from '@rocketflare/kit-ai/tool-loop/agent-loop'
 import type { AgentToolContext } from '@rocketflare/kit-ai/tool-loop/internal/context'
+import { ToolAsks } from '@rocketflare/kit-ai/tool-loop/internal/question'
 import { answersError, asUntrusted } from '@rocketflare/kit-ai/tool-loop/internal/untrusted'
 import {
   INTEGRATION_CONNECT_CARD,
@@ -67,7 +68,7 @@ import type { ActingParty } from './client'
 import type { ClientEnv } from './env'
 import { IntegrationError } from './errors'
 import { MCP_TOOL_DESCRIPTION_MAX_CHARS, mcpAgentToolName, mcpToolShapes } from './mcp-tool-shape'
-import { McpClientError, type McpToolResult } from './mcp-transport'
+import { type McpCallOptions, McpClientError, type McpToolResult } from './mcp-transport'
 
 /** The most of one remote result the model reads. */
 export const MCP_TOOL_RESULT_MAX_CHARS = 20_000
@@ -337,15 +338,19 @@ function remoteTool(
         const result = await session.callTool(
           listed.name,
           input as Record<string, unknown>,
-          schema ?? listed.inputSchema
+          schema ?? listed.inputSchema,
+          elicitOf(call, current.server.title)
         )
+        if (result.question) throw new ToolAsks(result.question)
         const text = resultText(result, name, current.server.title)
         await record
           ?.settle(result.isError ? 'error' : 'ok', text, Date.now() - startedAt)
           .catch(() => {})
         return text
       } catch (err) {
-        await record?.settle('error', undefined, Date.now() - startedAt).catch(() => {})
+        // A question is the server's to ask before it acts: the call is made again once it is answered.
+        const outcome = err instanceof ToolAsks ? 'interrupted' : 'error'
+        await record?.settle(outcome, undefined, Date.now() - startedAt).catch(() => {})
         if (credentialRefused(err)) {
           return answer(
             'not_connected',
@@ -487,6 +492,12 @@ export function resultText(result: McpToolResult, tool: string, title: string): 
   const source = `${tool} from ${title}, a remote MCP server`
   const body = asUntrusted(source, parts.join('\n'), MCP_TOOL_RESULT_MAX_CHARS)
   return result.isError ? `${failedLine(title)}\n${body}` : body
+}
+
+/** Whether this call can put the server's question to a person, and their answer when it has one. */
+export function elicitOf(call: ToolCallInfo | undefined, server: string): McpCallOptions {
+  if (!call?.canAsk) return {}
+  return { elicit: { server, ...(call.answered && { answered: call.answered }) } }
 }
 
 const failedLine = (title: string) => `[${title} answered that the call failed.]`

@@ -32,6 +32,7 @@ import { activeToolAudit } from '@rocketflare/kit-agents/governance/internal/too
 import { openUnits, ownTool } from '@rocketflare/kit-ai/knowledge/tools'
 import type { Tool } from '@rocketflare/kit-ai/tool-loop/agent-loop'
 import type { AgentToolContext } from '@rocketflare/kit-ai/tool-loop/internal/context'
+import { ToolAsks } from '@rocketflare/kit-ai/tool-loop/internal/question'
 import { INTEGRATION_CONNECT_CARD } from '@rocketflare/kit-contracts/integrations'
 import { tenantFeatures } from '@rocketflare/kit-core/features/internal/features'
 import { loggerFor } from '@rocketflare/kit-core/observability/logger'
@@ -328,7 +329,8 @@ function wrap(
         await record?.settle('ok', text, Date.now() - startedAt).catch(() => {})
         return text
       } catch (err) {
-        await record?.settle('error', undefined, Date.now() - startedAt).catch(() => {})
+        const outcome = err instanceof ToolAsks ? 'interrupted' : 'error'
+        await record?.settle(outcome, undefined, Date.now() - startedAt).catch(() => {})
         if (err instanceof NotConnectedError) {
           return JSON.stringify({ error: 'not_connected', hint: err.hint })
         }

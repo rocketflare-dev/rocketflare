@@ -572,6 +572,143 @@ describe('R1 a declared MCP integration: the model’s tools with the approval s
     }
   )
 
+  describe('a server that asks the person before it acts (MCP elicitation)', () => {
+    const FORM = {
+      message: '**Fix the bug**  \nIn the tracker',
+      requestedSchema: {
+        type: 'object',
+        required: ['pick'],
+        properties: {
+          pick: {
+            type: 'string',
+            title: 'Allow this app to create it?',
+            enum: ['ALLOW_ONCE', 'ALLOW_TOOL_ALWAYS', 'DENY_ONCE'],
+            enumNames: ['Allow once', 'Always allow this tool', 'Don’t allow'],
+          },
+        },
+      },
+    }
+
+    async function asked(form: Record<string, unknown> = FORM) {
+      const w = await world(db)
+      const fake = fakeMcpServer({ tools: TOOLS, asks: { key: 'confirm', form } })
+      await declare(w, fake)
+      const build = async () => integrationTools(chatCtx(w, 'member'), { fetch: fake.fetch })
+      const create = (await build()).find(t => t.name === 'tracker_create_issue') as Tool
+      const [conversation] = await db
+        .insert(conversations)
+        .values({
+          tenantId: w.tenant.id,
+          userId: w.people.member.id,
+          provider: 'anthropic',
+          model: 'm',
+        })
+        .returning()
+      if (!conversation) throw new Error('no conversation')
+      const { id } = await askChatApproval(db as never, {
+        tenantId: w.tenant.id,
+        conversationId: conversation.id,
+        requestedByUserId: w.people.member.id,
+        tool: create,
+        unit: 'fixture-tracker',
+        toolCallId: 'chat-call-1',
+        input: { title: 'Bug' },
+        ttlSeconds: 600,
+      })
+      const answer = (body: Parameters<typeof answerChatApproval>[3]) =>
+        answerChatApproval(
+          {
+            db: db as never,
+            tenantId: w.tenant.id,
+            auth: as(w, 'member').auth,
+            cfg: {},
+            logger: quiet,
+            tracer: noopTracer,
+            buildTools: build,
+          } as never,
+          conversation.id,
+          id,
+          body
+        )
+      const sent = () =>
+        fake.calls.filter(c => c.rpc === 'tools/call').map(c => JSON.parse(c.body ?? '{}').params)
+      return { w, create, answer, sent }
+    }
+
+    it('comes back on the same ask, and the same call goes out once with the choice', async () => {
+      const { w, answer, sent } = await asked()
+      const question = await answer({ status: 'resolved' })
+      expect(question).toMatchObject({
+        status: 'pending',
+        failed: null,
+        question: {
+          title: 'Allow this app to create it?',
+          text: 'Fix the bug\nIn the tracker',
+          choices: [
+            { value: 'ALLOW_ONCE', label: 'Allow once' },
+            { value: 'ALLOW_TOOL_ALWAYS', label: 'Always allow this tool' },
+          ],
+          declineLabel: 'Don’t allow',
+        },
+      })
+      expect(JSON.stringify(question)).not.toContain('state:')
+      expect(sent()).toHaveLength(1)
+
+      // Not shown, no choice, or one never offered: nothing goes out.
+      const cardDigest = question.cardDigest as string
+      await expect(answer({ status: 'resolved', choice: 'ALLOW_ONCE' })).rejects.toThrow(
+        'was not shown'
+      )
+      await expect(answer({ status: 'resolved', cardDigest })).rejects.toThrow('Pick one')
+      await expect(
+        answer({ status: 'resolved', cardDigest, choice: 'ALLOW_EVERYTHING' })
+      ).rejects.toThrow('Pick one')
+      expect(sent()).toHaveLength(1)
+
+      const done = await answer({ status: 'resolved', cardDigest, choice: 'ALLOW_ONCE' })
+      expect(done).toMatchObject({ status: 'resolved', failed: false })
+      const [first, second] = sent()
+      expect(sent()).toHaveLength(2)
+      expect(second.arguments).toEqual(first.arguments)
+      expect(second.requestState).toBe('state:{"title":"Bug"}')
+      expect(second.inputResponses).toEqual({
+        confirm: { action: 'accept', content: { pick: 'ALLOW_ONCE' } },
+      })
+      await expect(
+        answer({ status: 'resolved', cardDigest, choice: 'ALLOW_ONCE' })
+      ).rejects.toThrow('already answered')
+      const outcomes = (await toolCalls(w)).map(r => (r.data as { outcome: string }).outcome)
+      expect(outcomes.sort()).toEqual(['interrupted', 'ok'])
+    })
+
+    it('sends nothing more when the person says no', async () => {
+      const { answer, sent } = await asked()
+      await answer({ status: 'resolved' })
+      expect(await answer({ status: 'cancelled' })).toMatchObject({ status: 'cancelled' })
+      expect(sent()).toHaveLength(1)
+    })
+
+    it('says so when the question is not one a press can answer', async () => {
+      const { answer, sent } = await asked({
+        message: 'Why?',
+        requestedSchema: { type: 'object', properties: { why: { type: 'string' } } },
+      })
+      expect(await answer({ status: 'resolved' })).toMatchObject({
+        status: 'resolved',
+        failed: true,
+        outcome: 'Tracker needs a confirmation this app cannot show, so nothing was done.',
+      })
+      expect(sent()).toHaveLength(1)
+    })
+
+    it('declares no form where nobody can be asked, as in a run', async () => {
+      const { create, sent } = await asked()
+      const text = await create.handler?.({ title: 'Bug' }, { surface: 'agents', toolCallId: 'r' })
+      expect(text).toContain('mcp_not_supported')
+      expect(sent()[0]._meta['io.modelcontextprotocol/clientCapabilities']).toEqual({})
+    })
+  })
+
   it('R1 an ask tool asks in chat, and runs once a person approves it', async () => {
     const w = await world(db)
     const fake = fakeMcpServer({ tools: TOOLS })
