@@ -108,10 +108,14 @@ describe('an organisation’s connection, over users', () => {
       ).map(row => row['QUERY PLAN'])
     })
     const text = plan.join('\n')
-    for (const table of ['tenant_users', 'activity_events']) {
+    for (const [table, person] of [
+      ['tenant_users', 'user_id'],
+      ['activity_events', 'subject_id'],
+    ]) {
       const at = plan.findIndex(line => line.includes(` on ${table}`))
       expect(at, `${table} in\n${text}`).toBeGreaterThan(-1)
-      expect(plan.slice(at + 1, at + 3).join(' '), text).toMatch(/users\.id/)
+      // An index condition on the person: a filter on them would read every row first.
+      expect(plan[at + 1], text).toMatch(new RegExp(`Index Cond: .*\\b${person} = `))
     }
   })
 })

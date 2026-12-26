@@ -18,7 +18,7 @@ With row-level security on, a list that shows people's names no longer reads eve
 ## How to apply
 
 - Run the migration. Building the two indexes blocks writes to `tenant_users` and `users`, sign-in included, until it ends. <!-- applies: info -->
-- If the app has a policy of its own that says `id in (select …)`, write it as `exists (select 1 … where … = "<table>"."id")`. <!-- applies: grep apps/web/src/** pgPolicy\( -->
+- If the app has a policy of its own that says `id in (select …)`, write it as `exists (select 1 … where … = "<table>"."id")`. Put a cast of the outer column in its own `select`, `= (select "<table>"."id"::text)`: since Postgres 17.12 a bare one keeps the index from being used. <!-- applies: grep apps/web/src/** pgPolicy\( -->
 
 ## Conflicts to expect
 

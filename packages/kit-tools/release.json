@@ -625,7 +625,7 @@
     "kit-core": {
       "name": "@rocketflare/kit-core",
       "version": "1.18.1",
-      "digest": "0a8ad0de20ce878952d71d2f369fefe18820dad55215deb02be66e79f4d641d5",
+      "digest": "e05b6b2ff5565dff923e06076a629635035888855b97c61098e42c0a60e98731",
       "dependencies": {
         "@casl/ability": "7.1.1",
         "@hono/zod-validator": "0.9.1",
@@ -670,7 +670,7 @@
         "src/db/internal/order.ts": "da218953a73821a321eabc914d85755c58856e13bdc401483dd3e5c25fab6b4d",
         "src/db/internal/read-only.ts": "bd9def2904b245039bb2f9c9474dd3d647b99b328d86c2305c696d57a43c6352",
         "src/db/internal/request-memo.ts": "33a4eb36780eb1afe60be5efbc2e06d7da023d36e1f41574fd3aaaac5f382bbc",
-        "src/db/internal/rls.ts": "b68dd3f2b381dbc0e22e6e237f9b0780c6e401df31fa819d9ea9a7a2d86b6677",
+        "src/db/internal/rls.ts": "d41d8ab39fe30585664cf5ca8acfe45c565605f5435fe900068cb344bd489da8",
         "src/db/internal/tenant-scope.ts": "dd08ae6f6b536a0a5b6ce4ddfb896d2a9f8c526b1901ac2aff89007a653d167f",
         "src/db/internal/text.ts": "5885e62cb6f64b0cd90d78a15ebfdaf0e09a15515be1e215df35c97d775b3956",
         "src/db/supplements.ts": "a735e833cee492ea09bd201bd423c056ad2395b6d89610bfdba309f44d3818bd",
@@ -1000,7 +1000,7 @@
         "tests/api/security/native-sign-in.test.ts": "879d528dc317240cf22fd5c6f9ae78fa9c0ce1d188622c5f7a2ef976e43666e6",
         "tests/api/security/oauth-flow-cookie.test.ts": "5302130f3175d0da6cca5471f3c1896a1c19cf386ba8bb3145c6cb7df396197c",
         "tests/api/security/oidc-only-sign-in.test.ts": "c7e2076daaf05ef9e2b4d5afcaced63b97696087c593c0b0cd83104537458dd1",
-        "tests/api/security/people-visibility.test.ts": "0aa984bf2bfdd864880c21fa922d99935d97ed9563d5bbd03a45637f7d47337b",
+        "tests/api/security/people-visibility.test.ts": "158a93e5eb2babca91bc4fa50412dcd7bf16dbef8196cb618e334b0794386c2c",
         "tests/api/security/plugin-identity-admission.test.ts": "8fbb28feb94ec94b8824748bf8815185ab1b5748bf4209d1cdf254512f528b8d",
         "tests/api/security/plugin-prefix-body-limit.test.ts": "f4575a9f9bdeb2e470019ade40780503a9c399415d5bc7da2d90d259081664b1",
         "tests/api/security/rejoin-after-signup.test.ts": "ea4c060bc5b12dd2abbceb33ae8255b2f81bcfb35bbaad2be1b575d43ee22ca2",
@@ -1626,7 +1626,7 @@
     "kit-testkit": {
       "name": "@rocketflare/kit-testkit",
       "version": "1.18.1",
-      "digest": "23d03c22d5ffaa2b9bf63772a29a49c8d03db78aa72ae2822de5dfce7f6f04d6",
+      "digest": "5c13ca72352d336870cfae0e758821e6b48eb4e2e0aff34396ae49056f1e78c6",
       "dependencies": {
         "@iarna/toml": "2.2.5",
         "@modelcontextprotocol/client": "2.4.0",
@@ -1829,6 +1829,7 @@
         "migrations/0026_kit_app.sql": "a0d91388d77f2d3476467a94c9b9878d440f2cde23adb79d9d5a878b2f256c62",
         "migrations/0027_kit_app.sql": "a95b8867fb3e3af5ed432292250242f668f0dbb86ad994c714a7f7cfacbb1be7",
         "migrations/0028_kit_app.sql": "bbdc98a01008bdc0709f4867337be62dbae06d704e16dd773f07e9303fb18589",
+        "migrations/0029_kit_app.sql": "f266c93f238b2cf1d6174fb552ca5fd374d62cd2ee2a9057248a5f0f9136c87b",
         "migrations/meta/0000_snapshot.json": "a2bef4c9f3b2e73032c4579d0c46030d3805a9a8849a571d01bdb2b81426ea7a",
         "migrations/meta/0001_snapshot.json": "222aa99b3475499e7ffcaf273d0fd34d8e6e8fdc57731dd7a87af83960e950c8",
         "migrations/meta/0002_snapshot.json": "af5757e6ddd2056608ffb6eb93b14a8938f4891eba6c32dd3b55899d63abb755",
@@ -1858,7 +1859,8 @@
         "migrations/meta/0026_snapshot.json": "0485132b6881cccb50c5d1a53c499a6aba2d8f318d52d3a1520f5b6301471b97",
         "migrations/meta/0027_snapshot.json": "48678501e17bddb1bf17b4d05bddf6f8158bf8556b048b255bd1c4461d7bfbe0",
         "migrations/meta/0028_snapshot.json": "838272e9f3b7a64252b241499b72e0005a7760aee8740cd46d9725f10ae5e3f9",
-        "migrations/meta/_journal.json": "a0d81339fe369cc9c77819e59d397b0def1fef761a1d2de9d3e84646206c3ee3",
+        "migrations/meta/0029_snapshot.json": "d0dd2955faeef4f1793033597683f5cfe7e50a2e1a8abe48e79a15c9060199ed",
+        "migrations/meta/_journal.json": "abd72827e747d1e14f7fadc97dfae70aaa603c77be812ab9ddfbec8b24b29568",
         "package.json": "2da95d15b4c0b1ab976cb0f221f7c0ca57661449a9caeea89aa3031e512459a0",
         "src/conformance/agent-recordings.ts": "278d28838fe5418636afe025d6d533f56a53d2cd2f5c600ef9a8203c85a22fef",
         "src/conformance/database-host.ts": "25e52537a135e4c283dc2049fbcd7cb3e934bab08751dfabe261e37c2a7a8801",

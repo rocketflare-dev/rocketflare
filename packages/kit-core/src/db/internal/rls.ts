@@ -85,6 +85,8 @@ export function platformReadable(table: string) {
  * `exists` over the row's own id, never `id in (select …)`: Postgres answers `in` by reading the
  * organisation's whole membership, and then often everybody on the platform, to put one name beside a row.
  * `"users"."id"` is written out because `activity_events` has an `id` of its own.
+ * Its cast is in a `select` of its own: since Postgres 17.12 a bare one keeps `activity_events`, which has a
+ * policy too, from being read by `subject_id`.
  *
  * No recursion: `tenant_users`' own policy filters on `tenant_id` and never looks at `users`.
  */
@@ -110,7 +112,7 @@ export function formerMemberReadable() {
     as: 'permissive',
     for: 'select',
     to: APP_ROLE,
-    using: sql`exists (select 1 from tenant_departures d where d.tenant_id = ${TENANT_GUC} and d.user_id = "users"."id") or exists (select 1 from activity_events e where e.tenant_id = ${TENANT_GUC} and e.subject_type = 'TenantMember' and e.subject_id = "users"."id"::text)`,
+    using: sql`exists (select 1 from tenant_departures d where d.tenant_id = ${TENANT_GUC} and d.user_id = "users"."id") or exists (select 1 from activity_events e where e.tenant_id = ${TENANT_GUC} and e.subject_type = 'TenantMember' and e.subject_id = (select "users"."id"::text))`,
   })
 }
 
