@@ -15,6 +15,7 @@
  * For the same reason it carries the database drivers (`./driver-dedupe.mjs`): their `resolve.dedupe`
  * entries, beside the app's own list, and at build a check of the Worker's bundle that each driver
  * is the copy the app's `package.json` resolves (kit-core takes them as peers: the app's pin wins).
+ * And pino's browser build for the Worker (`workerPino` below).
  *
  * Module ids are repo-relative (`apps/web/src/ui/main.tsx`,
  * `node_modules/.pnpm/react@19.3.1/node_modules/react/index.js`); a virtual module keeps its id.
@@ -53,10 +54,10 @@ export function uiBuildReport({ webDir, startUp, views = {}, eagerForbidden = []
     // Every environment's: the drivers deduped, added to the app's own `resolve.dedupe`.
     config: () => driverDedupe(),
     // The client's bundle: the same build also writes the Worker (`@cloudflare/vite-plugin`), which
-    // gets the driver check alone. In dev as in the build: the theme list reaches the page served
+    // gets the driver check and its build of pino. In dev as in the build: the theme list reaches the page served
     // by `pnpm dev` too.
     applyToEnvironment: environment =>
-      environment.name === 'client' ? true : workerDriverCheck({ webDir }),
+      environment.name === 'client' ? true : [workerDriverCheck({ webDir }), workerPino()],
     transformIndexHtml: {
       order: 'pre',
       async handler(html) {
@@ -132,6 +133,28 @@ function workerDriverCheck({ webDir }) {
       }
       const problems = driverPinProblems(ids, webDir)
       if (problems.length > 0) this.error(problems.join('\n').replaceAll(repoRoot, ''))
+    },
+  }
+}
+
+/**
+ * pino's browser build in the Worker: `@cloudflare/vite-plugin` ignores a package's `browser` field,
+ * so the Worker got the Node build, which never calls `browser.transmit`
+ * (`platform.telemetry.logTransmit`) and carries a file writer and a worker-thread transport the
+ * Worker cannot use. kit-core's `observability/logger.ts` is written for the browser one.
+ *
+ * `order: 'pre'` puts it before Vite's own resolver, which it then asks, so dev pre-bundles the file
+ * as it does any dependency.
+ */
+function workerPino() {
+  return {
+    name: 'ui-build-report:pino',
+    resolveId: {
+      order: 'pre',
+      filter: { id: /^pino$/ },
+      handler(_source, importer, options) {
+        return this.resolve('pino/browser.js', importer, { ...options, skipSelf: true })
+      },
     },
   }
 }
