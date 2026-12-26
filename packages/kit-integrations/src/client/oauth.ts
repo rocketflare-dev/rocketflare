@@ -75,6 +75,8 @@ export interface TokenGrant {
   readonly refreshToken: string | null
   readonly expiresAt: Date | null
   readonly scopes: readonly string[]
+  /** The `id_token` of an OpenID sign-in, to name the account with (`account`); never stored. */
+  readonly idToken: string | null
 }
 
 type FetchLike = (input: string | URL, init?: RequestInit) => Promise<Response>
@@ -141,6 +143,7 @@ export async function requestToken(
         ? new Date(now.getTime() + expiresIn * 1000)
         : null,
     scopes: typeof json.scope === 'string' ? json.scope.split(/[\s,]+/).filter(Boolean) : [],
+    idToken: typeof json.id_token === 'string' && json.id_token ? json.id_token : null,
   }
 }
 

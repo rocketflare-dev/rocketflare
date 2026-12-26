@@ -505,6 +505,7 @@ function Group({
 export function McpToolPicker({
   serverId = '',
   title,
+  heading = 'Tools',
   canRefresh = false,
   policy,
   connectionId,
@@ -513,13 +514,16 @@ export function McpToolPicker({
   /** The AI tool connection; absent with `declared`. */
   serverId?: string
   title: string
+  /** The panel's own heading, where a card has several. */
+  heading?: string
   /** The service has a connection to ask: without one, "Check for new tools" cannot work. */
   canRefresh?: boolean
   /** The organisation's setting, which may override every tool's own choice. */
   policy: IntegrationMcpServerPolicy
   /** The reader's own connection: the list is theirs to make stricter, not the organisation's to set. */
   connectionId?: string
-  declared?: { integrationId: string; list: IntegrationDeclaredTools }
+  /** `prefix` goes before each name that is saved: the product, where the integration has several. */
+  declared?: { integrationId: string; list: IntegrationDeclaredTools; prefix?: string }
 }) {
   const personal = connectionId !== undefined
   const adminTools = useMcpServerTools(serverId, !personal && !declared)
@@ -572,7 +576,9 @@ export function McpToolPicker({
     if (changes.length === 0) return
     const done = { onSuccess: () => setConfirming(null) }
     if (declared) {
-      const tools = Object.fromEntries(changes.map(({ name, ...change }) => [name, change]))
+      const tools = Object.fromEntries(
+        changes.map(({ name, ...change }) => [`${declared.prefix ?? ''}${name}`, change])
+      )
       installationUpdate.mutate(
         { integrationId: declared.integrationId, body: { policy: { tools } } },
         done
@@ -640,7 +646,7 @@ export function McpToolPicker({
     <CardSection
       title={
         <>
-          Tools
+          {heading}
           {usable.length > 0 && (
             <span className="ml-2 text-sm font-normal text-muted tabular-nums">
               {on} of {usable.length} on

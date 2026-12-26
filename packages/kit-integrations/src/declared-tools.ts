@@ -16,7 +16,7 @@ import {
 import { BadRequestError } from '@rocketflare/kit-core/http/errors'
 import { MCP_TOOL_DESCRIPTION_MAX_CHARS, mcpToolShapes } from './client/mcp-tool-shape'
 import type { IntegrationDefinition, McpIntegrationTool } from './define'
-import type { DeclaredMcpToolsCache } from './table-types'
+import { type DeclaredListing, declaredServers, serverOfTool } from './mcp-servers'
 
 export type ToolChoices = NonNullable<IntegrationPolicy['tools']>
 
@@ -43,7 +43,7 @@ export function declaredToolChoice(
  */
 export function mergeToolChoices(
   definition: IntegrationDefinition,
-  cache: DeclaredMcpToolsCache | null,
+  listing: DeclaredListing,
   before: ToolChoices | undefined,
   changes: ToolChoices
 ): ToolChoices {
@@ -57,7 +57,7 @@ export function mergeToolChoices(
   const after: ToolChoices = { ...before }
   for (const [name, change] of Object.entries(changes)) {
     const tool = declared.get(name) as McpIntegrationTool
-    const listed = cache?.tools.find(t => t.name === name)
+    const listed = listing.tools.find(t => t.name === name)
     const was = declaredToolChoice(tool, listed, before)
     const next = { ...before?.[name], ...change }
     const now = declaredToolChoice(tool, listed, { [name]: next })
@@ -74,19 +74,38 @@ export function mergeToolChoices(
   return after
 }
 
+/** `before` with the products named in `changes` set; only ones the code declares (400). */
+export function mergeServerChoices(
+  definition: IntegrationDefinition,
+  before: IntegrationPolicy['servers'],
+  changes: NonNullable<IntegrationPolicy['servers']>
+): NonNullable<IntegrationPolicy['servers']> {
+  const declared = new Set(declaredServers(definition).map(s => s.key))
+  const unknown = Object.keys(changes).filter(key => !declared.has(key))
+  if (unknown.length > 0) {
+    throw new BadRequestError(`${definition.title} has no product of that name`, 'unknown_server', {
+      unknown: unknown.slice(0, 20),
+    })
+  }
+  return { ...before, ...changes }
+}
+
 /** The declared tools as an admin's list shows them, or undefined for any other integration. */
 export function declaredTools(
   definition: IntegrationDefinition,
-  cache: DeclaredMcpToolsCache | null,
+  listing: DeclaredListing,
   choices: ToolChoices | undefined,
   policy: IntegrationMcpServerPolicy
 ): IntegrationDeclaredTools | undefined {
   if (!definition.mcp) return undefined
-  const listing = cache?.tools ?? []
-  const shapes = mcpToolShapes(definition.id, listing)
+  const known = (name: string) => {
+    const of = serverOfTool(definition, name)
+    return of !== null && listing.of(of.server.key) !== undefined
+  }
+  const shapes = mcpToolShapes(definition.id, listing.tools)
   const tools = definition.mcp.tools.flatMap(declared => {
-    const listed = listing.find(t => t.name === declared.name)
-    if (cache && !listed) return []
+    const listed = listing.tools.find(t => t.name === declared.name)
+    if (known(declared.name) && !listed) return []
     const { approval, sideEffects } = declaredToolChoice(declared, listed, choices)
     const shape = shapes.get(declared.name)
     return [
@@ -103,12 +122,14 @@ export function declaredTools(
       },
     ]
   })
+  const one = listing.of(null)
   return {
     policy,
-    fetchedAt: cache ? new Date(cache.fetchedAt) : null,
+    // With several servers each has its own (`products`).
+    fetchedAt: one ? new Date(one.fetchedAt) : null,
     tools,
-    missing: cache
-      ? definition.mcp.tools.map(t => t.name).filter(n => !listing.some(t => t.name === n))
-      : [],
+    missing: definition.mcp.tools
+      .map(t => t.name)
+      .filter(n => known(n) && !listing.tools.some(t => t.name === n)),
   }
 }

@@ -976,6 +976,8 @@ export const LAYOUT = Object.freeze({
         'new in 1.x: remote MCP servers as an organisation manages them: policy, servers, tools, trust, health',
       'mcp-connect.ts':
         'new in 1.x: connecting to a remote MCP server: none, an API key, or OAuth with the app’s client metadata document',
+      'mcp-servers.ts':
+        'the servers behind one declared MCP integration: which are on, what an account permits, which accounts are allowed',
       'declared-tools.ts':
         "the admin's choice for each tool of a declared MCP integration, over the one its code starts it with",
       'mcp-personal.ts':
@@ -1229,6 +1231,10 @@ export const LAYOUT = Object.freeze({
         "the integrations the reader may manage, one settings sidebar item each: over the overview and the role matrix, so a page only lays them out; a new feature's hook, so no 0.x path places it",
       'display/integrations.ts':
         'the words of an integration card, pure: the one status, the button that fixes it and a sentence for each sign-in error, beside the other display wording',
+      'components/integrations/AllowedDomainsField.tsx':
+        'which accounts people may connect to an integration, by domain',
+      'components/integrations/IntegrationProducts.tsx':
+        'the products of an integration that has several: a switch and the tools of each',
       'components/integrations/IntegrationCards.tsx':
         'the integration cards, shared by Settings → Integrations and My connections: a new feature folder, named for what it shows',
       'components/integrations/ApiKeyForm.tsx':

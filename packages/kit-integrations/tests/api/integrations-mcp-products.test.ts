@@ -1,0 +1,482 @@
+/**
+ * One declared integration over several MCP servers (`servers`, `src/mcp-servers.ts`): one sign-in,
+ * a product an admin turns on or off, and an account that may permit some and not others. In-process
+ * fakes, one per product, behind one `fetch`.
+ */
+import { auditEvents, integrationConnections, integrationInstallations } from '@kit-app/db/schema'
+import { kit } from '@kit-app/kit'
+import type { Tool } from '@rocketflare/kit-ai/tool-loop/agent-loop'
+import type { AgentToolContext } from '@rocketflare/kit-ai/tool-loop/internal/context'
+import { personActor } from '@rocketflare/kit-core/permissions/internal/actor'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { and, eq } from 'drizzle-orm'
+import { describe, expect, it } from 'vitest'
+import { finishCallback } from '../../src/callback'
+import { contextIntegrations } from '../../src/client/context'
+import { integrationTools } from '../../src/client/tools'
+import { startConnectAs } from '../../src/connect'
+import type { IntegrationsScope } from '../../src/connections'
+import { defineIntegration, noAuth, oauth2Auth } from '../../src/define'
+import { homeConnections } from '../../src/home-connections'
+import { integrationOverviewAs, updateInstallationAs } from '../../src/installations'
+import { testConnectionAs } from '../../src/management'
+import { updateMcpPolicyAs } from '../../src/mcp'
+import type { IntegrationUnit } from '../../src/registry'
+import { type FakeTool, fakeMcpServer, MCP_URL } from './integrations-mcp-fake'
+import { json, toolUnits } from './integrations-vendor'
+import { cfgZ, scopeIn, type World, world } from './integrations-world'
+
+const db = setupTestDatabase()
+type Who = keyof World['people']
+
+const REDIRECT = 'https://app.example.com/api/integrations/callback'
+const HOSTS = { calendar: 'calendar.suite.example.com', files: 'files.suite.example.com' }
+
+const suite = defineIntegration({
+  kind: 'mcp',
+  id: 'suite',
+  title: 'Suite',
+  description: 'Calendar and files of the suite.',
+  hosts: [...Object.values(HOSTS), 'login.suite.example.com'],
+  ownership: 'user',
+  auth: [
+    oauth2Auth({
+      authorizeUrl: 'https://login.suite.example.com/authorize',
+      tokenUrl: 'https://login.suite.example.com/token',
+      scopes: ['openid'],
+      pkce: true,
+      flows: ['auth_code'],
+      operatorApp: { clientIdKey: 'ZED_CLIENT_ID', clientSecretKey: 'ZED_CLIENT_SECRET' },
+    }),
+  ],
+  // The fake's id_token is JSON: what is in it is the vendor's business, not the kit's.
+  account: ({ idToken }) => JSON.parse(idToken) as { id: string; label: string; domain?: string },
+  servers: {
+    calendar: {
+      title: 'Calendar',
+      url: `https://${HOSTS.calendar}/mcp`,
+      scopes: ['calendar.all'],
+      permissions: ['Read and change calendars'],
+      tools: [{ name: 'list' }, { name: 'create', approval: 'never' }],
+    },
+    files: {
+      title: 'Files',
+      url: `https://${HOSTS.files}/mcp`,
+      scopes: ['files.read'],
+      tools: [{ name: 'list' }],
+      startsOn: false,
+    },
+  },
+})
+
+const units = [
+  ...toolUnits,
+  { id: 'fixture-suite', kind: 'plugin', integrations: [suite] },
+] as unknown as readonly IntegrationUnit[]
+
+const tool = (name: string, description: string, read = true): FakeTool => ({
+  name,
+  description,
+  inputSchema: { type: 'object', properties: { q: { type: 'string' } } },
+  annotations: { readOnlyHint: read },
+})
+
+const ACME = { id: 'a-1', label: 'ada@acme.com', domain: 'acme.com' }
+
+/** Both products and the sign-in behind one `fetch`; `grants` and `account` may change between calls. */
+function fakeSuite() {
+  const calendar = fakeMcpServer({
+    tools: [tool('list', 'List events'), tool('create', 'Create an event', false)],
+  })
+  const files = fakeMcpServer({ tools: [tool('list', 'List files')] })
+  const state = {
+    scope: 'openid calendar.all files.read' as string | undefined,
+    account: ACME as object | null,
+    down: null as 'calendar' | 'files' | null,
+    refuses: [] as ('calendar' | 'files')[],
+  }
+  const fetchImpl = (async (input: string | URL | Request, init?: RequestInit) => {
+    const url = new URL(String(input instanceof Request ? input.url : input))
+    if (url.pathname === '/token') {
+      return json({
+        access_token: 'access-1',
+        refresh_token: 'refresh-1',
+        expires_in: 3600,
+        ...(state.scope !== undefined && { scope: state.scope }),
+        ...(state.account && { id_token: JSON.stringify(state.account) }),
+      })
+    }
+    const product = url.host === HOSTS.calendar ? 'calendar' : 'files'
+    if (state.down === product) return new Response('no', { status: 500 })
+    if (state.refuses.includes(product)) return new Response('no', { status: 401 })
+    return (product === 'calendar' ? calendar : files).fetch(MCP_URL, init)
+  }) as typeof fetch
+  return { fetch: fetchImpl, calendar, files, state }
+}
+type Suite = ReturnType<typeof fakeSuite>
+
+const as = (w: World, who: Who, fake?: Suite): IntegrationsScope =>
+  scopeIn(w, who, [], { units, ...(fake ? { client: { fetch: fake.fetch } } : {}) })
+
+const setUp = async (w: World, policy: object = {}) => {
+  await updateMcpPolicyAs(as(w, 'admin'), { mcpServers: 'any' })
+  await updateInstallationAs(as(w, 'admin'), 'suite', { enabled: true, policy })
+}
+
+/** `who` signs in: the scopes asked for, and where the callback sent the browser. */
+async function connect(w: World, fake: Suite, who: Who = 'member') {
+  const { url } = await startConnectAs(as(w, who, fake), {
+    integrationId: 'suite',
+    owner: 'user',
+    flow: 'auth_code',
+    redirectUri: REDIRECT,
+    ...(await mine(w, who).then(row => (row ? { reconnectId: row.id } : {}))),
+  })
+  const asked = new URL(url).searchParams
+  const to = await finishCallback(
+    as(w, who, fake),
+    { state: asked.get('state') as string, code: 'c' },
+    cfgZ as never
+  )
+  return { asked: asked.get('scope')?.split(' '), to }
+}
+
+const mine = async (w: World, who: Who = 'member') =>
+  (
+    await db
+      .select()
+      .from(integrationConnections)
+      .where(
+        and(
+          eq(integrationConnections.tenantId, w.tenant.id),
+          eq(integrationConnections.ownerUserId, w.people[who].id)
+        )
+      )
+  )[0]
+
+function ctx(w: World, who: Who): AgentToolContext {
+  const userId = w.people[who].id
+  return {
+    db: db as never,
+    cfg: cfgZ as never,
+    env: {},
+    platform: {} as never,
+    units: units as never,
+    contracts: kit.contracts,
+    scope: { tenantId: w.tenant.id, userId, groupIds: [], bypass: true },
+    actor: personActor('session', { userId, tenantId: w.tenant.id, role: 'member', groupIds: [] }),
+    features: ['integrations'],
+    can: (action: string, subject: unknown) =>
+      as(w, who).auth.ability.can(action as never, subject as never),
+    requester: { userId, role: 'member', isAdmin: false, groups: [] },
+  } as AgentToolContext
+}
+
+const offered = async (w: World, fake: Suite, who: Who = 'member') =>
+  (await integrationTools(ctx(w, who), { fetch: fake.fetch })).filter(t =>
+    t.name.startsWith('suite_')
+  )
+const names = (tools: Tool[]) => tools.map(t => t.name)
+const call = async (tools: Tool[], name: string) => {
+  const found = tools.find(t => t.name === name) as Tool
+  return String(await found.handler?.({ q: 'x' }, { toolCallId: 'c1' }))
+}
+const code = (w: World, fake: Suite, who: Who, target: string) =>
+  contextIntegrations(
+    {
+      env: { db: db as never, cfg: cfgZ, units, fetch: fake.fetch },
+      who: { actor: ctx(w, who).actor, requesterUserId: w.people[who].id },
+      features: async () => ['integrations'],
+    },
+    w.tenant.id
+  ).mcp(target)
+const item = async (w: World, who: Who) => {
+  const found = (await integrationOverviewAs(as(w, who))).items.find(
+    i => i.integration.id === 'suite'
+  )
+  if (!found) throw new Error('not listed')
+  return found
+}
+
+describe('one sign-in for several MCP servers', () => {
+  it('asks only for the products that are on, and offers their tools under the product', async () => {
+    const w = await world(db)
+    const fake = fakeSuite()
+    await setUp(w)
+    const { asked, to } = await connect(w, fake)
+    expect(to).toContain('connected=suite')
+    expect(asked).toEqual(['openid', 'calendar.all'])
+    const tools = await offered(w, fake)
+    expect(names(tools)).toEqual(['suite_calendar_list', 'suite_calendar_create'])
+    expect(await call(tools, 'suite_calendar_create')).toContain('"q":"x"')
+    expect(fake.files.calls).toHaveLength(0)
+    const body = JSON.parse(fake.calendar.calls.at(-1)?.body ?? '{}')
+    expect(body.params.name).toBe('create')
+  })
+
+  it('lists the tools the code names, and lets an admin set up, before anyone connects', async () => {
+    const w = await world(db)
+    await setUp(w, { servers: { files: true }, tools: { 'files.list': { approval: 'ask' } } })
+    const seen = await item(w, 'admin')
+    expect(seen.declaredTools?.tools.map(t => [t.name, t.approval])).toEqual([
+      ['calendar.list', 'ask'],
+      ['calendar.create', 'allow'],
+      ['files.list', 'ask'],
+    ])
+    expect(seen.products?.map(p => [p.key, p.on])).toEqual([
+      ['calendar', true],
+      ['files', true],
+    ])
+    const tools = await offered(w, fakeSuite())
+    expect(names(tools)).toHaveLength(3)
+    expect(JSON.parse(await call(tools, 'suite_files_list'))).toMatchObject({
+      error: 'not_connected',
+    })
+  })
+
+  it('keeps every product’s list when two arrive together', async () => {
+    const w = await world(db)
+    const fake = fakeSuite()
+    await setUp(w, { servers: { files: true } })
+    await connect(w, fake)
+    await offered(w, fake)
+    const [row] = await db
+      .select()
+      .from(integrationInstallations)
+      .where(
+        and(
+          eq(integrationInstallations.tenantId, w.tenant.id),
+          eq(integrationInstallations.integrationId, 'suite')
+        )
+      )
+    expect(row?.mcpTools).toMatchObject({ servers: { calendar: {}, files: {} } })
+  })
+
+  it('stops a product’s tools at once when an admin turns it off, those already offered too', async () => {
+    const w = await world(db)
+    const fake = fakeSuite()
+    await setUp(w)
+    await connect(w, fake)
+    const before = await offered(w, fake)
+    await updateInstallationAs(as(w, 'admin'), 'suite', {
+      policy: { servers: { calendar: false } },
+    })
+    fake.calendar.calls.length = 0
+    expect(JSON.parse(await call(before, 'suite_calendar_list')).error).toBeDefined()
+    expect(await offered(w, fake)).toEqual([])
+    await expect(code(w, fake, 'member', 'suite/calendar').callTool('list')).rejects.toMatchObject({
+      code: 'not_connected',
+    })
+    expect(fake.calendar.calls).toHaveLength(0)
+  })
+
+  it('works for what the person permitted, and says which product to reconnect for', async () => {
+    const w = await world(db)
+    const fake = fakeSuite()
+    await setUp(w)
+    fake.state.scope = 'openid calendar.all'
+    await connect(w, fake)
+    await updateInstallationAs(as(w, 'admin'), 'suite', { policy: { servers: { files: true } } })
+    const tools = await offered(w, fake)
+    expect(await call(tools, 'suite_calendar_list')).toContain('"q":"x"')
+    const refused = JSON.parse(await call(tools, 'suite_files_list'))
+    expect(refused).toMatchObject({ error: 'not_connected' })
+    expect(refused.hint).toContain('Suite Files')
+    expect(fake.files.calls).toHaveLength(0)
+    expect((await item(w, 'member')).myConnections[0]?.needsPermission).toEqual(['Files'])
+    // Health is of what they permitted.
+    const row = await mine(w)
+    expect((await testConnectionAs(as(w, 'member', fake), row?.id as string)).state).toBe('healthy')
+
+    fake.state.scope = 'openid calendar.all files.read'
+    expect((await connect(w, fake)).asked).toEqual(['openid', 'calendar.all', 'files.read'])
+    expect(await call(await offered(w, fake), 'suite_files_list')).toContain('"q":"x"')
+    expect((await item(w, 'member')).myConnections[0]?.needsPermission).toBeUndefined()
+  })
+
+  it('takes a vendor that names no scope to have granted what was asked', async () => {
+    const w = await world(db)
+    const fake = fakeSuite()
+    await setUp(w)
+    fake.state.scope = undefined
+    await connect(w, fake)
+    expect((await mine(w))?.scopes).toEqual(['calendar.all'])
+  })
+
+  it('keeps the rest working when one product fails, and reconnects only when all refuse', async () => {
+    const w = await world(db)
+    const fake = fakeSuite()
+    await setUp(w, { servers: { files: true } })
+    await connect(w, fake)
+    const id = (await mine(w))?.id as string
+    fake.state.down = 'files'
+    const tools = await offered(w, fake)
+    expect(await call(tools, 'suite_calendar_list')).toContain('"q":"x"')
+    await testConnectionAs(as(w, 'member', fake), id)
+    expect(await mine(w)).toMatchObject({
+      state: 'error',
+      lastProblem: { message: 'Suite Files did not answer. Try again in a moment.' },
+    })
+    fake.state.down = null
+    fake.state.refuses = ['files']
+    await testConnectionAs(as(w, 'member', fake), id)
+    expect((await mine(w))?.state).toBe('error')
+    fake.state.refuses = ['files', 'calendar']
+    await testConnectionAs(as(w, 'member', fake), id)
+    expect((await mine(w))?.state).toBe('needs_reconnect')
+  })
+
+  it('is reached from code by product, on one row naming it', async () => {
+    const w = await world(db)
+    const fake = fakeSuite()
+    await setUp(w)
+    await connect(w, fake)
+    await code(w, fake, 'member', 'suite/calendar').callTool('create', { q: 'y' })
+    const rows = await db
+      .select()
+      .from(auditEvents)
+      .where(and(eq(auditEvents.tenantId, w.tenant.id), eq(auditEvents.type, 'tool.called')))
+    expect(rows.map(r => r.data)).toMatchObject([
+      { tool: 'suite_calendar_create', mcpServer: 'suite/calendar', mcpTool: 'create' },
+    ])
+    for (const target of ['suite', 'suite/nothing']) {
+      await expect(code(w, fake, 'member', target).listTools()).rejects.toMatchObject({
+        code: 'mcp_not_allowed',
+      })
+    }
+  })
+})
+
+describe('only accounts the organisation allows', () => {
+  it('names the account from the id_token, and never keeps the token', async () => {
+    const w = await world(db)
+    await setUp(w)
+    await connect(w, fakeSuite())
+    const row = await mine(w)
+    expect(row).toMatchObject({
+      label: 'ada@acme.com',
+      externalAccountId: 'a-1',
+      accountDomain: 'acme.com',
+    })
+  })
+
+  it('refuses another domain, a personal account and one with no name, and stores nothing', async () => {
+    const w = await world(db)
+    const fake = fakeSuite()
+    await setUp(w, { allowedDomains: ['acme.com'] })
+    // The address says acme.com, the vendor does not: only the vendor's word counts.
+    for (const account of [{ ...ACME, domain: 'other.com' }, { label: 'x@acme.com' }, null]) {
+      fake.state.account = account
+      expect((await connect(w, fake)).to).toContain('integration_error=account_not_allowed')
+      expect(await mine(w)).toBeUndefined()
+    }
+    fake.state.account = ACME
+    expect((await connect(w, fake)).to).toContain('connected=suite')
+  })
+
+  it('stops an account connected before the list was narrowed, and lets it back when it widens', async () => {
+    const w = await world(db)
+    const fake = fakeSuite()
+    await setUp(w)
+    await connect(w, fake)
+    const before = await offered(w, fake)
+    const allow = (allowedDomains: string[]) =>
+      updateInstallationAs(as(w, 'admin'), 'suite', { policy: { allowedDomains } })
+    await allow(['other.com'])
+    fake.calendar.calls.length = 0
+    expect(JSON.parse(await call(before, 'suite_calendar_list'))).toMatchObject({
+      error: 'not_connected',
+      hint: expect.stringContaining('other.com'),
+    })
+    await expect(code(w, fake, 'member', 'suite/calendar').callTool('list')).rejects.toMatchObject({
+      code: 'not_connected',
+    })
+    expect(fake.calendar.calls).toHaveLength(0)
+    expect((await item(w, 'member')).myConnections[0]?.accountNotAllowed).toBe(true)
+    const home = await homeConnections({
+      db: db as never,
+      cfg: cfgZ as never,
+      units: units as never,
+      auth: as(w, 'member').auth,
+    } as never)
+    expect(home?.items.find(i => i.integrationId === 'suite')).toMatchObject({
+      status: 'reconnect_needed',
+      reason: expect.stringContaining('does not allow'),
+    })
+    await allow([])
+    expect(await call(before, 'suite_calendar_list')).toContain('"q":"x"')
+  })
+})
+
+describe('who may set it, and whose it is', () => {
+  it('is the admin’s alone, for products the code names', async () => {
+    const w = await world(db)
+    await setUp(w)
+    for (const policy of [{ servers: { files: true } }, { allowedDomains: ['acme.com'] }]) {
+      await expect(
+        updateInstallationAs(as(w, 'member'), 'suite', { policy })
+      ).rejects.toMatchObject({ statusCode: 403 })
+    }
+    await expect(
+      updateInstallationAs(as(w, 'admin'), 'suite', { policy: { servers: { mail: true } } })
+    ).rejects.toMatchObject({ code: 'unknown_server' })
+    await expect(
+      updateInstallationAs(as(w, 'admin'), 'zed', { policy: { allowedDomains: ['acme.com'] } })
+    ).rejects.toMatchObject({ code: 'accounts_not_named' })
+  })
+
+  it('never uses another person’s account, and nothing crosses to another organisation', async () => {
+    const w = await world(db)
+    const other = await world(db)
+    const fake = fakeSuite()
+    await setUp(w, { servers: { files: true } })
+    await setUp(other)
+    await connect(w, fake)
+    await offered(w, fake)
+    fake.calendar.calls.length = 0
+    for (const [where, who] of [
+      [w, 'member2'],
+      [other, 'member'],
+    ] as const) {
+      const tools = await offered(where, fake, who)
+      expect(JSON.parse(await call(tools, 'suite_calendar_list')).error).toBe('not_connected')
+    }
+    expect(fake.calendar.calls).toHaveLength(0)
+    // The other organisation's products and lists are its own.
+    const theirs = await item(other, 'admin')
+    expect(theirs.products?.map(p => [p.key, p.on, p.fetchedAt])).toEqual([
+      ['calendar', true, null],
+      ['files', false, null],
+    ])
+    expect(theirs.organisationConnections.concat(theirs.myConnections)).toEqual([])
+  })
+})
+
+it('a declaration that would not work is refused, naming every problem', () => {
+  const server = { title: 'One', url: 'https://one.example.com/mcp', tools: [{ name: 'a' }] }
+  const declare = (over: object) => () =>
+    defineIntegration({
+      kind: 'mcp',
+      id: 'bad',
+      title: 'Bad',
+      description: 'Bad.',
+      hosts: ['one.example.com'],
+      ownership: 'org',
+      auth: [noAuth],
+      servers: { one: server },
+      ...over,
+    } as never)
+  expect(declare({})).not.toThrow()
+  expect(declare({ servers: { 'one.two': server } })).toThrow(/not a key/)
+  expect(declare({ servers: {} })).toThrow(/servers is empty/)
+  expect(declare({ servers: { one: { ...server, tools: [] } } })).toThrow(/names no tools/)
+  expect(declare({ servers: { one: { ...server, url: 'https://two.example.com' } } })).toThrow(
+    /not in hosts/
+  )
+  expect(declare({ servers: { one: { ...server, scopes: ['x'] } } })).toThrow(/no oauth2Auth/)
+  expect(declare({ servers: { one: { ...server, tools: [{ name: 'a'.repeat(60) }] } } })).toThrow(
+    /too long a name/
+  )
+  expect(declare({ url: 'https://one.example.com/mcp' })).toThrow(/not both/)
+  expect(declare({ account: () => ({}) })).toThrow(/account needs/)
+})

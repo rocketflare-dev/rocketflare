@@ -1,0 +1,1 @@
+ALTER TABLE "integration_connections" ADD COLUMN "account_domain" text;

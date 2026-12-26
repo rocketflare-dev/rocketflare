@@ -182,6 +182,16 @@ export interface IntegrationIdentity {
   readonly externalAccountId?: string
 }
 
+/** The account a sign-in was made with, as the vendor's `id_token` names it. */
+export interface IntegrationAccount {
+  /** The vendor's id for it. */
+  readonly id?: string
+  /** What a person knows it by (its address). */
+  readonly label?: string
+  /** The organisation's domain it belongs to; absent or null for a personal account. */
+  readonly domain?: string | null
+}
+
 /** What a provider's `onConnected` is handed. */
 export interface IntegrationConnectedContext {
   /** The organisation the connection belongs to. */
@@ -529,6 +539,17 @@ export interface IntegrationDefinition<Settings extends z.ZodType = z.ZodType> {
    */
   readonly identify?: (client: IntegrationClient) => Promise<IntegrationIdentity>
   /**
+   * Names the account from the `id_token` the vendor's token endpoint sent with a code sign-in (ask
+   * for `openid`), before anything is stored; the token itself is never kept. With it an admin may
+   * say which domains' accounts connect (`policy.allowedDomains`): another is refused at the
+   * sign-in, and one connected earlier stops being used. A throw is an account with no name, which
+   * such a list refuses. Take `domain` from the vendor's own claim for it (Google's `hd`), never
+   * from an address: a personal account can have any.
+   */
+  readonly account?: (input: {
+    readonly idToken: string
+  }) => IntegrationAccount | Promise<IntegrationAccount>
+  /**
    * The vendor conversation after an `admin_consent` redirect, which the kit cannot know (m365's
    * `admin_consent=True` plus an `id_token` that proves the tenant). Gets what the vendor put on
    * the callback and returns the vendor's tenant id, or throws to refuse. The kit has already
@@ -616,7 +637,24 @@ export interface McpIntegrationSpec {
   readonly url?: string
   /** With `baseUrl`: the server's path under the admin's address (`/mcp`). */
   readonly path?: string
+  /** With `servers`, every server's tools, each named `<server>.<tool>` (`mcp-servers.ts`). */
   readonly tools: readonly McpIntegrationTool[]
+  readonly servers?: Readonly<Record<string, Omit<McpIntegrationServer, 'tools'>>>
+}
+
+/** One of several MCP servers of a vendor behind one sign-in: a product an admin turns on or off. */
+export interface McpIntegrationServer {
+  /** Its name under the integration's: "Calendar" of "Google" is spoken of as "Google Calendar". */
+  readonly title: string
+  /** Its address (https, its host on `hosts`). */
+  readonly url: string
+  /** The scopes it needs, beside `oauth2Auth`'s own: asked for only while it is on. */
+  readonly scopes?: readonly string[]
+  /** What it may do, as plain sentences. */
+  readonly permissions?: readonly string[]
+  readonly tools: readonly McpIntegrationTool[]
+  /** On until an admin says otherwise; `false` starts it off. */
+  readonly startsOn?: boolean
 }
 
 /**
@@ -634,7 +672,15 @@ export interface McpIntegrationDeclaration<Settings extends z.ZodType = z.ZodTyp
   readonly url?: string
   /** With `baseUrl`: the server's path under the admin's address; default `/`. */
   readonly path?: string
-  readonly tools: readonly McpIntegrationTool[]
+  /** The server's tools the app uses; with `servers`, each server has its own. */
+  readonly tools?: readonly McpIntegrationTool[]
+  /**
+   * Several servers behind one sign-in, by key (`calendar`), instead of `url` and `tools`: a person
+   * connects once, and an admin turns each on or off. The model calls a tool
+   * `<id>_<server>_<tool>`, code reaches a server with `ctx.integrations.mcp('<id>/<server>')`. One
+   * that fails, or whose permission a person did not give, never takes the others with it.
+   */
+  readonly servers?: Readonly<Record<string, McpIntegrationServer>>
 }
 
 /** A declaration refused: every problem at once. */
@@ -684,6 +730,9 @@ export function integrationProblems(def: IntegrationDefinition): string[] {
     problems.push('auth is empty: declare apiKeyAuth, oauth2Auth or noAuth')
   const kinds = def.auth.map(a => a.kind)
   if (new Set(kinds).size !== kinds.length) problems.push('auth names one kind twice')
+  if (def.account && !def.auth.some(a => a.kind === 'oauth2' && a.flows.includes('auth_code'))) {
+    problems.push('account needs an oauth2Auth with the auth_code flow, whose id_token names it')
+  }
   for (const auth of def.auth) {
     if (auth.kind === 'api_key') {
       const names = auth.fields.map(f => f.name)
@@ -886,8 +935,10 @@ function mcpProblems(def: IntegrationDefinition): string[] {
       'an MCP integration takes its tools and health from the server: no tools() or health'
     )
   }
+  if (spec.servers) problems.push(...mcpServersProblems(def, spec))
   if (spec.url && def.baseUrl) problems.push('an MCP integration takes url or baseUrl, not both')
-  if (!spec.url && !def.baseUrl) problems.push('an MCP integration needs url or baseUrl')
+  if (!spec.url && !def.baseUrl && !spec.servers)
+    problems.push('an MCP integration needs url or baseUrl')
   if (spec.url) {
     const host = hostOf(spec.url)
     if (!host) problems.push('url is not an https URL')
@@ -908,6 +959,41 @@ function mcpProblems(def: IntegrationDefinition): string[] {
   return problems
 }
 
+const MCP_SERVER_KEY = /^[a-z][a-z0-9]{0,23}$/
+
+function mcpServersProblems(def: IntegrationDefinition, spec: McpIntegrationSpec): string[] {
+  const problems: string[] = []
+  const servers = Object.entries(spec.servers ?? {})
+  if (spec.url || spec.path !== undefined || def.baseUrl) {
+    problems.push('an MCP integration takes servers, or its one address, not both')
+  }
+  if (servers.length === 0) problems.push('servers is empty')
+  if (def.auth.some(a => a.kind === 'oauth2' && a.discover)) {
+    problems.push('servers share one declared sign-in: discover is for one server')
+  }
+  const oauth = def.auth.some(a => a.kind === 'oauth2')
+  for (const [key, server] of servers) {
+    if (!MCP_SERVER_KEY.test(key)) problems.push(`server "${key}" is not a key (a-z, 0-9)`)
+    if (!server.title.trim()) problems.push(`server "${key}" has no title`)
+    const host = hostOf(server.url)
+    if (!host) problems.push(`server "${key}" url is not an https URL`)
+    else if (!def.hosts.includes(host)) {
+      problems.push(`server "${key}" url host "${host}" is not in hosts`)
+    }
+    if (server.scopes?.length && !oauth)
+      problems.push(`server "${key}" has scopes but no oauth2Auth`)
+    if (!spec.tools.some(t => t.name.startsWith(`${key}.`))) {
+      problems.push(`server "${key}" names no tools`)
+    }
+  }
+  for (const tool of spec.tools) {
+    // The model's name is cut at 64 (`mcp-tool-shape.ts`): cut, two tools could become one.
+    if (`${def.id}_${tool.name}`.length > 64)
+      problems.push(`tool "${tool.name}" has too long a name`)
+  }
+  return problems
+}
+
 /**
  * Declare an integration. Refused at start-up, naming every problem, when the declaration is not
  * sound; otherwise the same declaration, frozen.
@@ -918,7 +1004,14 @@ export function defineIntegration<Settings extends z.ZodType = z.ZodType>(
   const normal: IntegrationDefinition<Settings> =
     def.kind === 'mcp' && !('mcp' in def && def.mcp)
       ? (() => {
-          const { url, path, tools, ...rest } = def as McpIntegrationDeclaration<Settings>
+          const { url, path, servers, ...declared } = def as McpIntegrationDeclaration<Settings>
+          const { tools: own = [], ...rest } = declared
+          const tools = [
+            ...own,
+            ...Object.entries(servers ?? {}).flatMap(([key, server]) =>
+              server.tools.map(t => ({ ...t, name: `${key}.${t.name}` }))
+            ),
+          ]
           return {
             ...rest,
             kind: 'mcp' as const,
@@ -926,6 +1019,16 @@ export function defineIntegration<Settings extends z.ZodType = z.ZodType>(
               ...(url !== undefined && { url }),
               ...(path !== undefined && { path }),
               tools: Object.freeze(tools.map(t => Object.freeze({ ...t }))),
+              ...(servers && {
+                servers: Object.freeze(
+                  Object.fromEntries(
+                    Object.entries(servers).map(([key, { tools: _, ...server }]) => [
+                      key,
+                      Object.freeze(server),
+                    ])
+                  )
+                ),
+              }),
             }),
           }
         })()

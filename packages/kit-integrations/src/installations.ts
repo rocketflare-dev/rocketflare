@@ -38,8 +38,10 @@ import {
   toConnection,
   toConnectionStatus,
 } from './connections'
-import { declaredTools, mergeToolChoices } from './declared-tools'
+import { declaredTools, mergeServerChoices, mergeToolChoices } from './declared-tools'
+import type { IntegrationDefinition } from './define'
 import { ownAppSecretAad } from './internal/credentials'
+import { accountAllowed, declaredListing, permits, productStates, serversOn } from './mcp-servers'
 import { describeIntegration, registeredIntegration, registeredIntegrations } from './registry'
 import { integrationConnections, integrationCredentials, integrationInstallations } from './schema'
 
@@ -180,9 +182,19 @@ export async function integrationOverviewAs(
     ? await policyOf({ db, cfg } as Parameters<typeof policyOf>[0], tenantId)
     : 'off'
   const installationOf = new Map(installations.map(i => [i.integrationId, i]))
-  const wire = (row: ConnectionRow): IntegrationConnection =>
+  // What stands between a connection and its use, for a reader who may see the connection itself.
+  const full = (row: ConnectionRow, definition: IntegrationDefinition): IntegrationConnection => {
+    const policy = installationOf.get(row.integrationId)?.policy
+    const lacking = serversOn(definition, policy).filter(s => !permits(row, s))
+    return {
+      ...toConnection(row),
+      ...(lacking.length > 0 && { needsPermission: lacking.map(s => s.name) }),
+      ...(!accountAllowed(policy, row) && { accountNotAllowed: true as const }),
+    }
+  }
+  const wire = (row: ConnectionRow, definition: IntegrationDefinition): IntegrationConnection =>
     auth.ability.can('read', connectionInstance(row, tenantId))
-      ? toConnection(row)
+      ? full(row, definition)
       : toConnectionStatus(row)
   return {
     items: visible.map(entry => {
@@ -196,17 +208,23 @@ export async function integrationOverviewAs(
       )
       const tools = declaredTools(
         entry.definition,
-        installation?.mcpTools ?? null,
+        declaredListing(entry.definition, installation?.mcpTools ?? null),
         installation?.policy.tools,
         mcpPolicy
+      )
+      const products = productStates(
+        entry.definition,
+        installation?.policy,
+        installation?.mcpTools ?? null
       )
       return {
         integration: describeIntegration(entry, cfg as unknown as Record<string, unknown>),
         installation: installation ? toInstallation(installation, canManage) : null,
         organisationConnections: connections
           .filter(c => c.integrationId === entry.definition.id && c.ownerType === 'org')
-          .map(wire),
-        myConnections: mine.map(toConnection),
+          .map(row => wire(row, entry.definition)),
+        myConnections: mine.map(row => full(row, entry.definition)),
+        ...(products && { products }),
         ...(canManage && tools && { declaredTools: tools }),
       }
     }),
@@ -274,9 +292,22 @@ export async function updateInstallationAs(
   if (request.policy?.tools) {
     policy.tools = mergeToolChoices(
       definition,
-      existing?.mcpTools ?? null,
+      declaredListing(definition, existing?.mcpTools ?? null),
       existing?.policy.tools,
       request.policy.tools
+    )
+  }
+  if (request.policy?.servers) {
+    policy.servers = mergeServerChoices(
+      definition,
+      existing?.policy.servers,
+      request.policy.servers
+    )
+  }
+  if (request.policy?.allowedDomains?.length && !definition.account) {
+    throw new BadRequestError(
+      `${definition.title} does not say whose account is connected`,
+      'accounts_not_named'
     )
   }
   const own: Partial<typeof integrationInstallations.$inferInsert> = {}
@@ -361,6 +392,10 @@ export async function updateInstallationAs(
           integrationId,
           changed: Object.keys(request),
           ...(request.policy?.tools && { tools: request.policy.tools }),
+          ...(request.policy?.servers && { servers: request.policy.servers }),
+          ...(request.policy?.allowedDomains && {
+            allowedDomains: request.policy.allowedDomains,
+          }),
           // Which host it moved from and to; never the path or query, which may hold a token.
           ...(addressChanged && {
             baseUrlFrom: existing?.baseUrl ? new URL(existing.baseUrl).origin : null,

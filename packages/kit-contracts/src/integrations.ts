@@ -92,6 +92,17 @@ export const INTEGRATION_MCP_SIDE_EFFECTS = ['read', 'write'] as const
 export const integrationMcpSideEffectsSchema = z.enum(INTEGRATION_MCP_SIDE_EFFECTS)
 export type IntegrationMcpSideEffects = z.infer<typeof integrationMcpSideEffectsSchema>
 
+/** A domain accounts belong to, as an admin types it: kept lower case. */
+export const accountDomainSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .max(253)
+  .regex(
+    /^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]$/,
+    'Enter a domain, like acme.com'
+  )
+
 /**
  * An installation's policy. Configuration that narrows what the role matrix allows, never a
  * power: a member connects their own account only when the matrix lets them AND
@@ -118,6 +129,16 @@ export const integrationPolicySchema = z.object({
         .strict()
     )
     .optional(),
+  /**
+   * The products (`servers`) of a declared MCP integration an admin turned on or off, by key: over
+   * where its code starts each. In an update, the products named change.
+   */
+  servers: z.record(z.string().min(1).max(24), z.boolean()).optional(),
+  /**
+   * Only accounts of these domains may be connected and used (`acme.com`); empty or absent, any.
+   * For an integration that names its accounts (its descriptor's `limitsAccounts`).
+   */
+  allowedDomains: z.array(accountDomainSchema).max(50).optional(),
 })
 export type IntegrationPolicy = z.infer<typeof integrationPolicySchema>
 
@@ -269,6 +290,8 @@ export const integrationDescriptorSchema = z.object({
    * no part in it. Absent for any other integration.
    */
   discoversSignIn: z.literal(true).optional(),
+  /** An admin may say which accounts connect, by domain (`policy.allowedDomains`). */
+  limitsAccounts: z.literal(true).optional(),
 })
 export type IntegrationDescriptor = z.infer<typeof integrationDescriptorSchema>
 
@@ -335,6 +358,13 @@ export const integrationConnectionSchema = z.object({
   createdAt: z.coerce.date(),
   /** Who made it; for an OAuth organisation connection, whose vendor account it holds. */
   createdByUserId: z.string().uuid().nullable(),
+  /**
+   * On the overview: the products that are on and this account gave no permission for, by title. The
+   * rest works; reconnecting asks for them.
+   */
+  needsPermission: z.array(z.string()).optional(),
+  /** On the overview: the organisation does not allow this account (`policy.allowedDomains`). */
+  accountNotAllowed: z.literal(true).optional(),
 })
 export type IntegrationConnection = z.infer<typeof integrationConnectionSchema>
 
@@ -815,6 +845,18 @@ export const integrationDeclaredToolsSchema = z.object({
 export type IntegrationDeclaredTools = z.infer<typeof integrationDeclaredToolsSchema>
 
 /** One card of `GET /api/integrations`: the integration, its installation, and what the reader may see. */
+/** One product of a declared MCP integration that has several, as every reader sees it. */
+export const integrationProductStateSchema = z.object({
+  key: z.string(),
+  title: z.string(),
+  /** What it may do, as plain sentences. */
+  permissions: z.array(z.string()),
+  on: z.boolean(),
+  /** When its server last listed its tools; null before the first connection. */
+  fetchedAt: z.coerce.date().nullable(),
+})
+export type IntegrationProductState = z.infer<typeof integrationProductStateSchema>
+
 export const integrationOverviewItemSchema = z.object({
   integration: integrationDescriptorSchema,
   /** Null until an admin first turns it on or connects it. */
@@ -825,6 +867,11 @@ export const integrationOverviewItemSchema = z.object({
   myConnections: z.array(integrationConnectionSchema),
   /** A declared MCP integration's tools, for a reader who may change them. Absent for any other. */
   declaredTools: integrationDeclaredToolsSchema.optional(),
+  /**
+   * The products of an integration that has several, each on or off (`policy.servers`). Its tools in
+   * `declaredTools` are then named `<product>.<tool>`.
+   */
+  products: z.array(integrationProductStateSchema).optional(),
 })
 export type IntegrationOverviewItem = z.infer<typeof integrationOverviewItemSchema>
 

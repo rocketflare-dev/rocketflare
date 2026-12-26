@@ -35,6 +35,7 @@ import {
   mainAction,
   ownerOf,
   problemSentence,
+  reconnectReason,
   statusLabel,
   statusTone,
   TESTING_LABEL,
@@ -53,6 +54,7 @@ import {
 import { usePermissions } from '../../hooks/usePermissions'
 import { instanceOf } from '../permissions/AbilityContext'
 import { ConfirmModal, EmptyState, SectionPanelSkeleton, SettingToggle, ShowMore } from '../shared'
+import { AllowedDomainsField } from './AllowedDomainsField'
 import { ApiKeyForm } from './ApiKeyForm'
 import { BaseUrlField } from './BaseUrlField'
 import {
@@ -71,6 +73,7 @@ import {
   IntegrationOutbound,
   IntegrationOutboundFacts,
 } from './IntegrationOutbound'
+import { IntegrationProducts } from './IntegrationProducts'
 import { IntegrationUpdates, IntegrationUpdatesFacts } from './IntegrationUpdates'
 import { McpToolPicker } from './McpToolPicker'
 import { OwnAppSection } from './OwnAppSection'
@@ -199,10 +202,21 @@ export function TestOutcome({ title, result }: { title: string; result: TestResu
   )
 }
 
+/** Why a connection that works must still be made again. */
+function Owed({ words }: { words: string | null }) {
+  return (
+    <p className="flex items-start gap-2 text-sm text-secondary">
+      <ExclamationTriangleIcon className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />
+      <span>{words}</span>
+    </p>
+  )
+}
+
 /** One of several connections: its name and state, its own result and its own buttons. */
 function ConnectionRow({
   title,
   connection,
+  owed,
   result,
   canAct,
   busy,
@@ -214,6 +228,8 @@ function ConnectionRow({
 }: {
   title: string
   connection: IntegrationConnection
+  /** Why it must be connected again, or null (`reconnectReason`). */
+  owed: string | null
   result: TestResult | null
   canAct: boolean
   busy: boolean
@@ -268,6 +284,7 @@ function ConnectionRow({
           </div>
         )}
       </div>
+      {owed && <Owed words={owed} />}
       <TestOutcome title={title} result={result} />
     </li>
   )
@@ -336,6 +353,9 @@ function Card({ item, scope, returnTo }: { item: Item; scope: 'org' | 'mine'; re
     : stored
   const status = cardStatus(connections)
   const off = installation?.enabled === false
+  const on = installation?.enabled === true
+  // Nothing of the organisation's to connect: its card says whether people may use it.
+  const peopleOnly = scope === 'org' && item.integration.ownership === 'user'
   const owner = scope === 'org' ? 'org' : 'user'
   const allowedHere = integration.ownership === 'both' || integration.ownership === owner
   // The connection this card would make, as the rules see it: a person manages their own and, by
@@ -356,9 +376,12 @@ function Card({ item, scope, returnTo }: { item: Item; scope: 'org' | 'mine'; re
     instanceOf('Integration', { integrationId: integration.id })
   )
   const busy = connect.isPending || test.isPending || turnOff.isPending || update.isPending
+  const why = (c: IntegrationConnection) =>
+    reconnectReason(integration.title, c, installation?.policy.allowedDomains)
+  const owed = connections.find(c => why(c) !== null)
   const testingId = test.isPending ? test.variables : null
-  const action = mainAction(status)
-  const target = connectionToAct(connections, status)
+  const action = owed ? 'reconnect' : mainAction(status)
+  const target = owed ?? connectionToAct(connections, status)
   const usesKey = !integration.auth.includes('oauth2') && integration.auth.includes('api_key')
   // An integration that lives at the organisation's own address cannot connect before it is entered.
   const needsAddress = integration.baseUrl !== null && !installation?.baseUrl
@@ -423,6 +446,10 @@ function Card({ item, scope, returnTo }: { item: Item; scope: 'org' | 'mine'; re
   }
 
   const active = connections.filter(c => c.state !== 'disconnected')
+  const permissions = [
+    ...integration.permissions,
+    ...(item.products ?? []).filter(p => p.on).flatMap(p => p.permissions),
+  ]
   const mainLabel = action === 'test' && test.isPending ? TESTING_LABEL : ACTION_LABELS[action]
   const canMain = action === 'test' ? mayManage || scope === 'mine' : ready
   // With several connections each row has its own buttons; the card keeps only "Connect".
@@ -451,8 +478,8 @@ function Card({ item, scope, returnTo }: { item: Item; scope: 'org' | 'mine'; re
           {mainLabel}
         </button>
       )}
-      {/* Turned off, where the admin has no Connect of their own that would turn it back on. */}
-      {off && mayConfigure && !allowedHere && (
+      {/* Not on, where the admin has no Connect of their own that would turn it back on. */}
+      {!installation?.enabled && mayConfigure && !allowedHere && integration.available && (
         <button
           type="button"
           className="btn btn-sm btn-primary pointer-coarse:min-h-11"
@@ -509,23 +536,32 @@ function Card({ item, scope, returnTo }: { item: Item; scope: 'org' | 'mine'; re
         title={integration.title}
         status={
           <>
-            <StatusBadge status={status} off={off} />
+            {peopleOnly ? (
+              <span
+                className={`badge ${on ? 'badge-success' : 'badge-neutral'} badge-soft shrink-0`}
+              >
+                {on ? 'On' : 'Turned off'}
+              </span>
+            ) : (
+              <StatusBadge status={status} off={off} />
+            )}
             {checked && <span className="text-xs text-muted">{checked}</span>}
           </>
         }
         sentence={
           <>
             <Sentence item={item} status={status} showProblem={!(failed && !several)} />
+            {owed && !several && <Owed words={why(owed)} />}
             {reason && <p className="text-sm text-muted">{reason}</p>}
           </>
         }
         outcome={several ? undefined : <TestOutcome title={integration.title} result={result} />}
         actions={actions}
       >
-        {integration.permissions.length > 0 && (
+        {permissions.length > 0 && (
           <CardBlock title="What it can do">
             <ul className="list-disc space-y-0.5 pl-5 text-sm text-secondary">
-              {integration.permissions.map(p => (
+              {permissions.map(p => (
                 <li key={p}>{p}</li>
               ))}
             </ul>
@@ -552,6 +588,7 @@ function Card({ item, scope, returnTo }: { item: Item; scope: 'org' | 'mine'; re
                   key={c.id}
                   title={integration.title}
                   connection={c}
+                  owed={why(c)}
                   result={result?.connectionId === c.id ? result : null}
                   canAct={mayManage && ready}
                   busy={busy}
@@ -570,7 +607,15 @@ function Card({ item, scope, returnTo }: { item: Item; scope: 'org' | 'mine'; re
         )}
       </CardHeader>
 
-      {mayConfigure && item.declaredTools && installation && (
+      {mayConfigure && item.declaredTools && item.products && installation && (
+        <IntegrationProducts
+          integrationId={integration.id}
+          title={integration.title}
+          products={item.products}
+          tools={item.declaredTools}
+        />
+      )}
+      {mayConfigure && item.declaredTools && !item.products && installation && (
         <McpToolPicker
           title={integration.title}
           policy={item.declaredTools.policy}
@@ -594,6 +639,19 @@ function Card({ item, scope, returnTo }: { item: Item; scope: 'org' | 'mine'; re
               })
             }}
           />
+          {integration.limitsAccounts && (
+            <AllowedDomainsField
+              title={integration.title}
+              domains={installation.policy.allowedDomains ?? []}
+              busy={busy}
+              onSave={allowedDomains =>
+                update.mutateAsync({
+                  integrationId: integration.id,
+                  body: { policy: { allowedDomains } },
+                })
+              }
+            />
+          )}
         </CardSection>
       )}
 

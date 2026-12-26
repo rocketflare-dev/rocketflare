@@ -140,6 +140,7 @@ export function describeIntegration(
     permissions: [...(def.permissions ?? [])],
     available,
     ...(oauth?.discover && { discoversSignIn: true as const }),
+    ...(def.account && { limitsAccounts: true as const }),
     baseUrl: def.baseUrl ? { label: def.baseUrl.label, help: def.baseUrl.help } : null,
     webhooks: def.webhooks
       ? { mode: def.webhooks.mode, subscribes: Boolean(def.webhooks.subscribe) }

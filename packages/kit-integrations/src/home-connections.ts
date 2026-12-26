@@ -26,6 +26,7 @@ import { connectionInstance, INTEGRATIONS_FEATURE } from './connections'
 import type { IntegrationDefinition } from './define'
 import type { IntegrationsDatabase } from './internal/database'
 import { mcpServersForOwnAccounts } from './mcp'
+import { accountAllowed } from './mcp-servers'
 import { type IntegrationUnit, registeredIntegrations } from './registry'
 import { integrationConnections, integrationInstallations } from './schema'
 
@@ -48,13 +49,14 @@ function standing(
 function itemOf(
   base: Pick<HomeConnectItem, 'key' | 'integrationId' | 'mcpServerId' | 'title' | 'iconUrl'>,
   method: HomeConnectItem['method'],
-  reconnect: ConnectionRow | null
+  reconnect: ConnectionRow | null,
+  why?: string
 ): HomeConnectItem {
   return reconnect
     ? {
         ...base,
         status: 'reconnect_needed',
-        reason: `Reconnect ${base.title}: it stopped accepting your sign-in`,
+        reason: why ?? `Reconnect ${base.title}: it stopped accepting your sign-in`,
         action: 'Reconnect',
         method,
         connectionId: reconnect.id,
@@ -164,7 +166,13 @@ export async function homeConnections(ctx: HomeContext): Promise<HomeConnections
     // An integration at the organisation's own address cannot connect before it is entered.
     if (definition.baseUrl && !installation.baseUrl) continue
     const mine = own.filter(row => row.integrationId === definition.id)
-    const state = standing(mine)
+    const allowed = mine.filter(row => accountAllowed(installation.policy, row))
+    const barred = mine.find(row => WORKING.has(row.state) && !allowed.includes(row))
+    const found = standing(allowed)
+    const state =
+      barred && !found.working && !found.reconnect
+        ? { working: false as const, reconnect: barred }
+        : found
     if (state.working) continue
     if (
       state.reconnect &&
@@ -182,7 +190,10 @@ export async function homeConnections(ctx: HomeContext): Promise<HomeConnections
           iconUrl: definition.icon ?? null,
         },
         methodOf(definition.auth),
-        state.reconnect
+        state.reconnect,
+        state.reconnect === barred
+          ? `Reconnect ${definition.title}: your organisation does not allow the account you used`
+          : undefined
       )
     )
   }

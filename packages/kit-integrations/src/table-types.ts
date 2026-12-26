@@ -57,3 +57,8 @@ export interface DeclaredMcpToolsCache {
   /** The server's `ttlMs`; null when it gave none (the cache then holds for an hour). */
   readonly ttlMs: number | null
 }
+
+/** The same for an integration with several servers: each one's own list, by its key. */
+export interface DeclaredMcpServersCache {
+  readonly servers: Readonly<Record<string, DeclaredMcpToolsCache>>
+}

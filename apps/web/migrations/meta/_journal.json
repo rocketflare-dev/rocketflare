@@ -568,6 +568,13 @@
       "when": 1798307415871,
       "tag": "0080_chat_approval_question",
       "breakpoints": true
+    },
+    {
+      "idx": 81,
+      "version": "7",
+      "when": 1798310472716,
+      "tag": "0081_integration_account_domain",
+      "breakpoints": true
     }
   ]
 }

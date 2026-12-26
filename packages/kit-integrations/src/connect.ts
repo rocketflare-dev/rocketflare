@@ -39,6 +39,7 @@ import {
 } from '@rocketflare/kit-core/identity/providers/internal/signed-state'
 import { jobsActingAs } from '@rocketflare/kit-core/jobs/internal/job-actor'
 import { enqueueJob } from '@rocketflare/kit-core/jobs/internal/producer'
+import { loggerFor } from '@rocketflare/kit-core/observability/logger'
 import { actorOfAuth } from '@rocketflare/kit-core/permissions/internal/actor'
 import { and, eq, inArray } from 'drizzle-orm'
 import { z } from 'zod'
@@ -70,8 +71,10 @@ import {
   tenantOf,
   toConnection,
 } from './connections'
+import type { IntegrationAccount, IntegrationDefinition } from './define'
 import { deleteCredentials, putCredential } from './internal/credentials'
 import { MCP_GRANT_ISSUER_FIELD, NEEDS_PUBLIC_ADDRESS } from './mcp'
+import { accountAllowed, declaredServers, scopesOf, serversOn } from './mcp-servers'
 import type { RegisteredIntegration } from './registry'
 import { integrationConnections, integrationInstallations, integrationNotices } from './schema'
 import { ensureEndpoint, reconcileSubscription } from './webhook-subscriptions'
@@ -102,6 +105,8 @@ const connectStateSchema = z.object({
   iss: z.string().max(2048).optional(),
   /** That server said it names itself on the redirect: one without `iss` is refused. */
   issReq: z.literal(true).optional(),
+  /** The products (`servers`) whose permissions this sign-in asked for. */
+  srv: z.array(z.string().max(24)).optional(),
   /** A consent's second step: its single-use id, the nonce and what the hook asked to have back. */
   cont: z
     .object({
@@ -302,6 +307,7 @@ export async function startConnectAs(
     throw error
   }
   const pkce = input.flow === 'auth_code' ? await pkcePair() : null
+  const products = serversOn(registered.definition, installation.policy).filter(s => s.key)
   const state = await signState(
     scope.cfg,
     CONNECT_STATE_PURPOSE,
@@ -317,6 +323,7 @@ export async function startConnectAs(
       ...(input.label ? { label: input.label } : {}),
       ...(input.reconnectId ? { reconnectId: input.reconnectId } : {}),
       ...(input.returnTo ? { returnTo: input.returnTo } : {}),
+      ...(products.length > 0 ? { srv: products.map(s => s.key as string) } : {}),
       ...(found
         ? {
             iss: found.discovery.issuer,
@@ -347,6 +354,7 @@ export async function startConnectAs(
       challenge: pkce?.challenge,
       scopes: [
         ...(found && oauth.scopes.length === 0 ? found.discovery.scopes : oauth.scopes),
+        ...scopesOf(products),
         ...installation.policy.extraScopes,
       ],
     })
@@ -425,6 +433,8 @@ interface NewConnectionParts {
   owner: 'org' | 'user'
   label: string
   scopes: readonly string[]
+  /** The account the vendor's `id_token` named (`account`); null when nothing did. */
+  account?: IntegrationAccount | null
   reconnect: ConnectionRow | null
   store: (ids: { tenantId: string; connectionId: string }) => Promise<void>
   credentialExpiresAt?: Date | null
@@ -443,6 +453,7 @@ async function finishConnect(
   const { db, auth } = scope
   const tenantId = tenantOf(auth)
   const { definition } = registered
+  const logger = scope.logger ?? loggerFor(scope.cfg as never, {})
   let row: ConnectionRow
   const renew = parts.reconnect ?? (await endedConnection(scope, registered, parts.owner))
   if (renew) {
@@ -467,6 +478,22 @@ async function finishConnect(
     })
     row = await loadConnectionFor(scope, made.id, 'read')
     await parts.store({ tenantId, connectionId: row.id })
+  }
+  if (definition.account) {
+    const { account } = parts
+    const [named] = await db
+      .update(integrationConnections)
+      .set({
+        // Always: a renewed connection may be to another account than before.
+        accountDomain: account?.domain?.toLowerCase().slice(0, 253) || null,
+        externalAccountId: account?.id?.slice(0, 200) || null,
+        ...(account?.label ? { label: account.label.slice(0, 200) } : {}),
+      })
+      .where(
+        and(eq(integrationConnections.tenantId, tenantId), eq(integrationConnections.id, row.id))
+      )
+      .returning()
+    if (named) row = named
   }
   if (definition.identify) {
     try {
@@ -504,7 +531,7 @@ async function finishConnect(
       units: scope.units,
       actor: actorOfAuth(auth),
       ...(scope.client && { client: scope.client }),
-      ...(scope.logger && { logger: scope.logger }),
+      logger,
     }
     const connected = row
     try {
@@ -523,7 +550,7 @@ async function finishConnect(
         })
       }
     } catch (error) {
-      scope.logger?.warn(
+      logger.warn(
         {
           tenantId,
           connectionId: row.id,
@@ -542,7 +569,6 @@ async function finishConnect(
       acting: { actor: actorOfAuth(auth), userId: auth.user.id, actingAs: 'person' },
       baseUrl: await installationBaseUrl(db, row),
     })
-    const logger = scope.logger ?? { warn: () => undefined }
     // The producer stamps the person who connected, as the hook's client acts as them.
     const jobs = scope.jobs ? jobsActingAs(scope.jobs, actorOfAuth(auth)) : null
     const enqueue = async (input: JobInput): Promise<void> => {
@@ -567,6 +593,19 @@ async function finishConnect(
     })
   }
   return connection
+}
+
+/** The account the sign-in's `id_token` names, or null: none sent, or the provider could not read it. */
+async function accountOf(
+  definition: IntegrationDefinition,
+  idToken: string | null
+): Promise<IntegrationAccount | null> {
+  if (!definition.account || !idToken) return null
+  try {
+    return await definition.account({ idToken })
+  } catch {
+    return null
+  }
 }
 
 /** What a callback step came to: a connection, or one more place to send the browser. */
@@ -697,11 +736,24 @@ export async function stepConnectAs(
     } catch (error) {
       refused(error, title)
     }
+    const account = await accountOf(registered.definition, grant.idToken)
+    if (!accountAllowed(installation.policy, { accountDomain: account?.domain })) {
+      // Nothing is stored. The grant is not revoked: a vendor may end every other one with it.
+      throw new ForbiddenError(
+        `Your organisation does not allow that ${title} account`,
+        'account_not_allowed'
+      )
+    }
+    const asked = declaredServers(registered.definition).filter(
+      s => s.key !== null && state.srv?.includes(s.key)
+    )
     return {
       connected: await finishConnect(scope, registered, {
         owner: state.owner,
         label,
-        scopes: grant.scopes,
+        // A vendor that names no scope granted what was asked (RFC 6749, 5.1).
+        scopes: grant.scopes.length > 0 ? grant.scopes : scopesOf(asked),
+        account,
         reconnect,
         store: async ids => {
           await storeGrant(scope, ids, grant, 'auth_code')

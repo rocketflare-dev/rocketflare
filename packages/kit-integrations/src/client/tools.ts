@@ -41,6 +41,7 @@ import { and, eq } from 'drizzle-orm'
 import { requesterMayUse } from '../access'
 import { INTEGRATIONS_FEATURE } from '../connections'
 import type { IntegrationClient } from '../define'
+import { permits, serversOn } from '../mcp-servers'
 import { type IntegrationUnit, registeredIntegrations } from '../registry'
 import { integrationInstallations } from '../schema'
 import { resolveConnection } from './acting'
@@ -49,6 +50,7 @@ import type { ClientEnv } from './env'
 import { IntegrationError, NotConnectedError } from './errors'
 import {
   cachedDeclaredMcpTools,
+  type DeclaredModelTool,
   declaredMcpModelTools,
   declaredMcpToolsFresh,
   isDeclaredMcp,
@@ -169,17 +171,20 @@ async function declaredIntegrationTools(
     if (!on.has(definition.id)) continue
     // The requester's ability on this integration, as the screens ask it.
     if (!requesterMayUse(ctx, definition.id)) continue
-    let built: readonly Tool[]
+    let built: readonly { readonly tool: Tool; readonly server: string | null }[]
     try {
       built = isDeclaredMcp(definition)
         ? await declaredMcpTools(ctx, env, registered, long)
-        : ((await definition.tools?.(ctx, delegating(definition.id))) ?? [])
+        : ((await definition.tools?.(ctx, delegating(definition.id))) ?? []).map(tool => ({
+            tool,
+            server: null,
+          }))
     } catch (err) {
       log.warn({ err, integration: definition.id }, 'integration tools failed; left out')
       continue
     }
-    for (const tool of built) {
-      out.push(ownTool(wrap(tool, registered, ctx, env), registered.unit))
+    for (const { tool, server } of built) {
+      out.push(ownTool(wrap(tool, registered, ctx, env, server), registered.unit))
     }
   }
   return out
@@ -196,7 +201,7 @@ async function declaredMcpTools(
   env: ClientEnv,
   registered: ReturnType<typeof registeredIntegrations>[number],
   long: LongInstructions
-): Promise<Tool[]> {
+): Promise<DeclaredModelTool[]> {
   const { definition } = registered
   if (!isDeclaredMcp(definition)) return []
   const tenantId = ctx.scope.tenantId
@@ -213,13 +218,16 @@ async function declaredMcpTools(
           )
         ),
     ])
-    return { policy, choices: row?.policy.tools }
+    return { policy, choices: row?.policy.tools, servers: row?.policy.servers }
   }
   const rules = await rulesNow()
   if (rules.policy === 'off') return []
-  const cache = await cachedDeclaredMcpTools(env, tenantId, definition.id)
-  let listing = cache?.tools ?? null
-  if (!declaredMcpToolsFresh(cache, (env.now ?? (() => new Date()))())) {
+  const now = (env.now ?? (() => new Date()))()
+  let listing = await cachedDeclaredMcpTools(env, tenantId, definition)
+  const stale = serversOn(definition, rules).filter(
+    s => !declaredMcpToolsFresh(listing.of(s.key), now)
+  )
+  if (stale.length > 0) {
     const resolution = await resolveConnection(env, {
       tenantId,
       integrationId: definition.id,
@@ -229,19 +237,21 @@ async function declaredMcpTools(
       runId: activeToolAudit()?.runId ?? null,
     })
     if (resolution.ok) {
-      try {
-        listing = await listDeclaredMcpTools(
-          env,
-          definition,
-          createIntegrationClient(env, resolution),
-          resolution.row
-        )
-      } catch (err) {
-        loggerFor(ctx.cfg, {}).warn(
-          { err, integration: definition.id },
-          'declared MCP tools could not be listed; the cached list stands'
-        )
-      }
+      const client = createIntegrationClient(env, resolution)
+      const { row } = resolution
+      await Promise.all(
+        stale
+          .filter(s => permits(row, s))
+          .map(s =>
+            listDeclaredMcpTools(env, definition, client, row, s.key).catch((err: unknown) => {
+              loggerFor(ctx.cfg, {}).warn(
+                { err, integration: definition.id, server: s.key },
+                'declared MCP tools could not be listed; the cached list stands'
+              )
+            })
+          )
+      )
+      listing = await cachedDeclaredMcpTools(env, tenantId, definition)
     }
   }
   return declaredMcpModelTools(
@@ -269,7 +279,8 @@ function wrap(
   tool: Tool,
   registered: ReturnType<typeof registeredIntegrations>[number],
   ctx: AgentToolContext,
-  env: ClientEnv
+  env: ClientEnv,
+  server: string | null
 ): Tool {
   const { definition } = registered
   const handler = tool.handler
@@ -318,6 +329,7 @@ function wrap(
         ...(ctx.actAs && { actAs: ctx.actAs }),
         actor: ctx.actor,
         runId: outer?.runId ?? null,
+        ...(server && { server }),
       })
       if (!resolution.ok) {
         outer?.note({ integration: definition.id, connectionId: null, actingAs: null })
