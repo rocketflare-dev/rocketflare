@@ -1,3 +1,4 @@
+// @covers packages/kit-tools/src/** packages/kit-tools/bin/** packages/kit-tools/tests/config/fixtures/**
 /**
  * Where an upgrade reads its releases, and a release cut again under the same version. `--repo`
  * takes the releases from another repository (a local release) for one run, with a mirror of its

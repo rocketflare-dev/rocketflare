@@ -1,3 +1,4 @@
+// @covers packages/kit-tools/src/** packages/kit-tools/bin/** packages/kit-tools/tests/config/fixtures/**
 /**
  * The kit's lists and its ledger move into kit-tools (1.6.0): `kitOnly`, `core`, `guidance`,
  * `retiredSurfaces` and the kit's own surfaces leave `.rocketflare.json` for

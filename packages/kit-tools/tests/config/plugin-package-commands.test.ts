@@ -1,3 +1,4 @@
+// @covers packages/kit-tools/src/** packages/kit-tools/bin/** packages/kit-tools/tests/config/fixtures/**
 /**
  * `plugin add|upgrade|remove` for a plugin that is a sealed package (`plugin-package.mjs`): the
  * plan, the refusals and the writes, over a git fixture (`fixtures/plugin-repo.ts`) with releases

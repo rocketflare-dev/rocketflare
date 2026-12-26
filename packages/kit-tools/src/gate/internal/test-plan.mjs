@@ -200,9 +200,6 @@ export const SUITES = {
   ],
 }
 
-/** The package projects after the shared-registry `pkg-api`: run together, as the web ones are. */
-const PKG_REST = SUITES.pkg.filter(p => p !== 'pkg-api')
-
 /**
  * The config every web vitest run is handed, relative to apps/web: the test kit's, which loads the
  * app's `vitest.config.ts` and adds the kit checks (the always tier) its projects leave out, so
@@ -249,29 +246,78 @@ export function vitest(projects, extra = []) {
   )
 }
 
+/** The projects that open the test database (`packages/kit-testkit/src/setup/setup.ts` is their global setup). */
+const DATABASE_PROJECTS = [
+  'api',
+  'api-isolated',
+  'api-fixtures',
+  'driver',
+  'kit-only-api',
+  'pkg-api',
+  'pkg-api-isolated',
+  'pkg-api-fixtures',
+]
+const opensDatabase = p => DATABASE_PROJECTS.includes(p)
+/** `projects` as the ones on the test database, then the ones on none; an empty half left out. */
+const splitOnDatabase = projects =>
+  [projects.filter(opensDatabase), projects.filter(p => !opensDatabase(p))].filter(g => g.length)
+
 /**
- * The two steps that run the kit packages' tests over the fixture app (`tree.fixture`): the shared
- * `pkg-api`, then the rest together. None on a remote target, whose one database the web suite
+ * The lane a step runs in. Steps of one lane run in turn, lanes side by side (`laneWorkers`): two
+ * vitest runs on one database would truncate each other's tables in their global setup, and
+ * nothing else is shared. The app's suite and the package tests each have a database of their own
+ * (`KIT_APP_DATABASE_SUFFIX`). A step that is no vitest run is short, and goes with the app's.
+ * @param {{ projects?: string[] }} step
+ * @returns {'app-db' | 'app' | 'kit-db' | 'kit'}
+ */
+export function laneOf({ projects }) {
+  if (!projects?.length) return 'app-db'
+  const kit = isPkgStep(projects)
+  if (projects.some(opensDatabase)) return kit ? 'kit-db' : 'app-db'
+  return kit ? 'kit' : 'app'
+}
+
+/** Below this many cores the steps run one after another: a CI runner has nothing to share out. */
+export const PARALLEL_CORES = 8
+/** How the cores are shared: by each lane's test time in the kit, and by an app's own mix. */
+const LANE_WEIGHTS = {
+  kit: { 'app-db': 2, app: 5, 'kit-db': 4, kit: 5 },
+  app: { 'app-db': 5, app: 4, 'kit-db': 4, kit: 5 },
+}
+
+/**
+ * The vitest workers each lane of `steps` gets, or null when the steps run in turn: a small
+ * machine, one lane, a remote target (its small compute), a worker count or an order someone chose
+ * (`TEST_MAX_WORKERS`, `TEST_PARALLEL=off`). Together the lanes leave two cores free.
+ * @param {{ target: string, steps: { projects?: string[] }[] }} plan
+ * @param {{ cores: number, kitOnly: boolean, env?: Record<string, string | undefined> }} machine
+ * @returns {Record<string, number> | null}
+ */
+export function laneWorkers({ target, steps }, { cores, kitOnly, env = {} }) {
+  const lanes = [...new Set(steps.map(laneOf))]
+  if (target !== 'local' || cores < PARALLEL_CORES || lanes.length < 2) return null
+  if (env.TEST_MAX_WORKERS || env.TEST_PARALLEL === 'off') return null
+  const weights = LANE_WEIGHTS[kitOnly ? 'kit' : 'app']
+  const total = lanes.reduce((n, l) => n + weights[l], 0)
+  return Object.fromEntries(
+    lanes.map(l => [l, Math.min(10, Math.max(1, Math.floor(((cores - 2) * weights[l]) / total)))])
+  )
+}
+
+/**
+ * The two steps that run the kit packages' tests over the fixture app (`tree.fixture`): the ones on
+ * its database, then the ones on none. None on a remote target, whose one database the web suite
  * migrates for the app (said in the notes).
  */
 function pkgSteps(target, suiteDriver, suiteEnv) {
   if (target !== 'local') return []
-  return [
-    {
-      label: `packages over the fixture app: pkg-api (shared registry) under ${suiteDriver}`,
-      cwd: WEB_DIR,
-      command: vitest(['pkg-api']),
-      projects: ['pkg-api'],
-      env: suiteEnv,
-    },
-    {
-      label: `packages over the fixture app: ${PKG_REST.join(', ')} under ${suiteDriver}`,
-      cwd: WEB_DIR,
-      command: vitest(PKG_REST),
-      projects: PKG_REST,
-      env: suiteEnv,
-    },
-  ]
+  return splitOnDatabase(SUITES.pkg).map(projects => ({
+    label: `packages over the fixture app: ${projects.join(', ')} under ${suiteDriver}`,
+    cwd: WEB_DIR,
+    command: vitest(projects),
+    projects,
+    env: suiteEnv,
+  }))
 }
 
 /**
@@ -336,7 +382,8 @@ export function planTests(env, tree) {
   const suiteEnv = driverEnv(target, suiteDriver, tree.proxy)
   // The kit's OWN tests exist only in the kit: the rename deletes the directory, so a copy's plan
   // never names the project and there is nothing to unwire.
-  const isolated = [
+  const projects = [
+    'api',
     'api-isolated',
     'api-fixtures',
     'driver',
@@ -344,7 +391,7 @@ export function planTests(env, tree) {
     'ui-isolated',
     'config',
     'config-isolated',
-    ...(tree.kitOnly ? ['kit-only', 'kit-only-ui', 'kit-only-ui-isolated', 'kit-only-api'] : []),
+    ...(tree.kitOnly ? SUITES['kit-only'] : []),
   ]
 
   const banner =
@@ -365,20 +412,13 @@ export function planTests(env, tree) {
             env: {},
           },
         ]),
-    {
-      label: `web: api (shared registry) under ${suiteDriver}`,
+    ...splitOnDatabase(projects).map(half => ({
+      label: `web: ${half.join(', ')} under ${suiteDriver}`,
       cwd: WEB_DIR,
-      command: vitest(['api']),
-      projects: ['api'],
+      command: vitest(half),
+      projects: half,
       env: suiteEnv,
-    },
-    {
-      label: `web: ${isolated.join(', ')} under ${suiteDriver}`,
-      cwd: WEB_DIR,
-      command: vitest(isolated),
-      projects: isolated,
-      env: suiteEnv,
-    },
+    })),
   ]
   const notes = []
   if (tree.fixture && !tree.webOnly) {
@@ -464,18 +504,6 @@ export function planSuites(env, { suites, files, kitOnly, proxy, fixture = [] })
   }
 }
 
-/** The projects that open the test database (`packages/kit-testkit/src/setup/setup.ts` is their global setup). */
-const DATABASE_PROJECTS = [
-  'api',
-  'api-isolated',
-  'api-fixtures',
-  'driver',
-  'kit-only-api',
-  'pkg-api',
-  'pkg-api-isolated',
-  'pkg-api-fixtures',
-]
-
 /**
  * `pnpm test --changed`: the same shape as `planTests`, over the files `selectTests` chose
  * (packages/kit-tools/src/gate/gate-changed.mjs). The database starts only when a chosen file needs it, and the
@@ -517,13 +545,13 @@ export function planSelectedTests(env, selection) {
     const isolated = Object.keys(selection.projects).filter(
       p => p !== shared && ofKind(p) && files(p).length
     )
-    if (isolated.length) {
-      const chosen = isolated.flatMap(files)
+    for (const half of splitOnDatabase(isolated)) {
+      const chosen = half.flatMap(files)
       steps.push({
-        label: `${kind}: ${isolated.join(', ')}, ${chosen.length} file(s) under ${suiteDriver}`,
+        label: `${kind}: ${half.join(', ')}, ${chosen.length} file(s) under ${suiteDriver}`,
         cwd: WEB_DIR,
-        command: vitest(isolated, chosen),
-        projects: isolated,
+        command: vitest(half, chosen),
+        projects: half,
         env: suiteEnv,
       })
     }

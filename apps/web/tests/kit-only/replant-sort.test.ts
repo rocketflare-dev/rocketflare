@@ -1,3 +1,4 @@
+// @covers packages/kit-tools/src/** packages/kit-tools/bin/** packages/kit-tools/tests/config/fixtures/** scripts/** apps/web/tests/kit-only/fixtures/** .claude/skills/rf-replant/**
 /**
  * The replant's sorting of guidance and tests (`node scripts/replant.mjs guidance|tests`) on git fixtures built in a temporary
  * directory: the replant kit (`fixtures/replant-kit.ts`) given a 0.51 release with guidance, test

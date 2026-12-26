@@ -143,8 +143,30 @@ function buildInputChanged(dir, changed) {
 }
 
 /**
+ * The globs a test file says it covers, in one line at its head:
+ *
+ *     // @covers packages/kit-tools/src/** packages/kit-tools/bin/**
+ *
+ * For a test that runs a command in child processes over repositories of its own: vitest's import
+ * graph cannot see the command, and without the line `--changed` runs the test whatever changed.
+ * It names what the test is ABOUT, not each file it happens to read, and it decides alone: the graph
+ * also reaches every test from any server file, through the setup file that loads the app. The full gate runs every test,
+ * so a glob missing here is caught before a merge. Null when the file has no such line.
+ * @param {string} source
+ * @returns {string[] | null}
+ */
+export function coveredGlobs(source) {
+  const line = source
+    .split('\n', 5)
+    .map(l => /^\/\/ @covers\s+(\S.*)$/.exec(l.trim())?.[1])
+    .find(Boolean)
+  return line ? line.trim().split(/\s+/) : null
+}
+
+/**
  * A test file that reads the repository through the filesystem or a child process: what it
- * depends on is invisible to vitest's import graph, so `--changed` runs it every time.
+ * depends on is invisible to vitest's import graph, so `--changed` runs it every time, unless it
+ * says what it covers (`coveredGlobs`).
  */
 export function readsFiles(source, fsHelpers = []) {
   if (/from ['"](node:)?(fs|fs\/promises|child_process)['"]/.test(source)) return true
@@ -167,10 +189,12 @@ export function selectTests({ all, related, sources, changed, fsHelpers = [] }) 
   const out = {}
   for (const t of all) {
     const source = sources[t.file] ?? ''
+    const covers = coveredGlobs(source)
     const run =
-      relatedKeys.has(`${t.project}\0${t.file}`) ||
       changed.includes(t.file) ||
-      readsFiles(source, fsHelpers)
+      (covers
+        ? changed.some(f => matchesAny(f, covers))
+        : relatedKeys.has(`${t.project}\0${t.file}`) || readsFiles(source, fsHelpers))
     if (!run) continue
     out[t.project] = [...(out[t.project] ?? []), t.file]
   }

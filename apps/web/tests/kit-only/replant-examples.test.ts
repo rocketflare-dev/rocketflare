@@ -1,3 +1,4 @@
+// @covers packages/kit-tools/src/** packages/kit-tools/bin/** packages/kit-tools/tests/config/fixtures/** scripts/** apps/web/tests/kit-only/fixtures/** .claude/skills/rf-replant/**
 /**
  * The replant's examples phase over a 0.x copy that kept the kit's example agents: the release
  * ships them as one `example-agents` domain for copying (`copyFrom`), which `replaces` the three

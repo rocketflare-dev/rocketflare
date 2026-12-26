@@ -1,3 +1,4 @@
+// @covers .claude/skills/rf-security/** apps/web/tests/kit-only/rf-security/**
 /**
  * `audit.mjs public-report`: a publishable report from a hand-curated entries file. A public
  * report carries counts only: the runs, and how many issues of each severity were fixed in each

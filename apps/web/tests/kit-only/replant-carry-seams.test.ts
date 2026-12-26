@@ -1,3 +1,4 @@
+// @covers packages/kit-tools/src/** packages/kit-tools/bin/** packages/kit-tools/tests/config/fixtures/** scripts/** apps/web/tests/kit-only/fixtures/** .claude/skills/rf-replant/**
 /**
  * The replant's mechanical carries, one seam at a time, on small inputs: each a pure function of
  * the app's 0.x text, the kit's at the pin and 1.0's, returning the 1.0 text and what it could not

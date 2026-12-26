@@ -1,3 +1,4 @@
+// @covers packages/kit-tools/src/** packages/kit-tools/bin/** packages/kit-tools/tests/config/fixtures/**
 /**
  * Scaffold the app changed is merged three ways (`upgrade-plan.mjs` `planScaffold`): the base
  * release rendered into the app's names, the app's file, the target rendered. A clean merge that

@@ -31,10 +31,14 @@ conformance suites: `packages/kit-testkit/README.md`.
   `apps/web`: `pnpm test api tests/<domain>/api/<file>.test.ts`
 - A kit package's: `pnpm test api packages/kit-mcp/tests/api`. In an app add `--kit <folder>`
   (`pnpm test --kit kit-mcp …`): the app's gate never runs a kit package's tests
+- `--changed` runs a test that reads files or starts processes whatever you edited, because nothing shows
+  what it depends on. A slow one says so in its first lines: `// @covers <glob> <glob>`
 - After a full run fails, `pnpm test --failed` re-runs only the failed files; repeat until it
   passes, then run the full gate before a push
 - Run web tests through `pnpm test`, not `vitest` directly: it adds the kit checks and the database
   URL. One heavy run at a time on a machine; a second one waits on a lock
+- On eight cores or more a full run's steps run side by side, each output printed when its step ends.
+  `TEST_PARALLEL=off` runs them in turn
 - Every checkout shares the server on :5433 and has its own database there, named from its path;
   `pnpm test:db:prune` drops those of removed checkouts
 - **No Docker**: `TEST_DATABASE_BRANCH=gate-<name>-<n>` with `TEST_DATABASE_ENDPOINT=<the URL's ep-… id>`

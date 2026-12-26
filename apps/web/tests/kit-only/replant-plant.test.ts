@@ -1,3 +1,4 @@
+// @covers packages/kit-tools/src/** packages/kit-tools/bin/** packages/kit-tools/tests/config/fixtures/** scripts/** apps/web/tests/kit-only/fixtures/** .claude/skills/rf-replant/**
 /**
  * `replant plant`: the fresh tree and the branch. A plan writes nothing anywhere; applied, one
  * commit on a new branch in a new worktree whose tree is the 1.0 release in the copy's names

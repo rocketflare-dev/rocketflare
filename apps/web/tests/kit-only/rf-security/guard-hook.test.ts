@@ -1,3 +1,4 @@
+// @covers .claude/skills/rf-security/** apps/web/tests/kit-only/rf-security/**
 /**
  * The audit's PreToolUse guard (`.claude/skills/rf-security/tools/guard-hook.mjs`) judges a Bash
  * command by tokenizing it as a shell would, not by matching the raw string: `rm` inside a quoted

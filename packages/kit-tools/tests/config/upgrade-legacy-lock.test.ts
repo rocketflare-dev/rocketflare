@@ -1,3 +1,4 @@
+// @covers packages/kit-tools/src/** packages/kit-tools/bin/** packages/kit-tools/tests/config/fixtures/**
 /**
  * The upgrade that retires `.rocketflare.lock.json` (`src/upgrade/legacy-lock.mjs`): an app a
  * 1.0–1.5 release left with a lock, holding a kit package file at an older release than the one

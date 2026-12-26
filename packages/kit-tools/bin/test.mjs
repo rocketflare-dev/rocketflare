@@ -2,8 +2,9 @@
 /**
  * `pnpm test` — the one full test run, and the `test` step of `pnpm gate`. What it runs, and on
  * which target, is decided in `packages/kit-tools/src/gate/internal/test-plan.mjs`; this file prints the target, starts the
- * compose database when the target is local, and runs the steps in order, stopping at the first
- * that fails.
+ * compose database when the target is local, and runs the steps. On a machine with cores to share
+ * the steps run side by side, one lane a test database (`laneWorkers`); a failure starts no further
+ * step, and the ones running finish. `TEST_PARALLEL=off` runs them in turn.
  *
  * `pnpm test <suite…> [file…]` is the inner loop: `api`, `ui`, `config`, `driver` (and `kit-only`
  * in the kit), each its shared and isolated vitest projects together, narrowed to any file paths or
@@ -18,7 +19,7 @@
  *
  * `--changed=<base>` (what `pnpm gate --changed` runs) narrows the run to the tests the change
  * reaches: vitest's import graph, plus every test that reads the repository through the
- * filesystem (`lib/gate-changed.mjs`).
+ * filesystem and does not say what it covers (`// @covers`, `src/gate/gate-changed.mjs`).
  *
  * `--failed` re-runs what the last full run left failing: each web step narrowed to its failed
  * files, a step that failed outside any file or never ran whole (`src/gate/test-record.mjs`).
@@ -35,16 +36,19 @@
  */
 import { spawn, spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { availableParallelism, tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { planChanged, selectTests } from '../src/gate/gate-changed.mjs'
 import { changedFiles, fsHelpers, workspacePackages } from '../src/gate/gate-changed-git.mjs'
+import { hostGitDir } from '../src/gate/host-git.mjs'
 import {
   COMPOSE_FILE,
   envTestDatabasePort,
   explainProxyLog,
   failureHint,
+  laneOf,
+  laneWorkers,
   PKG_VITEST_CONFIG,
   parseTestList,
   planListedTests,
@@ -60,7 +64,7 @@ import {
   vitestCommand,
   WEB_DIR,
 } from '../src/gate/internal/test-plan.mjs'
-import { applyCheckoutDatabase, envTestDatabaseUrl } from '../src/gate/test-db.mjs'
+import { applyCheckoutDatabase, envTestDatabaseUrl, envTestValue } from '../src/gate/test-db.mjs'
 import { acquireTestLock, lockFile } from '../src/gate/test-lock.mjs'
 import {
   buildRecord,
@@ -167,8 +171,8 @@ function reuseSharedTestServers() {
  * projects, and the package projects over the fixture app when a package runs there.
  */
 async function vitestList(extra) {
-  const web = await vitestListOf(extra, VITEST_CONFIG)
-  return FIXTURE ? [...web, ...(await vitestListOf(extra, PKG_VITEST_CONFIG))] : web
+  const configs = FIXTURE ? [VITEST_CONFIG, PKG_VITEST_CONFIG] : [VITEST_CONFIG]
+  return (await Promise.all(configs.map(config => vitestListOf(extra, config)))).flat()
 }
 
 function vitestListOf(extra, config) {
@@ -239,6 +243,10 @@ const argv = taken.argv
 const changedArg = argv.find(a => a.startsWith('--changed='))
 const failedMode = argv.includes('--failed')
 const noWait = argv.includes('--no-wait')
+
+// The tests start git thousands of times: past macOS's launcher, which triples each call.
+const gitDir = hostGitDir()
+if (gitDir) process.env.PATH = `${gitDir}${path.delimiter}${process.env.PATH}`
 
 const kitOnly = existsSync(path.join(ROOT, WEB_DIR, 'tests/kit-only'))
 // Whether a kit package's tests run over the test kit's fixture app in this run (every listed one
@@ -407,20 +415,80 @@ function explainProxy(sinceSeconds) {
   for (const line of lines) console.error(`  ${line}`)
 }
 
-const resultsDir = mkdtempSync(path.join(tmpdir(), 'rf-test-results-'))
+/**
+ * The kit repository's own whole run goes in a Linux container beside the test Postgres on a Mac
+ * (the module's header says why). An app has no such file, and runs here.
+ */
+const BOX_MODULE = path.join(ROOT, 'scripts/lib/test-container.mjs')
+let box = null
+if (recording && plan.compose && kitOnly && existsSync(BOX_MODULE)) {
+  const { openTestContainer, REPORTS_DIR, wantsContainer } = await import(BOX_MODULE)
+  if (wantsContainer()) {
+    const opened = openTestContainer({
+      root: ROOT,
+      postgres: holderOf(PORTS.postgres),
+      proxy: holderOf(PORTS.proxy),
+      proxyPort: PORTS.proxy,
+      databaseUrl: envTestDatabaseUrl(ENV_TEST_TEXT),
+      appDatabaseUrl: envTestValue(ENV_TEST_TEXT, 'APP_DATABASE_URL') ?? '',
+    })
+    if ('why' in opened)
+      console.log(`· test container: not used (${opened.why}); running on the Mac`)
+    else {
+      box = { ...opened, reports: path.join(ROOT, REPORTS_DIR) }
+      process.once('exit', () => box.close())
+    }
+  }
+}
+
+const resultsDir = mkdtempSync(path.join(box ? box.reports : tmpdir(), 'rf-test-results-'))
 /** @type {import('../src/gate/test-record.mjs').StepResult[]} */
 const results = []
 /** Each step that ran, with its time: the summary says how much of it came before any test. */
-const timings = []
+let timings = []
 let failedStep = null
 const failedSteps = []
 // `--kit`: the package's tests are what was asked for, so an app step that fails before them does
 // not skip them.
 const keepGoing = Boolean(taken.kit)
-for (const [i, step] of plan.steps.entries()) {
+// With the container, the steps on no database go there, where the tests that start git are, and
+// the rest run here beside them: the machine has more cores than its Docker VM.
+const inBox = step => Boolean(box) && ['app', 'kit'].includes(laneOf(step))
+const workers = laneWorkers(
+  { ...plan, steps: plan.steps.filter(s => !inBox(s)) },
+  { cores: availableParallelism(), kitOnly, env: process.env }
+)
+const inTurn = process.env.TEST_PARALLEL === 'off' || !(box || workers)
+let interrupted = false
+
+/**
+ * One step's process. Alone, it writes straight to the terminal; beside others, its output is kept
+ * and printed whole when it ends, so two runs' lines never mix.
+ */
+function runStep(command, { cwd, env, beside }) {
+  const [bin, ...args] = command
+  return new Promise(resolve => {
+    const child = spawn(bin, args, {
+      cwd,
+      env: {
+        ...process.env,
+        ...(beside && process.stdout.isTTY && !process.env.NO_COLOR ? { FORCE_COLOR: '1' } : {}),
+        ...env,
+      },
+      stdio: beside ? ['ignore', 'pipe', 'pipe'] : 'inherit',
+    })
+    const output = []
+    child.stdout?.on('data', d => output.push(d))
+    child.stderr?.on('data', d => output.push(d))
+    child.on('error', err => resolve({ status: 1, output: [Buffer.from(`${err.message}\n`)] }))
+    child.on('close', (code, signal) => resolve({ status: signal ? 130 : (code ?? 1), output }))
+  })
+}
+
+async function takeStep(step, i) {
   if (failedStep && !keepGoing) {
-    results.push({ status: 'not-run' })
-    continue
+    results[i] = { status: 'not-run' }
+    return
   }
   console.log(`\n▶ ${step.label}`)
   const started = Math.floor(Date.now() / 1000)
@@ -432,34 +500,71 @@ for (const [i, step] of plan.steps.entries()) {
         })
       : step.command
   const startedMs = Date.now()
-  const status = run(command, { cwd: path.join(ROOT, step.cwd), env: step.env })
+  const boxed = inBox(step)
+  const count = process.env.TEST_MAX_WORKERS || (boxed ? box.workers : workers?.[laneOf(step)])
+  const env = { ...(count ? { TEST_MAX_WORKERS: String(count) } : {}), ...step.env }
+  const { status, output } = await runStep(
+    boxed ? box.wrap(command, { cwd: step.cwd, env }) : command,
+    {
+      cwd: path.join(ROOT, step.cwd),
+      env: boxed ? {} : env,
+      beside: !inTurn,
+    }
+  )
+  if (!inTurn) {
+    const took = ((Date.now() - startedMs) / 1000).toFixed(1)
+    console.log(`\n${status === 0 ? '✔' : '✖'} ${step.label} (${took}s)`)
+    // Written before the next line of ours: a pipe takes a large write in pieces.
+    await new Promise(done => process.stdout.write(Buffer.concat(output), done))
+  }
   let report = null
   try {
     if (existsSync(reportFile)) report = JSON.parse(readFileSync(reportFile, 'utf8'))
   } catch {}
-  timings.push({
+  timings[i] = {
     label: step.label,
     ...stepTiming(report, { started: startedMs, ended: Date.now() }),
-  })
-  if (status === 130) {
+  }
+  if (status === 130 || interrupted) {
     rmSync(resultsDir, { recursive: true, force: true })
     fail(`${step.label} was interrupted (the record of the last run is unchanged)`)
   }
   if (status === 0) {
-    results.push({ status: 'passed' })
-    continue
+    results[i] = { status: 'passed' }
+    return
   }
   const files = report ? failedFilesOf(report, ROOT) : []
-  results.push({ status: 'failed', files })
+  results[i] = { status: 'failed', files }
   const hint = failureHint(step)
   if (hint) console.error(`\n· ${hint}`)
   if (plan.target === 'local' && step.env.DATABASE_DRIVER === 'neon') explainProxy(started)
   failedStep ??= step.label
   failedSteps.push(step.label)
 }
+
+// Ctrl-C reaches the children too: wait for the one it ends, which says so.
+process.on('SIGINT', () => {
+  interrupted = true
+})
+const laneFor = step =>
+  inTurn ? 'all' : inBox(step) ? 'container' : workers ? laneOf(step) : 'here'
+const numbered = plan.steps.map((step, i) => ({ step, i, lane: laneFor(step) }))
+if (!inTurn) {
+  const counts = Object.entries({ ...workers, ...(box ? { container: box.workers } : {}) })
+  console.log(
+    `· steps side by side (workers: ${counts.map(([lane, n]) => `${lane} ${n}`).join(', ')}), ` +
+      'each output printed when its step ends; TEST_PARALLEL=off runs them in turn'
+  )
+}
+await Promise.all(
+  [...new Set(numbered.map(s => s.lane))].map(async lane => {
+    for (const s of numbered) if (s.lane === lane) await takeStep(s.step, s.i)
+  })
+)
 rmSync(resultsDir, { recursive: true, force: true })
 // The fixed cost a step pays before any test (`stepTiming`: vitest and its config, then global
 // setup and the workers), said so a rise in it shows.
+timings = timings.filter(Boolean)
 if (timings.length) {
   const width = Math.max(...timings.map(t => t.label.length))
   console.log(

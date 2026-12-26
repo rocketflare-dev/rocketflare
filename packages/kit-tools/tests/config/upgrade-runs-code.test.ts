@@ -1,3 +1,4 @@
+// @covers packages/kit-tools/src/** packages/kit-tools/bin/** packages/kit-tools/tests/config/fixtures/**
 /**
  * The upgrade report's "Files that run code": every scaffold file the upgrade replaces, adds,
  * removes or leaves alone with a diff that runs without the app importing it. The rules first

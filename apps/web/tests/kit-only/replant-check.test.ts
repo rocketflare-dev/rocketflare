@@ -1,3 +1,4 @@
+// @covers packages/kit-tools/src/** packages/kit-tools/bin/** packages/kit-tools/tests/config/fixtures/** scripts/** apps/web/tests/kit-only/fixtures/** .claude/skills/rf-replant/**
 /**
  * `replant check` (and `plant`, which runs the same checks first): every precondition refuses with
  * its way out, before any write. On git fixtures (`fixtures/replant-kit.ts`), through the command

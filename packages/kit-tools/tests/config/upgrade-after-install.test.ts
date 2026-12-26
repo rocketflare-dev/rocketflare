@@ -1,3 +1,4 @@
+// @covers packages/kit-tools/src/** packages/kit-tools/bin/** packages/kit-tools/tests/config/fixtures/**
 /**
  * What `kit:upgrade --apply` does after the install: the scaffold files it wrote are formatted by
  * the Biome the install left (the release's, not the app's old one), and the next upgrade, rendering

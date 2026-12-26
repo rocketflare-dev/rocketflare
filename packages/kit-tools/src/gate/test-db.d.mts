@@ -11,6 +11,8 @@ export function checkoutPath(root?: string): string
 export function checkoutHash(realPath: string): string
 export function expandVars(text: string, env?: Env): string
 export function envTestDatabaseUrl(envTestText: string | null | undefined, env?: Env): string | null
+/** The value `.env.test` gives `name`, expanded from `env`, or null. */
+export function envTestValue(envTestText: string | null | undefined, name: string, env?: Env): string | null
 export function envTestDatabaseName(envTestText: string | null | undefined, env?: Env): string | null
 export const KIT_APP_DATABASE_SUFFIX: '_kit'
 export function checkoutDatabaseName(base: string, realPath: string, suffix?: string): string

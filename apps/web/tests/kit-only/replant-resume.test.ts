@@ -1,3 +1,4 @@
+// @covers packages/kit-tools/src/** packages/kit-tools/bin/** packages/kit-tools/tests/config/fixtures/** scripts/** apps/web/tests/kit-only/fixtures/** .claude/skills/rf-replant/**
 /**
  * A `replant plant` killed (SIGKILL) after each of its steps: the copy's checkout and refs are
  * byte for byte as they were, and `plant` run again finishes on the same tree as a plant that was

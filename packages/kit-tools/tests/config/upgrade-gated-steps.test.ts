@@ -1,3 +1,4 @@
+// @covers packages/kit-tools/src/** packages/kit-tools/bin/** packages/kit-tools/tests/config/fixtures/**
 /**
  * Gated porting steps (`src/upgrade/step-conditions.mjs`): a "How to apply" step ending
  * `<!-- applies: <condition> -->` is an item only where its condition holds for the app; `info`

@@ -1,3 +1,4 @@
+// @covers packages/kit-tools/src/** packages/kit-tools/bin/** packages/kit-tools/tests/config/fixtures/** scripts/** apps/web/tests/kit-only/fixtures/** .claude/skills/rf-replant/**
 /**
  * The replant's state: `status` rebuilds a lost state file from the commit trailers and corrects
  * a stale one (the history wins); `refresh` lists the copy's main's later commits as items with

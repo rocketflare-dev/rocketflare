@@ -1,3 +1,4 @@
+// @covers packages/kit-tools/src/** packages/kit-tools/bin/** packages/kit-tools/tests/config/fixtures/** scripts/** apps/web/tests/kit-only/fixtures/** .claude/skills/rf-replant/**
 /**
  * The replant's entity-type supplement (`scripts/lib/replant-entity-types.mjs`) against real rows:
  * a copy's database with a bare type in all five places it is stored, plus rows it must leave

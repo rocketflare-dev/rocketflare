@@ -87,6 +87,11 @@ Commands, conventions and where a test lives: `.claude/rules/kit/testing.md`. Th
 | `kit-only-api` (database) | the kit's own routes and schema assembly, in `apps/web/tests/kit-only/api/` | `pnpm test kit-only [file…]` |
 | `pkg-*` | a kit package's tests, `packages/<id>/tests/`, over the fixture app `packages/kit-testkit/kit-app/` | `pnpm test pkg packages/<id>` |
 
+- **On a Mac a full run uses a Linux container too** (`scripts/lib/test-container.mjs`; its header says why): the steps
+  on no database run in it, on a copy of the working tree, while the database steps run on the Mac. The tests of the
+  upgrader, the plugin commands and the replant start git thousands of times, about 15 times faster there. A run
+  narrowed to files stays on the Mac. `TEST_CONTAINER=off pnpm test` runs everything on the Mac: use it before a
+  release that changes the upgrader, whose users have Macs.
 - A test of a kit page, a kit route or a kit default is kit-only. `app-tests-scope.test.ts` fails one under
   `apps/*/tests/`, and `package-tests-scope.test.ts` fails a package test that reads this checkout.
 - The fixture app is generated. After changing scaffold it holds, or a kit table, run

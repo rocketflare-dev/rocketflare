@@ -1,3 +1,4 @@
+// @covers packages/kit-tools/src/** packages/kit-tools/bin/** packages/kit-tools/tests/config/fixtures/** scripts/** apps/web/tests/kit-only/fixtures/**
 /**
  * `pnpm plugin list --available`: the catalogue of published plugins, read live from their
  * repositories at the newest release tag.

@@ -1,3 +1,4 @@
+// @covers packages/kit-tools/src/** packages/kit-tools/bin/** packages/kit-tools/tests/config/fixtures/**
 /**
  * The parts of kit-tools' upgrade library that outlive the 0.x upgrader, each with a live caller:
  * the globs (rename, the guard, the gate), the kit predicate, the rename's kit-only stripping of

@@ -1,3 +1,4 @@
+// @covers packages/kit-tools/src/** packages/kit-tools/bin/** packages/kit-tools/tests/config/fixtures/**
 /**
  * The upgrade report's "Export changes": an addition is named only in a package the app edited,
  * where it may clash with a name the app already defined there; elsewhere it is counted. A removed

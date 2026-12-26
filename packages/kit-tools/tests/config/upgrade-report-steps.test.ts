@@ -1,3 +1,4 @@
+// @covers packages/kit-tools/src/** packages/kit-tools/bin/** packages/kit-tools/tests/config/fixtures/**
 /**
  * What the upgrade's report asks of a person, and nothing more: a porting note's steps that ask
  * for nothing, or only to take what the upgrade took, are left out; a step naming only files the

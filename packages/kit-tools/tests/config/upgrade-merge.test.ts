@@ -1,3 +1,4 @@
+// @covers packages/kit-tools/src/** packages/kit-tools/bin/** packages/kit-tools/tests/config/fixtures/**
 /**
  * `pnpm kit:upgrade` merges kit package files the app edited (`package-merge.mjs`): an edit in one
  * place and the release's change in another both land, and nothing records the file; a run killed

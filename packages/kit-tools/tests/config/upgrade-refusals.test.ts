@@ -1,3 +1,4 @@
+// @covers packages/kit-tools/src/** packages/kit-tools/bin/** packages/kit-tools/tests/config/fixtures/**
 /**
  * Every way `pnpm kit:upgrade` refuses, and what it leaves: a refusal says why, names the way out
  * and writes nothing to the app (only the git-ignored `.upgrade/`). It refuses only when it cannot

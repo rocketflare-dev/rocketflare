@@ -1,3 +1,4 @@
+// @covers packages/kit-tools/src/** packages/kit-tools/bin/** packages/kit-tools/tests/config/fixtures/** scripts/** apps/web/tests/kit-only/fixtures/**
 /**
  * The replant release (`REPLANT_RELEASE`) is never ported. From it on, `scripts/upgrade.mjs` is a
  * refuser: whatever a 0.x copy's `kit:upgrade` asks of it, it prints the replant guide, exits 1 and

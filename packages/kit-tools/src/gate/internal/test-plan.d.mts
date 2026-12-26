@@ -61,6 +61,17 @@ export function vitest(projects: string[], extra?: string[]): string[]
 /** What a failed web step adds to vitest's own words (a `driver` run that found no file), or null. */
 export function failureHint(step: Pick<TestStep, 'projects'>): string | null
 
+/** The lane a step runs in: one test database each, or none. */
+export type TestLane = 'app-db' | 'app' | 'kit-db' | 'kit'
+export function laneOf(step: Pick<TestStep, 'projects'>): TestLane
+/** Below this many cores the steps run one after another. */
+export const PARALLEL_CORES: number
+/** The vitest workers of each lane, or null when the steps run in turn. */
+export function laneWorkers(
+  plan: { target: string; steps: Pick<TestStep, 'projects'>[] },
+  machine: { cores: number; kitOnly: boolean; env?: Env }
+): Partial<Record<TestLane, number>> | null
+
 export const SUITES: Record<'api' | 'ui' | 'config' | 'driver' | 'kit-only' | 'pkg', string[]>
 
 /**

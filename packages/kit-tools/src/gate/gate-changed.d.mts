@@ -38,6 +38,8 @@ export function planChanged(input: {
   packages: WorkspacePackage[]
 }): ChangedPlan
 
+/** The globs of a test's `// @covers` line, or null without one. */
+export function coveredGlobs(source: string): string[] | null
 export function readsFiles(source: string, fsHelpers?: string[]): boolean
 export function selectTests(input: {
   all: TestFile[]
