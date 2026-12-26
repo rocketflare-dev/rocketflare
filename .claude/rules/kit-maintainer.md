@@ -56,8 +56,9 @@ check that runs in an app, name the app choice that would fail it. If you cannot
 
 ## Verifying a change
 
-- Before the first push of a pull request: `pnpm ci:local`, when the change touches a path listed in
-  `CONTRIBUTING.md`, "Every CI job, locally"
+- **CI first**: push on a green `pnpm gate`, never a red one, and let the pull request run the copy jobs.
+  `pnpm ci:local <job>` before a push only when the change could break that job: the table in
+  `CONTRIBUTING.md`, "Every CI job, locally". A brief to a sub-agent says so too
 - **A change to the platform seam is verified on the real artefact too**: `pnpm seed` under plain Node,
   and `pnpm dev` on a free `DEV_PORT`. The tests alias `cloudflare:workers`, so they pass an import
   mistake

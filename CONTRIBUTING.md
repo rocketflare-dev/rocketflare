@@ -67,8 +67,8 @@ new kit-only file outside its globs needs its own line there.
 
 The non-negotiables are in `KIT.md`. For a pull request to the kit:
 
-1. **A green `pnpm gate`** before every commit, and `pnpm ci:local` before the first push when the change touches a
-   path listed in [Every CI job, locally](#ci-local).
+1. **A green `pnpm gate`** before every commit, and the `pnpm ci:local` job a risky change could break before the
+   first push ([Every CI job, locally](#ci-local)).
 2. **A porting-note fragment**, `docs/upgrades/unreleased/<slug>.md`, for any behaviour change. CI fails a pull
    request that changes behaviour under `apps/` or `packages/` without one. The shape: `docs/upgrades/README.md`, "Writing one".
 3. **Regenerated files** after an edit under `packages/kit-*`: `pnpm kit:regen` ([The release manifest](#release-manifest)).
@@ -136,8 +136,19 @@ DATABASE_URL=… node scripts/load-test/load.mjs clean
 | `exit` | renamed, a kit-core file edited; every kit package's tests run |
 | `plugins` | this one with the CI plugins installed |
 
-Run it before the first push of a pull request that touches `packages/kit-*`, a plugin entry (`docs/plugin-api.md`), the
-rename, `kitOnly`, the example recipes or `.github/workflows/`.
+**CI first.** Push on a green `pnpm gate` and let the pull request run these jobs: GitHub gives each its own machine,
+and here they share one. Never push a red gate for CI to judge. Run a job here first only when the change could break it:
+
+| The change | Run first |
+|---|---|
+| the rename, `kitOnly`, or a test or script that reads the app's name, ports or paths | `pnpm ci:local renamed` |
+| an example, its recipe or `pnpm examples` | `pnpm ci:local examples-removed` |
+| what an app may edit in a kit package: `kit:verify`, the manifest, the upgrader's merge | `pnpm ci:local exit` |
+| a plugin entry (`docs/plugin-api.md`), a plugin slot, the plugin commands | `pnpm ci:local plugins` |
+| `.github/workflows/`, the copy jobs, the gate or the test runner | `pnpm ci:local` |
+| a release, or a wide change whose reach you cannot name | `pnpm ci:local` |
+
+A job that failed on GitHub is reproduced here by its name, before the fix is pushed.
 
 ```bash
 pnpm ci:local                  # every job the change reaches
@@ -150,7 +161,7 @@ pnpm ci:local --keep           # keep the worktrees (--clean removes them)
 
 - **It tests HEAD plus your uncommitted and untracked files.** CI tests the merge with `main`: rebase first when `main`
   has moved.
-- **After a failure**: fix, `pnpm ci:local --failed`, then the whole run once before the push.
+- **After a failure**: fix, then `pnpm ci:local --failed` before the push.
 - **A job that fails on time limits alone** usually means a busy machine. Run that job by itself, or with
   `TEST_LATENCY_FACTOR=2`, before you read it as a regression.
 - It waits while another checkout's tests hold the shared test servers (`--no-wait` fails instead). It skips ci.yml's
