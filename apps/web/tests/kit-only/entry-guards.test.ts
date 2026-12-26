@@ -59,7 +59,6 @@ describe('each kit script started through a symlinked path does its work', () =>
     ['scripts/default-plugins.mjs', ['--help'], 0, /usage: node scripts\/default-plugins\.mjs/],
     ['scripts/plugin-matrix.mjs', ['--help'], 2, /usage: node scripts\/plugin-matrix\.mjs/],
     ['scripts/release.mjs', ['--help'], 0, /usage: node scripts\/release\.mjs/],
-    ['scripts/replant.mjs', ['--help'], 0, /usage: node scripts\/replant\.mjs/],
     ['scripts/codemod/layout.mjs', [], 0, /files placed in 13 packages/],
     ['.claude/skills/rf-security/tools/audit.mjs', ['--help'], 2, /usage: .*audit\.mjs/],
   ] as const)('%s', (rel, args, status, said) => {

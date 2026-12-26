@@ -1668,7 +1668,7 @@ export const LAYOUT = Object.freeze({
         'the porting-note steps `kit:upgrade` makes itself in a file it leaves to the app (a toml, `src/kit.ts`), each where its anchor lines are still the kit’s',
       'upgrade/anchored-edits.d.mts': 'with its module',
       'upgrade/destructive-sql.mjs':
-        'the allow-list check of a generated migration: every statement that is not plainly additive, named; `kit:upgrade` runs it over what `drizzle-kit generate` wrote, the replant over its own',
+        'the allow-list check of a generated migration: every statement that is not plainly additive, named; `kit:upgrade` runs it over what `drizzle-kit generate` wrote',
       'upgrade/destructive-sql.d.mts': 'with its module',
       'upgrade/sql-lexer.mjs':
         'a Postgres lexer, enough to split a migration into statements and tell a keyword from a string or a body, for the destructive-SQL check',

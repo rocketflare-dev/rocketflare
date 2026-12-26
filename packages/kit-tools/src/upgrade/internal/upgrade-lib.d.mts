@@ -397,6 +397,7 @@ export function stopBefore(
 export const REPLANT_RELEASE: string
 /** The oldest release a copy replants from. */
 export const REPLANT_FIRST_PIN: string
+export const REPLANT_KIT: string
 /** The replant guide's path in the kit's repository. */
 export const REPLANT_DOC: string
 /** The guide's web address for a repository on GitHub, else null. */

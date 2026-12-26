@@ -1,6 +1,5 @@
 /**
- * A Postgres SQL lexer for the destructive-SQL check (`./destructive-sql.mjs`, run by `kit:upgrade`
- * and the replant's database step): enough of the language to tell a keyword
+ * A Postgres SQL lexer for the destructive-SQL check (`./destructive-sql.mjs`, run by `kit:upgrade`): enough of the language to tell a keyword
  * from the same word in a comment, a string, a quoted identifier or a dollar-quoted body, and to
  * split a migration file into its statements. Not a parser: the checks built on it read token
  * sequences, and anything they do not recognise they refuse.

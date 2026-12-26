@@ -108,10 +108,6 @@ export const COPY_TESTS = Object.freeze({
         why: "the units' hooks contract, with the plugins' units in the list",
       },
       {
-        file: 'apps/web/tests/kit-only/replant-database.test.ts',
-        why: "runs drizzle-kit over the app's migrations, the plugins' included",
-      },
-      {
         file: 'apps/web/tests/kit-only/worker-startup-ban.test.ts',
         why: 'builds the Worker with every installed plugin in it and holds the never-at-startup check end to end',
       },
@@ -128,7 +124,6 @@ export const CAUGHT = Object.freeze([
   { job: 'examples-removed', file: 'apps/cli/tests', run: 47288159389 },
   { job: 'plugins', file: 'apps/web/tests/kit-only/doc-references.test.ts', run: 47307517990 },
   { job: 'plugins', file: 'apps/web/tests/kit-only/plugin-convert.test.ts', run: 47348579218 },
-  { job: 'plugins', file: 'apps/web/tests/kit-only/replant-database.test.ts', run: 47373255449 },
   {
     job: 'plugins',
     file: 'apps/web/tests/kit-only/reference-plugin-manifest.test.ts',

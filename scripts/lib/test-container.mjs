@@ -1,6 +1,6 @@
 /**
  * The full test run in a Linux container beside the test Postgres, for the kit's own `pnpm test` on
- * a Mac. The kit's tests of its upgrader, its plugin commands and the replant start git and node
+ * a Mac. The kit's tests of its upgrader, and its plugin commands start git and node
  * thousands of times, and macOS (with a virus scanner watching each process and file) charges about
  * fifteen times what Linux does for that. In the container a query is a loopback call too, not one
  * through the VM's port forwarding. `TEST_CONTAINER=off` runs on the Mac.

@@ -774,6 +774,7 @@
     "kit-tools/./upgrade/internal/upgrade-lib#PluginSource": { "kind": "interface", "tier": "kit-internal", "hash": "c79acd259631", "refs": [] },
     "kit-tools/./upgrade/internal/upgrade-lib#REPLANT_DOC": { "kind": "const", "tier": "kit-internal", "hash": "f174e44e1ec3", "refs": [] },
     "kit-tools/./upgrade/internal/upgrade-lib#REPLANT_FIRST_PIN": { "kind": "const", "tier": "kit-internal", "hash": "f174e44e1ec3", "refs": [] },
+    "kit-tools/./upgrade/internal/upgrade-lib#REPLANT_KIT": { "kind": "const", "tier": "kit-internal", "hash": "f174e44e1ec3", "refs": [] },
     "kit-tools/./upgrade/internal/upgrade-lib#REPLANT_RELEASE": { "kind": "const", "tier": "kit-internal", "hash": "f174e44e1ec3", "refs": [] },
     "kit-tools/./upgrade/internal/upgrade-lib#ResolvedDefaultPlugin": { "kind": "interface", "tier": "kit-internal", "hash": "6bbdd5f7470e", "refs": [] },
     "kit-tools/./upgrade/internal/upgrade-lib#SiteRepair": { "kind": "interface", "tier": "kit-internal", "hash": "e899b7786a60", "refs": [] },

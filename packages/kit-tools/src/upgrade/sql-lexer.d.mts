@@ -1,6 +1,6 @@
 /**
  * Hand-written types for `sql-lexer.mjs` (the workspace has no `allowJs`). Keep in step with the
- * module; `apps/web/tests/kit-only/replant-database.test.ts` typechecks against this.
+ * module.
  */
 
 interface Span {
