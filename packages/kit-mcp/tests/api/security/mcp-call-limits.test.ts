@@ -1,8 +1,8 @@
 /**
  * The MCP call limits count every call, one at a time: a JSON-RPC batch is refused in both
  * protocol eras before any call in it runs, one person's connections share a per-person bucket
- * below the organisation's, and a limiter that cannot be read fails the call as a tool error. And
- * an answer's size cap holds for its structured copy too.
+ * below the organisation's, and a limit whose store fails is skipped: the call runs, with one
+ * warning that never holds the key. And an answer's size cap holds for its structured copy too.
  */
 
 import { loadConfig } from '@kit-app/config'
@@ -121,23 +121,79 @@ describe("one person's calls", () => {
   })
 })
 
-describe('a limiter that cannot be read', () => {
-  it('fails the call closed as a logged tool error, and the tool does not run', async () => {
-    const env = mcpTestEnv()
-    const { conn } = await memberWithMcp(env)
+describe('a limit whose store fails', () => {
+  const breakStore = (env: TestEnv, method: 'get' | 'put', only: string) => {
     const kv = stubs(env).kv
-    const get = kv.get.bind(kv)
-    kv.get = async (key: string, type?: string | { type?: string }) => {
-      if (key.startsWith('rl:mcp:')) throw new Error('KV unavailable')
-      return get(key, type)
-    }
-    const client = await mcpClient(env, conn.accessToken)
+    const original = kv[method].bind(kv) as (...args: unknown[]) => Promise<never>
+    kv[method] = (async (...args: unknown[]) => {
+      if (String(args[0]).startsWith(only)) throw new Error(`KV failed: 429 (${args[0]})`)
+      return original(...args)
+    }) as never
+  }
+  const listDocuments = async (env: TestEnv, token: string) => {
+    const client = await mcpClient(env, token)
     const result = await client.callTool({ name: 'list_documents', arguments: {} })
     await client.close()
-    expect(result.isError).toBe(true)
-    expect(toolJson(result)).toMatchObject({ error: 'tool_failed' })
-    const rows = await callsLogged(conn)
-    expect(rows.map(r => r.outcome)).toEqual(['error'])
+    return result
+  }
+
+  it.each(['get', 'put'] as const)('is skipped, and the call runs (%s)', async method => {
+    const env = mcpTestEnv()
+    const { conn } = await memberWithMcp(env)
+    breakStore(env, method, 'rl:mcp:')
+    expect((await listDocuments(env, conn.accessToken)).isError).not.toBe(true)
+    expect((await callsLogged(conn)).map(r => r.outcome)).toEqual(['ok'])
+  })
+
+  it('leaves the other limits counting: one that is reached still refuses', async () => {
+    const env = mcpTestEnv({ MCP_CALLS_PER_USER_PER_MINUTE: '1' })
+    const { conn } = await memberWithMcp(env)
+    breakStore(env, 'put', 'rl:mcp:grant:')
+    expect((await listDocuments(env, conn.accessToken)).isError).not.toBe(true)
+    expect(toolJson(await listDocuments(env, conn.accessToken))).toMatchObject({
+      error: 'rate_limited',
+    })
+  })
+
+  it('is warned of once a call, naming the kind of limit and never its key', async () => {
+    const warnings: unknown[][] = []
+    let ran = 0
+    const ctx = {
+      caller: {
+        grant: { id: 'grant-1', clientId: 'client' },
+        scopes: ['mcp:read'],
+        auth: {
+          tenantId: 'tenant-1',
+          user: { id: 'user-1' },
+          tenant: { id: 'tenant-1', name: 'Org', slug: 'org' },
+        },
+      } as unknown as McpCaller,
+      cfg: loadConfig(mcpTestEnv()),
+      db,
+      rateLimiter: {
+        check: async (key: string) => {
+          throw new Error(`KV PUT failed: 429 (${encodeURIComponent(key)})`)
+        },
+      },
+      logger: { warn: (...args: unknown[]) => warnings.push(args) },
+      tracer: noopTracer,
+      defer: () => {},
+    } as unknown as McpServerContext
+    const tool = {
+      name: 'probe',
+      description: 'Counts its runs',
+      schema: z.object({}),
+      handler: async () => {
+        ran++
+        return '{"ok":true}'
+      },
+    } as unknown as Tool
+    expect((await runMcpToolCall(ctx, tool, {})).isError).not.toBe(true)
+    expect(ran).toBe(1)
+    expect(warnings).toHaveLength(1)
+    expect(warnings[0]?.[0]).toMatchObject({ limit: 'connection' })
+    expect(JSON.stringify(warnings)).toContain('429')
+    expect(JSON.stringify(warnings)).not.toMatch(/grant-1|user-1|tenant-1/)
   })
 })
 

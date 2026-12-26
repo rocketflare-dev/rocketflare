@@ -109,6 +109,12 @@ describe('Cloudflare: the KV rate limiter', () => {
     })
   })
 
+  it('throws what the store throws: each caller decides, and sign-in refuses', async () => {
+    const kv = new MemoryKV()
+    vi.spyOn(kv, 'put').mockRejectedValue(new Error('429 Too Many Requests'))
+    await expect(kvRateLimiter(kv).check('k', { max: 5, windowSeconds: 60 })).rejects.toThrow('429')
+  })
+
   it('is not atomic: two checks racing for the last slot are both allowed', async () => {
     const limiter = kvRateLimiter(new MemoryKV())
     const options = { max: 1, windowSeconds: 60 }
