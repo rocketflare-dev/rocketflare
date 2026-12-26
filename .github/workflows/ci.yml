@@ -11,6 +11,11 @@ name: CI
 # (packages/kit-core/src/db/README.md). No `services:` block, no restart hack: the compose file is the one
 # definition of the test database.
 #
+# The same files are gated once. A passing run keeps a record named after the git tree it checked out (for a
+# pull request, the merge with its base), and a push to main whose tree has one skips `pnpm gate`, and only
+# that step: the job still runs, scans the history for secrets and ends green, which is what deploy.yml and
+# required checks read. Any doubt runs the gate, and so does re-running the job by hand.
+#
 # deploy.yml calls this same file (`workflow_call`) before deploying a tag whose commit has no
 # green CI run yet, so a commit is gated once and the gate never drifts between main and deploy.
 # The kit's OWN checks (a renamed copy, the CI plugins, the porting note) are kit.yml, which a
@@ -34,6 +39,7 @@ jobs:
     # Nothing in this job writes. deploy.yml's `ci` job grants the same: a called workflow may not
     # ask for more than its caller grants.
     permissions:
+      actions: read # the record of an earlier run
       contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -70,4 +76,22 @@ jobs:
           tar -xzf "$gitleaks_tgz" -C "$RUNNER_TEMP" gitleaks
           "$RUNNER_TEMP/gitleaks" git --redact --exit-code 1 --verbose --log-opts="--full-history HEAD" .
 
-      - run: pnpm gate
+      - name: Have these files passed already?
+        id: tree
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node packages/kit-tools/bin/release-check.mjs --tree-gated "$RUNNER_TEMP/gated-tree.txt"
+
+      - if: steps.tree.outputs.gated != 'true'
+        run: pnpm gate
+
+      # Without the record main gates again, so failing to keep it fails nothing.
+      - name: Record that these files passed
+        if: steps.tree.outputs.gated != 'true'
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gated-tree-${{ steps.tree.outputs.tree }}
+          path: ${{ runner.temp }}/gated-tree.txt
+          retention-days: 7
+          overwrite: true

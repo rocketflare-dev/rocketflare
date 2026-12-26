@@ -340,7 +340,8 @@ split the step.
 
 | Event | Runs |
 |---|---|
-| pull request, push to `main` | `ci.yml`: the secrets scan, then `pnpm gate` |
+| pull request | `ci.yml`: the secrets scan, then `pnpm gate` |
+| push to `main` | the same, without `pnpm gate` when the same files already passed it |
 | tag `X.Y.Z` | `deploy.yml` → **staging** |
 | GitHub Release published | `deploy.yml` → **production**, from the release's tag. It does not run the gate again |
 | Actions → Deploy → Run workflow | either environment, from the ref you pick |
@@ -351,6 +352,9 @@ with the version that is still running**: remove a column one release after the 
 
 - **A commit is gated once.** Staging skips the gate when that commit already has a green CI run, or only changes the
   root version and its parent has one. Staging never deploys without a green run
+- **The same files are gated once.** Merging a pull request that was up to date with `main` changes no file, so `main`
+  takes that run's verdict, in about a minute. If `main` had moved, or the record is over 7 days old, it runs the gate.
+  Running the job again by hand always does
 - **Production does not check for one**: a dispatch to production, or a Release on a tag staging never ran, deploys
   untested code
 - **`[skip ci]` on a commit also stops its tag from deploying.** Start it by hand:

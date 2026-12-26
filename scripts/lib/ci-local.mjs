@@ -50,6 +50,17 @@ export const STEP_OVERRIDES = {
     requires: 'gitleaks',
     why: 'CI downloads and checksums the Linux binary; locally the gitleaks on PATH',
   },
+  'ci.yml#gate#Have these files passed already?': {
+    skip: "it reads the records of earlier CI runs; locally the gate's own record is used (`--no-reuse`)",
+  },
+  'ci.yml#gate#Record that these files passed': {
+    skip: 'the record is for the push to main',
+  },
+}
+
+/** The `if:` a step may have: each holds locally, so the step runs. */
+export const STEP_CONDITIONS = {
+  "steps.tree.outputs.gated != 'true'": 'no earlier CI run stands in for the gate here',
 }
 
 /**
@@ -149,7 +160,7 @@ const JOB_KEYS = new Set([
   'permissions',
   'env',
 ])
-const STEP_KEYS = new Set(['name', 'id', 'uses', 'with', 'run', 'env', 'shell'])
+const STEP_KEYS = new Set(['name', 'id', 'uses', 'with', 'run', 'env', 'shell', 'if'])
 
 /** Every `${{ … }}` in `text`, trimmed. */
 function expressionsIn(text) {
@@ -209,8 +220,18 @@ export function planWorkflows(workflows) {
           step.run?.split('\n')[0] ??
           (step.uses ? actionOf(step.uses) : `step ${index + 1}`)
         const stepWhere = `${where}, step "${label}"`
+        const override = STEP_OVERRIDES[`${file}#${id}#${step.name}`]
+        if (override) used.add(`step:${file}#${id}#${step.name}`)
+        if (override?.skip) {
+          steps.push({ label, kind: 'skip', why: override.skip })
+          continue
+        }
         for (const k of Object.keys(step)) {
           if (!STEP_KEYS.has(k)) problems.push(`${stepWhere}: step key \`${k}\` is not mapped`)
+        }
+        if (step.if !== undefined) {
+          if (step.if in STEP_CONDITIONS) used.add(`if:${step.if}`)
+          else problems.push(`${stepWhere}: \`if: ${step.if}\` is not mapped (STEP_CONDITIONS)`)
         }
         if (step.shell && step.shell !== 'bash') {
           problems.push(`${stepWhere}: shell \`${step.shell}\` is not mapped`)
@@ -223,12 +244,6 @@ export function planWorkflows(workflows) {
           } else {
             problems.push(`${stepWhere}: action \`${action}\` is not mapped (SETUP_ACTIONS)`)
           }
-          continue
-        }
-        const override = STEP_OVERRIDES[`${file}#${id}#${step.name}`]
-        if (override) used.add(`step:${file}#${id}#${step.name}`)
-        if (override?.skip) {
-          steps.push({ label, kind: 'skip', why: override.skip })
           continue
         }
         const run = override?.run ?? step.run
@@ -283,6 +298,7 @@ export function unusedEntries(used) {
   const all = [
     ...Object.keys(SKIPPED_JOBS).map(k => `job:${k}`),
     ...Object.keys(STEP_OVERRIDES).map(k => `step:${k}`),
+    ...Object.keys(STEP_CONDITIONS).map(k => `if:${k}`),
     ...Object.keys(SETUP_ACTIONS).map(k => `action:${k}`),
     ...Object.keys(EXPRESSIONS).map(k => `expr:${k}`),
   ]

@@ -9,6 +9,8 @@
  *                                                     also warns when a deploy toml has no live [ai]
  *   node packages/kit-tools/bin/release-check.mjs --version-only <parent>   is HEAD only a root-version bump over it?
  *   node packages/kit-tools/bin/release-check.mjs --gated <sha>      "has CI already passed this?" (deploy.yml `gated`)
+ *   node packages/kit-tools/bin/release-check.mjs --tree-gated <file>   "have these files passed?" (ci.yml); writes
+ *                                                     the record a passing run keeps to <file>
  *
  * `--repo-root <path>` on any of them names the repository to check. Without it the root is the git
  * toplevel of the working directory, and only then the directory this script lives in — see
@@ -20,8 +22,8 @@
  *
  * `--tag` and `--unreleased` exit 0 immediately when `.rocketflare.json` has an `app` block: that means this is
  * somebody's app, not the kit, and the kit's release discipline is none of its business.
- * `--deployable`, `--version-only` and `--gated` answer deploy questions, so they run everywhere —
- * a copy's deploy.yml is where they matter.
+ * `--deployable`, `--version-only`, `--gated` and `--tree-gated` answer deploy and CI questions, so they run
+ * everywhere — a copy's workflows are where they matter.
  *
  * **The export rule** (kit repository only, when the tree has a ledger, `packages/kit-tools/ledger`): `--unreleased` also
  * diffs this tree's ledger against the one released at the last release tag (`--ledger-ref`
@@ -34,7 +36,7 @@
  * Exit 0 ok · 1 a check failed · 2 usage.
  */
 import { execFileSync } from 'node:child_process'
-import { appendFileSync, existsSync, readdirSync, readFileSync } from 'node:fs'
+import { appendFileSync, existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { LEDGER_DIR } from '../src/plugins/internal/kit-names.mjs'
@@ -74,7 +76,7 @@ const warn = (...lines) => {
 }
 
 export const USAGE = `usage: node packages/kit-tools/bin/release-check.mjs --tag <X.Y.Z> | --unreleased [--base <ref>] [--ledger-ref <ref>] [--next <X.Y.Z>] | --deployable
-                            | --version-only <parent> | --gated <sha>   [--repo-root <path>]`
+                            | --version-only <parent> | --gated <sha> | --tree-gated <file>   [--repo-root <path>]`
 
 /** `git rev-parse --show-toplevel` as an answer or a null: not a checkout, or no git at all. */
 function gitToplevel(cwd) {
@@ -653,6 +655,58 @@ export function gatedDecision({ sha, runs, versionOnly: check }) {
   }
 }
 
+const CI_WORKFLOW = '.github/workflows/ci.yml'
+
+/**
+ * The successful `ci.yml` run that kept the record of `tree`, or null: none, or any doubt. An artifact's name
+ * proves nothing by itself, since any workflow may upload one, a fork's pull request too. So its run is read:
+ * this repository's own, from a pull request or a push, of `ci.yml`, and passed. `exec` is injected for tests.
+ */
+export function gatedTreeRun(repo, tree, { exec = execFileSync } = {}) {
+  const get = url =>
+    JSON.parse(
+      exec('gh', ['api', `repos/${repo}/actions/${url}`], {
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'pipe'],
+      })
+    )
+  try {
+    const name = `gated-tree-${tree}`
+    for (const found of get(`artifacts?name=${name}&per_page=20`).artifacts) {
+      if (found.name !== name || found.expired) continue
+      const run = get(`runs/${found.workflow_run.id}`)
+      if (
+        run.path?.split('@')[0] === CI_WORKFLOW &&
+        run.conclusion === 'success' &&
+        (run.event === 'pull_request' || run.event === 'push') &&
+        run.repository?.id !== undefined &&
+        run.head_repository?.id === run.repository.id
+      ) {
+        return String(run.id)
+      }
+    }
+  } catch {
+    out('::warning::Could not read the records of earlier CI runs.')
+  }
+  return null
+}
+
+/**
+ * ci.yml's answer: may this run take an earlier one's verdict? Only the first attempt of a push to a branch
+ * asks. A pull request is always gated, a tag is deploy.yml's to decide, and somebody who runs the job again
+ * wants it run. `find(tree)` → a run id or null.
+ */
+export function treeGatedDecision({ tree, event, refType, attempt, find }) {
+  if (!tree) return { gated: false, reason: 'the checkout has no tree to look up' }
+  if (event !== 'push' || refType !== 'branch' || attempt !== '1') {
+    return { gated: false, reason: 'only the first run of a push to a branch may skip the gate' }
+  }
+  const run = find(tree)
+  return run
+    ? { gated: true, reason: `run ${run} passed on exactly these files (tree ${tree})` }
+    : { gated: false, reason: `no passing run is on record for these files (tree ${tree})` }
+}
+
 /**
  * Does a change carry its porting note, in one notes directory? Either form counts: an edit to the
  * legacy `unreleased.md`, or at least one fragment the change adds or edits (and that still
@@ -795,11 +849,19 @@ async function main(argv) {
     if (rest[i] === '--tag') {
       mode = 'tag'
       tag = rest[++i]
-    } else if (rest[i] === '--version-only' || rest[i] === '--gated') {
+    } else if (
+      rest[i] === '--version-only' ||
+      rest[i] === '--gated' ||
+      rest[i] === '--tree-gated'
+    ) {
       mode = rest[i].slice(2)
       ref = rest[++i]
       if (ref === undefined || ref.startsWith('-')) {
-        warn(`error: ${rest[i - 1]} needs a commit`, '', USAGE)
+        warn(
+          `error: ${rest[i - 1]} needs a ${mode === 'tree-gated' ? 'file' : 'commit'}`,
+          '',
+          USAGE
+        )
         return 2
       }
     } else if (rest[i] === '--unreleased') mode = 'unreleased'
@@ -875,6 +937,24 @@ async function main(argv) {
     })
     if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `gated=${gated}\n`)
     out(gated ? `${reason}; the gate is not re-run.` : `${reason}; gating it here.`)
+    return 0
+  }
+  if (mode === 'tree-gated') {
+    // Never fails the job: every doubt is `gated=false`, and the gate runs.
+    const { env } = process
+    const tree = gitOut(root, ['rev-parse', 'HEAD^{tree}'])?.trim() ?? ''
+    const { gated, reason } = treeGatedDecision({
+      tree,
+      event: env.GITHUB_EVENT_NAME,
+      refType: env.GITHUB_REF_TYPE,
+      attempt: env.GITHUB_RUN_ATTEMPT,
+      find: sha => (env.GITHUB_REPOSITORY ? gatedTreeRun(env.GITHUB_REPOSITORY, sha) : null),
+    })
+    writeFileSync(ref, `${tree}\n`)
+    if (env.GITHUB_OUTPUT) appendFileSync(env.GITHUB_OUTPUT, `gated=${gated}\ntree=${tree}\n`)
+    const said = gated ? `${reason}; the gate is not run again.` : `${reason}; gating.`
+    if (gated && env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY, `${said}\n`)
+    out(said)
     return 0
   }
   // A PLUGIN repository (D31) has no `.rocketflare.json` and one or more `rocketflare-plugin.json`.

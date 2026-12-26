@@ -2007,7 +2007,7 @@
     "kit-tools": {
       "name": "@rocketflare/kit-tools",
       "version": "1.19.0",
-      "digest": "c09196176b9ceefe570143a0b5439af73bc7388c9d26bde70024003929f96384",
+      "digest": "d400b3244651559dacbc4e95c3a3b2256464520c6deda34fdaee360ec78543cc",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "oxc-parser": "0.160.0",
@@ -2058,8 +2058,8 @@
         "bin/plugin-convert.mjs": "53410753ed15f36e3650ef634c1241f0a92c98558d2da58de75e2ba444e19669",
         "bin/plugin.mjs": "4f7eba5e96be326657401399fa16f4e4b8d611f4d65dbdb20e7fa984a922fd56",
         "bin/provision.ts": "c8c46936fe019ca7db7b5be2890debd06748e3deb5fa2ff70e32091599edfc31",
-        "bin/release-check.d.mts": "30b815e848d89b6235d6f7d0267d4b0706f5397b52d95094015284cde30d24f1",
-        "bin/release-check.mjs": "ccf32e82cdf841c5871b97e3390927616a75e294d73803645a87f6ceb79d6a88",
+        "bin/release-check.d.mts": "d32458a7b8f0c436c960c5d444f8f4519fa71096f4e51a07eb967c50816cec4d",
+        "bin/release-check.mjs": "e67c2fde3bd0a3fce7daa12813cc9246572420e73b620aaa2d5eaeba004cea34",
         "bin/rename.mjs": "ae56147ecba517945c9bd485f884274406f39b75416b835ea6ec270b5bec157e",
         "bin/security-sandbox.mjs": "1436faec6a9a264508d80f7208f4cc39cb14455db5230aebe39ef39a57f3209c",
         "bin/startup.mjs": "05b616c8a06886158c47c9dbfd702c49539e2b682ec30161c561df128e7604f2",
