@@ -269,42 +269,42 @@ IntegrationConnectedContext integrations:126-140 interface — What a provider's
 IntegrationConsent integrations:141-154 interface — What a provider's `completeConsent` hands back once it has proved the admin's consent.
 IntegrationConsentContinue integrations:155-166 interface — The hook asks for one more step.
 IntegrationConsentInput integrations:167-184 interface — What a provider's `completeConsent` is handed, on every step.
-IntegrationDefinition integrations:185-220 interface — The integration, as a unit declares it.
-IntegrationDefinitionError integrations:221-232 class — A declaration refused.
-IntegrationError integrations:233-242 class
-IntegrationErrorCode integrations:243-252 type — What the client throws.
-IntegrationEvents integrations:253-262 type — The events an integration declares.
-IntegrationHealth integrations:263-272 type — What a provider's `health` answers.
-IntegrationIdentity integrations:273-285 interface — What a vendor tells the kit about the account a connection was made for.
-IntegrationMcp integrations:286-298 interface — What `ctx.integrations.mcp(target)` answers.
-IntegrationOutboundContext integrations:299-313 interface — What an outbound handler is handed beside the event.
-IntegrationOutboundEvent integrations:314-327 interface — The event an outbound handler is run for, read back from the event log.
-IntegrationOutboundWebhook integrations:328-342 interface — One outbound webhook.
-IntegrationSdkHooks integrations:343-355 interface — What `client.sdk(factory)` hands a vendor SDK's constructor.
-IntegrationTarget integrations:356-366 interface
-IntegrationWebhookContext integrations:367-382 interface — What `toEvents` is handed with a verified delivery's payload.
-IntegrationWebhookEvent integrations:383-392 type — One event `toEvents` hands back.
-IntegrationWebhookHandshake integrations:393-402 type — A vendor's URL validation, answered before the signature is verified.
-IntegrationWebhookHandshakeAnswer integrations:403-416 interface — What a handshake answers the vendor, as the vendor asked.
-IntegrationWebhookRequest integrations:417-430 interface — A vendor's request as the webhook hooks see it.
-integrationWebhookRouter integrations:431-440 function — A router answering `POST` at its mount's own path for one target, every other method the same 404.
-IntegrationWebhooks integrations:441-461 interface — Inbound webhooks.
-IntegrationWebhookSubscribeContext integrations:462-476 interface — What `subscribe` and `renew` are handed.
-IntegrationWebhookSubscription integrations:477-489 interface — What the vendor answered a subscribe or a renew.
-IntegrationWebhookVerdict integrations:490-499 type — A verifier's answer.
-IntegrationWebhookVerifier integrations:500-509 type — A provider's own signature check (an HMAC of its making), in place of Standard Webhooks.
-McpIntegrationDeclaration integrations:510-524 interface — A vendor's MCP server, declared in code.
-McpIntegrationTool integrations:525-538 interface — One tool of a declared MCP integration the app uses, by its name on the server.
-McpToolApproval integrations:539-547 type — Whether a person approves each model call of a declared MCP tool.
-noAuth integrations-2:9-18 const — A connection with no credential (a public API, a webhook-only integration).
-NoAuth integrations-2:19-28 interface
-NotConnectedError integrations-2:29-40 class — No connection may act for this call (see `acting.ts`).
-oauth2Auth integrations-2:41-50 function — `oauth2Auth({ authorizeUrl, tokenUrl, scopes, pkce: true, flows })`.
-OAuth2Auth integrations-2:51-72 interface — An OAuth 2 credential.
-on integrations-2:73-82 function — `outbound: { order_placed: on('shop.order_placed', 'When an order is placed', handler) }`.
-signStandardWebhook integrations-2:83-92 function — A Promise of the `webhook-*` headers (async: the HMAC is Web Crypto's) that sign `body` with `secret` (`whsec_` and the base64 of the key), as a sender writes them.
-standardWebhooks integrations-2:93-102 const — For an outbound handler whose target expects Standard Webhooks.
-WebhookTarget integrations-2:103-114 interface — Which route a delivery came to, and the id in its path.
+IntegrationDefinition integrations:185-222 interface — The integration, as a unit declares it.
+IntegrationDefinitionError integrations:223-234 class — A declaration refused.
+IntegrationError integrations:235-244 class
+IntegrationErrorCode integrations:245-254 type — What the client throws.
+IntegrationEvents integrations:255-264 type — The events an integration declares.
+IntegrationHealth integrations:265-274 type — What a provider's `health` answers.
+IntegrationIdentity integrations:275-287 interface — What a vendor tells the kit about the account a connection was made for.
+IntegrationMcp integrations:288-300 interface — What `ctx.integrations.mcp(target)` answers.
+IntegrationOutboundContext integrations:301-315 interface — What an outbound handler is handed beside the event.
+IntegrationOutboundEvent integrations:316-329 interface — The event an outbound handler is run for, read back from the event log.
+IntegrationOutboundWebhook integrations:330-344 interface — One outbound webhook.
+IntegrationSdkHooks integrations:345-357 interface — What `client.sdk(factory)` hands a vendor SDK's constructor.
+IntegrationTarget integrations:358-368 interface
+IntegrationWebhookContext integrations:369-384 interface — What `toEvents` is handed with a verified delivery's payload.
+IntegrationWebhookEvent integrations:385-394 type — One event `toEvents` hands back.
+IntegrationWebhookHandshake integrations:395-404 type — A vendor's URL validation, answered before the signature is verified.
+IntegrationWebhookHandshakeAnswer integrations:405-418 interface — What a handshake answers the vendor, as the vendor asked.
+IntegrationWebhookRequest integrations:419-432 interface — A vendor's request as the webhook hooks see it.
+integrationWebhookRouter integrations:433-442 function — A router answering `POST` at its mount's own path for one target, every other method the same 404.
+IntegrationWebhooks integrations:443-463 interface — Inbound webhooks.
+IntegrationWebhookSubscribeContext integrations:464-478 interface — What `subscribe` and `renew` are handed.
+IntegrationWebhookSubscription integrations:479-491 interface — What the vendor answered a subscribe or a renew.
+IntegrationWebhookVerdict integrations:492-501 type — A verifier's answer.
+IntegrationWebhookVerifier integrations:502-510 type — A provider's own signature check (an HMAC of its making), in place of Standard Webhooks.
+McpIntegrationDeclaration integrations-2:9-24 interface — A vendor's MCP server, declared in code.
+McpIntegrationTool integrations-2:25-38 interface — One tool of a declared MCP integration the app uses, by its name on the server.
+McpToolApproval integrations-2:39-48 type — Whether a person approves each model call of a declared MCP tool.
+noAuth integrations-2:49-58 const — A connection with no credential (a public API, a webhook-only integration).
+NoAuth integrations-2:59-68 interface
+NotConnectedError integrations-2:69-80 class — No connection may act for this call (see `acting.ts`).
+oauth2Auth integrations-2:81-90 function — `oauth2Auth({ authorizeUrl, tokenUrl, scopes, pkce: true, flows })`.
+OAuth2Auth integrations-2:91-112 interface — An OAuth 2 credential.
+on integrations-2:113-122 function — `outbound: { order_placed: on('shop.order_placed', 'When an order is placed', handler) }`.
+signStandardWebhook integrations-2:123-132 function — A Promise of the `webhook-*` headers (async: the HMAC is Web Crypto's) that sign `body` with `secret` (`whsec_` and the base64 of the key), as a sender writes them.
+standardWebhooks integrations-2:133-142 const — For an outbound handler whose target expects Standard Webhooks.
+WebhookTarget integrations-2:143-154 interface — Which route a delivery came to, and the id in its path.
 backgroundMethods jobs:13-22 function — Shared by `JobCtx`, `CronCtx`, `EmailCtx` and the public-mount context (`./public`).
 BackgroundMethods jobs:23-42 interface — What every background context can do, tenant supplied per call.
 cronCtx jobs:43-52 function — Adapt the core `TaskContext`.

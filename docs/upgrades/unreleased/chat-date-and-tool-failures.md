@@ -1,6 +1,6 @@
 ---
 breaking: false
-migrations: ["question and question_resume columns on chat_tool_approvals"]
+migrations: ["question and question_resume columns on chat_tool_approvals", "account_domain column on integration_connections"]
 areas: [api, shared, ui, db, docs]
 touches_surfaces: []
 requires_surfaces: []
@@ -79,6 +79,11 @@ Chat knows what day it is for the person, an approved tool call that failed is s
 - In chat the model is told how each tool that acts runs now (allowed, or needs approval), after its description. It went by earlier replies before, and could say a change waited for an approval nobody was asked for once an admin had set the tool to Always allow. A tool must set `sideEffects: true` to be told of as allowed.
 - Connecting again after a disconnect works. The old connection's row stays and held the only slot, so the sign-in ended in "Something went wrong"; a fresh connect now renews that row.
 - A remote MCP server's description of a tool is kept whole. The model is still sent its first 2,000 characters, now told when there is more, and reads the rest with `mcp_tool_instructions`, offered only when something was cut. Before, a long one was cut without a word.
+- A declared MCP integration can hold several of a vendor's servers, one per product, behind one sign-in: `servers` instead of `url` and `tools`. An admin turns each product on or off, a sign-in asks only for the permissions of those that are on, and a product that fails, or that a person gave no permission for, leaves the others working. An integration with one server is as it was.
+- An integration can name the account from the sign-in's `id_token` (`account`). An admin may then limit it to accounts of the organisation's domains: another is refused at the sign-in, and one connected earlier stops being used.
+- The admin's card of an integration only people connect says On or Turned off, and has Turn on. It said "Not connected" before, with nothing there to connect.
+- The chat's Connect card offers Reconnect for an account that must be connected again. It said the account was connected before.
+- A failing `onConnected` after a sign-in is logged. Before, it left no trace.
 - Connect in Settings → Integrations turns on an integration that has never been set up. Before, it was refused as turned off until an admin turned it off and on.
 
 ## How to apply
@@ -86,7 +91,7 @@ Chat knows what day it is for the person, an approved tool call that failed is s
 - A tool of the app's own that answers `{ error }` for something that is not a failure, and asks for approval: set `isFailure: () => false` on it. <!-- applies: info -->
 
 - A declared MCP integration whose server asks the person itself: give its write tools `approval: 'never'` and `surfaces: ['chat']`, so only the server's question shows, and no agent run makes the change with nobody asked. A change the server does not question then runs at once.
-- Generate and run the migration: two nullable columns on `chat_tool_approvals`.
+- Generate and run the migration: two nullable columns on `chat_tool_approvals`, one on `integration_connections`.
 
 ## Conflicts to expect
 

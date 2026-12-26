@@ -6,6 +6,46 @@ Integrations (`kit:integrations`).
 
 The contents are in [`@rocketflare/kit-sdk/integrations`](integrations.md).
 
+## McpIntegrationDeclaration
+
+interface. Declared in `packages/kit-integrations/src/define.ts`.
+
+A vendor's MCP server, declared in code.
+
+```ts
+interface McpIntegrationDeclaration<Settings extends z.ZodType = z.ZodType> extends Omit<IntegrationDefinition<Settings>, 'tools' | 'health' | 'kind' | 'mcp'>
+```
+
+- `readonly kind: 'mcp'`
+- `readonly url?: string` — The server's address (https, its host on `hosts`); or `baseUrl` with `path`.
+- `readonly path?: string` — With `baseUrl`.
+- `readonly tools?: readonly McpIntegrationTool[]` — The server's tools the app uses; with `servers`, each server has its own.
+- `readonly servers?: Readonly<Record<string, McpIntegrationServer>>` — Several servers behind one sign-in, by key (`calendar`), instead of `url` and `tools`.
+
+## McpIntegrationTool
+
+interface. Declared in `packages/kit-integrations/src/define.ts`.
+
+One tool of a declared MCP integration the app uses, by its name on the server.
+
+```ts
+interface McpIntegrationTool
+```
+
+- `readonly name: string` — The tool's name as the server lists it (`create_issue`).
+- `readonly approval?: McpToolApproval` — `ask`.
+- `readonly surfaces?: readonly ToolSurface[]` — Where the model is offered it; absent.
+
+## McpToolApproval
+
+type. Declared in `packages/kit-integrations/src/define.ts`.
+
+Whether a person approves each model call of a declared MCP tool.
+
+```ts
+type McpToolApproval = 'ask' | 'never'
+```
+
 ## noAuth
 
 const. Declared in `packages/kit-integrations/src/define.ts`.

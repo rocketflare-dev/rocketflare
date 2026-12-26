@@ -118,6 +118,7 @@ interface IsolationSetup
   - `readonly many?: boolean` — Several connections per owner (two workspaces), or one.
   - `readonly settings?: Settings` — Validates an installation's `settings` on write.
   - `readonly identify?: (client: IntegrationClient) => Promise<IntegrationIdentity>` — Names the account a connection was just made for (its label, the vendor's id for it), called with the new connection's client.
+  - `readonly account?: (input: { readonly idToken: string }) => IntegrationAccount | Promise<IntegrationAccount>` — Names the account from the `id_token` the vendor's token endpoint sent with a code sign-in (ask for `openid`), before anything is stored; the token itself is never kept.
   - `readonly completeConsent?: ( input: IntegrationConsentInput ) => Promise<IntegrationConsent | IntegrationConsentContinue>` — The vendor conversation after an `admin_consent` redirect, which the kit cannot know (m365's `admin_consent=True` plus an `id_token` that proves the tenant).
   - `readonly revoke?: (ctx: IntegrationRevokeContext) => Promise<void>` — A vendor-specific revocation, for a vendor with no RFC 7009 endpoint (or one that needs more).
   - `readonly onConnected?: ( ctx: IntegrationConnectedContext, connection: IntegrationConnection ) => Promise<void>` — Called once after a connection becomes active.
@@ -154,6 +155,7 @@ interface McpCasesSetup
   - `readonly many?: boolean` — Several connections per owner (two workspaces), or one.
   - `readonly settings?: Settings` — Validates an installation's `settings` on write.
   - `readonly identify?: (client: IntegrationClient) => Promise<IntegrationIdentity>` — Names the account a connection was just made for (its label, the vendor's id for it), called with the new connection's client.
+  - `readonly account?: (input: { readonly idToken: string }) => IntegrationAccount | Promise<IntegrationAccount>` — Names the account from the `id_token` the vendor's token endpoint sent with a code sign-in (ask for `openid`), before anything is stored; the token itself is never kept.
   - `readonly completeConsent?: ( input: IntegrationConsentInput ) => Promise<IntegrationConsent | IntegrationConsentContinue>` — The vendor conversation after an `admin_consent` redirect, which the kit cannot know (m365's `admin_consent=True` plus an `id_token` that proves the tenant).
   - `readonly revoke?: (ctx: IntegrationRevokeContext) => Promise<void>` — A vendor-specific revocation, for a vendor with no RFC 7009 endpoint (or one that needs more).
   - `readonly onConnected?: ( ctx: IntegrationConnectedContext, connection: IntegrationConnection ) => Promise<void>` — Called once after a connection becomes active.

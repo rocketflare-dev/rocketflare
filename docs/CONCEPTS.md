@@ -442,7 +442,8 @@ An MCP server is used three ways, all under the organisation's MCP policy (`off`
 on/off switch, each call on one `tool.called` row saying whom it ran as: **code** calls a tool itself with
 `ctx.integrations.mcp(idOrSlug)`, no approval; a **declared MCP integration** (`defineIntegration({ kind: 'mcp' })`)
 offers the model the tools the code names, each starting with the approval the code sets and then the admin's choice
-(Always allow, Needs approval or Off, on the integration's card); an **AI tool connection** an admin adds at
+(Always allow, Needs approval or Off, on the integration's card), and may hold several of a vendor's servers as
+products behind one sign-in (`servers`), each on or off for the organisation; an **AI tool connection** an admin adds at
 run time offers the tools whose permission the admin set, one choice each.
 
 **Read:** `/rf-integrate` to connect a vendor, `.claude/rules/kit/integrations.md`, `pnpm integration new`, `packages/kit-integrations/README.md`;

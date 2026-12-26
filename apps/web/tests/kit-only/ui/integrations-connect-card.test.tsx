@@ -131,6 +131,45 @@ describe('the chat Connect card', () => {
     })
   })
 
+  it('a connected account that lacks a permission is offered Reconnect, for that connection', async ({
+    skip,
+  }) => {
+    const s = session()
+    if (!s) return skip('no role of this app manages its own connections')
+    vi.stubGlobal('location', { ...window.location, assign: vi.fn() })
+    const answer = overviewOf({})
+    const [item] = answer.items
+    const mine = {
+      id: ID,
+      integrationId: 'notes',
+      installationId: ID,
+      ownerType: 'user',
+      ownerUserId: ID,
+      label: 'Mine',
+      externalAccountId: null,
+      state: 'healthy',
+      scopes: [],
+      lastProblem: null,
+      healthCheckedAt: null,
+      lastUsedAt: null,
+      credentialExpiresAt: null,
+      createdAt: '2026-12-01T00:00:00Z',
+      createdByUserId: null,
+      needsPermission: ['Files', 'Mail'],
+    }
+    const fetchMock = show(
+      { items: [{ ...item, myConnections: [mine] }] },
+      { [CONNECT]: { kind: 'redirect', url: 'https://login.example.test/go' } }
+    )
+    render(s)
+    const card = await screen.findByTestId('connect-integration-card')
+    expect(within(card).getByText(/^Files and Mail need your permission/)).toBeVisible()
+    fireEvent.click(within(card).getByRole('button', { name: 'Reconnect' }))
+    await waitFor(() =>
+      expect(requestBody(fetchMock, CONNECT)).toMatchObject({ owner: 'user', connectionId: ID })
+    )
+  })
+
   it('R2: a service that takes a key opens its form in place and connects as the person', async ({
     skip,
   }) => {
