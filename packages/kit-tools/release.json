@@ -625,7 +625,7 @@
     "kit-core": {
       "name": "@rocketflare/kit-core",
       "version": "1.19.0",
-      "digest": "49c9ab5b781bbbb1707d647f27e3fb7baefc14f161c80bb2542e3183c3dd1b7d",
+      "digest": "f03374aa3349f224c254be2f479a2801142c0f36fef4ba900a06aaa298cbda05",
       "dependencies": {
         "@casl/ability": "7.1.1",
         "@hono/zod-validator": "0.9.1",
@@ -646,7 +646,7 @@
       "files": {
         "CLAUDE.md": "1e2727aa678c5afc64bd861494a30ce22fde60585096a899092db3ecf4807d4f",
         "README.md": "94d1746b72ff9ced979fdba5ca90a4c368a09b3e02af6eb0be389137922a3258",
-        "package.json": "ce79404da99f1008e16ceca3e999918c45b265b0016610dc7c39a94ecedde101",
+        "package.json": "2f9b7aad0a4eed5b003eefe0e88c08c6bdc8e168a75d8a939a207f8fe8769164",
         "src/activity/activity.ts": "df1675434d1f4cace31aa72c8d0b39cb4acb165e0e3f952945de48b436a9130d",
         "src/activity/internal/activity-writer.ts": "b94b5f74a2a8026fff35eaabf979044c544b7a441ad73bfe27547295eb57d8d8",
         "src/activity/internal/tables/activity-events.ts": "252e23f0a06ebb3b45d220e08326bcba38f76ac3b40913be197d4a8b6c185071",
@@ -662,10 +662,11 @@
         "src/db/CLAUDE.md": "1e2727aa678c5afc64bd861494a30ce22fde60585096a899092db3ecf4807d4f",
         "src/db/README.md": "ccb426ae32c4ef9f952050436b6573c1c22ce978151304f909cd5689bb56c607",
         "src/db/TABLES.md": "db08ed69ab8ae9f483c626ad7956f6ec756307a310f808b1cf418ef909dc0e1b",
-        "src/db/client.ts": "3ca44546e46d87c990a8d4bd427d92821fa5fdfb061c90cf936ab6ba35b20726",
+        "src/db/client.ts": "f377c23ebd5afb2b19a7bb0b782687bbe5d02dc7c5664b4f24d29496154e314a",
         "src/db/internal/columns.ts": "0b494d8604ed21b9ebb98019e547e53883d6c0d65a71ad7594df49a2a935ec45",
         "src/db/internal/ended-transactions.ts": "3487580e43cdb8d40f53a171338cf8804232e84fe7c8a645eb52f768fb72cb79",
         "src/db/internal/in-order.ts": "83e1d5cda268c48eef39170db83ddb9841a233623dbbc12cc0ab1b862697869d",
+        "src/db/internal/lent-clients.ts": "fcf83a28bd180ee094653ac0139455a3ea9164d2712f1964776e5d877521dca1",
         "src/db/internal/like.ts": "ec9194be79306fa83fdcb5123e473c863b2f3f3f67b49529ec8a343b230ae700",
         "src/db/internal/order.ts": "da218953a73821a321eabc914d85755c58856e13bdc401483dd3e5c25fab6b4d",
         "src/db/internal/read-only.ts": "bd9def2904b245039bb2f9c9474dd3d647b99b328d86c2305c696d57a43c6352",
@@ -941,6 +942,7 @@
         "tests/api/keys.test.ts": "ace7867c02af4af0a452a4e18e4423e97a9bb0326325c30bd5ef912a319ca80d",
         "tests/api/kit-unit-deployment-features.test.ts": "cf733637f6ce1e27fd513128698272f1a561228bfbddfa981acb09e55719bbc5",
         "tests/api/kit-units-governance.test.ts": "e3ab454e70077e829fe7b2e19fcb9478348c7c3eb6c439cad18e95cd3f8171fd",
+        "tests/api/lent-clients.test.ts": "bd9dfe77c501ac16d1d29248f9e12d0cdc96ce960351ec964857cd002c991fe7",
         "tests/api/members.test.ts": "f216af3bbf0861578caf6e18459676872dedef9a53892873188cbb63da883162",
         "tests/api/neon-pool-errors.test.ts": "611d0c959cdee113d4f036ba76fa994f331a4c36a9f5cf4cfc713af6f6ea7bd5",
         "tests/api/no-index.test.ts": "4fb0161e4c7315db2ce27bfa6c4eb1f188b3bea88883cf78b157ee212451ec7f",
@@ -956,7 +958,7 @@
         "tests/api/plugin-request-ctx.test.ts": "d91805625cbfd2aae51b1b1fc1c803bda378b1f58038d27bb328e07b8c382ae1",
         "tests/api/plugin-resolve-owner-tenant.test.ts": "6602ec69183540b9e6efcde8e5d580c516f624487a50d1abd3e5158972316acf",
         "tests/api/plugin-tenant-status-hook.test.ts": "1185be86893f47e77aca06fd775c80671080613d2782292f33dfad5e735dcb6e",
-        "tests/api/pooler-pipeline.test.ts": "f9139872e7550464c4973044e4b4c51bae1169ab213c51f33c329419499a1736",
+        "tests/api/pooler-pipeline.test.ts": "829f7dfbc3a2dfada09d1f380bb1bfc2382628ec293c7b1578a3c4678e2bce2e",
         "tests/api/public-site-tenant.test.ts": "7327744290fd1460e1c9547ff4be748e90b60001b5f7c89b1f36a08eeabd3aaa",
         "tests/api/rate-limit.test.ts": "a20866c03148ac70801a72dfcfc7f177b905778ce04448391439cbb51b78f4a2",
         "tests/api/realtime-nudges.test.ts": "9e6502eb540014bb5d0e9ece6c2fd615d6921fc1d80acfbdb986a048cfa41e52",
@@ -1626,7 +1628,7 @@
     "kit-testkit": {
       "name": "@rocketflare/kit-testkit",
       "version": "1.19.0",
-      "digest": "7300b2dc3c21a580eed97a41295c69e02ca4490c05b174240bfe5d3b8fea228e",
+      "digest": "1dcc7ad6c18e5042a149a175801a567643745cd530056e80242ff8845504c38f",
       "dependencies": {
         "@iarna/toml": "2.2.5",
         "@modelcontextprotocol/client": "2.4.0",
@@ -1962,7 +1964,7 @@
         "src/kit-ui.ts": "50c8780e5058b62ea35e60fe94729e84e63b51d7b6bab44e830ece8a23d4807e",
         "src/real-db.ts": "20af6058a9d3371c683d7b905cfa62d2f99c71a2e636bfdecb06c32652b63aa7",
         "src/registry.test-d.ts": "1b2dad0d3820e6cd2d948ba69d81e439135ae06ce6e299154aa59e97274be771",
-        "src/setup/api-setup.ts": "23e3288d59221b3ac24297629c7a28d95901b16dfca3a099021e40f2b1c08996",
+        "src/setup/api-setup.ts": "5805a07dd6c8fa6562b595f2f44ad504bb96bf3543a94c2cc205b920a27fcbd6",
         "src/setup/app-vitest.config.ts": "2977313a3382f2aa219742fccafa083674814ed4a52004ab55b8d98e5d63cb93",
         "src/setup/isolation.ts": "4f2588359dd53f839d288dbdfe72441596fc2604853ce81979db27cc877b3b8c",
         "src/setup/kit-roles.ts": "3979cc40f0d55911eecdfdb6bea1c1457bfb615e4b32d3d5ea9b7b359eb2fb33",
@@ -2007,7 +2009,7 @@
     "kit-tools": {
       "name": "@rocketflare/kit-tools",
       "version": "1.19.0",
-      "digest": "a24e5c2224dc423f393577d7dfe6df62e645073a2086397d8c0863832a003d28",
+      "digest": "1408fe593eb77d76da6a741f88c07cdedd2b317083d1b5e20a7ab2163d98e2fb",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "oxc-parser": "0.160.0",
@@ -2078,7 +2080,7 @@
         "ledger/kit-ai.json": "ef23d6d69ac0596cc171a19e1e0e45e885f2298dd3773481edddc6c67c423ed7",
         "ledger/kit-cli.json": "1bf51c5b2e405deff746bcb0165dbe54386b27fe04770fe000bda5d1bd15d9e2",
         "ledger/kit-contracts.json": "40827a06b462d319aa18ed158faaaaeb4dee6390aff37bbafdfcebb5d2a1ed6f",
-        "ledger/kit-core.json": "335b0fa3c1207e079eadbe602858225044bb3f8f93430fb5e6d52dc1c877560b",
+        "ledger/kit-core.json": "cfc14c0cdcc73f00e5485e865c22103d1f266ebdfc0902b3ea4a5cff018f2f3a",
         "ledger/kit-evals.json": "05a74724feabfce697d954a3e7faf186431668a3b2a788c7cc4ffa70e41737ed",
         "ledger/kit-examples.json": "6514d82f633601566571a93c777256520c3cd98723288e559e34dc2fe3d4c2aa",
         "ledger/kit-integrations.json": "d36507cf4128c13533837988db71e4bf3485defe13ef725f87b9cb3f90d098bb",

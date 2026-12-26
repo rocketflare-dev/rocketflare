@@ -56,6 +56,7 @@ import { PgDatabase, type PgQueryResultHKT, type PgTransactionConfig } from 'dri
 import { drizzle as drizzlePostgres } from 'drizzle-orm/postgres-js'
 import postgres from 'postgres'
 import { fenceTransactions } from './internal/ended-transactions'
+import { borrowClient, closeLentClients, LENT_CONNECTIONS } from './internal/lent-clients'
 import { readOnlyAs, readOnlySource, readOnlyStatements } from './internal/read-only'
 import { shareRequestMemo } from './internal/request-memo'
 import { APP_ROLE } from './internal/rls'
@@ -269,18 +270,22 @@ export function createDatabase<S extends DatabaseSchema>(
   options: CreateDatabaseOptions = {}
 ): DatabaseHandle<S> {
   const pipeline = options.pipeline ?? true
-  const client = postgres(url, {
-    max: options.max ?? 1,
-    ...(pipeline ? {} : { max_pipeline: 1 }),
-    // Unnamed statements. Named ones save nothing on a client that lives for one request, and they
-    // turn on Hyperdrive's read cache, which would answer a session or role read after it changed.
-    // What that costs, and where it is avoided: `untypedAsUnknown`.
-    prepare: false,
-    // Skips the startup round-trip that lists custom types; the app only uses builtins
-    // (pgvector's `vector` is sent/received as text by drizzle).
-    fetch_types: false,
-    onnotice: () => {},
-  })
+  const open = (max: number) =>
+    postgres(url, {
+      max,
+      ...(pipeline ? {} : { max_pipeline: 1 }),
+      // Unnamed statements. Named ones save nothing on a client that lives for one request, and they
+      // turn on Hyperdrive's read cache, which would answer a session or role read after it changed.
+      // What that costs, and where it is avoided: `untypedAsUnknown`.
+      prepare: false,
+      // Skips the startup round-trip that lists custom types; the app only uses builtins
+      // (pgvector's `vector` is sent/received as text by drizzle).
+      fetch_types: false,
+      onnotice: () => {},
+    })
+  const client =
+    (pipeline ? undefined : borrowClient(url, () => open(LENT_CONNECTIONS))) ??
+    open(options.max ?? 1)
   const instrument = options.instrument?.postgres
   // Before the hook wraps them: it is given the scoped client itself (below), never what that
   // client sends inside, so nothing a hook does can part a statement from its scope.
@@ -1022,9 +1027,9 @@ export function getScriptDatabase<S extends DatabaseSchema>(
   return handle.db
 }
 
-/** Test teardown: end every script handle. Safe to call repeatedly. */
+/** Test teardown: end every script handle and every lent client. Safe to call repeatedly. */
 export async function closeAllDatabases(): Promise<void> {
   const handles = [...scriptHandles.values()].flatMap(bySchema => [...bySchema.values()])
   scriptHandles.clear()
-  await Promise.all(handles.map(h => h.close()))
+  await Promise.all([...handles.map(h => h.close()), closeLentClients()])
 }

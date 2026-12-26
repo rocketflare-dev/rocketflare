@@ -528,6 +528,8 @@ export const LAYOUT = Object.freeze({
         'a transaction refuses once its callback has settled, kit-internal: every opener of the database client fences its handles with it',
       'db/internal/read-only.ts':
         'a handle Postgres holds read only, kit-internal: what a tool does for a person over an AI client that may only read (`ctx.asPerson()` in kit-sdk)',
+      'db/internal/lent-clients.ts':
+        'one Postgres client lent to every request of a test file; off outside a test run',
       'db/internal/in-order.ts':
         "reads started together and judged in their gates' order, kit-internal: the chat turn, the agent step, MCP and `ctx.ai.structured` start their independent reads with it",
       'org/external-members.ts':

@@ -1724,6 +1724,7 @@ export const INTERNAL_ENTRIES = Object.freeze({
     'db/internal/like',
     'db/internal/request-memo',
     'db/internal/in-order',
+    'db/internal/lent-clients',
     'db/internal/read-only',
     'db/internal/ended-transactions',
     'db/internal/order',
