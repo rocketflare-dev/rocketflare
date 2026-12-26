@@ -881,6 +881,8 @@ export const LAYOUT = Object.freeze({
     rules: [],
     large: {
       '': 'one capability, flat: each module is one step of it (declare, install, connect, call, probe, notify), and a folder per step would hide that they share one table set',
+      client:
+        'what one call needs, end to end: the client, its tokens and the `mcp-*` steps of a remote server; the MCP modules have public paths, and a folder for them would break every import',
     },
     single: {},
     added: {
