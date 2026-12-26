@@ -118,6 +118,22 @@ export function gatedDecision(input: {
   versionOnly: () => VersionOnly
 }): { gated: boolean; reason: string }
 
+/** The passing `ci.yml` run of this repository that recorded `tree`, via `gh api`; null on any doubt. */
+export function gatedTreeRun(
+  repo: string,
+  tree: string,
+  options?: { exec?: (cmd: string, args: string[], opts: object) => string }
+): string | null
+
+/** ci.yml: may a push take the verdict of an earlier run on the same files? */
+export function treeGatedDecision(input: {
+  tree: string
+  event: string | undefined
+  refType: string | undefined
+  attempt: string | undefined
+  find: (tree: string) => string | null
+}): { gated: boolean; reason: string }
+
 /**
  * What the ledger's gate answers, as far as this command reads it. The gate is the kit
  * repository's own library (`scripts/lib/ledger-diff.mjs`), loaded by its path when the tree has

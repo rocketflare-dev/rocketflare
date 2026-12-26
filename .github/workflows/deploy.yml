@@ -169,6 +169,7 @@ jobs:
     # ci.yml's `Gate` job declares this; a called workflow may not ask for more than its caller
     # grants, so without it the call fails to start.
     permissions:
+      actions: read
       contents: read
     uses: ./.github/workflows/ci.yml
 

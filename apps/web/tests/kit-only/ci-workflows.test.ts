@@ -2,6 +2,7 @@
  * The guards that decide what `ci.yml` and `deploy.yml` run, and where.
  *
  * Promises that live only in YAML, where nothing else would notice them regress:
+ *   - `ci.yml` skips `pnpm gate`, and nothing else, only on proof that the same files passed it;
  *   - `ci.yml`'s gate job runs `pnpm gate` and adds nothing of its own but the secrets scan — so
  *     what passes in CI is what passes on a laptop (docs/CONCEPTS.md §4). No `test-neon`, no
  *     `services:` database beside the compose file, no `--skip`, no narrowing;
@@ -26,7 +27,9 @@ import path from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   gatedDecision,
+  gatedTreeRun,
   successfulCiRuns,
+  treeGatedDecision,
 } from '../../../../packages/kit-tools/bin/release-check.mjs'
 
 const REPO_ROOT = path.resolve(__dirname, '../../../..')
@@ -81,7 +84,7 @@ function commands(lines: string[]): string[] {
 }
 
 describe('ci.yml', () => {
-  it('has a gate job that runs pnpm gate, last — and is never skipped', () => {
+  it('has a gate job that runs pnpm gate, last — and is itself never skipped', () => {
     const gate = commands(job(CI, 'gate'))
     expect(gate.at(-1)).toBe('pnpm gate')
     expect(key(job(CI, 'gate'), 'name')).toBe('Gate')
@@ -95,6 +98,7 @@ describe('ci.yml', () => {
       c =>
         c !== 'pnpm gate' &&
         c !== 'pnpm install --frozen-lockfile' &&
+        !c.startsWith('node packages/kit-tools/bin/release-check.mjs --tree-gated ') &&
         !c.startsWith('nohup docker compose -f apps/web/docker-compose.test.yml') &&
         !c.startsWith('> "$RUNNER_TEMP/pull.log"') &&
         !/gitleaks/.test(c)
@@ -102,17 +106,30 @@ describe('ci.yml', () => {
     expect(substantive).toEqual([])
   })
 
-  it('runs every step unconditionally, with read-only permissions, in one job', () => {
+  it('makes only the gate and its record conditional, with read-only permissions, in one job', () => {
     const gate = job(CI, 'gate')
     const text = gate.join('\n')
-    expect(text).not.toMatch(/^\s+(?:- )?if:/m)
-    expect(text).toMatch(/permissions:\n\s+contents: read\n\s+steps:/)
+    const unproven = "if: steps.tree.outputs.gated != 'true'"
+    expect(text.match(/^\s+(?:- )?if:.*$/gm)?.map(l => l.trim().replace(/^- /, ''))).toEqual([
+      unproven,
+      unproven,
+    ])
+    expect(text).toContain(`- if: ${unproven.slice(4)}\n        run: pnpm gate`)
+    expect(text).toMatch(/permissions:\n\s+actions: read[^\n]*\n\s+contents: read\n\s+steps:/)
     expect(text).not.toMatch(/: write/)
     // One job: no second runner to queue for before the gate can start.
     const jobs = CI.slice(CI.indexOf('\njobs:\n'))
       .split('\n')
       .filter(l => /^ {2}[\w-]+:$/.test(l))
     expect(jobs).toEqual(['  gate:'])
+  })
+
+  it('keeps its record after the gate, named after the tree, and never fails over it', () => {
+    const text = job(CI, 'gate').join('\n')
+    const record = text.slice(text.indexOf('- name: Record that these files passed'))
+    expect(text.indexOf('run: pnpm gate')).toBeLessThan(text.indexOf(record))
+    expect(record).toContain('continue-on-error: true')
+    expect(record).toContain(`name: gated-tree-${expr('steps.tree.outputs.tree')}`)
   })
 
   it('has no second test job, no services: database and no skipped step', () => {
@@ -164,7 +181,7 @@ describe('deploy.yml', () => {
     expect(key(ci, 'uses')).toBe('./.github/workflows/ci.yml')
     expect(ci.join('\n')).not.toMatch(/with:/)
     // ci.yml's `Gate` job asks for this; a called workflow cannot exceed its caller's grant.
-    expect(ci.join('\n')).toMatch(/permissions:\n\s+contents: read\n\s+uses:/)
+    expect(ci.join('\n')).toMatch(/permissions:\n\s+actions: read\n\s+contents: read\n\s+uses:/)
     expect(key(ci, 'if')).toBe(
       "!cancelled() && needs.guard.outputs.deployable == 'true' && " +
         `needs.gated.outputs.gated != 'true' && ( ${TRIGGER} )`
@@ -335,6 +352,85 @@ describe('successfulCiRuns', () => {
     expect(successfulCiRuns('acme/app', SHA, { exec: exec('') })).toBeNull()
     expect(successfulCiRuns('acme/app', SHA, { exec: exec('null') })).toBeNull()
     expect(successfulCiRuns('acme/app', SHA, { exec: exec('{"message":"Not Found"}') })).toBeNull()
+  })
+})
+
+describe('treeGatedDecision (ci.yml)', () => {
+  const push = { tree: SHA, event: 'push', refType: 'branch', attempt: '1', find: () => '7' }
+
+  it('takes the verdict of a run that passed on the same files', () => {
+    expect(treeGatedDecision(push)).toEqual({
+      gated: true,
+      reason: expect.stringContaining('run 7'),
+    })
+  })
+
+  it.each([
+    ['no run is on record', { find: () => null }],
+    ['it is a pull request', { event: 'pull_request' }],
+    ['it is a tag, which deploy.yml decides', { refType: 'tag' }],
+    ['somebody runs the job again', { attempt: '2' }],
+    ['the tree is not known', { tree: '' }],
+    ['it is not on Actions', { event: undefined, refType: undefined, attempt: undefined }],
+  ])('gates when %s', (_when, over) => {
+    expect(treeGatedDecision({ ...push, ...over }).gated).toBe(false)
+  })
+})
+
+describe('gatedTreeRun', () => {
+  const NAME = `gated-tree-${SHA}`
+  const passed = {
+    id: 7,
+    path: '.github/workflows/ci.yml',
+    event: 'pull_request',
+    conclusion: 'success',
+    repository: { id: 1 },
+    head_repository: { id: 1 },
+  }
+  const api = (run: object, artifact: object = {}) => {
+    const exec = vi.fn((_cmd: string, args: string[]) =>
+      JSON.stringify(
+        args[1]?.includes('/artifacts?')
+          ? { artifacts: [{ name: NAME, expired: false, workflow_run: { id: 7 }, ...artifact }] }
+          : { ...passed, ...run }
+      )
+    )
+    return exec
+  }
+
+  it('answers the run that kept the record, from a pull request or a push', () => {
+    const exec = api({})
+    expect(gatedTreeRun('acme/app', SHA, { exec })).toBe('7')
+    expect(exec.mock.calls.map(c => c[1][1])).toEqual([
+      `repos/acme/app/actions/artifacts?name=${NAME}&per_page=20`,
+      'repos/acme/app/actions/runs/7',
+    ])
+    expect(gatedTreeRun('acme/app', SHA, { exec: api({ event: 'push' }) })).toBe('7')
+  })
+
+  // Any workflow can upload an artifact of this name, so each of these is a way to forge one.
+  it.each([
+    ['another workflow', { path: '.github/workflows/other.yml' }],
+    ['a run that failed', { conclusion: 'failure' }],
+    ['a run still going', { conclusion: null }],
+    ['a fork', { head_repository: { id: 2 } }],
+    ['a fork that is gone', { head_repository: null }],
+    ['another event', { event: 'workflow_dispatch' }],
+  ])('does not take the record of %s', (_whose, run) => {
+    expect(gatedTreeRun('acme/app', SHA, { exec: api(run) })).toBeNull()
+  })
+
+  it('takes no expired record, nor one of another name', () => {
+    expect(gatedTreeRun('acme/app', SHA, { exec: api({}, { expired: true }) })).toBeNull()
+    expect(gatedTreeRun('acme/app', SHA, { exec: api({}, { name: 'gated-tree-x' }) })).toBeNull()
+  })
+
+  it('answers null when the API fails or answers something unexpected', () => {
+    const fails = () => {
+      throw new Error('HTTP 403')
+    }
+    expect(gatedTreeRun('acme/app', SHA, { exec: fails })).toBeNull()
+    expect(gatedTreeRun('acme/app', SHA, { exec: () => '{}' })).toBeNull()
   })
 })
 
