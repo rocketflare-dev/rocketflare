@@ -624,7 +624,7 @@
     "kit-core": {
       "name": "@rocketflare/kit-core",
       "version": "1.18.1",
-      "digest": "ead39f4bd56237699b80a4c0f21f3b463b5d6464e64f3498981c277a878ca364",
+      "digest": "b9ff2790db875c3a7e6bb5a526bfc77102dc1f737d1681164b517e108a613ea4",
       "dependencies": {
         "@casl/ability": "7.1.1",
         "@hono/zod-validator": "0.9.1",
@@ -659,9 +659,9 @@
         "src/crypto/internal/ids.ts": "68cbb846e329adc3f6f0ea59db90efb78f09839ab5141cd6268dbde4a4e45d2d",
         "src/crypto/internal/stable-stringify.ts": "97f672edcdbc6925d9b0d26c69ecd8bb2becdbf84af9e59dc38726fa388a0189",
         "src/db/CLAUDE.md": "1e2727aa678c5afc64bd861494a30ce22fde60585096a899092db3ecf4807d4f",
-        "src/db/README.md": "f95fba43f8a95b85477b96c05041c8a1fe77f7c3ef57abe19541f7b5cb3587a2",
+        "src/db/README.md": "ccb426ae32c4ef9f952050436b6573c1c22ce978151304f909cd5689bb56c607",
         "src/db/TABLES.md": "db08ed69ab8ae9f483c626ad7956f6ec756307a310f808b1cf418ef909dc0e1b",
-        "src/db/client.ts": "9fe502a6b7d9c4ca32d23ca856fe0e78020e3affe9be78b9d07ac0f9a24f8df1",
+        "src/db/client.ts": "3ca44546e46d87c990a8d4bd427d92821fa5fdfb061c90cf936ab6ba35b20726",
         "src/db/internal/columns.ts": "0b494d8604ed21b9ebb98019e547e53883d6c0d65a71ad7594df49a2a935ec45",
         "src/db/internal/ended-transactions.ts": "3487580e43cdb8d40f53a171338cf8804232e84fe7c8a645eb52f768fb72cb79",
         "src/db/internal/in-order.ts": "83e1d5cda268c48eef39170db83ddb9841a233623dbbc12cc0ab1b862697869d",
@@ -1014,6 +1014,7 @@
         "tests/api/security/upload-confirm-rechecks-permission.test.ts": "12a01c5fd41a7c89479caa1834ab59e7df33cfeec0cefd7001ce8a06bfe9e724",
         "tests/api/security/webhook-signature-entries.test.ts": "d3795d2c639190b1ecb2d7d41fb14aee482d94964bbb413f19922bd994abe60b",
         "tests/api/security/ws-upgrade-origin.test.ts": "18deb92cbdd51a6771640b288c9121017389868270f0b9ec421d5b002e4c5ef8",
+        "tests/api/statement-trips.test.ts": "d4295f6b30523c5e413d55df3c4248770a5969a7b9bae6ac3c89785b399e440f",
         "tests/api/tenancy-single-identity.test.ts": "c85e3d022876fb31d3eadffbaf538b8eb38ccab3779a91433bc6a6ddae681462",
         "tests/api/tenancy-single.test.ts": "1ac76e4ff608f726abc6dbf0ab7a02b2c9c55cfa8725f880e6cd81725f2360de",
         "tests/api/tenant-deleting-hook.test.ts": "ef1f4ce9b6cb3222162e11780f97a96152aec1a16be681014c5f2676e806ae80",
@@ -1998,7 +1999,7 @@
     "kit-tools": {
       "name": "@rocketflare/kit-tools",
       "version": "1.18.1",
-      "digest": "e3f8991bd69765b675b603e1525d3174b1e1c9c8eafb2c92f617155c53a737ac",
+      "digest": "5f920839c9bf192ef4681379c445cdd40a37da2906d707e3e0a7cc81f04f4179",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "oxc-parser": "0.160.0",
@@ -2022,7 +2023,7 @@
         "bin/bootstrap.mjs": "dd22518f23cbf7d8a1b1db2db3aac596bed7d3171f9a386b0d7c45bf72717fd3",
         "bin/bootstrap.sh": "e2c77f9e93c677c25b0ec27c847f733dc49cfd34070bcd87df69886b299e22dd",
         "bin/bundle.mjs": "afd307ddfab730b042ad6391974b7d49ec74807a63e4900fe18e52d6f873e2d4",
-        "bin/cf-provision.sh": "196b61f04ba2738f96493fcff1d9dc38ddb36c2b716dd5f265fa3313d7819cf0",
+        "bin/cf-provision.sh": "208a89ab6b551a90a0f431161a0053919c8f246242d8f5ff2c3b267eda4e985d",
         "bin/cfld.mjs": "133e72128899fb4ef1cbb7d5bc244e5090550ba66c7e80f2851616426dcddb56",
         "bin/check-ui-bundle.d.mts": "7a6d0ad7cbb04976f60663affdd77cdc2c87f55a565518eda29cd133df7129a5",
         "bin/check-ui-bundle.mjs": "56ef3f94e8a6defb292436e4fcdfe990e60eaadde6884d1418254e2e883ffc1f",
