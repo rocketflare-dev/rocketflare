@@ -74,6 +74,7 @@ Chat knows what day it is for the person, an approved tool call that failed is s
 - A remote MCP server that asks the person something before it acts (MCP form elicitation, as Google's servers do before a write) has its question shown on the approval card in chat, with its own choices; the same call is then sent again with the answer. It holds for declared MCP integrations and AI tool connections alike, whatever the server. A tool set to run without asking shows only the server's question; one that asks shows the kit's card first, then the server's.
 - A question the app cannot show (free text, several fields, a page to open), and any question in an agent run, fails with that reason, and the model is told not to try again.
 - An admin chooses Always allow, Needs approval or Off for each tool of a declared MCP integration, on its card in Settings → Integrations, as for an AI tool connection. The `approval` its code sets is where each tool starts. The choices are kept in the installation's `policy.tools`, and a change is in the activity log.
+- In chat the model is told how each tool that acts runs now (allowed, or needs approval), after its description. It went by earlier replies before, and could say a change waited for an approval nobody was asked for once an admin had set the tool to Always allow. A tool must set `sideEffects: true` to be told of as allowed.
 - Connect in Settings → Integrations turns on an integration that has never been set up. Before, it was refused as turned off until an admin turned it off and on.
 
 ## How to apply

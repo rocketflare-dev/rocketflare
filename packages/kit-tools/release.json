@@ -160,7 +160,7 @@
     "kit-ai": {
       "name": "@rocketflare/kit-ai",
       "version": "1.20.0",
-      "digest": "96af1a39e0b1f2fe9f2c4b851f04ba71c08a2bbda56d246ebe752ba5c8e33d72",
+      "digest": "5946ac2d858ac6c6ca9f3c863781cfcc4805ee79fe7e536225670bed0e504741",
       "dependencies": {
         "@ag-ui/encoder": "1.0.4",
         "@anthropic-ai/sdk": "1.23.0",
@@ -296,7 +296,7 @@
         "src/spend/usage.ts": "66c58d075c2c9fe12d312eaf77bd96e5d79f76f3a1cae06b640261c0ece5c5b7",
         "src/tool-loop/CLAUDE.md": "1e2727aa678c5afc64bd861494a30ce22fde60585096a899092db3ecf4807d4f",
         "src/tool-loop/README.md": "d8d3e0c3cd02ed4c287e02a84109911b3b7eb1d4f2422ea2d3d16f8e1f8b2606",
-        "src/tool-loop/agent-loop.ts": "54165c701c0359dfaca628234dce8ec3809be69689d066594888485b4702d581",
+        "src/tool-loop/agent-loop.ts": "eecadda786853296ae51daa6d8abf05149c6deeef27aa39bcc96b88691766865",
         "src/tool-loop/internal/chat-person.ts": "0000e28f34a1c3582d4ee504d238088087893d19ad4f0b9d34858b709b327945",
         "src/tool-loop/internal/context.ts": "7d09db4e41e35f39060ca23417cd8494d156273df9f800a564ad91ce0b07dce6",
         "src/tool-loop/internal/egress-guard.ts": "465aad535f335af7d8cea5d9106a62453044a7bb68f328ed0e83b7d1ca568f8b",
@@ -370,7 +370,7 @@
         "tests/api/security/ai-config-stored-credential.test.ts": "5fff3c8a57f13b6c286b7c84a5da150bfac973c4635fe4160756b17b42631af2",
         "tests/api/security/ai-config-test-verdict.test.ts": "73c1afbd49b43d205556e6d9103633d2c808c6cd9959a4f051d37f404252afa2",
         "tests/api/security/chat-approval-binding.test.ts": "93951cac01dc07acc7f0ca0d818bc22951b41bf81e94f926f7b492caa6bb0404",
-        "tests/api/security/chat-approval-gates.test.ts": "441ca453ac3d106ffd0ad96ae6f3d86f4617262e7078c4a3ea6740e3454f911f",
+        "tests/api/security/chat-approval-gates.test.ts": "44ce6f1072a396649ddbf120741a5f1c42d8af47dd159f74224df80e44cfa80d",
         "tests/api/security/document-upload-confirm-rechecks-access.test.ts": "01305fbfa6655bb3116473b1858cceed3415dd8158127cbb93863024a4fa2312",
         "tests/api/security/edited-approval-authorize.test.ts": "7fbd6e87da91e0334dced7f6052e3055fc8405356a0b7fe5327174a861e421bd",
         "tests/api/security/entity-type-rows-follow-unit-access.test.ts": "6680f32b7ad07db4bc38e5253ebbb7ce310db7d2348277efc0ca68805de7b66e",
@@ -387,7 +387,7 @@
         "tests/api/security/unpriced-model-under-cost-cap.test.ts": "7bce2d5d6853833485ff3bcb12af9e9ffc704b31ee367392d5ae26ba782f5787",
         "tests/api/tool-actor.test.ts": "90fb16cd156f62a2aef869ba1d9e4a97be460c69456ec08a031d3491ab1888b3",
         "tests/config/agent-concurrent-tools.test.ts": "0a49ef875831d9b6fbfa709817ca4347c8d3fdd5bea76624e527cd6aa2e466b8",
-        "tests/config/agent-loop.test.ts": "86ff470c71fd05ca82df72f85a1708e2feb7ef87077708a5dc8afefc054f6a4a",
+        "tests/config/agent-loop.test.ts": "035ac359ce628a87c4495f9741f65ce286a0dcbffb3af7df714f589ea02c2144",
         "tests/config/agent-policy.test.ts": "5c8347c6a532d20fe1aa51452f6eb2e9e2c26fe10f51535350cf9eca70db5e96",
         "tests/config/agent-tool-loop-interrupt.test.ts": "e92e53213958a6ae1593e7425a85440a205817709e0fe6c13526e871e841d825",
         "tests/config/agui-contract.test.ts": "888d333038f42426953f3b8e60b61075afe4d3ded6aa2a47cf28b98e730d8067",
@@ -2510,7 +2510,7 @@
     "kit-ui": {
       "name": "@rocketflare/kit-ui",
       "version": "1.20.0",
-      "digest": "64fab2bcf16cf5e75342d720bbd5ae80a52ecf964f5e871931adebf692789b87",
+      "digest": "e46501d73832c907a9f995309cc321026be4ad62e050aa07e090b08b13787967",
       "dependencies": {
         "@casl/ability": "7.1.1",
         "@heroicons/react": "2.2.0",
@@ -2678,7 +2678,7 @@
         "src/display/format.ts": "2c337538f6b3405f21f079958399861fc251e01c39fbd575fd36b6d413c535c8",
         "src/display/group-in-use.ts": "f781427379635ee59ce3b5d6ebe167f41467098319af9b5810efd15405e84056",
         "src/display/integrations.ts": "c638d6b3766de4e4593b05c32644304b6bae2c14eb77f5dfd83baf6a37f98585",
-        "src/display/mcp.ts": "d31a30fc338537b05241df34f09d82067d131e59eb81698bd5758b1bef11b67f",
+        "src/display/mcp.ts": "26bd0abb37641b60c0e2bf086387fb3ee9d623a6d175f0dc1db2c51a835199bb",
         "src/display/words.ts": "82ec72a575e54f3a7fe7d5b19c61c5fcb51f97ee4cbeab52e4a4664acf9480a5",
         "src/hooks/useAccessRequests.ts": "ce7bbe2ff855a5f0c4abb1fc920261a38d47f918e61feef709bc4375140e41e3",
         "src/hooks/useActivity.ts": "69b1d93d3a092c658addbf46e7a6394ae4f6395b8d59ea610446eb1686d29256",

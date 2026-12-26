@@ -465,6 +465,25 @@ export function toToolDefinition(tool: Tool): ToolDefinition {
   }
 }
 
+/**
+ * {@link toToolDefinition} for a chat, which also says how the tool runs now. An admin can change that
+ * at any time, and earlier replies in the thread still show how it was: told nothing, the model goes by
+ * them, and says a call waits for an approval nobody was asked for. A tool that only reads says nothing.
+ */
+function toChatToolDefinition(tool: Tool): ToolDefinition {
+  const definition = toToolDefinition(tool)
+  const how = tool.requiresApproval
+    ? 'needs approval. Call it, and the person is shown a card to approve; only the call makes that card.'
+    : tool.requiresApprovalWhen
+      ? 'may need approval. Call it, and its result says whether it ran or waits for the person.'
+      : tool.sideEffects
+        ? 'allowed, no approval needed here. Call it when the person asks for it, and do not ask them to approve; its result says what happened, or that it waits for them.'
+        : null
+  if (!how) return definition
+  const now = `[Permission now, whatever earlier messages show: ${how} Never say it is done or waiting unless you called it for this request.]`
+  return { ...definition, description: `${definition.description}\n\n${now}` }
+}
+
 // ---- Interrupts: the human-in-the-loop seam -------------------------------------
 
 /**
@@ -2137,7 +2156,7 @@ export async function runStreamingChat(
     ? (opts.tools ?? [])
     : (opts.tools ?? []).filter(t => !t.requiresApproval && !t.requiresApprovalWhen)
   const byName = new Map(tools.map(t => [t.name, t]))
-  const definitions = tools.map(toToolDefinition)
+  const definitions = tools.map(toChatToolDefinition)
   // Hints for the tools offered only: a withheld (gated) tool's hint would describe a tool the
   // model cannot call.
   const system = withToolHints(opts.system, tools)

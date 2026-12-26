@@ -282,9 +282,10 @@ export const TOOL_PROBLEM_WORDS: Record<IntegrationMcpToolProblem, string> = {
   schema_unsupported: 'It asks for something agents cannot fill in, so it cannot be offered.',
 }
 
-/** A tool's heading: the service's title, else its own name. */
+/** A tool's heading: the service's title, else (or where it wrote a sentence there) its own name. */
 export function toolHeading(tool: Pick<IntegrationMcpServerTool, 'title' | 'name'>): string {
-  return tool.title?.trim() || tool.name
+  const title = tool.title?.trim()
+  return title && !/[.!?]$/.test(title) ? title : tool.name
 }
 
 /** The line under a server's name when nothing is wrong: how many of its tools agents may use. */

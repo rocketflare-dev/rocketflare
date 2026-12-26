@@ -21,6 +21,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import { overrideResolveChatForTests } from '../../../src/models/internal/resolve'
 import type { Tool } from '../../../src/tool-loop/agent-loop'
+import { ToolAsks } from '../../../src/tool-loop/internal/question'
 
 const handlers = {
   always: vi.fn(async () => 'written'),
@@ -48,6 +49,18 @@ const gatedTools: Tool<{ value: string }>[] = [
     requiresApprovalWhen: () => true,
   },
   { name: 'open_read', description: 'A read', schema, handler: handlers.open, egress: false },
+  {
+    name: 'service_asks',
+    description: 'A write whose service asks the person itself',
+    schema,
+    async handler() {
+      throw new ToolAsks({
+        shown: { title: 'Go on?', text: 'x', choices: [{ value: 'y', label: 'Yes' }] },
+        resume: 'SECRET-RESUME',
+      })
+    },
+    egress: false,
+  },
 ]
 
 withServerPlugins([
@@ -125,5 +138,30 @@ describe('approval-gated tools in chat', () => {
       'awaiting_approval',
       'awaiting_approval',
     ])
+  })
+
+  it('shows one card, the service’s question, for an ungated tool whose service asks', async () => {
+    state.client = new FakeChatClient(
+      [
+        { toolUses: [{ id: 'c1', name: 'service_asks', input: { value: 'x' } }] },
+        { text: 'Waiting.' },
+      ],
+      'anthropic_compatible'
+    )
+    const ctx = await adminChat()
+    const text = JSON.stringify(await send(ctx))
+    const ids = new Set([...text.matchAll(/"approvalId":"([0-9a-f-]{36})"/g)].map(m => m[1]))
+    expect(ids.size).toBe(1)
+    const res = await request(
+      `/api/chat/conversations/${ctx.conversation.id}/approvals/${[...ids][0]}`,
+      { headers: ctx.headers },
+      { env: ctx.env }
+    )
+    const ask = await json(res)
+    expect(ask).toMatchObject({
+      status: 'pending',
+      question: { title: 'Go on?', choices: [{ value: 'y', label: 'Yes' }] },
+    })
+    expect(text + JSON.stringify(ask)).not.toContain('SECRET-RESUME')
   })
 })

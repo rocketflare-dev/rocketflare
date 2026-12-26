@@ -355,6 +355,37 @@ describe('parseToolLoopCheckpoint', () => {
 })
 
 describe('runStreamingChat', () => {
+  it('tells the model how each tool that acts runs now, and nothing of one that reads', async () => {
+    const tool = (name: string, over: Partial<Tool>): Tool => ({
+      name,
+      description: 'd',
+      schema: z.object({}),
+      egress: false,
+      handler: async () => 'x',
+      ...over,
+    })
+    const client = new FakeChatClient([{ text: 'ok' }])
+    await runStreamingChat(client, {
+      model: 'm',
+      system: 's',
+      messages: [{ role: 'user', content: 'hi' }],
+      tools: [
+        tool('reads', {}),
+        tool('allowed', { sideEffects: true }),
+        tool('asks', { sideEffects: true, requiresApproval: true }),
+      ],
+      onDelta: () => {},
+      askApproval: async () => 'waiting',
+    })
+    const told = Object.fromEntries(
+      (client.calls[0]?.tools ?? []).map(t => [
+        t.name,
+        t.description.match(/Permission now[^:]*: (needs approval|allowed)/)?.[1] ?? null,
+      ])
+    )
+    expect(told).toEqual({ reads: null, allowed: 'allowed', asks: 'needs approval' })
+  })
+
   it('puts to the person what a call’s service asks first, and only where somebody can be asked', async () => {
     const question = {
       shown: { title: 'Go on?', text: '', choices: [{ value: 'y', label: 'Yes' }] },
