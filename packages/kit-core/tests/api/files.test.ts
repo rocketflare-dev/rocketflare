@@ -9,7 +9,7 @@
  * nothing else on this origin is either.
  */
 
-import { activityEvents, files, pendingUploads, users } from '@kit-app/db/schema'
+import { activityEvents, files, pendingUploads, tenantUsers, users } from '@kit-app/db/schema'
 import { uploadResponseSchema } from '@rocketflare/kit-contracts/files'
 import {
   createTestEnv,
@@ -187,6 +187,28 @@ describe('GET /api/files/:id', () => {
     )
     expect(cached.status).toBe(304)
     expect(cached.headers.get('etag')).toBe(etag)
+  })
+
+  it('never answers 304 to somebody whose access ended, though their browser holds the file', async () => {
+    const { tenant, cookie } = await tenantWithOwner()
+    const env = createTestEnv()
+    const file = { bytes: 'the plan', name: 'plan.txt', type: 'text/plain' }
+    const { id } = uploadResponseSchema.parse(
+      await json(await upload(env, cookie, file, 'uploads'))
+    )
+    const leaver = await memberOf(tenant.id)
+    const first = await request(`/api/files/${id}`, { headers: leaver.cookie }, { env })
+    expect(first.status).toBe(200)
+    expect(first.headers.get('cache-control')).toBe('private, no-cache')
+    const headers = { ...leaver.cookie, 'If-None-Match': first.headers.get('etag') ?? '' }
+    await first.body?.cancel()
+    expect((await request(`/api/files/${id}`, { headers }, { env })).status).toBe(304)
+
+    await db
+      .delete(tenantUsers)
+      .where(and(eq(tenantUsers.tenantId, tenant.id), eq(tenantUsers.userId, leaver.user.id)))
+    const after = await request(`/api/files/${id}`, { headers }, { env })
+    expect([401, 403, 404]).toContain(after.status)
   })
 
   it('non-image uploads are served as attachments (no same-origin HTML execution)', async () => {
