@@ -223,3 +223,21 @@ export function takesPersonalAccount(item: IntegrationOverviewItem): boolean {
 export function ownerOf(item: IntegrationOverviewItem, scope: 'org' | 'mine') {
   return scope === 'org' ? item.organisationConnections : item.myConnections
 }
+
+/** The switch that lends the organisation's account, and what it does. */
+export const SHARE_ACCOUNT_LABEL = 'Share the organisation’s account with everyone'
+export const SHARE_ACCOUNT_HELP =
+  'When this is off, agents ask each person to connect their own account. When it is on, they use the organisation’s account for anyone who has not.'
+
+/** Said before the organisation's account is shared. */
+export function shareAccountWarning(title: string): {
+  title: string
+  message: string
+  confirm: string
+} {
+  return {
+    title: `Share the organisation’s ${title} account?`,
+    message: `Anyone who can use ${title} here can then ask an agent to read and change whatever the organisation’s account can, even things they could not open in ${title} themselves.`,
+    confirm: 'Share it',
+  }
+}

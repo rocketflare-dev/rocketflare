@@ -23,6 +23,7 @@ function toolsOf(
   const own = (name: string) => name.startsWith(prefix)
   return {
     policy: list.policy,
+    ...(list.appTools && { appTools: true as const }),
     fetchedAt: product.fetchedAt,
     tools: list.tools
       .filter(t => own(t.name))

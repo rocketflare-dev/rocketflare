@@ -86,6 +86,7 @@ import { IntegrationProducts, IntegrationProductTools } from './IntegrationProdu
 import { IntegrationUpdates, IntegrationUpdatesFacts } from './IntegrationUpdates'
 import { McpToolPicker } from './McpToolPicker'
 import { OwnAppSection } from './OwnAppSection'
+import { ShareOrganisationAccount } from './ShareOrganisationAccount'
 
 export interface IntegrationCardsProps {
   /** `org`: the organisation's accounts. `mine`: the reader's own. */
@@ -662,6 +663,20 @@ function Card({ item, scope, returnTo }: { item: Item; scope: 'org' | 'mine'; re
               })
             }}
           />
+          {integration.ownership === 'both' && (
+            <ShareOrganisationAccount
+              id={`integration-${integration.id}-share`}
+              title={integration.title}
+              shared={installation.policy.shareOrganisationAccount === true}
+              busy={busy}
+              onSave={shareOrganisationAccount =>
+                update.mutateAsync({
+                  integrationId: integration.id,
+                  body: { policy: { shareOrganisationAccount } },
+                })
+              }
+            />
+          )}
           {integration.limitsAccounts && (
             <AllowedDomainsField
               title={integration.title}

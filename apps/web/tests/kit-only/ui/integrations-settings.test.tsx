@@ -7,8 +7,16 @@
 
 import { CALLBACK_ERROR_CODES } from '@rocketflare/kit-integrations/callback'
 import { roleThatCan, roleThatCannot } from '@rocketflare/kit-testkit/fixtures/roles'
-import { CALLBACK_ERROR_WORDS } from '@rocketflare/kit-ui/display/integrations'
-import { ASKS_IN_RUNS_WORDS, BACK_TO_ORGANISATION_LABEL } from '@rocketflare/kit-ui/display/mcp'
+import {
+  CALLBACK_ERROR_WORDS,
+  SHARE_ACCOUNT_LABEL,
+  shareAccountWarning,
+} from '@rocketflare/kit-ui/display/integrations'
+import {
+  ASKING_LEAVES_OTHER_APPS_WORDS,
+  ASKS_IN_RUNS_WORDS,
+  BACK_TO_ORGANISATION_LABEL,
+} from '@rocketflare/kit-ui/display/mcp'
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { Route, Routes, useLocation } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -370,6 +378,114 @@ describe('Settings → Integrations', () => {
       expect(within(await strip()).getByRole('button', { name: 'Turn on' })).toBeInTheDocument()
       expect(screen.getByRole('region', { name: 'Your Files app' })).toHaveTextContent('ours')
       expect(screen.queryByRole('button', { name: 'Use the provided app again' })).toBeNull()
+    })
+  })
+
+  describe('an integration with the app’s own tools', () => {
+    const PUT = 'PUT /api/integrations/calendar/installation'
+    const tool = (name: string, over: Record<string, unknown> = {}) => ({
+      name,
+      title: null,
+      description: null,
+      readOnlyHint: true,
+      approval: 'allow',
+      sideEffects: null,
+      effectiveSideEffects: 'read',
+      agentName: `calendar_${name}`,
+      problem: null,
+      ...over,
+    })
+    const item = (over: Record<string, unknown> = {}) => ({
+      ...overview.items[0],
+      declaredTools: {
+        policy: 'any',
+        appTools: true,
+        fetchedAt: null,
+        missing: [],
+        tools: [
+          tool('list_events'),
+          tool('send_invite', {
+            approval: 'ask',
+            asksSometimes: true,
+            readOnlyHint: false,
+            effectiveSideEffects: 'write',
+          }),
+        ],
+      },
+      ...over,
+    })
+
+    it('saves a choice, says what asking means for other apps, and has nothing to correct', async () => {
+      const role = manager()
+      if (!role) return
+      const fetchMock = stub({
+        '/api/integrations': { items: [item()] },
+        [PUT]: installation('calendar'),
+      })
+      await renderAdminTab(role)
+      expect(
+        await screen.findByText(new RegExp(ASKING_LEAVES_OTHER_APPS_WORDS))
+      ).toBeInTheDocument()
+      // It starts by asking for some uses: Needs approval may be chosen, for every use.
+      fireEvent.click(screen.getByRole('button', { name: /^send.invite: Needs approval/i }))
+      fireEvent.click(screen.getByRole('menuitemradio', { name: /^Needs approval/ }))
+      await waitFor(() =>
+        expect(requestBody(fetchMock, PUT)).toEqual({
+          policy: { tools: { send_invite: { approval: 'ask' } } },
+        })
+      )
+      for (const row of screen.getAllByRole('button', { expanded: false })) fireEvent.click(row)
+      expect(await screen.findByText('It only reads.')).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /only reads|change things/i })).toBeNull()
+      expect(screen.queryByRole('button', { name: /Check for new tools/ })).toBeNull()
+    })
+
+    it('shares the organisation’s account only after saying what that opens, and stops in one click', async () => {
+      const role = manager()
+      if (!role) return
+      let shared = false
+      const fetchMock = stub({
+        '/api/integrations': () => ({
+          items: [
+            item({
+              installation: installation('calendar', {
+                policy: {
+                  allowUserConnections: true,
+                  extraScopes: [],
+                  shareOrganisationAccount: shared,
+                },
+              }),
+            }),
+          ],
+        }),
+        [PUT]: (init: RequestInit | undefined) => {
+          shared = JSON.parse(String(init?.body)).policy.shareOrganisationAccount
+          return installation('calendar')
+        },
+      })
+      await renderAdminTab(role)
+      const toggle = () => screen.findByRole('checkbox', { name: SHARE_ACCOUNT_LABEL })
+      fireEvent.click(screen.getByRole('tab', { name: 'Configuration' }))
+      expect(await toggle()).not.toBeChecked()
+      fireEvent.click(await toggle())
+      const words = shareAccountWarning('Calendar')
+      const dialog = await screen.findByRole('dialog')
+      expect(within(dialog).getByText(words.message)).toBeInTheDocument()
+      expect(requestBody(fetchMock, PUT)).toBeUndefined()
+      fireEvent.click(within(dialog).getByRole('button', { name: words.confirm }))
+      await waitFor(async () => expect(await toggle()).toBeChecked())
+      expect(requestBody(fetchMock, PUT)).toEqual({ policy: { shareOrganisationAccount: true } })
+      fireEvent.click(await toggle())
+      await waitFor(async () => expect(await toggle()).not.toBeChecked())
+      expect(words.message).not.toMatch(JARGON)
+    })
+
+    it('has nothing to share where only people or only the organisation connect', async () => {
+      const role = manager()
+      if (!role) return
+      stub({ '/api/integrations': { items: [overview.items[3]] } })
+      await renderAdminTab(role, 'notes')
+      expect(screen.queryByRole('checkbox', { name: SHARE_ACCOUNT_LABEL })).toBeNull()
     })
   })
 

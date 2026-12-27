@@ -32,7 +32,8 @@
  *
  * **With `declared` the list is an integration's the code declares**, saved on its installation: the
  * same choices, and no "Check for new tools", for the code says which there are. With `own`
- * it is a person's own (My connections): the choices they may make are those of `connectionId`.
+ * it is a person's own (My connections): the choices they may make are those of `connectionId`. One whose
+ * tools are the app's own code (`appTools`) has nothing to correct either.
  */
 import {
   ArrowPathIcon,
@@ -68,8 +69,10 @@ import {
 } from 'react'
 import { timeAgo } from '../../display/format'
 import {
+  ASKING_LEAVES_OTHER_APPS_WORDS,
   ASKS_ANYWAY_WORDS,
   ASKS_IN_RUNS_WORDS,
+  ASKS_SOMETIMES_WORDS,
   allowWritesWords,
   approvalLabel,
   BACK_TO_ORGANISATION_LABEL,
@@ -115,7 +118,11 @@ type PickerTool = Omit<IntegrationMcpServerTool, 'inputSchema'> & {
   own?: IntegrationMcpMyTool['mine']
   /** Always allow is only where it starts, for chat: an agent run asks until an admin chooses. */
   asksInRuns?: true
+  /** Needs approval is only where it starts, before some uses: chosen, it asks before every one. */
+  asksSometimes?: true
 }
+/** Its choice may be made again: it says more than where the tool starts. */
+const startsHalfway = (tool: PickerTool) => Boolean(tool.asksInRuns || tool.asksSometimes)
 type SetTools = (
   tools: readonly PickerTool[],
   approval: IntegrationMcpToolApproval,
@@ -274,6 +281,7 @@ function ToolRow({
   title,
   busy,
   asksAnyway,
+  fixed,
   onChoose,
   onCorrect,
   onBack,
@@ -283,6 +291,8 @@ function ToolRow({
   busy: boolean
   /** The organisation's setting makes every tool ask first. */
   asksAnyway: boolean
+  /** What it does is the app's own word (`appTools`), and not the admin's to correct. */
+  fixed: boolean
   onChoose: (approval: IntegrationMcpToolApproval) => void
   onCorrect: (sideEffects: IntegrationMcpSideEffects | null) => void
   /** A person's own list: this tool back to the organisation's choice. */
@@ -326,6 +336,7 @@ function ToolRow({
           {!asksAnyway && tool.asksInRuns && (
             <HintIcon words={ASKS_IN_RUNS_WORDS} icon={HandRaisedIcon} />
           )}
+          {tool.asksSometimes && <HintIcon words={ASKS_SOMETIMES_WORDS} icon={HandRaisedIcon} />}
           {locked ? (
             <Hint words={LOCKED_BY_ORGANISATION_WORDS}>
               <span
@@ -361,7 +372,7 @@ function ToolRow({
                 value={tool.approval}
                 label={heading}
                 busy={busy}
-                again={tool.asksInRuns}
+                again={startsHalfway(tool)}
                 onChoose={onChoose}
               />
             </>
@@ -381,7 +392,12 @@ function ToolRow({
             <p className="text-muted">{`${title} gives no description of this tool.`}</p>
           )}
           {personal && floor && <p className="text-muted">{organisationChoseSentence(floor)}</p>}
-          {!personal && (
+          {fixed && (
+            <p className="text-muted">
+              {tool.effectiveSideEffects === 'read' ? 'It only reads.' : 'It can change things.'}
+            </p>
+          )}
+          {!personal && !fixed && (
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-muted">
               <span>
                 {corrected
@@ -421,8 +437,10 @@ function Group({
   title,
   busy,
   asksAnyway,
+  fixed,
   onSet,
   onCorrect,
+  onBack,
   personal,
 }: {
   label: string
@@ -432,8 +450,10 @@ function Group({
   title: string
   busy: boolean
   asksAnyway: boolean
+  fixed: boolean
   onSet: SetTools
   onCorrect: (tool: PickerTool, sideEffects: IntegrationMcpSideEffects | null) => void
+  onBack: (tool: PickerTool) => void
   /** A person's own list: the group's choice sets only what the organisation left open. */
   personal: boolean
 }) {
@@ -455,7 +475,7 @@ function Group({
             busy={busy}
             onChoose={approval =>
               onSet(
-                adjustable.filter(t => t.approval !== approval || t.asksInRuns),
+                adjustable.filter(t => t.approval !== approval || startsHalfway(t)),
                 approval,
                 false
               )
@@ -477,9 +497,10 @@ function Group({
                 title={title}
                 busy={busy}
                 asksAnyway={asksAnyway}
+                fixed={fixed}
                 onChoose={approval => onSet([tool], approval, true)}
                 onCorrect={sideEffects => onCorrect(tool, sideEffects)}
-                onBack={() => onSet([tool], tool.floor ?? tool.approval, true)}
+                onBack={() => onBack(tool)}
               />
             ))}
           </ul>
@@ -541,7 +562,7 @@ export function McpToolPicker({
               own: mine,
               approval: mine ?? t.approval,
               // Their own Always allow is for agent runs too.
-              ...(mine && { asksInRuns: undefined }),
+              ...(mine && { asksInRuns: undefined, asksSometimes: undefined }),
             })
           ),
         }
@@ -571,6 +592,7 @@ export function McpToolPicker({
   const rule = personal ? (myTools.data?.policy ?? policy) : policy
   const note = policyOverrideNote(rule)
   const asksAnyway = rule === 'trusted_only'
+  const fixed = declared?.list.appTools === true
   const anyOwn = tools.some(t => t.own)
   const nameOf = (name: string) => `${declared?.prefix ?? ''}${name}`
   /** `null`: back to the organisation's choice. */
@@ -586,11 +608,12 @@ export function McpToolPicker({
     if (changes.length === 0) return
     const done = { onSuccess: () => setConfirming(null) }
     if (personal) {
-      const floors = new Map(tools.map(t => [t.name, t.floor]))
+      // The organisation's choice again is none of their own, but where it only asks sometimes.
+      const same = new Map(tools.map(t => [t.name, t.asksSometimes ? undefined : t.floor]))
       saveOwn(
         changes.map(({ name, approval = 'ask' }) => ({
           name,
-          approval: approval === floors.get(name) ? null : approval,
+          approval: approval === same.get(name) ? null : approval,
         }))
       )
     } else if (declared) {
@@ -623,9 +646,11 @@ export function McpToolPicker({
         title={title}
         busy={busy}
         asksAnyway={asksAnyway}
+        fixed={fixed}
         personal={personal}
         onSet={set}
         onCorrect={(tool, sideEffects) => save([{ name: tool.name, sideEffects }])}
+        onBack={tool => saveOwn([{ name: tool.name, approval: null }])}
       />
     )
   const headAction = personal ? (
@@ -670,7 +695,7 @@ export function McpToolPicker({
       description={
         personal
           ? MY_TOOLS_HELP
-          : `Choose how chat and agents may use each tool.${data.fetchedAt ? ` Checked ${timeAgo(data.fetchedAt)}.` : ''}`
+          : `Choose how chat and agents may use each tool.${fixed ? ` ${ASKING_LEAVES_OTHER_APPS_WORDS}` : ''}${data.fetchedAt ? ` Checked ${timeAgo(data.fetchedAt)}.` : ''}`
       }
       actions={headAction}
     >
@@ -680,9 +705,9 @@ export function McpToolPicker({
         <EmptyState
           size="sm"
           icon={WrenchScrewdriverIcon}
-          message={data.fetchedAt ? `${title} has no tools to offer.` : 'No tools yet'}
+          message={data.fetchedAt || fixed ? `${title} has no tools to offer.` : 'No tools yet'}
           description={
-            data.fetchedAt
+            data.fetchedAt || fixed
               ? undefined
               : `Connect ${title}, then check for new tools to see what it can do.`
           }

@@ -151,6 +151,14 @@ export const ASKS_ANYWAY_WORDS =
 export const ASKS_IN_RUNS_WORDS =
   'An agent asks before each call. Choose Always allow again to let agents run it without asking.'
 
+/** Beside a tool that starts by asking before some uses only (`asksSometimes`). */
+export const ASKS_SOMETIMES_WORDS =
+  'An agent asks before some uses only. Choose Needs approval to be asked every time.'
+
+/** Over an integration's own tools: what Needs approval means for other apps, where nobody can be asked. */
+export const ASKING_LEAVES_OTHER_APPS_WORDS =
+  'A tool that needs approval is not available in other AI apps people connect to this one.'
+
 /**
  * The confirmation before a tool that changes things, or a group of them, runs without asking.
  * `tool` is the tool's heading; null for the whole group of `count` tools.
