@@ -52,6 +52,7 @@ import { IntegrationError, OAuthGrantError } from './client/errors'
 import { discoverDeclaredOAuth } from './client/mcp-declared-oauth'
 import { authorizationResponseIssuerOk } from './client/mcp-oauth'
 import {
+  appOnlyScope,
   authorizationUrl,
   declaredEndpoints,
   fillTenant,
@@ -340,6 +341,7 @@ export async function startConnectAs(
         ...scopesOf(products),
         ...installation.policy.extraScopes,
       ],
+      scopeSeparator: oauth.scopeSeparator,
     })
   )
   // RFC 8707: the grant is for this server.
@@ -803,7 +805,7 @@ export async function stepConnectAs(
       withSecret({
         grant_type: 'client_credentials',
         client_id: app.clientId,
-        scope: oauth.clientCredentialsScope ?? oauth.scopes.join(' '),
+        scope: appOnlyScope(oauth),
       }),
       env.now?.()
     )
@@ -873,7 +875,7 @@ export async function stepConnectAs(
       withSecret({
         grant_type: 'client_credentials',
         client_id: app.clientId,
-        scope: oauth.clientCredentialsScope ?? oauth.scopes.join(' '),
+        scope: appOnlyScope(oauth),
       }),
       env.now?.()
     )
@@ -935,7 +937,7 @@ export async function connectClientCredentialsAs(
         grant_type: 'client_credentials',
         client_id: app.clientId,
         ...(app.clientSecret ? { client_secret: app.clientSecret } : {}),
-        scope: oauth.clientCredentialsScope ?? oauth.scopes.join(' '),
+        scope: appOnlyScope(oauth),
       },
       env.now?.()
     )

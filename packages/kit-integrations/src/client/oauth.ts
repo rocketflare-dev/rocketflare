@@ -46,6 +46,19 @@ export function fillTenant(template: string, externalTenantId: string | null): s
   return template.replaceAll('{tenant}', tenant)
 }
 
+/** Scopes as one text, parted as the vendor wants them (`OAuth2Auth.scopeSeparator`). */
+function scopeText(
+  scopes: readonly string[],
+  oauth: { readonly scopeSeparator?: string } = {}
+): string {
+  return scopes.join(oauth.scopeSeparator ?? ' ')
+}
+
+/** The `scope` of a `client_credentials` grant. */
+export const appOnlyScope = (
+  oauth: Pick<OAuth2Auth, 'clientCredentialsScope' | 'scopes' | 'scopeSeparator'>
+): string => oauth.clientCredentialsScope ?? scopeText(oauth.scopes, oauth)
+
 /** The URL a person is sent to: code flow with PKCE S256, or an admin-consent grant. */
 export function authorizationUrl(input: {
   readonly base: string
@@ -55,6 +68,7 @@ export function authorizationUrl(input: {
   /** Absent for an admin-consent URL, which has no code to protect. */
   readonly challenge?: string
   readonly scopes?: readonly string[]
+  readonly scopeSeparator?: string
 }): string {
   const url = new URL(input.base)
   url.searchParams.set('client_id', input.clientId)
@@ -64,7 +78,7 @@ export function authorizationUrl(input: {
     url.searchParams.set('response_type', 'code')
     url.searchParams.set('code_challenge', input.challenge)
     url.searchParams.set('code_challenge_method', 'S256')
-    if (input.scopes?.length) url.searchParams.set('scope', input.scopes.join(' '))
+    if (input.scopes?.length) url.searchParams.set('scope', scopeText(input.scopes, input))
   }
   return url.toString()
 }

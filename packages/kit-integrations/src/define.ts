@@ -96,11 +96,17 @@ export interface OAuth2Auth {
   readonly discover?: true
   /**
    * RFC 7009 revocation endpoint, called on disconnect and remove with the refresh token (else the
-   * access token) and the client authentication the token endpoint uses. An https URL on `hosts`.
+   * access token) and the client authentication the token endpoint uses: the id and secret in the body.
+   * An https URL on `hosts`. A vendor that wants them as HTTP Basic: the integration's `revoke`, no URL here.
    */
   readonly revocationUrl?: string
   /** The scopes the integration needs; the installation's policy may add, never remove. */
   readonly scopes: readonly string[]
+  /**
+   * What the vendor wants between scopes, where it is not a space (RFC 6749). One scope an entry in
+   * `scopes` still, so a product's and an installation's own scopes are joined the same way.
+   */
+  readonly scopeSeparator?: ','
   /** Always on: a code flow without PKCE is refused. */
   readonly pkce: true
   readonly flows: readonly IntegrationOAuthFlow[]
@@ -568,7 +574,11 @@ export function on(
   return { on: event, title, handler, ...options }
 }
 
-/** An integration's ordinary tools, for whoever asks; `client` works only while one of them runs. */
+/**
+ * An integration's ordinary tools, for whoever asks. `client` works only while a tool's `handler` runs. A
+ * tool's `approvalCard` runs before anybody approved, so it asks for its own:
+ * `await toolCtx(ctx).integrations.client({ integration: '<id>' })`, to read with and nothing else.
+ */
 export type IntegrationToolBuilder = (
   ctx: AgentToolContext,
   client: IntegrationClient

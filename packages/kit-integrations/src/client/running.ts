@@ -16,7 +16,7 @@ export function delegating(integrationId: string): IntegrationClient {
     if (!store) {
       throw new IntegrationError(
         'not_connected',
-        `The ${integrationId} client is only usable while one of its tools runs`
+        `The ${integrationId} client a tool builder is handed works only while a tool's handler runs. An approvalCard asks for its own: toolCtx(ctx).integrations.client({ integration: '${integrationId}' })`
       )
     }
     return store.client

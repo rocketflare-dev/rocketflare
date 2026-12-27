@@ -31,7 +31,7 @@ import { type ClientEnv, sleepFor } from './env'
 import { IntegrationError, OAuthGrantError } from './errors'
 import { flagConnection } from './flag'
 import { discoverDeclaredOAuth, discoversOAuth } from './mcp-declared-oauth'
-import { declaredEndpoints, fillTenant, requestToken } from './oauth'
+import { appOnlyScope, declaredEndpoints, fillTenant, requestToken } from './oauth'
 import { stillPlaced, whileInPlace } from './still-placed'
 
 /** A token this close to expiring is refreshed rather than used. */
@@ -209,7 +209,7 @@ async function refresh(
     : {
         grant_type: 'client_credentials',
         client_id: app.clientId,
-        scope: oauth.clientCredentialsScope ?? oauth.scopes.join(' '),
+        scope: appOnlyScope(oauth),
       }
   if (app.clientSecret) body.client_secret = app.clientSecret
   Object.assign(body, bound?.tokenParams)
