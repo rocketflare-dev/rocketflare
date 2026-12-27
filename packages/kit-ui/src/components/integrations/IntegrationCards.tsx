@@ -91,6 +91,7 @@ import { IntegrationUpdates, IntegrationUpdatesFacts } from './IntegrationUpdate
 import { McpToolPicker } from './McpToolPicker'
 import { OwnAppSection } from './OwnAppSection'
 import { ShareOrganisationAccount } from './ShareOrganisationAccount'
+import { ToolsTurnedOff } from './ToolsTurnedOff'
 
 export interface IntegrationCardsProps {
   /** `org`: the organisation's accounts. `mine`: the reader's own. */
@@ -869,6 +870,10 @@ function Card({ item, scope, returnTo }: { item: Item; scope: 'org' | 'mine'; re
 
       {/* Nothing else can be used before it: it comes first, and joins Configuration once saved. */}
       {needsApp && ownApp}
+      {/* Over every tab: the page may say On, and open on Products, while no tool reaches anybody. */}
+      {installation?.enabled && configurable?.policy === 'off' && (
+        <ToolsTurnedOff title={integration.title} />
+      )}
       {tabs.length > 0 ? (
         // Kept mounted: a half-typed domain or App ID outlives a look at another tab.
         <URLTabs

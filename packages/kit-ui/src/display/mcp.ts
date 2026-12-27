@@ -129,8 +129,32 @@ export const MCP_TOOL_GROUPS: Record<IntegrationMcpSideEffects | 'refused', stri
   refused: 'Cannot be used',
 }
 
-/** The picker's note while the organisation's setting overrides a tool's own choice. Null when none does. */
-export function policyOverrideNote(policy: IntegrationMcpServerPolicy): string | null {
+/** Turns the organisation's setting on from an integration's own page. */
+export const TURN_ON_TOOLS_LABEL = `Turn on ${MCP_TITLE}`
+
+/**
+ * Over the tools of an integration that is on while the organisation's setting is Off: what that means,
+ * then what turning it on does, or whom to ask.
+ */
+export function toolsTurnedOffWords(title: string): { what: string; turnOn: string; ask: string } {
+  return {
+    what: `Nobody can use ${title}’s tools yet, because ${MCP_TITLE} are off for your organisation.`,
+    turnOn: `Turn them on and each tool works as it is set here. Any others your organisation added start working too. You can change it under ${MCP_TITLE}.`,
+    ask: `Ask someone who manages ${MCP_TITLE} to turn them on.`,
+  }
+}
+
+/**
+ * The picker's note while the organisation's setting overrides a tool's own choice. Null when none
+ * does. `personal`: the reader chooses for their own account, and the setting is not theirs to change.
+ */
+export function policyOverrideNote(
+  policy: IntegrationMcpServerPolicy,
+  personal = false
+): string | null {
+  if (policy === 'off' && personal) {
+    return 'Your organisation has AI tool connections turned off, so agents use none of these tools. Ask an admin to turn them on.'
+  }
   if (policy === 'off') {
     return 'AI tool connections are turned off, so agents use none of these tools. Change it under AI tool connections.'
   }

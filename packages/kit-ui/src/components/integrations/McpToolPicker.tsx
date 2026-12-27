@@ -590,7 +590,8 @@ export function McpToolPicker({
   const refused = tools.filter(t => t.problem !== null).sort(byName)
   const on = usable.filter(t => t.approval !== 'off').length
   const rule = personal ? (myTools.data?.policy ?? policy) : policy
-  const note = policyOverrideNote(rule)
+  // An integration's own page says it over all of its tools (`ToolsTurnedOff`).
+  const note = declared && !personal && rule === 'off' ? null : policyOverrideNote(rule, personal)
   const asksAnyway = rule === 'trusted_only'
   const fixed = declared?.list.appTools === true
   const anyOwn = tools.some(t => t.own)

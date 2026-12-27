@@ -220,6 +220,28 @@ describe('one sign-in for several MCP servers', () => {
     expect(body.params.name).toBe('create')
   })
 
+  it('offers nobody a tool while the organisation has AI tool connections off, and says so', async () => {
+    const [w, other] = [await world(db), await world(db)]
+    const fake = fakeSuite()
+    for (const each of [w, other]) {
+      await setUp(each)
+      await connect(each, fake)
+    }
+    // Another organisation's setting is its own.
+    await updateMcpPolicyAs(as(w, 'admin'), { mcpServers: 'off' })
+    expect(await offered(w, fake)).toEqual([])
+    expect((await item(w, 'admin')).declaredTools?.policy).toBe('off')
+    expect(await offered(other, fake)).toHaveLength(2)
+    expect((await item(other, 'admin')).declaredTools?.policy).toBe('any')
+    await expect(updateMcpPolicyAs(as(w, 'member'), { mcpServers: 'any' })).rejects.toMatchObject({
+      statusCode: 403,
+    })
+    expect(await offered(w, fake)).toEqual([])
+    // Turning it back on is all it takes: the connection was there all along.
+    await updateMcpPolicyAs(as(w, 'admin'), { mcpServers: 'any' })
+    expect(await offered(w, fake)).toHaveLength(2)
+  })
+
   it('lists the tools the code names, and lets an admin set up, before anyone connects', async () => {
     const w = await world(db)
     await setUp(w, { servers: { files: true }, tools: { 'files.list': { approval: 'ask' } } })

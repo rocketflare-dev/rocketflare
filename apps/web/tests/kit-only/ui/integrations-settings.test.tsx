@@ -7,6 +7,7 @@
 
 import { CALLBACK_ERROR_CODES } from '@rocketflare/kit-integrations/callback'
 import { roleThatCan, roleThatCannot } from '@rocketflare/kit-testkit/fixtures/roles'
+import { IntegrationCards } from '@rocketflare/kit-ui/components/integrations/IntegrationCards'
 import {
   CALLBACK_ERROR_WORDS,
   SHARE_ACCOUNT_LABEL,
@@ -553,6 +554,89 @@ describe('Settings → Integrations', () => {
       await waitFor(() =>
         expect(requestBody(fetchMock, PUT)).toEqual({ policy: { servers: { files: true } } })
       )
+    })
+
+    describe('while AI tool connections are off for the organisation', () => {
+      const POLICY = 'PUT /api/integrations/mcp/policy'
+      const what = /Nobody can use Notes’s tools yet/
+      const withPolicy = (policy: string, enabled = true) =>
+        item(
+          { declaredTools: { ...item().declaredTools, policy } },
+          installation('notes', { enabled })
+        )
+
+      it('says over every tab that nobody can use the tools, and turns them on', async () => {
+        const role = manager()
+        if (!role) return
+        const items = [withPolicy('off')]
+        const fetchMock = stub({
+          '/api/integrations': () => ({ items }),
+          [POLICY]: () => {
+            items[0] = withPolicy('any')
+            return { mcpServers: 'any', updatedAt: null, updatedByUserId: null }
+          },
+        })
+        await renderAdminTab(role, 'notes')
+        const notice = await screen.findByRole('group', { name: what })
+        expect(screen.getByRole('tab', { name: 'Products', selected: true })).toBeInTheDocument()
+        expect(notice.textContent).not.toMatch(JARGON)
+        fireEvent.click(screen.getByRole('tab', { name: 'Tools' }))
+        expect(screen.getByRole('group', { name: what })).toBeInTheDocument()
+        // Said once.
+        expect(screen.queryByText(/so agents use none of these tools/)).toBeNull()
+        fireEvent.click(within(notice).getByRole('button', { name: 'Turn on AI tool connections' }))
+        await waitFor(() => expect(requestBody(fetchMock, POLICY)).toEqual({ mcpServers: 'any' }))
+        await waitFor(() => expect(screen.queryByRole('group', { name: what })).toBeNull())
+      })
+
+      it('says whom to ask, with no button, to whoever may not change that setting', async () => {
+        const role = manager()
+        if (!role) return
+        stub({ '/api/integrations': { items: [withPolicy('off')] } })
+        const session = sessionFor(role)
+        renderWithProviders(<IntegrationCards scope="org" returnTo="/settings" only="notes" />, {
+          session: {
+            ...session,
+            permissions: [
+              ...(session.permissions ?? []),
+              ['update', 'Integration', { integrationId: 'mcp' }, 1],
+            ] as never,
+          },
+        })
+        const notice = await screen.findByRole('group', { name: what })
+        expect(notice).toHaveTextContent('Ask someone who manages AI tool connections')
+        expect(within(notice).queryByRole('button')).toBeNull()
+      })
+
+      it('says nothing while they are on, asking first or not, nor to a person on My connections', async () => {
+        const role = manager()
+        if (!role) return
+        // The last is an integration that is itself off: its own button comes first.
+        for (const shown of [
+          withPolicy('any'),
+          withPolicy('trusted_only'),
+          withPolicy('off', false),
+        ]) {
+          stub({ '/api/integrations': { items: [shown] } })
+          const view = await renderAdminTab(role, 'notes')
+          expect(screen.queryByRole('group', { name: what })).toBeNull()
+          view.unmount()
+        }
+        const mine = {
+          ...withPolicy('off'),
+          myConnections: [connection(9, 'notes', { ownerType: 'user', ownerUserId: ID(1) })],
+        }
+        stub({ '/api/integrations': { items: [mine] } })
+        renderWithProviders(
+          <IntegrationCards scope="mine" returnTo="/connections" only="notes" />,
+          {
+            session: sessionFor(role),
+          }
+        )
+        fireEvent.click(await screen.findByRole('tab', { name: 'Tools' }))
+        expect(screen.getByText(/Ask an admin to turn them on/)).toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: 'Turn on AI tool connections' })).toBeNull()
+      })
     })
 
     it('opens on its products, keeps the rest in tabs, and shows one product’s tools at a time', async () => {
