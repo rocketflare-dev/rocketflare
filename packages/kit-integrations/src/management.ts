@@ -36,6 +36,7 @@ import {
   type ConnectScope,
   connectClientCredentialsAs,
   endedConnection,
+  finishConnected,
   startConnectAs,
 } from './connect'
 import {
@@ -46,7 +47,6 @@ import {
   loadConnectionFor,
   placeNewConnection,
   tenantOf,
-  toConnection,
 } from './connections'
 import type { IntegrationHealth } from './define'
 import { isWebhookProblem } from './health'
@@ -285,7 +285,7 @@ export async function startConnectionAs(
         throw new ApiError(422, 'The service refused that key', 'credential_refused')
       }
     }
-    return { kind: 'connected', connection: toConnection(after) }
+    return { kind: 'connected', connection: await finishConnected(scope, registered, after) }
   }
 
   const connection = await createConnectionAs(scope, {
@@ -297,17 +297,9 @@ export async function startConnectionAs(
     placement,
     credentials,
   })
+  const row = await loadConnectionFor(scope, connection.id, 'read')
   if (definition.health) {
-    const [row] = await db
-      .select()
-      .from(integrationConnections)
-      .where(
-        and(
-          eq(integrationConnections.tenantId, tenantId),
-          eq(integrationConnections.id, connection.id)
-        )
-      )
-    const verdict = row ? await runProbe(probe, row) : { ok: true as const }
+    const verdict = await runProbe(probe, row)
     if (!verdict.ok) {
       // A key the vendor refuses never becomes a connection: nothing to clean up by hand.
       await db
@@ -321,7 +313,8 @@ export async function startConnectionAs(
       throw new ApiError(422, 'The service refused that key', 'credential_refused')
     }
   }
-  return { kind: 'connected', connection }
+  // Only once the vendor took the key: nothing is started for a connection just deleted.
+  return { kind: 'connected', connection: await finishConnected(scope, registered, row) }
 }
 
 /**

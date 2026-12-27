@@ -54,6 +54,7 @@
     "kit-integrations/./connect#connectApiKeyAs": { "kind": "function", "tier": "public", "hash": "42e46710afa0", "refs": ["ConnectScope","IntegrationConnection"] },
     "kit-integrations/./connect#connectClientCredentialsAs": { "kind": "function", "tier": "public", "hash": "0f069346b950", "refs": ["ConnectScope","IntegrationConnection"] },
     "kit-integrations/./connect#endedConnection": { "kind": "function", "tier": "public", "hash": "6f0530f97262", "refs": ["ConnectionRow","IntegrationsScope","RegisteredIntegration"] },
+    "kit-integrations/./connect#finishConnected": { "kind": "function", "tier": "public", "hash": "4a9dc769df33", "refs": ["ConnectScope","ConnectionRow","IntegrationConnection","RegisteredIntegration"] },
     "kit-integrations/./connect#peekConnectState": { "kind": "function", "tier": "public", "hash": "511eacc3eb52", "refs": ["IntegrationsScope"] },
     "kit-integrations/./connect#readConnectState": { "kind": "function", "tier": "public", "hash": "10a4e3b76feb", "refs": ["ConnectState","IntegrationsScope"] },
     "kit-integrations/./connect#signConnectState": { "kind": "function", "tier": "public", "hash": "ae084fc9ec68", "refs": ["ConnectState","IntegrationsScope"] },

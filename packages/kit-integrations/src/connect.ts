@@ -465,7 +465,6 @@ async function finishConnect(
   const { db, auth } = scope
   const tenantId = tenantOf(auth)
   const { definition } = registered
-  const logger = scope.logger ?? loggerFor(scope.cfg as never, {})
   let row: ConnectionRow
   const renew = parts.reconnect ?? (await endedConnection(scope, registered, parts.owner))
   if (renew) {
@@ -521,6 +520,24 @@ async function finishConnect(
       .returning()
     if (named) row = named
   }
+  return finishConnected(scope, registered, row)
+}
+
+/**
+ * What follows any new or renewed connection, however its credential was given: the vendor names the
+ * account (`identify`), its webhook endpoint is made, and `onConnected` is deferred. A failure here
+ * never undoes the connection.
+ */
+export async function finishConnected(
+  scope: ConnectScope,
+  registered: RegisteredIntegration,
+  made: ConnectionRow
+): Promise<IntegrationConnection> {
+  const { db, auth } = scope
+  const tenantId = tenantOf(auth)
+  const { definition } = registered
+  const logger = scope.logger ?? loggerFor(scope.cfg as never, {})
+  let row = made
   if (definition.identify) {
     try {
       const client = createIntegrationClient(envOf(scope), {

@@ -44,7 +44,7 @@ import {
 } from '../../src/define'
 import { updateInstallationAs } from '../../src/installations'
 import { webhookSecretAad } from '../../src/internal/credentials'
-import { testConnectionAs } from '../../src/management'
+import { startConnectionAs, testConnectionAs } from '../../src/management'
 import type { IntegrationUnit } from '../../src/registry'
 import { signStandardWebhook } from '../../src/standard-webhooks'
 import { listEndpointsAs, rotateEndpointSecretAs } from '../../src/webhook-endpoints'
@@ -193,13 +193,15 @@ async function connected(
     client: { fetch: vendor().fetch },
   }
   await updateInstallationAs(scope, integrationId, { enabled: true, policy: {} })
-  const made = await connectApiKeyAs(scope, {
-    integrationId,
+  // As Settings, chat and the CLI do.
+  const made = await startConnectionAs(scope, integrationId, {
+    method: 'api_key',
     owner: 'org',
     fields: { token: 'k-1' },
   })
+  if (made.kind !== 'connected') throw new Error(made.kind)
   await Promise.all(pending.splice(0))
-  return { scope, pending, connection: made }
+  return { scope, pending, connection: made.connection }
 }
 
 const connectionRow = async (w: Awaited<ReturnType<typeof world>>, id: string) => {

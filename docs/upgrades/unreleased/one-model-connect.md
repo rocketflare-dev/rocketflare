@@ -79,6 +79,7 @@ An integration may also have settings an admin fills in, and a vendor whose sand
 
 - A token answer with an `error` and no access token is a refusal whatever its status, and `bad_refresh_token` means the sign-in is dead: the connection becomes "Reconnect needed" instead of failing with "did not answer". Only an `error` shaped like a code is kept.
 - Where an integration declares both `oauth2Auth` and `apiKeyAuth`, Connect and Reconnect ask how, in Settings, My connections and the chat card. With no app set up for the sign-in the key is still offered: the descriptor stays `available` and says `signInUnavailable`. Reconnecting with a key deletes the sign-in's tokens, and the reverse.
+- A key given in Settings, chat or the CLI now does what a sign-in does once the vendor accepts it: `identify` names the account, a declared webhook endpoint is made and `onConnected` runs. Before, a first sync never started.
 - A key is refused where the organisation limits which accounts connect (`policy.allowedDomains`), because a key does not say whose it is.
 - Connecting with a key renews a connection that was turned off, as a sign-in does, instead of answering `already_connected`.
 - `oauth2Auth` with no `operatorApp` now says `needsOwnApp` and is not `available` until the organisation saves its app: before, Connect was offered and failed.

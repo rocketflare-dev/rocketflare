@@ -484,8 +484,6 @@ operating it, `SETUP.md` and `docs/DEPLOY.md`.
   people uses is found by its event's `<id>.` prefix, and an account that takes an API key is finished on My connections
 - An organisation cannot pick an environment: the operator's config does, one for new connections at a time. A key that follows a
   setting is that integration's only way to connect, and a settings form has choices and short texts only
-- A key given in Settings or the CLI is stored unchecked until its first call or a Test: no account is named (`identify`),
-  and `onConnected` does not run
 - The vendor's redirect must return in the browser that started it (the session and the signed state name one person)
 - Switching an installation back to the operator's app is tested at the service level, not in a browser
 - No Google Workspace provider is published
