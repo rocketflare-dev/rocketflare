@@ -29,4 +29,17 @@ describe('the tool egress report script', () => {
     })
     expect(report.tools.map(t => t.tool).sort()).toEqual(inProcess.tools.map(t => t.tool).sort())
   })
+
+  it('carries what each integration a unit declares says of itself', async () => {
+    const integration = { id: 'acme', title: 'Acme', tools: () => [] }
+    const report = await toolEgressReport({
+      units: [...kit.units, { id: 'acme', kind: 'plugin', integrations: [integration] } as never],
+      contracts: kit.contracts,
+      config: kit.config,
+      agents: agentDirectory,
+    })
+    expect(report.integrations.filter(i => i.unit === 'acme')).toEqual([
+      expect.objectContaining({ id: 'acme', icon: false, unexplained: ['Acme'], error: null }),
+    ])
+  })
 })
