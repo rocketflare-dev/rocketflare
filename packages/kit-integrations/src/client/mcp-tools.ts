@@ -6,7 +6,7 @@
  * **What is offered** (`docs/CONCEPTS.md` §17, "Each tool's choice is the organisation's"): each
  * tool by its own choice (`approvalOf`: the admin's row, else the one it starts with) under the
  * organisation's policy and, for a call made with the requester's OWN connection, their own
- * stricter choice (`mcp-personal.ts`): the strictest of the three (`mcpEffectiveApproval`), and only a tool its server still lists and the
+ * choice (`mcp-personal.ts`), as `mcpEffectiveApproval` lays them over each other, and only a tool its server still lists and the
  * tool loop can take (`mcp-tool-shape.ts`: the name, the schema):
  * - **off**, or any tool under the policy `off` (no row): not offered;
  * - **ask**, and every tool under `trusted_only` (every tool asks first): a person approves each
@@ -156,7 +156,20 @@ export async function remoteMcpTools(
         approval,
         sideEffects: mcpToolSideEffects(listed, row?.sideEffects ?? null),
       }
-      out.push(remoteTool(ctx, env, server, listed, built, shape.agentName, shape.schema, long))
+      const tool = remoteTool(ctx, env, server, listed, built, shape.agentName, shape.schema, long)
+      const theirs = acts?.ownerType === 'user' && acts.ownerUserId === requesterUserId
+      out.push(
+        theirs
+          ? {
+              ...tool,
+              ownChoice: {
+                integrationId: MCP_INTEGRATION_ID,
+                mcpServerId: server.id,
+                toolName: listed.name,
+              },
+            }
+          : tool
+      )
     }
     // Nothing of it offered yet (nobody connected and listed its tools, or every one is off):
     // one tool that only says it exists, so chat can offer the Connect card or say what is

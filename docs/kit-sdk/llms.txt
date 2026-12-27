@@ -68,37 +68,37 @@ OnceOptions ai-2:157-169 interface — How a replay treats one `ctx.once` — se
 PersonCtx ai-2:170-210 interface — The signed-in person, their organisation, and what a service does for them.
 PickOptions ai-2:211-227 interface
 PickResult ai-2:228-240 interface
-PluginAgent ai-2:241-278 type — A plugin's agent, as `ServerPlugin.agents` takes it.
-PluginStructuredOptions ai-2:279-303 type — `callStructuredTool` minus what the runtime supplies.
-PluginToolLoopOptions ai-2:304-337 type — `runToolLoop` minus what the runtime supplies.
-recordUsage ai-2:338-347 function — Returns the cost it froze onto the row (null when the model has no price).
-sameApprovalState ai-2:348-357 function — Is `now`, worked out in the handler, the state the person approved (`ToolCallInfo.approvedState`)? As JSON, whatever the order of its keys, a date being its ISO string.
-SiftOptions ai-2:358-374 interface
-SiftResult ai-2:375-386 interface
-StopReason ai-2:387-394 type
-StreamingToolCall ai-2:395-409 interface
-StructuredCallOptions ai-2:410-430 interface — What `ctx.ai.structured` takes.
-StructuredOutputError ai-2:431-440 class
-Tool ai-2:441-476 interface — A tool the model may call.
-ToolApproval ai-2:477-494 interface — An answered gate, as the loop consumes it — keyed by `toolCallId` in RunToolLoopOptions.approvals, built by the runtime from the resolved rows.
-ToolApprovalCard ai-2:495-510 type — What Tool.approvalCard returns.
-ToolAuthorization ai-2:511-519 type — `true` / `{ allow: true }` runs the call; `false` / `{ allow: false, reason }` refuses it.
-ToolCallInfo ai-3:9-27 interface — What a handler is told about the call it is answering.
-ToolCallToAuthorize ai-3:28-42 interface — What RunToolLoopOptions.authorizeTool is asked about.
-toolCtx ai-3:43-52 function — Adapt the runtime's tool context.
-ToolCtx ai-3:53-81 interface — What `ServerPlugin.tools(ctx)` is handed, spelled as the plugin surface rather than as the runtime's internal shape.
-toolInputSchema ai-3:82-91 function — JSON Schema (draft-07, `$schema` stripped) for a tool input.
-ToolLoopCheckpoint ai-3:92-106 interface — Everything a later attempt needs to carry on where this one stopped.
-ToolLoopExhaustion ai-3:107-116 type — Why a loop under a AgentPolicy ran out of road.
-ToolLoopResult ai-3:117-133 interface
-ToolLoopStep ai-3:134-146 interface
-ToolMcpOptions ai-3:147-162 interface — A tool's MCP presentation; see Tool.mcp.
-ToolRequester ai-3:163-179 interface — Who is behind a tool call, as the caller already knows it.
-ToolSurface ai-3:180-187 type
-unitAi ai-3:188-197 function — `ctx.ai` for a context bound to one organisation (a route's, an event handler's).
-UnitAi ai-3:198-209 interface — `ctx.ai` on a route, an event handler and (with a `tenantId`) a job.
-UnitAiDeps ai-3:210-227 interface — What a context's `ai` is built from.
-UsageInput ai-3:228-245 interface
+PluginAgent ai-2:241-279 type — A plugin's agent, as `ServerPlugin.agents` takes it.
+PluginStructuredOptions ai-2:280-304 type — `callStructuredTool` minus what the runtime supplies.
+PluginToolLoopOptions ai-2:305-338 type — `runToolLoop` minus what the runtime supplies.
+recordUsage ai-2:339-348 function — Returns the cost it froze onto the row (null when the model has no price).
+sameApprovalState ai-2:349-358 function — Is `now`, worked out in the handler, the state the person approved (`ToolCallInfo.approvedState`)? As JSON, whatever the order of its keys, a date being its ISO string.
+SiftOptions ai-2:359-375 interface
+SiftResult ai-2:376-387 interface
+StopReason ai-2:388-395 type
+StreamingToolCall ai-2:396-410 interface
+StructuredCallOptions ai-2:411-431 interface — What `ctx.ai.structured` takes.
+StructuredOutputError ai-2:432-441 class
+Tool ai-2:442-478 interface — A tool the model may call.
+ToolApproval ai-2:479-495 interface — An answered gate, as the loop consumes it — keyed by `toolCallId` in RunToolLoopOptions.approvals, built by the runtime from the resolved rows.
+ToolApprovalCard ai-3:9-24 type — What Tool.approvalCard returns.
+ToolAuthorization ai-3:25-34 type — `true` / `{ allow: true }` runs the call; `false` / `{ allow: false, reason }` refuses it.
+ToolCallInfo ai-3:35-53 interface — What a handler is told about the call it is answering.
+ToolCallToAuthorize ai-3:54-68 interface — What RunToolLoopOptions.authorizeTool is asked about.
+toolCtx ai-3:69-78 function — Adapt the runtime's tool context.
+ToolCtx ai-3:79-107 interface — What `ServerPlugin.tools(ctx)` is handed, spelled as the plugin surface rather than as the runtime's internal shape.
+toolInputSchema ai-3:108-117 function — JSON Schema (draft-07, `$schema` stripped) for a tool input.
+ToolLoopCheckpoint ai-3:118-132 interface — Everything a later attempt needs to carry on where this one stopped.
+ToolLoopExhaustion ai-3:133-142 type — Why a loop under a AgentPolicy ran out of road.
+ToolLoopResult ai-3:143-159 interface
+ToolLoopStep ai-3:160-172 interface
+ToolMcpOptions ai-3:173-188 interface — A tool's MCP presentation; see Tool.mcp.
+ToolRequester ai-3:189-205 interface — Who is behind a tool call, as the caller already knows it.
+ToolSurface ai-3:206-213 type
+unitAi ai-3:214-223 function — `ctx.ai` for a context bound to one organisation (a route's, an event handler's).
+UnitAi ai-3:224-235 interface — `ctx.ai` on a route, an event handler and (with a `tenantId`) a job.
+UnitAiDeps ai-3:236-253 interface — What a context's `ai` is built from.
+UsageInput ai-3:254-271 interface
 PluginPages assembly:11-27 interface — What a plugin's UI assembly attaches to its engine's UI half.
 PluginRoutes assembly:28-42 interface — What a plugin's server assembly attaches to its engine.
 withPages assembly:43-52 function — The UI half of a plugin as installed.
@@ -256,57 +256,59 @@ provisionFor identity:195-204 function — The cookie-free half.
 RegisterExternalInput identity:205-219 interface — `identityFor(c, id).register(…)`.
 resolveOwnerTenant identity:220-230 function — The tenant that owns a public surface.
 SsoRequirement identity:231-245 interface — What a plugin's `ssoPolicy` answers for an email whose domain one of its connections claims.
-apiKeyAuth integrations:17-26 function — `apiKeyAuth({ fields, place })`.
-ApiKeyAuth integrations:27-42 interface — An API-key credential.
-ApiKeyPlacement integrations:43-52 type — Where an API key goes on a request.
-BackgroundIntegrations integrations:53-66 interface — What a job or a cron task offers.
-ContextIntegrations integrations:67-80 interface — What a context with a tenant offers.
-defineIntegration integrations:81-90 function — Declare an integration.
-defineWebhooks integrations:91-100 function — `webhooks: defineWebhooks(events, { mode, toEvents, ... })`.
-IntegrationAccount integrations:101-114 interface — The account a sign-in was made with, as the vendor's `id_token` names it.
-IntegrationAuth integrations:115-122 type
-IntegrationClient integrations:123-139 interface — What an integration's code is handed to call the vendor, implemented by the client (`client.ts`).
-IntegrationConnectedContext integrations:140-154 interface — What a provider's `onConnected` is handed.
-IntegrationConsent integrations:155-168 interface — What a provider's `completeConsent` hands back once it has proved the admin's consent.
-IntegrationConsentContinue integrations:169-180 interface — The hook asks for one more step.
-IntegrationConsentInput integrations:181-198 interface — What a provider's `completeConsent` is handed, on every step.
-IntegrationDefinition integrations:199-236 interface — The integration, as a unit declares it.
-IntegrationDefinitionError integrations:237-248 class — A declaration refused.
-IntegrationError integrations:249-258 class
-IntegrationErrorCode integrations:259-268 type — What the client throws.
-IntegrationEvents integrations:269-278 type — The events an integration declares.
-IntegrationHealth integrations:279-288 type — What a provider's `health` answers.
-IntegrationIdentity integrations:289-301 interface — What a vendor tells the kit about the account a connection was made for.
-IntegrationMcp integrations:302-314 interface — What `ctx.integrations.mcp(target)` answers.
-IntegrationOutboundContext integrations:315-329 interface — What an outbound handler is handed beside the event.
-IntegrationOutboundEvent integrations:330-343 interface — The event an outbound handler is run for, read back from the event log.
-IntegrationOutboundWebhook integrations:344-358 interface — One outbound webhook.
-IntegrationSdkHooks integrations:359-371 interface — What `client.sdk(factory)` hands a vendor SDK's constructor.
-IntegrationTarget integrations:372-382 interface
-IntegrationWebhookContext integrations:383-398 interface — What `toEvents` is handed with a verified delivery's payload.
-IntegrationWebhookEvent integrations:399-408 type — One event `toEvents` hands back.
-IntegrationWebhookHandshake integrations:409-418 type — A vendor's URL validation, answered before the signature is verified.
-IntegrationWebhookHandshakeAnswer integrations:419-432 interface — What a handshake answers the vendor, as the vendor asked.
-IntegrationWebhookRequest integrations:433-446 interface — A vendor's request as the webhook hooks see it.
-integrationWebhookRouter integrations:447-456 function — A router answering `POST` at its mount's own path for one target, every other method the same 404.
-IntegrationWebhooks integrations:457-477 interface — Inbound webhooks.
-IntegrationWebhookSubscribeContext integrations:478-492 interface — What `subscribe` and `renew` are handed.
-IntegrationWebhookSubscription integrations:493-505 interface — What the vendor answered a subscribe or a renew.
-IntegrationWebhookVerdict integrations:506-515 type — A verifier's answer.
-IntegrationWebhookVerifier integrations:516-524 type — A provider's own signature check (an HMAC of its making), in place of Standard Webhooks.
-McpIntegrationDeclaration integrations-2:9-24 interface — A vendor's MCP server, declared in code.
-McpIntegrationServer integrations-2:25-41 interface — One of several MCP servers of a vendor behind one sign-in.
-McpIntegrationTool integrations-2:42-57 interface — One tool of a declared MCP integration the app uses, by its name on the server.
-McpToolApproval integrations-2:58-67 type — Whether a person approves each model call of a declared MCP tool.
-noAuth integrations-2:68-77 const — A connection with no credential (a public API, a webhook-only integration).
-NoAuth integrations-2:78-87 interface
-NotConnectedError integrations-2:88-99 class — No connection may act for this call (see `acting.ts`).
-oauth2Auth integrations-2:100-109 function — `oauth2Auth({ authorizeUrl, tokenUrl, scopes, pkce: true, flows })`.
-OAuth2Auth integrations-2:110-131 interface — An OAuth 2 credential.
-on integrations-2:132-141 function — `outbound: { order_placed: on('shop.order_placed', 'When an order is placed', handler) }`.
-signStandardWebhook integrations-2:142-151 function — A Promise of the `webhook-*` headers (async: the HMAC is Web Crypto's) that sign `body` with `secret` (`whsec_` and the base64 of the key), as a sender writes them.
-standardWebhooks integrations-2:152-161 const — For an outbound handler whose target expects Standard Webhooks.
-WebhookTarget integrations-2:162-173 interface — Which route a delivery came to, and the id in its path.
+alwaysAllowOwnTool integrations:17-26 function — `userId` always allows this tool of the account they connected.
+apiKeyAuth integrations:27-36 function — `apiKeyAuth({ fields, place })`.
+ApiKeyAuth integrations:37-52 interface — An API-key credential.
+ApiKeyPlacement integrations:53-62 type — Where an API key goes on a request.
+BackgroundIntegrations integrations:63-76 interface — What a job or a cron task offers.
+ContextIntegrations integrations:77-90 interface — What a context with a tenant offers.
+defineIntegration integrations:91-100 function — Declare an integration.
+defineWebhooks integrations:101-110 function — `webhooks: defineWebhooks(events, { mode, toEvents, ... })`.
+IntegrationAccount integrations:111-124 interface — The account a sign-in was made with, as the vendor's `id_token` names it.
+IntegrationAuth integrations:125-132 type
+IntegrationClient integrations:133-149 interface — What an integration's code is handed to call the vendor, implemented by the client (`client.ts`).
+IntegrationConnectedContext integrations:150-164 interface — What a provider's `onConnected` is handed.
+IntegrationConsent integrations:165-178 interface — What a provider's `completeConsent` hands back once it has proved the admin's consent.
+IntegrationConsentContinue integrations:179-190 interface — The hook asks for one more step.
+IntegrationConsentInput integrations:191-208 interface — What a provider's `completeConsent` is handed, on every step.
+IntegrationDefinition integrations:209-246 interface — The integration, as a unit declares it.
+IntegrationDefinitionError integrations:247-258 class — A declaration refused.
+IntegrationError integrations:259-268 class
+IntegrationErrorCode integrations:269-278 type — What the client throws.
+IntegrationEvents integrations:279-288 type — The events an integration declares.
+IntegrationHealth integrations:289-298 type — What a provider's `health` answers.
+IntegrationIdentity integrations:299-311 interface — What a vendor tells the kit about the account a connection was made for.
+IntegrationMcp integrations:312-324 interface — What `ctx.integrations.mcp(target)` answers.
+IntegrationOutboundContext integrations:325-339 interface — What an outbound handler is handed beside the event.
+IntegrationOutboundEvent integrations:340-353 interface — The event an outbound handler is run for, read back from the event log.
+IntegrationOutboundWebhook integrations:354-368 interface — One outbound webhook.
+IntegrationSdkHooks integrations:369-381 interface — What `client.sdk(factory)` hands a vendor SDK's constructor.
+IntegrationTarget integrations:382-392 interface
+IntegrationWebhookContext integrations:393-408 interface — What `toEvents` is handed with a verified delivery's payload.
+IntegrationWebhookEvent integrations:409-418 type — One event `toEvents` hands back.
+IntegrationWebhookHandshake integrations:419-428 type — A vendor's URL validation, answered before the signature is verified.
+IntegrationWebhookHandshakeAnswer integrations:429-442 interface — What a handshake answers the vendor, as the vendor asked.
+IntegrationWebhookRequest integrations:443-456 interface — A vendor's request as the webhook hooks see it.
+integrationWebhookRouter integrations:457-466 function — A router answering `POST` at its mount's own path for one target, every other method the same 404.
+IntegrationWebhooks integrations:467-487 interface — Inbound webhooks.
+IntegrationWebhookSubscribeContext integrations:488-502 interface — What `subscribe` and `renew` are handed.
+IntegrationWebhookSubscription integrations:503-515 interface — What the vendor answered a subscribe or a renew.
+IntegrationWebhookVerdict integrations:516-524 type — A verifier's answer.
+IntegrationWebhookVerifier integrations-2:9-18 type — A provider's own signature check (an HMAC of its making), in place of Standard Webhooks.
+McpIntegrationDeclaration integrations-2:19-34 interface — A vendor's MCP server, declared in code.
+McpIntegrationServer integrations-2:35-51 interface — One of several MCP servers of a vendor behind one sign-in.
+McpIntegrationTool integrations-2:52-67 interface — One tool of a declared MCP integration the app uses, by its name on the server.
+McpToolApproval integrations-2:68-77 type — Whether a person approves each model call of a declared MCP tool.
+noAuth integrations-2:78-87 const — A connection with no credential (a public API, a webhook-only integration).
+NoAuth integrations-2:88-97 interface
+NotConnectedError integrations-2:98-109 class — No connection may act for this call (see `acting.ts`).
+oauth2Auth integrations-2:110-119 function — `oauth2Auth({ authorizeUrl, tokenUrl, scopes, pkce: true, flows })`.
+OAuth2Auth integrations-2:120-141 interface — An OAuth 2 credential.
+on integrations-2:142-151 function — `outbound: { order_placed: on('shop.order_placed', 'When an order is placed', handler) }`.
+OwnChoice integrations-2:152-161 type — Which tool a call of it is, for a person to choose of (`Tool.ownChoice`).
+signStandardWebhook integrations-2:162-171 function — A Promise of the `webhook-*` headers (async: the HMAC is Web Crypto's) that sign `body` with `secret` (`whsec_` and the base64 of the key), as a sender writes them.
+standardWebhooks integrations-2:172-181 const — For an outbound handler whose target expects Standard Webhooks.
+WebhookTarget integrations-2:182-193 interface — Which route a delivery came to, and the id in its path.
 backgroundMethods jobs:13-22 function — Shared by `JobCtx`, `CronCtx`, `EmailCtx` and the public-mount context (`./public`).
 BackgroundMethods jobs:23-42 interface — What every background context can do, tenant supplied per call.
 cronCtx jobs:43-52 function — Adapt the core `TaskContext`.

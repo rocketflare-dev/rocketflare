@@ -44,6 +44,14 @@ describe('notificationLink', () => {
     ).toBeNull()
   })
 
+  it('opens where the agent says its question is answered, and the run page for anything off the site', () => {
+    const awaiting = (link: unknown) =>
+      notificationLink({ type: 'agent_run_awaiting_input', data: { runId: RUN, link } })
+    expect(awaiting('/channels/1?thread=2')).toBe('/channels/1?thread=2')
+    for (const link of ['//example.com', 'https://example.com', '/\\example.com', 7, null])
+      expect(awaiting(link)).toBe(`/agents/runs/${RUN}`)
+  })
+
   it("answers a unit's own type from its map", () => {
     expect(
       notificationLink({ type: 'billing.invoice_due', data: { invoiceId: INVOICE } }, billing)

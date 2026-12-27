@@ -609,6 +609,30 @@ function Card({ item, scope, returnTo }: { item: Item; scope: 'org' | 'mine'; re
     })
   }
 
+  // On a person's own page they choose for the account they connected.
+  if (scope === 'mine' && item.declaredTools && active.length > 0) {
+    const its = item.declaredTools
+    tabs.push({
+      id: 'tools',
+      label: 'Tools',
+      content: item.products ? (
+        <IntegrationProductTools
+          integrationId={integration.id}
+          title={integration.title}
+          products={item.products}
+          tools={its}
+          own
+        />
+      ) : (
+        <McpToolPicker
+          title={integration.title}
+          policy={its.policy}
+          declared={{ integrationId: integration.id, list: its, own: true }}
+        />
+      ),
+    })
+  }
+
   const ownApp = mayConfigure &&
     integration.auth.includes('oauth2') &&
     !integration.discoversSignIn && (
@@ -792,7 +816,14 @@ function Card({ item, scope, returnTo }: { item: Item; scope: 'org' | 'mine'; re
         <URLTabs
           param="view"
           keepMounted
-          tabs={[...tabs, { id: 'configuration', label: 'Configuration', content: configuration }]}
+          tabs={[
+            ...tabs,
+            {
+              id: 'configuration',
+              label: scope === 'mine' ? 'Details' : 'Configuration',
+              content: configuration,
+            },
+          ]}
         />
       ) : (
         configuration

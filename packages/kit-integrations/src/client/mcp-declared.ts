@@ -31,6 +31,7 @@ import { ToolAsks } from '@rocketflare/kit-ai/tool-loop/internal/question'
 import {
   type IntegrationMcpServerPolicy,
   type IntegrationMcpTool,
+  type IntegrationMcpToolApproval,
   type IntegrationPolicy,
   integrationMcpToolSchema,
   mcpEffectiveApproval,
@@ -268,6 +269,8 @@ export interface DeclaredToolRules {
   readonly choices: ToolChoices | undefined
   /** The products an admin turned on or off (`policy.servers`). */
   readonly servers?: IntegrationPolicy['servers']
+  /** The requester's own choices, when an account of theirs acts (`ownDeclaredChoices`); else null. */
+  readonly mine?: ReadonlyMap<string, IntegrationMcpToolApproval> | null
 }
 
 /** One of the model's tools, and the product it is of (null: the integration's one server). */
@@ -316,11 +319,16 @@ export function declaredMcpModelTools(
       continue
     }
     const name = shape?.ok ? shape.agentName : mcpAgentToolName(definition.id, declared.name)
-    const choiceUnder = ({ policy, choices, servers }: DeclaredToolRules) => {
+    const choiceUnder = ({ policy, choices, servers, mine }: DeclaredToolRules) => {
       const { approval, sideEffects, asksInRuns } = declaredToolChoice(declared, listed, choices)
       const on = serverOn(server, { servers })
-      const effective = on ? mcpEffectiveApproval(policy, approval) : 'off'
-      return { approval: effective, sideEffects, asksInRuns: effective === 'allow' && asksInRuns }
+      const own = mine?.get(declared.name) ?? null
+      const effective = on ? mcpEffectiveApproval(policy, approval, own) : 'off'
+      return {
+        approval: effective,
+        sideEffects,
+        asksInRuns: effective === 'allow' && asksInRuns && !own,
+      }
     }
     const { approval, sideEffects, asksInRuns } = choiceUnder(rules)
     if (approval === 'off') continue
@@ -342,6 +350,9 @@ export function declaredMcpModelTools(
             approvalMessage: `Call ${spokenName({ name: of.tool, title: listed?.title ?? null })} on ${title}?`,
           }
         : {}),
+      ...(rules.mine && {
+        ownChoice: { integrationId: definition.id, mcpServerId: null, toolName: declared.name },
+      }),
       surfaces: declared.surfaces ?? DEFAULT_SURFACES,
       isFailure: isFailedAnswer(title),
       mcp: { annotations: { openWorldHint: true } },
@@ -357,14 +368,14 @@ export function declaredMcpModelTools(
         if (now === 'off') {
           return answer(
             'mcp_tool_unavailable',
-            `The organisation turned this tool of ${title} off. Do not try it again.`
+            `This tool of ${title} is turned off. Do not try it again.`
           )
         }
         const unasked = call?.surface === 'agents' && runsAskNow && !asksInRuns
         if ((now === 'ask' || unasked) && !asks) {
           return answer(
             'mcp_tool_unavailable',
-            `The organisation now asks a person before this use of ${title}. Ask again to use it as it is now.`
+            `A person is now asked before this use of ${title}. Ask again to use it as it is now.`
           )
         }
         try {

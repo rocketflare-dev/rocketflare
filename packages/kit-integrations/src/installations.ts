@@ -15,6 +15,7 @@ import {
   type IntegrationOverviewResponse,
   type IntegrationPolicy,
   integrationBaseUrlSchema,
+  mcpPersonalChoiceAllowed,
   type UpdateIntegrationInstallationRequest,
 } from '@rocketflare/kit-contracts/integrations'
 import { recordActivityAs } from '@rocketflare/kit-core/activity/activity'
@@ -41,6 +42,7 @@ import {
 import { declaredTools, mergeServerChoices, mergeToolChoices } from './declared-tools'
 import type { IntegrationDefinition } from './define'
 import { ownAppSecretAad } from './internal/credentials'
+import { ownDeclaredChoices } from './mcp-personal'
 import { accountAllowed, declaredListing, permits, productStates, serversOn } from './mcp-servers'
 import { describeIntegration, registeredIntegration, registeredIntegrations } from './registry'
 import { integrationConnections, integrationCredentials, integrationInstallations } from './schema'
@@ -196,6 +198,16 @@ export async function integrationOverviewAs(
     auth.ability.can('read', connectionInstance(row, tenantId))
       ? full(row, definition)
       : toConnectionStatus(row)
+  const ownChoices = new Map(
+    await Promise.all(
+      visible
+        .filter(v => v.definition.mcp)
+        .map(
+          async ({ definition: { id } }) =>
+            [id, await ownDeclaredChoices(db, tenantId, auth.user.id, id)] as const
+        )
+    )
+  )
   return {
     items: visible.map(entry => {
       const installation = installationOf.get(entry.definition.id)
@@ -212,6 +224,7 @@ export async function integrationOverviewAs(
         installation?.policy.tools,
         mcpPolicy
       )
+      const own = ownChoices.get(entry.definition.id)
       const products = productStates(
         entry.definition,
         installation?.policy,
@@ -229,7 +242,21 @@ export async function integrationOverviewAs(
           .map(row => wire(row, entry.definition)),
         myConnections: mine.map(row => full(row, entry.definition)),
         ...(products && { products }),
-        ...(canManage && tools && { declaredTools: tools }),
+        // Whoever connected their account sees what is done with it, and their own choices.
+        ...((canManage || own) &&
+          tools && {
+            declaredTools: own
+              ? {
+                  ...tools,
+                  tools: tools.tools.map(t => {
+                    const chose = own.get(t.name)
+                    const counts =
+                      chose && chose !== t.approval && mcpPersonalChoiceAllowed(t.approval, chose)
+                    return { ...t, mine: counts ? chose : null }
+                  }),
+                }
+              : tools,
+          }),
       }
     }),
   }

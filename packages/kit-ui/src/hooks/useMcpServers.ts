@@ -171,7 +171,7 @@ export function useUpdateMcpTools(serverId: string) {
 }
 
 /**
- * The tools of the reader's own connection: each one's organisation choice, their own stricter one
+ * The tools of the reader's own connection: each one's organisation choice, their own
  * and what applies. Read only when `enabled`; a connection that is not theirs answers 404, which
  * the screen never asks about and does not toast.
  */
@@ -188,7 +188,7 @@ export function useMyMcpTools(connectionId: string, enabled = true) {
   })
 }
 
-/** Make tools stricter for the reader's own account, or `null` back to the organisation's choice. */
+/** Choose for the reader's own account, or `null` back to the organisation's choice. */
 export function useUpdateMyMcpTools(connectionId: string) {
   const queryClient = useQueryClient()
   const refetch = useRefetch()

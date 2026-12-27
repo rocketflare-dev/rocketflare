@@ -187,7 +187,7 @@ const NO_SUCH_OWN_CONNECTION = {
 const LOOSER_THAN_ORGANISATION = {
   status: 400,
   code: 'looser_than_organisation',
-  when: "a choice is looser than the organisation's own for that tool",
+  when: 'the organisation turned that tool off, so nobody turns it on for themselves',
 }
 const MCP_POLICY_REFUSED = {
   status: 409,
@@ -310,13 +310,27 @@ export const listIntegrationMcpMyToolsRoute = defineRoute({
   errors: [FORBIDDEN, DARK, NO_SUCH_OWN_CONNECTION],
 })
 
-/** `PUT /api/integrations/mcp/connections/:id/tools`: make tools stricter for the caller's own connection, or go back to the organisation's choice. */
+/** `PUT /api/integrations/mcp/connections/:id/tools`: choose how the caller's own connection uses each tool, or go back to the organisation's choice. */
 export const updateIntegrationMcpMyToolsRoute = defineRoute({
   id: 'integrations.mcp.update-my-tools',
   method: 'PUT',
   path: '/api/integrations/mcp/connections/:id/tools',
   body: updateIntegrationMcpMyToolsRequestSchema,
   response: integrationMcpMyToolsResponseSchema,
+  errors: [FORBIDDEN, DARK, NO_SUCH_OWN_CONNECTION, LOOSER_THAN_ORGANISATION],
+})
+
+/**
+ * `PUT /api/integrations/:integrationId/my-tools` → 204: how the caller's own account at an integration
+ * the code declares uses each tool, or `null` back to the organisation's choice. The overview says them.
+ */
+export const updateMyIntegrationToolsRoute = defineRoute({
+  id: 'integrations.update-my-tools',
+  method: 'PUT',
+  path: '/api/integrations/:integrationId/my-tools',
+  body: updateIntegrationMcpMyToolsRequestSchema,
+  response: null,
+  status: [204],
   errors: [FORBIDDEN, DARK, NO_SUCH_OWN_CONNECTION, LOOSER_THAN_ORGANISATION],
 })
 

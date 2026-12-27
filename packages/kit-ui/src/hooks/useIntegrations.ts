@@ -7,6 +7,7 @@
 import type {
   StartIntegrationConnectionRequest,
   UpdateIntegrationInstallationRequest,
+  UpdateIntegrationMcpMyToolsRequest,
 } from '@rocketflare/kit-contracts/integrations'
 import { adminIntegrationCountsRoute } from '@rocketflare/kit-contracts/routes/admin'
 import {
@@ -24,6 +25,7 @@ import {
   testIntegrationConnectionRoute,
   updateIntegrationInstallationRoute,
   updateIntegrationOutboundRoute,
+  updateMyIntegrationToolsRoute,
 } from '@rocketflare/kit-contracts/routes/integrations'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { queryKeys } from '../api/query-keys'
@@ -69,6 +71,19 @@ export function useTurnOffIntegrationConnection() {
   const refetch = useRefetchOverview()
   return useMutation({
     mutationFn: (id: string) => callRoute(disconnectIntegrationConnectionRoute, { params: { id } }),
+    onSuccess: refetch,
+  })
+}
+
+/** The reader's own choices for the tools of an account they connected; `null` back to the organisation's. */
+export function useUpdateMyIntegrationTools() {
+  const refetch = useRefetchOverview()
+  return useMutation({
+    mutationFn: (args: { integrationId: string; body: UpdateIntegrationMcpMyToolsRequest }) =>
+      callRoute(updateMyIntegrationToolsRoute, {
+        params: { integrationId: args.integrationId },
+        body: args.body,
+      }),
     onSuccess: refetch,
   })
 }

@@ -1,0 +1,2 @@
+ALTER TABLE "integration_mcp_connection_tool_choices" DROP CONSTRAINT "integration_mcp_connection_tool_choices_approval_chk";--> statement-breakpoint
+ALTER TABLE "integration_mcp_connection_tool_choices" ADD CONSTRAINT "integration_mcp_connection_tool_choices_approval_chk" CHECK ("integration_mcp_connection_tool_choices"."approval" IN ('allow', 'ask', 'off'));

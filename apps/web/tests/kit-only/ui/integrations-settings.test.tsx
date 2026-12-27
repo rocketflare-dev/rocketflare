@@ -8,7 +8,7 @@
 import { CALLBACK_ERROR_CODES } from '@rocketflare/kit-integrations/callback'
 import { roleThatCan, roleThatCannot } from '@rocketflare/kit-testkit/fixtures/roles'
 import { CALLBACK_ERROR_WORDS } from '@rocketflare/kit-ui/display/integrations'
-import { ASKS_IN_RUNS_WORDS } from '@rocketflare/kit-ui/display/mcp'
+import { ASKS_IN_RUNS_WORDS, BACK_TO_ORGANISATION_LABEL } from '@rocketflare/kit-ui/display/mcp'
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { Route, Routes, useLocation } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -1127,6 +1127,58 @@ describe('My connections', () => {
     const notes = await screen.findByRole('listitem', { name: 'Notes' })
     expect(within(notes).getByRole('button', { name: 'Turn off' })).toBeInTheDocument()
     expect(within(notes).queryByRole('group', { name: 'On or off' })).toBeNull()
+  })
+
+  it('chooses for the tools of the account they connected, and goes back to the organisation’s', async ({
+    skip,
+  }) => {
+    const role = roleThatCan('create', 'IntegrationConnection')
+    if (!role) return skip('no role of this app connects accounts')
+    const tool = {
+      name: 'create_page',
+      title: null,
+      description: 'Makes a page',
+      readOnlyHint: false,
+      approval: 'ask',
+      sideEffects: null,
+      effectiveSideEffects: 'write',
+      agentName: 'notes_create_page',
+      problem: null,
+    }
+    let mine: string | null = null
+    const PUT = 'PUT /api/integrations/notes/my-tools'
+    const fetchMock = stub({
+      '/api/integrations': () => ({
+        items: [
+          {
+            ...overview.items[3],
+            declaredTools: {
+              policy: 'any',
+              fetchedAt: null,
+              missing: [],
+              tools: [{ ...tool, mine }],
+            },
+          },
+        ],
+      }),
+      [PUT]: (init: RequestInit | undefined) => {
+        mine = JSON.parse(String(init?.body)).tools[0].approval
+        return new Response(null, { status: 204 })
+      },
+    })
+    renderWithProviders(<MyConnections />, { route: '/my-connections', session: sessionFor(role) })
+    fireEvent.click(await screen.findByRole('button', { name: /^create.page: Needs approval/i }))
+    fireEvent.click(screen.getByRole('menuitemradio', { name: /^Always allow/ }))
+    fireEvent.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: /allow/i })
+    )
+    await screen.findByRole('button', { name: /^create.page: Always allow/i })
+    expect(requestBody(fetchMock, PUT)).toEqual({
+      tools: [{ name: 'create_page', approval: 'allow' }],
+    })
+    fireEvent.click(screen.getByRole('button', { name: BACK_TO_ORGANISATION_LABEL }))
+    await screen.findByRole('button', { name: /^create.page: Needs approval/i })
+    expect(screen.getByRole('tab', { name: 'Details' })).toBeInTheDocument()
   })
 
   it('R2: an item opens only its card, and the person connects their own account from it', async ({

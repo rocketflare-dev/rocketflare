@@ -107,6 +107,12 @@ export interface AgentMeta<Input = unknown, Output = unknown> {
    */
   approvers?: z.infer<typeof agentApproversSchema>
   /**
+   * Where a question of a run with this input is answered, when that is not the run page: the screen
+   * that shows it, as a path in this app (`/…`). The notification that a run waits, and its reminder,
+   * open it. Absent, null, or anything but such a path: the run page.
+   */
+  askLink?: { bivarianceHack(input: Input): string | null }['bivarianceHack']
+  /**
    * A feature flag this agent ships behind (a rollout switch, `CONCEPTS §15`): where the flag is
    * off for the organisation, the agent is not listed (`GET /api/agents`, the bindable picker) and
    * a person's start (`POST /api/agents/runs`, `/runs/batch`, `RequestCtx.startAgentRun`) is a 404

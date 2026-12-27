@@ -23,16 +23,16 @@
  * the AI could then change data without asking anyone. Every change is one save, and the controls
  * wait for it, so two quick changes never cross.
  *
- * **With `connectionId` the same list is a person's own** (My connections): the organisation's
- * choice for each tool is the floor, so a row offers only that choice and the stricter ones
- * (the looser ones are in the menu, disabled, saying why). A tool that follows the organisation's
- * choice shows nothing more. One the person made stricter shows a "your own choice" icon and a way
- * back to the organisation's setting (and above the list, a way back for all). One the organisation
- * turned Off shows Off with a lock and cannot be chosen. There is no "Check for new tools" and no
- * correction of what a tool does: those are the admin's.
+ * **With `connectionId` the same list is a person's own** (My connections): the organisation's choice is
+ * where each tool starts, and the person sets any of the three for their own account. A tool that
+ * follows the organisation's choice shows nothing more. One they set shows a "your own choice" icon and
+ * a way back to the organisation's setting (and above the list, a way back for all). One the
+ * organisation turned Off shows Off with a lock and cannot be chosen. There is no "Check for new tools"
+ * and no correction of what a tool does: those are the admin's.
  *
  * **With `declared` the list is an integration's the code declares**, saved on its installation: the
- * same choices, and no "Check for new tools", for the code says which there are.
+ * same choices, and no "Check for new tools", for the code says which there are. With `own`
+ * it is a person's own (My connections): the choices they may make are those of `connectionId`.
  */
 import {
   ArrowPathIcon,
@@ -54,9 +54,9 @@ import type {
   IntegrationMcpServerTool,
   IntegrationMcpSideEffects,
   IntegrationMcpToolApproval,
+  UpdateIntegrationMcpMyToolsRequest,
   UpdateIntegrationMcpToolsRequest,
 } from '@rocketflare/kit-contracts/integrations'
-import { mcpPersonalChoiceAllowed } from '@rocketflare/kit-contracts/integrations'
 import {
   type ComponentType,
   type ReactNode,
@@ -74,9 +74,7 @@ import {
   approvalLabel,
   BACK_TO_ORGANISATION_LABEL,
   backToOrganisationWords,
-  GROUP_ALLOW_NOT_YOURS_WORDS,
   LOCKED_BY_ORGANISATION_WORDS,
-  looserThanOrganisationWords,
   MCP_APPROVAL_CHOICES,
   MCP_TOOL_GROUPS,
   MIXED_LABEL,
@@ -87,7 +85,10 @@ import {
   TOOL_PROBLEM_WORDS,
   toolHeading,
 } from '../../display/mcp'
-import { useUpdateIntegrationInstallation } from '../../hooks/useIntegrations'
+import {
+  useUpdateIntegrationInstallation,
+  useUpdateMyIntegrationTools,
+} from '../../hooks/useIntegrations'
 import {
   useMcpServerTools,
   useMyMcpTools,
@@ -134,12 +135,6 @@ const serviceSays = (tool: PickerTool): IntegrationMcpSideEffects =>
 
 const byName = (a: PickerTool, b: PickerTool) => toolHeading(a).localeCompare(toolHeading(b))
 
-/** Which choices a menu lets the reader pick, and why the others are disabled. */
-type ChoiceLimit = {
-  allowed: (approval: IntegrationMcpToolApproval) => boolean
-  why: string
-}
-
 /**
  * A row's icon with its words in a tooltip, on hover and on keyboard focus; the same words are
  * the focused element's accessible name. `children` is that one focusable element.
@@ -183,7 +178,6 @@ function ApprovalMenu({
   value,
   label,
   busy,
-  limit,
   again = false,
   onChoose,
 }: {
@@ -191,8 +185,6 @@ function ApprovalMenu({
   /** What the control is about, for a screen reader: "Search issues", "Every read-only tool". */
   label: string
   busy: boolean
-  /** In a person's own list: the choices looser than the organisation's are shown disabled, saying why. */
-  limit?: ChoiceLimit
   /** The choice shown may be made again: it says more than where the tool starts. */
   again?: boolean
   onChoose: (approval: IntegrationMcpToolApproval) => void
@@ -246,15 +238,13 @@ function ApprovalMenu({
         >
           {MCP_APPROVAL_CHOICES.map(choice => {
             const ChoiceIcon = APPROVAL_ICONS[choice.value]
-            const blocked = limit !== undefined && !limit.allowed(choice.value)
             return (
               <button
                 key={choice.value}
                 type="button"
                 role="menuitemradio"
                 aria-checked={value === choice.value}
-                disabled={blocked}
-                className="nav-item flex w-full items-start gap-2 px-2.5 py-1.5 text-left text-sm pointer-coarse:min-h-11 disabled:pointer-events-none disabled:text-muted"
+                className="nav-item flex w-full items-start gap-2 px-2.5 py-1.5 text-left text-sm pointer-coarse:min-h-11"
                 onClick={() => {
                   setOpen(false)
                   if (again || choice.value !== value) onChoose(choice.value)
@@ -263,7 +253,7 @@ function ApprovalMenu({
                 <ChoiceIcon className="mt-0.5 size-4 shrink-0" aria-hidden />
                 <span className="min-w-0 flex-1">
                   <span className="block font-medium">{choice.label}</span>
-                  <span className="block text-muted">{blocked ? limit.why : choice.help}</span>
+                  <span className="block text-muted">{choice.help}</span>
                 </span>
               </button>
             )
@@ -372,14 +362,6 @@ function ToolRow({
                 label={heading}
                 busy={busy}
                 again={tool.asksInRuns}
-                limit={
-                  floor
-                    ? {
-                        allowed: approval => mcpPersonalChoiceAllowed(floor, approval),
-                        why: looserThanOrganisationWords(floor),
-                      }
-                    : undefined
-                }
                 onChoose={onChoose}
               />
             </>
@@ -471,11 +453,6 @@ function Group({
             value={same}
             label={every}
             busy={busy}
-            limit={
-              personal
-                ? { allowed: approval => approval !== 'allow', why: GROUP_ALLOW_NOT_YOURS_WORDS }
-                : undefined
-            }
             onChoose={approval =>
               onSet(
                 adjustable.filter(t => t.approval !== approval || t.asksInRuns),
@@ -530,44 +507,57 @@ export function McpToolPicker({
   canRefresh?: boolean
   /** The organisation's setting, which may override every tool's own choice. */
   policy: IntegrationMcpServerPolicy
-  /** The reader's own connection: the list is theirs to make stricter, not the organisation's to set. */
+  /** The reader's own connection: the list is theirs to set, for themselves. */
   connectionId?: string
   /** `prefix` goes before each name that is saved: the product, where the integration has several. */
-  declared?: { integrationId: string; list: IntegrationDeclaredTools; prefix?: string }
+  declared?: {
+    integrationId: string
+    list: IntegrationDeclaredTools
+    prefix?: string
+    /** On My connections: the reader sets it for the account they connected. */
+    own?: boolean
+  }
 }) {
-  const personal = connectionId !== undefined
+  const personal = connectionId !== undefined || declared?.own === true
   const adminTools = useMcpServerTools(serverId, !personal && !declared)
-  const myTools = useMyMcpTools(connectionId ?? '', personal)
+  const myTools = useMyMcpTools(connectionId ?? '', personal && !declared)
   const refresh = useRefreshMcpTools(serverId)
   const serverUpdate = useUpdateMcpTools(serverId)
   const installationUpdate = useUpdateIntegrationInstallation()
   const mineUpdate = useUpdateMyMcpTools(connectionId ?? '')
+  const mineDeclared = useUpdateMyIntegrationTools()
   const mineReset = useResetMyMcpTools(connectionId ?? '')
   const isLoading = declared ? false : personal ? myTools.isLoading : adminTools.isLoading
+  const theirs = declared?.list ?? myTools.data
   const data: { fetchedAt: Date | null; missing: string[]; tools: PickerTool[] } | undefined =
-    declared?.list ??
-    (personal
-      ? myTools.data && {
-          fetchedAt: myTools.data.fetchedAt,
-          missing: [] as string[],
-          tools: myTools.data.tools.map(
-            (t): PickerTool => ({
+    personal
+      ? theirs && {
+          fetchedAt: theirs.fetchedAt,
+          missing: [],
+          tools: theirs.tools.map(
+            ({ mine = null, ...t }): PickerTool => ({
               ...t,
               floor: t.approval,
-              own: t.mine,
-              approval: t.mine ?? t.approval,
+              own: mine,
+              approval: mine ?? t.approval,
+              // Their own Always allow is for agent runs too.
+              ...(mine && { asksInRuns: undefined }),
             })
           ),
         }
-      : adminTools.data)
+      : (declared?.list ?? adminTools.data)
   /** Changes that let a tool that changes things run without asking, until the admin confirms. */
   const [confirming, setConfirming] = useState<{
     changes: Change[]
     tool: string | null
     count: number
   } | null>(null)
-  const saving = serverUpdate.isPending || installationUpdate.isPending
-  const busy = refresh.isPending || saving || mineUpdate.isPending || mineReset.isPending
+  const saving =
+    serverUpdate.isPending ||
+    installationUpdate.isPending ||
+    mineUpdate.isPending ||
+    mineDeclared.isPending
+  const busy = refresh.isPending || saving || mineReset.isPending
   if (isLoading) return <SectionPanelSkeleton rows={2} />
   // A person's own list the service would not give (nothing of theirs to choose): no list.
   if (!data) return null
@@ -582,13 +572,29 @@ export function McpToolPicker({
   const note = policyOverrideNote(rule)
   const asksAnyway = rule === 'trusted_only'
   const anyOwn = tools.some(t => t.own)
-  const save = (changes: Change[]) => {
+  const nameOf = (name: string) => `${declared?.prefix ?? ''}${name}`
+  /** `null`: back to the organisation's choice. */
+  const saveOwn = (changes: UpdateIntegrationMcpMyToolsRequest['tools']) => {
     if (changes.length === 0) return
     const done = { onSuccess: () => setConfirming(null) }
     if (declared) {
-      const tools = Object.fromEntries(
-        changes.map(({ name, ...change }) => [`${declared.prefix ?? ''}${name}`, change])
+      const tools = changes.map(change => ({ ...change, name: nameOf(change.name) }))
+      mineDeclared.mutate({ integrationId: declared.integrationId, body: { tools } }, done)
+    } else mineUpdate.mutate({ tools: changes }, done)
+  }
+  const save = (changes: Change[]) => {
+    if (changes.length === 0) return
+    const done = { onSuccess: () => setConfirming(null) }
+    if (personal) {
+      const floors = new Map(tools.map(t => [t.name, t.floor]))
+      saveOwn(
+        changes.map(({ name, approval = 'ask' }) => ({
+          name,
+          approval: approval === floors.get(name) ? null : approval,
+        }))
       )
+    } else if (declared) {
+      const tools = Object.fromEntries(changes.map(({ name, ...change }) => [nameOf(name), change]))
       installationUpdate.mutate(
         { integrationId: declared.integrationId, body: { policy: { tools } } },
         done
@@ -596,19 +602,12 @@ export function McpToolPicker({
     } else serverUpdate.mutate({ tools: changes }, done)
   }
   const set: SetTools = (chosen, approval, single) => {
-    if (personal) {
-      // Only what the organisation left open; the floor's own choice is "back to the organisation's".
-      const mine = chosen
-        .filter(t => t.floor && mcpPersonalChoiceAllowed(t.floor, approval))
-        .map(t => ({
-          name: t.name,
-          approval: approval === t.floor ? null : (approval as 'ask' | 'off'),
-        }))
-      if (mine.length > 0) mineUpdate.mutate({ tools: mine })
-      return
-    }
     const changes = chosen.map(t => ({ name: t.name, approval }))
-    const risky = approval === 'allow' ? chosen.filter(t => t.effectiveSideEffects === 'write') : []
+    // Going back to what the organisation already allows is no new risk to confirm.
+    const risky =
+      approval === 'allow'
+        ? chosen.filter(t => t.effectiveSideEffects === 'write' && t.floor !== 'allow')
+        : []
     const first = risky[0]
     if (first) {
       setConfirming({ changes, tool: single ? toolHeading(first) : null, count: risky.length })
@@ -629,18 +628,22 @@ export function McpToolPicker({
         onCorrect={(tool, sideEffects) => save([{ name: tool.name, sideEffects }])}
       />
     )
-  const headAction = declared ? undefined : personal ? (
+  const headAction = personal ? (
     anyOwn && (
       <button
         type="button"
         className="btn btn-sm btn-outline pointer-coarse:min-h-11"
         disabled={busy}
-        onClick={() => mineReset.mutate()}
+        onClick={() =>
+          declared
+            ? saveOwn(tools.filter(t => t.own).map(({ name }) => ({ name, approval: null })))
+            : mineReset.mutate()
+        }
       >
         {BACK_TO_ORGANISATION_LABEL}
       </button>
     )
-  ) : (
+  ) : declared ? undefined : (
     <button
       type="button"
       className="btn btn-sm btn-outline gap-1.5 pointer-coarse:min-h-11"

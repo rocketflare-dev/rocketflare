@@ -5,8 +5,8 @@
  * keeps (a `data:` URL), so the page loads nothing from the service; without one it is a letter. In
  * Settings (`scope="org"`) an admin also chooses, tool by tool, whether agents may use it without
  * asking, only after a person approves, or not at all (`McpToolPicker`), may edit it in place (`EditMcpServerForm`) and may remove it; in My connections (`scope="mine"`) a person links
- * their own account where the organisation allows it, and makes any of its tools stricter than the
- * organisation chose (the same picker, `connectionId`), never looser. What a person may do comes from `can()` over
+ * their own account where the organisation allows it, and chooses for its tools (the same picker,
+ * `connectionId`); one the organisation turned off stays off. What a person may do comes from `can()` over
  * the role matrix (the reserved `mcp` integration), never a role name; the words are
  * `display/mcp.ts` and `display/integrations.ts`. The address, the short name and the service's own
  * errors are "Technical details". Under the header the card is in tabs, Tools and Details, as an

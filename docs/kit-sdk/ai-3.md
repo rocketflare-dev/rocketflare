@@ -6,6 +6,32 @@ Agent tools and agents, as a plugin writes them.
 
 The contents are in [`@rocketflare/kit-sdk/ai`](ai.md).
 
+## ToolApprovalCard
+
+type. Declared in `packages/kit-ai/src/tool-loop/agent-loop.ts`.
+
+What Tool.approvalCard returns.
+
+```ts
+type ToolApprovalCard = ApprovalCard & { /** * What the card does not print and the approval depends on: a version, the ids affected. Plain * JSON or dates: a `Set`, a `Map`, an instance, `NaN` or `undefined` in a list is refused, for * two of those would compare equal. Only its digest is kept, to be compared on Approve; nobody * is shown it. */ state?: ApprovalCardState }
+```
+
+Members of [`ApprovalCard`](ai.md#approvalcard).
+
+Also:
+
+- `state?: ApprovalCardState` — What the card does not print and the approval depends on.
+
+## ToolAuthorization
+
+type. Declared in `packages/kit-ai/src/tool-loop/agent-loop.ts`.
+
+`true` / `{ allow: true }` runs the call; `false` / `{ allow: false, reason }` refuses it.
+
+```ts
+type ToolAuthorization = boolean | { allow: boolean; reason?: string }
+```
+
 ## ToolCallInfo
 
 interface. Declared in `packages/kit-ai/src/tool-loop/agent-loop.ts`.

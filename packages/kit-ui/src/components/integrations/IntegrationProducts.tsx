@@ -75,11 +75,14 @@ export function IntegrationProductTools({
   title,
   products,
   tools,
+  own = false,
 }: {
   integrationId: string
   title: string
   products: readonly IntegrationProductState[]
   tools: IntegrationDeclaredTools
+  /** On My connections: a person sets them for the account they connected. */
+  own?: boolean
 }) {
   const selectId = useId()
   const [chosen, setChosen] = useState<string | null>(null)
@@ -90,7 +93,11 @@ export function IntegrationProductTools({
       <EmptyState
         icon={WrenchScrewdriverIcon}
         message="No product is on"
-        description="Turn one on under Products to choose how its tools may be used."
+        description={
+          own
+            ? 'Your administrator has not turned any on yet.'
+            : 'Turn one on under Products to choose how its tools may be used.'
+        }
       />
     )
   }
@@ -120,7 +127,7 @@ export function IntegrationProductTools({
         title={`${title} ${product.title}`}
         heading={`${product.title} tools`}
         policy={tools.policy}
-        declared={{ integrationId, list: toolsOf(tools, product), prefix: `${product.key}.` }}
+        declared={{ integrationId, list: toolsOf(tools, product), prefix: `${product.key}.`, own }}
       />
     </div>
   )

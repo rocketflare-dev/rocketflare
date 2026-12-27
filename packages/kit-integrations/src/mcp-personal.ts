@@ -1,15 +1,16 @@
 /**
- * A person's own, stricter choices for the tools of their own AI tool connection. The admin's
- * choice for a tool is the floor (`mcp.ts`, `approvalOf`); the person may only go stricter: Always
- * allow to Needs approval or Off, Needs approval to Off. What applies to a call made with their
- * connection is the strictest of the organisation's setting, the admin's choice and theirs
- * (`mcpEffectiveApproval`), computed for the connection that acts and read again before every call
- * (`client/mcp-tools.ts`). The organisation's own connection has none: only the admin's apply.
+ * A person's own choices for the tools of an account they connected: an AI tool connection's, or an
+ * integration's the code declares. What the admin turned Off stays off. Always allow and Needs approval
+ * are where a tool starts, and the person sets either for themselves. What applies to a call made with
+ * their connection is `mcpEffectiveApproval`, computed for the connection that acts and read again before
+ * every call (`client/mcp-tools.ts`, `client/mcp-declared.ts`). The organisation's own connection has
+ * none: only the admin's apply.
  *
  * Only the connection's owner reaches them: the connection is theirs (`ownerType: 'user'`,
  * `ownerUserId` the caller; anyone else's, and the organisation's, answers as absent) and the role
  * matrix lets them `update` that instance, so an app that narrows its roles narrows this too.
  */
+import type { Tool } from '@rocketflare/kit-ai/tool-loop/agent-loop'
 import {
   type IntegrationMcpMyToolsResponse,
   type IntegrationMcpPersonalApproval,
@@ -18,12 +19,13 @@ import {
   MCP_INTEGRATION_ID,
   mcpEffectiveApproval,
   mcpPersonalChoiceAllowed,
+  mcpStricter,
   mcpToolSideEffects,
   type UpdateIntegrationMcpMyToolsRequest,
 } from '@rocketflare/kit-contracts/integrations'
 import { BadRequestError, NotFoundError } from '@rocketflare/kit-core/http/errors'
 import { assertCanOn, requireUuid } from '@rocketflare/kit-core/permissions/internal/assert-can'
-import { and, eq } from 'drizzle-orm'
+import { and, eq, inArray, ne } from 'drizzle-orm'
 import { mcpToolShapes } from './client/mcp-tool-shape'
 import type { McpPolicyDefaults } from './config'
 import {
@@ -33,15 +35,48 @@ import {
   type IntegrationsScope,
   tenantOf,
 } from './connections'
+import { declaredTools } from './declared-tools'
 import type { IntegrationsDatabase } from './internal/database'
 import { approvalOf, type McpServerRow, toMcpServer } from './mcp'
+import { declaredListing } from './mcp-servers'
+import { registeredIntegration } from './registry'
 import {
   integrationConnections,
+  integrationInstallations,
   integrationMcpConnectionToolChoices,
   integrationMcpServers,
   integrationMcpToolExposures,
   integrationOrgSettings,
 } from './schema'
+
+const turnedOff = (tools: string[]) =>
+  new BadRequestError(
+    `Your organisation turned ${tools.length === 1 ? 'that tool' : 'those tools'} off, so you cannot turn ${tools.length === 1 ? 'it' : 'them'} on`,
+    'looser_than_organisation',
+    { tools: tools.slice(0, 20) }
+  )
+
+/** Store one choice, or with null none. */
+async function keepChoice(
+  db: IntegrationsDatabase,
+  { tenantId, id: connectionId }: Pick<ConnectionRow, 'tenantId' | 'id'>,
+  toolName: string,
+  approval: IntegrationMcpPersonalApproval | null
+): Promise<void> {
+  const t = integrationMcpConnectionToolChoices
+  if (!approval) {
+    await db
+      .delete(t)
+      .where(
+        and(eq(t.tenantId, tenantId), eq(t.connectionId, connectionId), eq(t.toolName, toolName))
+      )
+    return
+  }
+  await db
+    .insert(t)
+    .values({ tenantId, connectionId, toolName, approval })
+    .onConflictDoUpdate({ target: [t.tenantId, t.connectionId, t.toolName], set: { approval } })
+}
 
 /** The person's choices for one connection, by tool name. */
 export async function personalChoicesOf(
@@ -64,8 +99,7 @@ export async function personalChoicesOf(
 /**
  * The choice that counts for a call made with `connection` by `userId`: the stored one when the
  * connection is that person's own, else none (the organisation's connection, or another person's,
- * never takes it). `mcpEffectiveApproval` takes the strictest, so a stored choice the admin has
- * since overtaken changes nothing.
+ * never takes it). `mcpEffectiveApproval` lays it under an admin's Off.
  */
 export function ownChoiceFor(
   connection: Pick<ConnectionRow, 'ownerType' | 'ownerUserId'> | null,
@@ -156,7 +190,7 @@ async function respond(
       const decision = byName.get(tool.name)
       const approval = approvalOf(tool, decision)
       const stored = choices.get(tool.name) ?? null
-      // Only a choice stricter than the admin's counts.
+      // One the admin has since turned off is nobody's to choose.
       const mine =
         stored && stored !== approval && mcpPersonalChoiceAllowed(approval, stored) ? stored : null
       const shape = shapes.get(tool.name)
@@ -184,9 +218,9 @@ export async function listMyMcpToolsAs(
 }
 
 /**
- * `PUT /api/integrations/mcp/connections/:id/tools`: each named tool to `ask` or `off`, or `null`
- * back to the organisation's choice. A tool the server does not list, or a choice looser than the
- * admin's, is a 400 and nothing is saved. A choice equal to the admin's is no choice: it is kept as
+ * `PUT /api/integrations/mcp/connections/:id/tools`: each named tool as they choose, or `null`
+ * back to the organisation's choice. A tool the server does not list, or one the admin turned
+ * off, is a 400 and nothing is saved. A choice equal to the admin's is no choice: it is kept as
  * none.
  */
 export async function updateMyMcpToolsAs(
@@ -218,45 +252,13 @@ export async function updateMyMcpToolsAs(
     if (!t.approval || !tool) return false
     return !mcpPersonalChoiceAllowed(approvalOf(tool, byName.get(t.name)), t.approval)
   })
-  if (looser.length > 0) {
-    throw new BadRequestError(
-      `Your organisation has set ${looser.length === 1 ? 'that tool' : 'those tools'} more strictly, so you cannot make ${looser.length === 1 ? 'it' : 'them'} looser`,
-      'looser_than_organisation',
-      { tools: looser.map(t => t.name).slice(0, 20) }
-    )
-  }
+  if (looser.length > 0) throw turnedOff(looser.map(t => t.name))
   for (const t of request.tools) {
     const tool = listed.get(t.name)
     const admin: IntegrationMcpToolApproval = tool ? approvalOf(tool, byName.get(t.name)) : 'ask'
-    const keep: 'ask' | 'off' | null = t.approval && t.approval !== admin ? t.approval : null
-    if (!keep) {
-      await db
-        .delete(integrationMcpConnectionToolChoices)
-        .where(
-          and(
-            eq(integrationMcpConnectionToolChoices.tenantId, server.tenantId),
-            eq(integrationMcpConnectionToolChoices.connectionId, connection.id),
-            eq(integrationMcpConnectionToolChoices.toolName, t.name)
-          )
-        )
-      continue
-    }
-    await db
-      .insert(integrationMcpConnectionToolChoices)
-      .values({
-        tenantId: server.tenantId,
-        connectionId: connection.id,
-        toolName: t.name,
-        approval: keep,
-      })
-      .onConflictDoUpdate({
-        target: [
-          integrationMcpConnectionToolChoices.tenantId,
-          integrationMcpConnectionToolChoices.connectionId,
-          integrationMcpConnectionToolChoices.toolName,
-        ],
-        set: { approval: keep },
-      })
+    const keep: IntegrationMcpPersonalApproval | null =
+      t.approval && t.approval !== admin ? t.approval : null
+    await keepChoice(db, connection, t.name, keep)
   }
   return respond(db, scope.cfg, connection, server)
 }
@@ -276,4 +278,125 @@ export async function resetMyMcpToolsAs(
       )
     )
   return respond(scope.db, scope.cfg, connection, server)
+}
+
+// ---- An integration the code declares ----------------------------------------------------------
+
+/** `userId`'s own accounts at `integrationIds` that are not turned off. */
+const liveOwn = (
+  db: Pick<IntegrationsDatabase, 'select'>,
+  tenantId: string,
+  userId: string,
+  integrationIds: readonly string[]
+) =>
+  db
+    .select()
+    .from(integrationConnections)
+    .where(
+      and(
+        eq(integrationConnections.tenantId, tenantId),
+        inArray(integrationConnections.integrationId, [...integrationIds]),
+        eq(integrationConnections.ownerType, 'user'),
+        eq(integrationConnections.ownerUserId, userId),
+        ne(integrationConnections.state, 'disconnected')
+      )
+    )
+
+/**
+ * The person's choices for the tools of a declared integration, by tool name, or null with no account
+ * of their own there. A choice is made for the integration, so each of several accounts holds it; where
+ * they differ (one connected since) the strictest counts.
+ */
+export async function ownDeclaredChoices(
+  db: Pick<IntegrationsDatabase, 'select'>,
+  tenantId: string,
+  userId: string | null,
+  integrationId: string
+): Promise<Map<string, IntegrationMcpPersonalApproval> | null> {
+  if (!userId) return null
+  const accounts = await liveOwn(db, tenantId, userId, [integrationId])
+  if (accounts.length === 0) return null
+  const out = new Map<string, IntegrationMcpPersonalApproval>()
+  for (const { id } of accounts) {
+    for (const [name, approval] of await personalChoicesOf(db, tenantId, id)) {
+      out.set(name, mcpStricter(out.get(name) ?? 'allow', approval))
+    }
+  }
+  return out
+}
+
+/**
+ * `PUT /api/integrations/:integrationId/my-tools`: each named tool as the caller chooses for their own
+ * account, or `null` back to the organisation's choice. 404 with no account of theirs there, 400 for a
+ * tool the integration does not have or one the admin turned off, and then nothing is saved.
+ */
+export async function updateMyDeclaredToolsAs(
+  scope: IntegrationsScope,
+  integrationId: string,
+  request: UpdateIntegrationMcpMyToolsRequest
+): Promise<void> {
+  const { db, auth, units } = scope
+  admitIntegrations(auth)
+  const tenantId = tenantOf(auth)
+  const definition = registeredIntegration(units, integrationId)?.definition
+  const accounts = definition?.mcp
+    ? (await liveOwn(db, tenantId, auth.user.id, [integrationId])).filter(row =>
+        auth.ability.can('read', connectionInstance(row, tenantId))
+      )
+    : []
+  if (!definition || accounts.length === 0) throw new NotFoundError('Not found: connection')
+  for (const row of accounts) {
+    assertCanOn(auth.ability, 'update', connectionInstance(row, tenantId))
+  }
+  const [installation] = await db
+    .select()
+    .from(integrationInstallations)
+    .where(
+      and(
+        eq(integrationInstallations.tenantId, tenantId),
+        eq(integrationInstallations.integrationId, integrationId)
+      )
+    )
+  const listed = new Map(
+    declaredTools(
+      definition,
+      declaredListing(definition, installation?.mcpTools ?? null),
+      installation?.policy.tools,
+      'any'
+    )?.tools.map(t => [t.name, t.approval] as const)
+  )
+  const unknown = request.tools.filter(t => !listed.has(t.name)).map(t => t.name)
+  if (unknown.length > 0) {
+    throw new BadRequestError(`${definition.title} has no tool of that name`, 'unknown_tool', {
+      unknown: unknown.slice(0, 20),
+    })
+  }
+  const off = request.tools.filter(
+    t => t.approval && !mcpPersonalChoiceAllowed(listed.get(t.name) ?? 'off', t.approval)
+  )
+  if (off.length > 0) throw turnedOff(off.map(t => t.name))
+  for (const { name, approval } of request.tools) {
+    for (const row of accounts) {
+      await keepChoice(db, row, name, approval === listed.get(name) ? null : approval)
+    }
+  }
+}
+
+/** Which tool a call of it is, for a person to choose of (`Tool.ownChoice`). */
+export type OwnChoice = NonNullable<Tool['ownChoice']>
+
+/**
+ * `userId` always allows this tool of the account they connected: what the answer "Always allow" to its
+ * approval stores, and My connections then shows. Nothing where no account of theirs is left.
+ */
+export async function alwaysAllowOwnTool(
+  db: IntegrationsDatabase,
+  tenantId: string,
+  userId: string,
+  { integrationId, mcpServerId, toolName }: OwnChoice
+): Promise<void> {
+  const accounts = (await liveOwn(db, tenantId, userId, [integrationId])).filter(
+    row => row.mcpServerId === mcpServerId
+  )
+  for (const row of accounts) await keepChoice(db, row, toolName, 'allow')
 }

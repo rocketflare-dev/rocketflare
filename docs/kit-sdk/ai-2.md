@@ -263,6 +263,7 @@ Inherited from `AgentEntry` (`packages/kit-agents/src/definition.ts`):
   - `promptKey: z.infer<typeof promptKeySchema>` — Registry prompt (and `agent_models` assignment key) the agent runs with.
   - `exclusive: boolean` — True.
   - `approvers?: z.infer<typeof agentApproversSchema>` — Who may answer this agent's interrupts.
+  - `askLink?: { bivarianceHack(input: Input): string | null }['bivarianceHack']` — Where a question of a run with this input is answered, when that is not the run page.
   - `feature?: FeatureName` — A feature flag this agent ships behind (a rollout switch, `CONCEPTS §15`).
   - `startedBy?: 'unit'` — `'unit'` means only its unit's code starts this agent (`RequestCtx.startAgentRun` from its own unit or one that `dependsOn` it, a job's or a trigger's start), as a domain's page starts its own agents.
   - `budget?: AgentBudget` — What ONE run of this agent may spend (`maxTokens` / `maxCostUsd`), overriding `AGENT_RUN_MAX_TOKENS` / `AGENT_RUN_MAX_COST_USD`, and what all its runs may spend per day or hold at once (`dailyCostUsd` / `maxActiveRuns`).
@@ -473,6 +474,7 @@ interface Tool<Input = unknown>
 - `cards?(result: string, input: Input): readonly UnitChatCard[]` — **Cards for the chat** (`UnitChatCard`).
 - `mcp?: ToolMcpOptions` — How the tool reads to an MCP client.
 - `remoteMcp?: { readonly serverId: string; readonly slug: string }` — **A remote MCP server's tool**, offered here by `kit:integrations`.
+- `ownChoice?: { readonly integrationId: string /** The AI tool connection's server; null for an integration the code declares. */ readonly mcpServerId: string | null readonly toolName: string }` — Set only by `kit:integrations`, when a call would use the requester's own account.
 
 ## ToolApproval
 
@@ -491,29 +493,3 @@ interface ToolApproval
 - `onReject: 'cancel_run' | 'tell_model'` — What this rejection means — `rejectionFor(spec)`, resolved once by the runtime.
 - `approvedCall: { name: string; input: unknown } | null` — The call the person was shown (`spec.tool`).
 - `approvedByUserId?: string | null` — Who answered — what the audit record names as the approver.
-
-## ToolApprovalCard
-
-type. Declared in `packages/kit-ai/src/tool-loop/agent-loop.ts`.
-
-What Tool.approvalCard returns.
-
-```ts
-type ToolApprovalCard = ApprovalCard & { /** * What the card does not print and the approval depends on: a version, the ids affected. Plain * JSON or dates: a `Set`, a `Map`, an instance, `NaN` or `undefined` in a list is refused, for * two of those would compare equal. Only its digest is kept, to be compared on Approve; nobody * is shown it. */ state?: ApprovalCardState }
-```
-
-Members of [`ApprovalCard`](ai.md#approvalcard).
-
-Also:
-
-- `state?: ApprovalCardState` — What the card does not print and the approval depends on.
-
-## ToolAuthorization
-
-type. Declared in `packages/kit-ai/src/tool-loop/agent-loop.ts`.
-
-`true` / `{ allow: true }` runs the call; `false` / `{ allow: false, reason }` refuses it.
-
-```ts
-type ToolAuthorization = boolean | { allow: boolean; reason?: string }
-```
