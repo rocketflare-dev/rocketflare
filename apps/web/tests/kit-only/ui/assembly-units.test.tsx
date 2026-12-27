@@ -183,11 +183,11 @@ describe('the domain gate', () => {
     expect(screen.queryByRole('tab', { name: /beta tab/ })).not.toBeInTheDocument()
   })
 
-  it('shows every unit’s settings tab when the session lists them all, after the core tabs', async () => {
+  it('shows every unit’s settings tab when the session lists them all, a domain’s before the Integrations', async () => {
     open('/settings', session('owner'))
     await screen.findByRole('tab', { name: /delta tab/ })
     const labels = screen.getAllByRole('tab').map(t => t.textContent?.trim())
-    expect(labels.slice(-3)).toEqual(['alpha tab', 'beta tab', 'delta tab'])
+    expect(labels.filter(l => l?.endsWith(' tab'))).toEqual(['delta tab', 'alpha tab', 'beta tab'])
     expect(labels[0]).toBe('General')
   })
 

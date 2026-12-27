@@ -138,11 +138,9 @@ export function describeIntegration(
     installation?.appMode === 'own_app' &&
     Boolean(installation.ownAppClientId) &&
     Boolean(installation.ownAppSecretEnc)
-  const available =
-    !oauth ||
-    !operatorApp ||
-    ownApp ||
-    (Boolean(config[operatorApp.clientIdKey]) && Boolean(config[operatorApp.clientSecretKey]))
+  const needsOwnApp =
+    operatorApp !== undefined &&
+    !(config[operatorApp.clientIdKey] && config[operatorApp.clientSecretKey])
   return {
     id: def.id,
     unit: entry.unit,
@@ -155,7 +153,8 @@ export function describeIntegration(
     many: def.many ?? false,
     credentialFields: apiKey ? [...apiKey.fields] : [],
     permissions: [...(def.permissions ?? [])],
-    available,
+    available: !needsOwnApp || ownApp,
+    ...(needsOwnApp && { needsOwnApp: true as const }),
     ...(oauth?.discover && { discoversSignIn: true as const }),
     ...(def.account && { limitsAccounts: true as const }),
     baseUrl: def.baseUrl ? { label: def.baseUrl.label, help: def.baseUrl.help } : null,

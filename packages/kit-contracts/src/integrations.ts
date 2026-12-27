@@ -263,6 +263,8 @@ export const integrationDescriptorSchema = z.object({
   permissions: z.array(z.string()),
   /** False when it needs an app to sign in with, and neither the operator nor the organisation has set one up. */
   available: z.boolean(),
+  /** Its sign-in needs an app and the operator set none up: an organisation must save its own. */
+  needsOwnApp: z.literal(true).optional(),
   /**
    * Set when an admin enters the vendor's address for their organisation (a self-hosted server, a
    * regional site): the form's field. Null when the integration's hosts are fixed.

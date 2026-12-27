@@ -3,6 +3,9 @@
  * signs in with the vendor's own sign-in. In plain words: when to use it, the App ID (shown), the
  * App secret (write-only: this page says "Saved" and when it ends, never the secret), and the way
  * back to the app the person who runs this one provides. A failed save is the app's error toast.
+ *
+ * Where that person provides none (`needsOwnApp`) it is not a choice: the section says it is needed,
+ * its form is open until one is saved, and there is no way back to offer.
  */
 import type {
   IntegrationDescriptor,
@@ -21,13 +24,16 @@ export interface OwnAppSectionProps {
 }
 
 export function OwnAppSection({ integration, installation, busy, onSave }: OwnAppSectionProps) {
-  const [open, setOpen] = useState(false)
   const [appId, setAppId] = useState('')
   const [secret, setSecret] = useState('')
   const [expires, setExpires] = useState('')
   const formId = `own-app-${integration.id}`
   const own = installation?.appMode === 'own_app'
   const saved = installation?.hasOwnAppSecret === true
+  const required = integration.needsOwnApp === true
+  const missing = required && !integration.available
+  const [opened, setOpen] = useState(false)
+  const open = opened || missing
   const complete = appId.trim() !== '' && secret.trim() !== ''
 
   function close() {
@@ -58,29 +64,41 @@ export function OwnAppSection({ integration, installation, busy, onSave }: OwnAp
 
   return (
     <CardSection
-      title={`Use your own ${integration.title} app`}
-      description={`Your organisation can sign in with its own ${integration.title} app instead of the one this service provides. Choose this when your company's rules ask for it.`}
+      title={
+        missing
+          ? `First, add your ${integration.title} app`
+          : required
+            ? `Your ${integration.title} app`
+            : `Use your own ${integration.title} app`
+      }
+      description={
+        required
+          ? `People sign in to ${integration.title} through an app your organisation creates there. ${integration.title} cannot be turned on without one.`
+          : `Your organisation can sign in with its own ${integration.title} app instead of the one this service provides. Choose this when your company's rules ask for it.`
+      }
       actions={
-        <>
-          <button
-            type="button"
-            className="btn btn-sm btn-outline"
-            disabled={busy}
-            onClick={openForm}
-          >
-            {own ? 'Change your app' : `Use your own ${integration.title} app`}
-          </button>
-          {own && (
+        missing ? undefined : (
+          <>
             <button
               type="button"
               className="btn btn-sm btn-outline"
               disabled={busy}
-              onClick={() => void onSave({ appMode: 'operator' }).catch(() => undefined)}
+              onClick={openForm}
             >
-              Use the provided app again
+              {own ? 'Change your app' : `Use your own ${integration.title} app`}
             </button>
-          )}
-        </>
+            {own && !required && (
+              <button
+                type="button"
+                className="btn btn-sm btn-outline"
+                disabled={busy}
+                onClick={() => void onSave({ appMode: 'operator' }).catch(() => undefined)}
+              >
+                Use the provided app again
+              </button>
+            )}
+          </>
+        )
       }
     >
       {own ? (
@@ -93,7 +111,7 @@ export function OwnAppSection({ integration, installation, busy, onSave }: OwnAp
             <Fact name="Ends on">{formatDate(installation.ownAppSecretExpiresAt)}</Fact>
           )}
         </Facts>
-      ) : (
+      ) : required ? null : (
         <p className="text-sm text-secondary">
           Now using the app this service provides for {integration.title}.
         </p>
@@ -101,7 +119,9 @@ export function OwnAppSection({ integration, installation, busy, onSave }: OwnAp
       {open && (
         <form
           id={formId}
-          className="max-w-xl space-y-4 border-t border-[color:var(--border-subtle)] pt-4"
+          className={`max-w-xl space-y-4 ${
+            missing ? '' : 'border-t border-[color:var(--border-subtle)] pt-4'
+          }`}
           onSubmit={e => {
             e.preventDefault()
             void save()
@@ -152,14 +172,16 @@ export function OwnAppSection({ integration, installation, busy, onSave }: OwnAp
             <button type="submit" className="btn btn-sm btn-primary" disabled={!complete || busy}>
               Save
             </button>
-            <button
-              type="button"
-              className="btn btn-sm btn-outline"
-              disabled={busy}
-              onClick={close}
-            >
-              Cancel
-            </button>
+            {!missing && (
+              <button
+                type="button"
+                className="btn btn-sm btn-outline"
+                disabled={busy}
+                onClick={close}
+              >
+                Cancel
+              </button>
+            )}
           </div>
         </form>
       )}

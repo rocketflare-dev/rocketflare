@@ -39,7 +39,7 @@ const KIT_TAB_LABELS = new Set([
   'Groups',
   'Domains',
   'API keys',
-  'AI',
+  'Providers',
   'Prompts',
   'Agent models',
   'Usage',
@@ -145,11 +145,11 @@ const OWNER_TABS = [
   'People',
   'Groups',
   'Domains',
-  'API keys',
-  'AI',
-  'Prompts',
+  'Providers',
   'Agent models',
+  'Prompts',
   'Usage',
+  'API keys',
 ]
 
 describe('the settings tabs', () => {
@@ -171,9 +171,9 @@ describe('the settings tabs', () => {
     expect(await tabs(session('member'))).toEqual([
       'General',
       'People',
-      'API keys',
-      'AI',
+      'Providers',
       'Prompts',
+      'API keys',
     ])
   })
 })
@@ -210,11 +210,11 @@ describe("the kit's destinations", () => {
       'settings:people',
       'settings:groups',
       'settings:domains',
-      'settings:api-keys',
       'settings:ai',
-      'settings:prompts',
       'settings:agent-models',
+      'settings:prompts',
       'settings:usage',
+      'settings:api-keys',
       'link:/profile',
       'link:/notifications',
     ])

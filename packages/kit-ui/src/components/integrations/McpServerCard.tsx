@@ -9,7 +9,8 @@
  * organisation chose (the same picker, `connectionId`), never looser. What a person may do comes from `can()` over
  * the role matrix (the reserved `mcp` integration), never a role name; the words are
  * `display/mcp.ts` and `display/integrations.ts`. The address, the short name and the service's own
- * errors are the card's last section, "Technical details", always visible under its heading.
+ * errors are "Technical details". Under the header the card is in tabs, Tools and Details, as an
+ * integration with tools is; with no tools to choose, the details stand alone.
  */
 import { ExclamationTriangleIcon } from '@heroicons/react/24/outline'
 import {
@@ -50,13 +51,14 @@ import {
 } from '../../hooks/useMcpServers'
 import { usePermissions } from '../../hooks/usePermissions'
 import { instanceOf } from '../permissions/AbilityContext'
-import { ConfirmModal, Modal, SectionPanelSkeleton } from '../shared'
+import { ConfirmModal, Modal, SectionPanelSkeleton, URLTabs } from '../shared'
 import {
   CardHeader,
   Fact,
   FactGroup,
   Facts,
   NothingConnected,
+  OnOffStrip,
   TechnicalDetails,
 } from './CardSection'
 import { EditMcpServerForm } from './EditMcpServerForm'
@@ -295,6 +297,20 @@ export function McpServerCard({
     )
   }
 
+  const turnOffAccount = live.length > 0 && mayManage && admitted && (
+    <button
+      type="button"
+      className="btn btn-sm btn-outline pointer-coarse:min-h-11"
+      disabled={busy}
+      onClick={() => {
+        setResult(null)
+        setConfirming('off')
+      }}
+    >
+      {TURN_OFF_LABEL}
+    </button>
+  )
+
   const actions = (
     <>
       {canMain && !reason && (
@@ -325,19 +341,7 @@ export function McpServerCard({
             : 'Connect your own account'}
         </button>
       )}
-      {live.length > 0 && mayManage && admitted && (
-        <button
-          type="button"
-          className="btn btn-sm btn-outline pointer-coarse:min-h-11"
-          disabled={busy}
-          onClick={() => {
-            setResult(null)
-            setConfirming('off')
-          }}
-        >
-          {TURN_OFF_LABEL}
-        </button>
-      )}
+      {scope === 'mine' && turnOffAccount}
       {mayConfigure && (
         <button
           type="button"
@@ -361,6 +365,68 @@ export function McpServerCard({
     </>
   )
 
+  // On when somebody can use it: the organisation's account is connected, or people bring their own.
+  const on = admitted && (server.ownership !== 'org' || live.length > 0)
+  const meaning = !admitted
+    ? (reason ?? '')
+    : ownOnly
+      ? 'Each person connects their own account, under My connections.'
+      : live.length > 0
+        ? 'The organisation’s account is connected.'
+        : on
+          ? 'No account of the organisation is connected yet.'
+          : 'Nobody can use it. Connecting an account turns it on.'
+
+  const tools =
+    mayConfigure && admitted ? (
+      <McpToolPicker
+        serverId={server.id}
+        title={server.title}
+        canRefresh={live.length > 0 || connections.length > 0 || mine.length > 0}
+        policy={rule}
+      />
+    ) : scope === 'mine' && admitted && mayManage && live[0] ? (
+      <McpToolPicker
+        serverId={server.id}
+        title={server.title}
+        canRefresh={false}
+        policy={rule}
+        connectionId={live[0].id}
+      />
+    ) : null
+  const details = (
+    <TechnicalDetails>
+      <FactGroup>
+        <Facts>
+          <Fact name="Address">
+            <span className="break-all">{server.url}</span>
+          </Fact>
+          <Fact name="Agents name its tools">
+            <span className="break-all">{server.slug}_…</span>
+          </Fact>
+          <Fact name="Sign-in">
+            {MCP_AUTH_CHOICES.find(c => c.value === server.auth.kind)?.label}
+          </Fact>
+          <Fact name="Whose account">
+            {MCP_OWNERSHIP_CHOICES.find(c => c.value === server.ownership)?.label}
+          </Fact>
+          <Fact name="Protocol">Model Context Protocol (MCP)</Fact>
+        </Facts>
+      </FactGroup>
+      {connections.length === 0 ? (
+        <NothingConnected />
+      ) : (
+        connections.map(c => (
+          <ConnectionFacts
+            key={c.id}
+            connection={c}
+            heading={connections.length > 1 ? c.label : 'Connection'}
+          />
+        ))
+      )}
+    </TechnicalDetails>
+  )
+
   return (
     <li className="space-y-4" aria-label={server.title}>
       <CardHeader
@@ -369,9 +435,8 @@ export function McpServerCard({
         subtitle={connectionKindLine(server.url)}
         status={
           <>
-            {admitted ? (
-              <StatusBadge status={status} off={false} />
-            ) : (
+            {admitted && !ownOnly && <StatusBadge status={status} off={false} />}
+            {!admitted && scope === 'mine' && (
               <span className="badge badge-neutral badge-soft shrink-0">
                 {statusLabel('disconnected')}
               </span>
@@ -390,64 +455,33 @@ export function McpServerCard({
                   aria-hidden
                 />
               )}
-              <span>{admitted ? sentence : reason}</span>
+              <span>{admitted || scope === 'org' ? sentence : reason}</span>
             </p>
-            {reason && admitted && <p className="text-sm text-muted">{reason}</p>}
+            {reason && admitted && scope === 'mine' && (
+              <p className="text-sm text-muted">{reason}</p>
+            )}
           </>
         }
         outcome={<TestOutcome title={server.title} result={result} />}
         actions={actions}
-      />
-
-      {mayConfigure && admitted && (
-        <McpToolPicker
-          serverId={server.id}
-          title={server.title}
-          canRefresh={live.length > 0 || connections.length > 0 || mine.length > 0}
-          policy={rule}
-        />
-      )}
-
-      {scope === 'mine' && admitted && mayManage && live[0] && (
-        <McpToolPicker
-          serverId={server.id}
-          title={server.title}
-          canRefresh={false}
-          policy={rule}
-          connectionId={live[0].id}
-        />
-      )}
-
-      <TechnicalDetails>
-        <FactGroup>
-          <Facts>
-            <Fact name="Address">
-              <span className="break-all">{server.url}</span>
-            </Fact>
-            <Fact name="Agents name its tools">
-              <span className="break-all">{server.slug}_…</span>
-            </Fact>
-            <Fact name="Sign-in">
-              {MCP_AUTH_CHOICES.find(c => c.value === server.auth.kind)?.label}
-            </Fact>
-            <Fact name="Whose account">
-              {MCP_OWNERSHIP_CHOICES.find(c => c.value === server.ownership)?.label}
-            </Fact>
-            <Fact name="Protocol">Model Context Protocol (MCP)</Fact>
-          </Facts>
-        </FactGroup>
-        {connections.length === 0 ? (
-          <NothingConnected />
-        ) : (
-          connections.map(c => (
-            <ConnectionFacts
-              key={c.id}
-              connection={c}
-              heading={connections.length > 1 ? c.label : 'Connection'}
-            />
-          ))
+      >
+        {scope === 'org' && (
+          <OnOffStrip state={on ? 'on' : 'off'} words={meaning} action={turnOffAccount} />
         )}
-      </TechnicalDetails>
+      </CardHeader>
+
+      {tools ? (
+        <URLTabs
+          param="view"
+          keepMounted
+          tabs={[
+            { id: 'tools', label: 'Tools', content: tools },
+            { id: 'details', label: 'Details', content: details },
+          ]}
+        />
+      ) : (
+        details
+      )}
 
       <KeyModal
         open={keyFor !== null}

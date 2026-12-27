@@ -158,9 +158,9 @@ export default function SettingsLayout({
       }
     }
   )
-  // AI tool connections: the organisation's rule and where one is added (in the AI group), then
-  // one item each in Integrations, with the service's logo. Who
-  // sees them is the matrix asked about the reserved `mcp` integration (`useManageableMcpServers`).
+  // AI tool connections: the organisation's rule and where one is added, first in Integrations, then
+  // one item each after the integrations, with the service's logo. Who sees them is the matrix asked
+  // about the reserved `mcp` integration (`useManageableMcpServers`).
   const mcp = useManageableMcpServers()
   const [params, setParams] = useSearchParams()
   const openServer = (slug: string) => {
@@ -168,32 +168,32 @@ export default function SettingsLayout({
     next.set('tab', mcpServerTabId(slug))
     setParams(next)
   }
-  const mcpTabs: (TabConfig & { group: string })[] = mcp.open
+  const mcpOverviewTabs: (TabConfig & { group: string })[] = mcp.open
     ? [
         {
           id: MCP_OVERVIEW_TAB,
           label: MCP_TITLE,
           icon: <SparklesIcon className="w-4 h-4" />,
           content: <McpOverview onOpen={openServer} />,
-          // Where they are managed sits with the other AI settings; each connection added is an
-          // integration like any other, in the Integrations group.
-          group: 'AI',
-        },
-        ...mcp.servers.map(({ server, attention }) => ({
-          id: mcpServerTabId(server.slug),
-          label: server.title,
-          // The service's logo, as the app keeps it (a `data:` URL): nothing loads from the service.
-          icon: <IntegrationMark title={server.title} iconUrl={server.logo} small />,
-          badge: attention ? (
-            <>
-              <span className="sr-only">, needs attention</span>
-              <span aria-hidden className="size-2 shrink-0 rounded-full bg-warning" />
-            </>
-          ) : undefined,
-          content: <McpServerPage serverId={server.id} slug={server.slug} />,
           group: 'Integrations',
-        })),
+        },
       ]
+    : []
+  const mcpTabs: (TabConfig & { group: string })[] = mcp.open
+    ? mcp.servers.map(({ server, attention }) => ({
+        id: mcpServerTabId(server.slug),
+        label: server.title,
+        // The service's logo, as the app keeps it (a `data:` URL): nothing loads from the service.
+        icon: <IntegrationMark title={server.title} iconUrl={server.logo} small />,
+        badge: attention ? (
+          <>
+            <span className="sr-only">, needs attention</span>
+            <span aria-hidden className="size-2 shrink-0 rounded-full bg-warning" />
+          </>
+        ) : undefined,
+        content: <McpServerPage serverId={server.id} slug={server.slug} />,
+        group: 'Integrations',
+      }))
     : []
   const pluginTabs = unitTabs
     .filter(t => !absorbed.has(t.id))
@@ -219,7 +219,18 @@ export default function SettingsLayout({
         label="Settings sections"
         defaultTab="general"
         groups={groupTabs(
-          [...coreTabs, ...integrationTabs, ...mcpTabs, ...pluginTabs],
+          [
+            ...coreTabs.filter(t => t.group !== 'Integrations'),
+            ...pluginTabs.filter(t => t.group !== 'Integrations'),
+            // Integrations is the last group. What manages connections opens it; everything else in it is by name.
+            ...mcpOverviewTabs,
+            ...coreTabs.filter(t => t.group === 'Integrations'),
+            ...[
+              ...integrationTabs,
+              ...mcpTabs,
+              ...pluginTabs.filter(t => t.group === 'Integrations'),
+            ].sort((a, b) => a.label.localeCompare(b.label)),
+          ],
           'Integrations'
         )}
       />

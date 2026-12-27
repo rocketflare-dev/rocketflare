@@ -308,6 +308,71 @@ describe('Settings → Integrations', () => {
     )
   })
 
+  describe('whether it is on', () => {
+    const PUT = 'PUT /api/integrations/files/installation'
+    const files = (over: object, installed: unknown) => ({
+      integration: descriptor({ id: 'files', title: 'Files', ownership: 'user', ...over }),
+      installation: installed,
+      organisationConnections: [],
+      myConnections: [],
+    })
+    const strip = () => screen.findByRole('group', { name: 'On or off' })
+    const open = async (item: unknown) => {
+      const role = manager()
+      if (!role) throw new Error('no role of this app manages integrations')
+      const fetchMock = stub({
+        '/api/integrations': { items: [item] },
+        [PUT]: installation('files'),
+      })
+      await renderAdminTab(role, 'files', 'Files')
+      return fetchMock
+    }
+
+    it('is said in words beside the button that changes it', async () => {
+      await open(files({}, installation('files')))
+      expect(await strip()).toHaveTextContent(/^On.*Each person connects their own account/)
+      expect(within(await strip()).getByRole('button', { name: 'Turn off' })).toBeInTheDocument()
+    })
+
+    it('is off until an admin turns it on', async () => {
+      const fetchMock = await open(files({}, installation('files', { enabled: false })))
+      expect(await strip()).toHaveTextContent(/^Off.*Nobody can use it/)
+      fireEvent.click(within(await strip()).getByRole('button', { name: 'Turn on' }))
+      await waitFor(() => expect(requestBody(fetchMock, PUT)).toEqual({ enabled: true }))
+    })
+
+    it('with no app from the operator, asks for one first and offers nothing it cannot do', async () => {
+      const fetchMock = await open(files({ available: false, needsOwnApp: true }, null))
+      expect(await strip()).toHaveTextContent(/^Not set up.*Add your Files app below/)
+      expect(screen.queryByRole('button', { name: 'Turn on' })).toBeNull()
+      const first = screen.getByRole('region', { name: 'First, add your Files app' })
+      expect(first).toHaveTextContent(/cannot be turned on without one/)
+      expect(within(first).queryByRole('button', { name: 'Cancel' })).toBeNull()
+      fireEvent.change(within(first).getByLabelText('App ID'), { target: { value: 'ours' } })
+      fireEvent.change(within(first).getByLabelText('App secret'), { target: { value: 's' } })
+      fireEvent.click(within(first).getByRole('button', { name: 'Save' }))
+      await waitFor(() =>
+        expect(requestBody(fetchMock, PUT)).toMatchObject({
+          appMode: 'own_app',
+          ownApp: { clientId: 'ours', clientSecret: 's' },
+        })
+      )
+    })
+
+    it('with that app saved, never offers a provided one', async () => {
+      const own = {
+        enabled: false,
+        appMode: 'own_app',
+        hasOwnAppSecret: true,
+        ownAppClientId: 'ours',
+      }
+      await open(files({ needsOwnApp: true }, installation('files', own)))
+      expect(within(await strip()).getByRole('button', { name: 'Turn on' })).toBeInTheDocument()
+      expect(screen.getByRole('region', { name: 'Your Files app' })).toHaveTextContent('ours')
+      expect(screen.queryByRole('button', { name: 'Use the provided app again' })).toBeNull()
+    })
+  })
+
   describe('an integration with several products', () => {
     const PUT = 'PUT /api/integrations/notes/installation'
     const tool = (name: string) => ({
@@ -1050,6 +1115,18 @@ describe('My connections', () => {
     expect(within(notes).queryByText(', needs connecting')).toBeNull()
     // An organisation-only integration is not offered here.
     expect(within(nav()).queryByRole('tab', { name: /Ledger/ })).toBeNull()
+  })
+
+  it('R2: a person can turn off their own account, and is not shown the organisation’s switch', async ({
+    skip,
+  }) => {
+    const role = roleThatCan('create', 'IntegrationConnection')
+    if (!role) return skip('no role of this app connects accounts')
+    stub({ '/api/integrations': { items: [overview.items[3]] } })
+    renderWithProviders(<MyConnections />, { route: '/my-connections', session: sessionFor(role) })
+    const notes = await screen.findByRole('listitem', { name: 'Notes' })
+    expect(within(notes).getByRole('button', { name: 'Turn off' })).toBeInTheDocument()
+    expect(within(notes).queryByRole('group', { name: 'On or off' })).toBeNull()
   })
 
   it('R2: an item opens only its card, and the person connects their own account from it', async ({

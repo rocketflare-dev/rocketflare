@@ -166,9 +166,11 @@ describe('R2 an app the operator never set up', () => {
     const stranger = await person(other.id, 'admin')
     const available = async (who: Person) => {
       const { items } = (await (await api(who, 'GET', '')).json()) as {
-        items: { integration: { id: string; available: boolean } }[]
+        items: { integration: { id: string; available: boolean; needsOwnApp?: true } }[]
       }
-      return items.find(i => i.integration.id === 'zen')?.integration.available
+      const zen = items.find(i => i.integration.id === 'zen')?.integration
+      expect(zen?.needsOwnApp).toBe(true)
+      return zen?.available
     }
     expect(await available(admin)).toBe(false)
 

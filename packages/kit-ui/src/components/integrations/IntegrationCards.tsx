@@ -73,6 +73,7 @@ import {
   FactGroup,
   Facts,
   NothingConnected,
+  OnOffStrip,
   ROWS_CLASS,
   TechnicalDetails,
 } from './CardSection'
@@ -394,6 +395,8 @@ function Card({ item, scope, returnTo }: { item: Item; scope: 'org' | 'mine'; re
   // An integration that lives at the organisation's own address cannot connect before it is entered.
   const needsAddress = integration.baseUrl !== null && !installation?.baseUrl
   const ready = integration.available && allowedHere && mayManage
+  // Its sign-in needs an app only this organisation can supply, and whoever is reading may.
+  const needsApp = integration.needsOwnApp === true && !integration.available && mayConfigure
   // One connection is the common case: its actions live on the card, once. Several get a row each.
   const several = connections.length > 1
   const failed = result !== null && result.state !== 'healthy'
@@ -462,17 +465,34 @@ function Card({ item, scope, returnTo }: { item: Item; scope: 'org' | 'mine'; re
   const canMain = action === 'test' ? mayManage || scope === 'mine' : ready
   // With several connections each row has its own buttons; the card keeps only "Connect".
   const showMain = canMain && (!several || action === 'connect')
-  const reason = !integration.available
-    ? 'The person who runs this app has not set this one up yet.'
-    : !allowedHere
-      ? scope === 'org'
-        ? 'Each person connects their own account, under My connections.'
-        : 'Your administrator connects this one for everyone.'
-      : needsAddress
-        ? scope === 'org' && mayConfigure
-          ? 'Enter the address first'
-          : 'Your administrator has not entered the address yet.'
-        : null
+  const reason =
+    needsApp || peopleOnly
+      ? null
+      : !integration.available
+        ? 'The person who runs this app has not set this one up yet.'
+        : !allowedHere
+          ? scope === 'org'
+            ? 'Each person connects their own account, under My connections.'
+            : 'Your administrator connects this one for everyone.'
+          : needsAddress
+            ? scope === 'org' && mayConfigure
+              ? 'Enter the address first'
+              : 'Your administrator has not entered the address yet.'
+            : null
+
+  const turnOffAccount = !several && active.length > 0 && mayManage && !reason && (
+    <button
+      type="button"
+      className="btn btn-sm btn-outline pointer-coarse:min-h-11"
+      disabled={busy}
+      onClick={() => {
+        setResult(null)
+        setConfirming(active[0] as IntegrationConnection)
+      }}
+    >
+      {TURN_OFF_LABEL}
+    </button>
+  )
 
   const actions = (
     <>
@@ -486,17 +506,6 @@ function Card({ item, scope, returnTo }: { item: Item; scope: 'org' | 'mine'; re
           {mainLabel}
         </button>
       )}
-      {/* Not on, where the admin has no Connect of their own that would turn it back on. */}
-      {!installation?.enabled && mayConfigure && !allowedHere && integration.available && (
-        <button
-          type="button"
-          className="btn btn-sm btn-primary pointer-coarse:min-h-11"
-          disabled={busy}
-          onClick={() => update.mutate({ integrationId: integration.id, body: { enabled: true } })}
-        >
-          Turn on
-        </button>
-      )}
       {integration.many && ready && connections.length > 0 && (
         <button
           type="button"
@@ -507,34 +516,64 @@ function Card({ item, scope, returnTo }: { item: Item; scope: 'org' | 'mine'; re
           Add another account
         </button>
       )}
-      {!several && active.length > 0 && mayManage && !reason && (
-        <button
-          type="button"
-          className="btn btn-sm btn-outline pointer-coarse:min-h-11"
-          disabled={busy}
-          onClick={() => {
-            setResult(null)
-            setConfirming(active[0] as IntegrationConnection)
-          }}
-        >
-          {TURN_OFF_LABEL}
-        </button>
-      )}
-      {/* Nothing of the organisation's to turn off, and still on: people may connect their own. */}
-      {active.length === 0 && mayConfigure && on && integration.ownership !== 'org' && (
-        <button
-          type="button"
-          className="btn btn-sm btn-outline pointer-coarse:min-h-11"
-          disabled={busy}
-          onClick={() => {
-            setResult(null)
-            setConfirmingOff(true)
-          }}
-        >
-          {TURN_OFF_LABEL}
-        </button>
-      )}
+      {/* In Settings it is in the strip that says whether the integration is on. */}
+      {scope === 'mine' && turnOffAccount}
     </>
+  )
+
+  const people = `Each person connects their own account, under My connections.`
+  const meaning = needsApp
+    ? `Add your ${integration.title} app below, then turn it on.`
+    : !integration.available
+      ? 'The person who runs this app has not set this one up yet.'
+      : !on
+        ? allowedHere
+          ? 'Nobody can use it. Connecting an account turns it on.'
+          : 'Nobody can use it until it is turned on.'
+        : peopleOnly
+          ? installation?.policy.allowUserConnections === false
+            ? 'Nobody may connect their account yet. Allow it under Configuration.'
+            : people
+          : active.length === 0
+            ? 'No account of the organisation is connected yet.'
+            : 'The organisation’s account is connected.'
+  const onOrOff = scope === 'org' && (
+    <OnOffStrip
+      state={!integration.available ? 'setup' : on ? 'on' : 'off'}
+      words={meaning}
+      action={
+        <>
+          {/* Not on, where the admin has no Connect of their own that would turn it back on. */}
+          {!installation?.enabled && mayConfigure && !allowedHere && integration.available && (
+            <button
+              type="button"
+              className="btn btn-sm btn-primary pointer-coarse:min-h-11"
+              disabled={busy}
+              onClick={() =>
+                update.mutate({ integrationId: integration.id, body: { enabled: true } })
+              }
+            >
+              Turn on
+            </button>
+          )}
+          {turnOffAccount}
+          {/* Nothing of the organisation's to turn off, and still on: people may connect their own. */}
+          {active.length === 0 && mayConfigure && on && integration.ownership !== 'org' && (
+            <button
+              type="button"
+              className="btn btn-sm btn-outline pointer-coarse:min-h-11"
+              disabled={busy}
+              onClick={() => {
+                setResult(null)
+                setConfirmingOff(true)
+              }}
+            >
+              {TURN_OFF_LABEL}
+            </button>
+          )}
+        </>
+      }
+    />
   )
 
   // Its tools are a long list of their own, so a card that has them is in tabs; any other is short.
@@ -569,6 +608,17 @@ function Card({ item, scope, returnTo }: { item: Item; scope: 'org' | 'mine'; re
       ),
     })
   }
+
+  const ownApp = mayConfigure &&
+    integration.auth.includes('oauth2') &&
+    !integration.discoversSignIn && (
+      <OwnAppSection
+        integration={integration}
+        installation={installation}
+        busy={busy}
+        onSave={body => update.mutateAsync({ integrationId: integration.id, body })}
+      />
+    )
 
   const configuration = (
     <div className="space-y-4">
@@ -615,14 +665,7 @@ function Card({ item, scope, returnTo }: { item: Item; scope: 'org' | 'mine'; re
       {scope === 'org' && mayChangeUpdates && (
         <IntegrationOutbound integration={integration} installation={installation} />
       )}
-      {mayConfigure && integration.auth.includes('oauth2') && !integration.discoversSignIn && (
-        <OwnAppSection
-          integration={integration}
-          installation={installation}
-          busy={busy}
-          onSave={body => update.mutateAsync({ integrationId: integration.id, body })}
-        />
-      )}
+      {!needsApp && ownApp}
 
       <TechnicalDetails>
         <FactGroup>
@@ -677,15 +720,7 @@ function Card({ item, scope, returnTo }: { item: Item; scope: 'org' | 'mine'; re
         title={integration.title}
         status={
           <>
-            {peopleOnly ? (
-              <span
-                className={`badge ${on ? 'badge-success' : 'badge-neutral'} badge-soft shrink-0`}
-              >
-                {on ? 'On' : 'Turned off'}
-              </span>
-            ) : (
-              <StatusBadge status={status} off={off} />
-            )}
+            {!peopleOnly && !needsApp && <StatusBadge status={status} off={off} />}
             {checked && <span className="text-xs text-muted">{checked}</span>}
           </>
         }
@@ -699,6 +734,7 @@ function Card({ item, scope, returnTo }: { item: Item; scope: 'org' | 'mine'; re
         outcome={several ? undefined : <TestOutcome title={integration.title} result={result} />}
         actions={actions}
       >
+        {onOrOff}
         {/* The Products tab says it of each product. */}
         {permissions.length > 0 && !(configurable && item.products) && (
           <CardBlock title="What it can do">
@@ -749,6 +785,8 @@ function Card({ item, scope, returnTo }: { item: Item; scope: 'org' | 'mine'; re
         )}
       </CardHeader>
 
+      {/* Nothing else can be used before it: it comes first, and joins Configuration once saved. */}
+      {needsApp && ownApp}
       {tabs.length > 0 ? (
         // Kept mounted: a half-typed domain or App ID outlives a look at another tab.
         <URLTabs

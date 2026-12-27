@@ -284,7 +284,7 @@ const JARGON =
 describe('Settings → AI tool connections', () => {
   afterEach(() => vi.unstubAllGlobals())
 
-  it('R2: each connection is its own item in the Integrations group, with a dot when it needs attention, and AI tool connections sits with AI', async ({
+  it('R2: each connection is its own item in the Integrations group, with a dot when it needs attention, after what manages them', async ({
     skip,
   }) => {
     const role = admin()
@@ -297,13 +297,10 @@ describe('Settings → AI tool connections', () => {
     renderWithProviders(<SettingsLayout />, { session: sessionFor(role) })
     await screen.findByRole('tab', { name: /^Acme tracker/ })
     const group = inGroup()
-    // Where they are managed sits with the AI settings, apart from the connections themselves.
-    expect(within(group).queryByRole('tab', { name: 'AI tool connections' })).toBeNull()
-    expect(
-      within(screen.getByRole('tablist', { name: 'AI' })).getByRole('tab', {
-        name: 'AI tool connections',
-      })
-    ).toBeInTheDocument()
+    const names = within(group)
+      .getAllByRole('tab')
+      .map(t => t.textContent)
+    expect(names[0]).toMatch(/AI tool connections$/)
     expect(within(group).getByRole('tab', { name: 'Acme tracker' })).toBeInTheDocument()
     expect(
       within(group).getByRole('tab', { name: /Team notes.*needs attention/ })
@@ -1010,8 +1007,9 @@ describe('Settings → AI tool connections', () => {
     stub(w)
     await renderServerTab(role)
     const c = card()
-    expect(await within(c).findByText('Turned off')).toBeInTheDocument()
-    expect(within(c).getByText(/AI tool connections are turned off/)).toBeInTheDocument()
+    const strip = await within(c).findByRole('group', { name: 'On or off' })
+    expect(strip).toHaveTextContent(/^Off/)
+    expect(strip).toHaveTextContent(/AI tool connections are turned off/)
     expect(within(c).queryByRole('heading', { name: /^Tools/ })).toBeNull()
     expect(within(c).queryByRole('button', { name: 'Test connection' })).toBeNull()
   })
@@ -1267,7 +1265,8 @@ describe('Settings → AI tool connections', () => {
     expect(main).toMatch(/Agents use it without asking anyone/)
     expect(main).toMatch(/Acme tracker says it only reads/)
     expect(main).not.toMatch(JARGON)
-    // The technical part is visible, in its own section at the bottom of the card.
+    // The technical part is a tab away.
+    fireEvent.click(within(c).getByRole('tab', { name: 'Details' }))
     const details = within(c).getByRole('region', { name: 'Technical details' })
     expect(details.textContent).toContain('https://tools.acme.example/mcp')
     expect(details.textContent).toContain('tracker_')
@@ -1287,6 +1286,7 @@ describe('Settings → AI tool connections', () => {
         routes: [],
         settingsTabs: () => [
           { id: 'mailbox', label: 'Mailbox', content: <p>Mailbox settings</p> },
+          { id: 'aardvark', label: 'aardvark', content: null },
           { id: 'mail-models', label: 'Mail models', content: null, group: 'AI' },
         ],
       },
@@ -1297,10 +1297,16 @@ describe('Settings → AI tool connections', () => {
     })
     await screen.findByRole('heading', { name: 'Acme tracker' })
     const group = inGroup()
-    expect(within(group).getByRole('tab', { name: 'Mailbox' })).toBeInTheDocument()
-    expect(within(group).getByRole('tab', { name: 'Acme tracker' })).toBeInTheDocument()
+    // What manages connections is first; the rest is by name, whichever kind each one is.
+    const names = within(group)
+      .getAllByRole('tab')
+      .map(t => t.getAttribute('aria-label') ?? t.textContent ?? '')
+    expect(names[0]).toMatch(/AI tool connections$/)
+    const at = (label: string) => names.findIndex(n => n.endsWith(label))
+    expect(at('aardvark')).toBeGreaterThan(0)
+    expect(at('Acme tracker')).toBeGreaterThan(at('aardvark'))
+    expect(at('Mailbox')).toBeGreaterThan(at('Acme tracker'))
     const ai = screen.getByRole('tablist', { name: 'AI' })
-    expect(within(ai).getByRole('tab', { name: 'AI tool connections' })).toBeInTheDocument()
     expect(within(ai).getByRole('tab', { name: 'Mail models' })).toBeInTheDocument()
     expect(
       await within(card()).findByRole('button', { name: 'Search issues: Always allow' })
