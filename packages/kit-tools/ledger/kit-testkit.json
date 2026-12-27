@@ -474,7 +474,7 @@
     "kit-testkit/./integration#withAppRoleMatrix": { "kind": "function", "tier": "public", "hash": "89aacd29a2c4", "refs": [] },
     "kit-testkit/./integration#withKitDefaultRoles": { "kind": "function", "tier": "public", "hash": "89aacd29a2c4", "refs": [] },
     "kit-testkit/./integration#withRoleMatrix": { "kind": "function", "tier": "public", "hash": "efb75b09b2e9", "refs": ["RoleMatrix"] },
-    "kit-testkit/./integrations#ConnectOptions": { "kind": "interface", "tier": "public", "hash": "b1034a3abfab", "refs": ["FakeVendor","IntegrationUnit"] },
+    "kit-testkit/./integrations#ConnectOptions": { "kind": "interface", "tier": "public", "hash": "3894a98eccfa", "refs": ["FakeVendor","IntegrationUnit"] },
     "kit-testkit/./integrations#ConnectedAs": { "kind": "interface", "tier": "public", "hash": "5d58e4db0abb", "refs": ["IntegrationClient"] },
     "kit-testkit/./integrations#DeliverWebhookOptions": { "kind": "interface", "tier": "public", "hash": "94616eecd62d", "refs": ["TestEnv"] },
     "kit-testkit/./integrations#FakeVendor": { "kind": "interface", "tier": "public", "hash": "2e0ede4dde9d", "refs": ["IntegrationClient","VendorCall"] },

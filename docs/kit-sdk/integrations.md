@@ -10,9 +10,9 @@ Integrations (`kit:integrations`).
 
 **Classes:** [`IntegrationDefinitionError`](#integrationdefinitionerror) · [`IntegrationError`](#integrationerror) · [`NotConnectedError`](integrations-2.md#notconnectederror)
 
-**Interfaces:** [`ApiKeyAuth`](#apikeyauth-1) · [`BackgroundIntegrations`](#backgroundintegrations) · [`ContextIntegrations`](#contextintegrations) · [`IntegrationAccount`](#integrationaccount) · [`IntegrationClient`](#integrationclient) · [`IntegrationConnectedContext`](#integrationconnectedcontext) · [`IntegrationConsent`](#integrationconsent) · [`IntegrationConsentContinue`](#integrationconsentcontinue) · [`IntegrationConsentInput`](#integrationconsentinput) · [`IntegrationDefinition`](#integrationdefinition) · [`IntegrationIdentity`](#integrationidentity) · [`IntegrationMcp`](#integrationmcp) · [`IntegrationOutboundContext`](#integrationoutboundcontext) · [`IntegrationOutboundEvent`](#integrationoutboundevent) · [`IntegrationOutboundWebhook`](#integrationoutboundwebhook) · [`IntegrationSdkHooks`](#integrationsdkhooks) · [`IntegrationTarget`](#integrationtarget) · [`IntegrationWebhookContext`](#integrationwebhookcontext) · [`IntegrationWebhookHandshakeAnswer`](#integrationwebhookhandshakeanswer) · [`IntegrationWebhookRequest`](#integrationwebhookrequest) · [`IntegrationWebhooks`](#integrationwebhooks) · [`IntegrationWebhookSubscribeContext`](#integrationwebhooksubscribecontext) · [`IntegrationWebhookSubscription`](#integrationwebhooksubscription) · [`McpIntegrationDeclaration`](integrations-2.md#mcpintegrationdeclaration) · [`McpIntegrationServer`](integrations-2.md#mcpintegrationserver) · [`McpIntegrationTool`](integrations-2.md#mcpintegrationtool) · [`NoAuth`](integrations-2.md#noauth-1) · [`OAuth2Auth`](integrations-2.md#oauth2auth-1) · [`OwnToolChooser`](integrations-2.md#owntoolchooser) · [`WebhookTarget`](integrations-2.md#webhooktarget)
+**Interfaces:** [`ApiKeyAuth`](#apikeyauth-1) · [`BackgroundIntegrations`](#backgroundintegrations) · [`ContextIntegrations`](#contextintegrations) · [`IntegrationAccount`](#integrationaccount) · [`IntegrationClient`](#integrationclient) · [`IntegrationConnectedContext`](#integrationconnectedcontext) · [`IntegrationConsent`](#integrationconsent) · [`IntegrationConsentContinue`](#integrationconsentcontinue) · [`IntegrationConsentInput`](#integrationconsentinput) · [`IntegrationDefinition`](#integrationdefinition) · [`IntegrationIdentity`](#integrationidentity) · [`IntegrationMcp`](#integrationmcp) · [`IntegrationOutboundContext`](#integrationoutboundcontext) · [`IntegrationOutboundEvent`](#integrationoutboundevent) · [`IntegrationOutboundWebhook`](#integrationoutboundwebhook) · [`IntegrationProduct`](#integrationproduct) · [`IntegrationSdkHooks`](#integrationsdkhooks) · [`IntegrationTarget`](#integrationtarget) · [`IntegrationWebhookContext`](#integrationwebhookcontext) · [`IntegrationWebhookHandshakeAnswer`](#integrationwebhookhandshakeanswer) · [`IntegrationWebhookRequest`](#integrationwebhookrequest) · [`IntegrationWebhooks`](integrations-2.md#integrationwebhooks) · [`IntegrationWebhookSubscribeContext`](integrations-2.md#integrationwebhooksubscribecontext) · [`IntegrationWebhookSubscription`](integrations-2.md#integrationwebhooksubscription) · [`McpIntegrationDeclaration`](integrations-2.md#mcpintegrationdeclaration) · [`McpIntegrationServer`](integrations-2.md#mcpintegrationserver) · [`McpIntegrationTool`](integrations-2.md#mcpintegrationtool) · [`NoAuth`](integrations-2.md#noauth-1) · [`OAuth2Auth`](integrations-2.md#oauth2auth-1) · [`OwnToolChooser`](integrations-2.md#owntoolchooser) · [`WebhookTarget`](integrations-2.md#webhooktarget)
 
-**Types:** [`ApiKeyPlacement`](#apikeyplacement) · [`IntegrationAuth`](#integrationauth) · [`IntegrationErrorCode`](#integrationerrorcode) · [`IntegrationEvents`](#integrationevents) · [`IntegrationHealth`](#integrationhealth) · [`IntegrationWebhookEvent`](#integrationwebhookevent) · [`IntegrationWebhookHandshake`](#integrationwebhookhandshake) · [`IntegrationWebhookVerdict`](#integrationwebhookverdict) · [`IntegrationWebhookVerifier`](integrations-2.md#integrationwebhookverifier) · [`McpToolApproval`](integrations-2.md#mcptoolapproval) · [`OwnChoice`](integrations-2.md#ownchoice)
+**Types:** [`ApiKeyPlacement`](#apikeyplacement) · [`IntegrationAuth`](#integrationauth) · [`IntegrationErrorCode`](#integrationerrorcode) · [`IntegrationEvents`](#integrationevents) · [`IntegrationHealth`](#integrationhealth) · [`IntegrationToolBuilder`](#integrationtoolbuilder) · [`IntegrationWebhookEvent`](#integrationwebhookevent) · [`IntegrationWebhookHandshake`](#integrationwebhookhandshake) · [`IntegrationWebhookVerdict`](integrations-2.md#integrationwebhookverdict) · [`IntegrationWebhookVerifier`](integrations-2.md#integrationwebhookverifier) · [`McpToolApproval`](integrations-2.md#mcptoolapproval) · [`OwnChoice`](integrations-2.md#ownchoice)
 
 ## alwaysAllowOwnTool
 
@@ -236,7 +236,8 @@ interface IntegrationDefinition<Settings extends z.ZodType = z.ZodType>
 - `readonly events?: IntegrationEvents` — Zod contracts of the events the integration emits (`<id>.<name>`).
 - `readonly webhooks?: IntegrationWebhooks` — Inbound webhooks.
 - `readonly outbound?: Readonly<Record<string, IntegrationOutboundWebhook>>` — Outbound webhooks, by key.
-- `readonly tools?: ( ctx: AgentToolContext, client: IntegrationClient ) => readonly Tool[] | Promise<readonly Tool[]>` — Ordinary tools, built per request; their names get the integration id as a namespace.
+- `readonly tools?: IntegrationToolBuilder` — Ordinary tools, built per request; their names get the integration id as a namespace.
+- `readonly products?: Readonly<Record<string, IntegrationProduct>>` — In place of `tools`, for a vendor whose products an admin turns on one by one (Calendar, Mail) under one sign-in, by a short key (`calendar`).
 - `readonly kind?: 'mcp'` — Set by `defineIntegration({ kind: 'mcp', ... })`, never by hand.
 - `readonly mcp?: McpIntegrationSpec`
   - `readonly url?: string` — The server's fixed address (https, its host on `hosts`); absent with `baseUrl`.
@@ -366,6 +367,22 @@ interface IntegrationOutboundWebhook
 - `readonly handler: ( event: IntegrationOutboundEvent, ctx: IntegrationOutboundContext ) => Promise<void>`
 - `readonly target?: IntegrationOutboundTarget` — Where it is sent.
 
+## IntegrationProduct
+
+interface. Declared in `packages/kit-integrations/src/define.ts`.
+
+One product of an integration with ordinary tools (`IntegrationDefinition.products`).
+
+```ts
+interface IntegrationProduct
+```
+
+- `readonly title: string` — Its name under the integration's.
+- `readonly scopes?: readonly string[]` — The scopes it needs, beside `oauth2Auth`'s own.
+- `readonly permissions?: readonly string[]` — What it may do, as plain sentences.
+- `readonly tools: IntegrationToolBuilder`
+- `readonly startsOn?: boolean` — On until an admin says otherwise; `false` starts it off.
+
 ## IntegrationSdkHooks
 
 interface. Declared in `packages/kit-integrations/src/define.ts`.
@@ -389,6 +406,16 @@ interface IntegrationTarget
 
 - `readonly integration: string`
 - `readonly connectionId?: string` — One of several connections of the owner (`many`); absent.
+
+## IntegrationToolBuilder
+
+type. Declared in `packages/kit-integrations/src/define.ts`.
+
+An integration's ordinary tools, for whoever asks; `client` works only while one of them runs.
+
+```ts
+type IntegrationToolBuilder = ( ctx: AgentToolContext, client: IntegrationClient ) => readonly Tool[] | Promise<readonly Tool[]>
+```
 
 ## IntegrationWebhookContext
 
@@ -462,63 +489,4 @@ A router answering `POST` at its mount's own path for one target, every other me
 
 ```ts
 function integrationWebhookRouter(target: WebhookTarget)
-```
-
-## IntegrationWebhooks
-
-interface. Declared in `packages/kit-integrations/src/define.ts`.
-
-Inbound webhooks.
-
-```ts
-interface IntegrationWebhooks<Events extends IntegrationEvents = IntegrationEvents>
-```
-
-- `readonly mode: IntegrationWebhookMode` — `endpoint`.
-- `readonly appSecretKey?: string` — `app` mode only.
-- `readonly verify?: IntegrationWebhookVerifier` — Absent.
-- `readonly handshake?: IntegrationWebhookHandshake`
-- `readonly deliveryId?: (request: IntegrationWebhookRequest, payload: unknown) => string | null` — The vendor's id for a delivery, the same on every retry.
-- `readonly toEvents: ( payload: unknown, ctx: IntegrationWebhookContext ) => | readonly IntegrationWebhookEvent<Events>[] | Promise<readonly IntegrationWebhookEvent<Events>[]>` — The events a verified delivery becomes, each a name in `events` with a payload its contract accepts; none is fine.
-- `readonly resolveInstallation?: (payload: unknown) => string | null` — `app` mode only, and required there.
-- `readonly subscribe?: ( ctx: IntegrationWebhookSubscribeContext ) => Promise<IntegrationWebhookSubscription>` — `endpoint` mode, for a vendor whose subscriptions are made by API and expire (Graph).
-- `readonly renew?: ( ctx: IntegrationWebhookSubscribeContext & { readonly subscriptionId: string } ) => Promise<IntegrationWebhookSubscription>` — Extend a subscription before it expires; the hourly cron calls it well ahead.
-- `readonly unsubscribe?: (ctx: { readonly client: IntegrationClient readonly subscriptionId: string }) => Promise<void>` — End a subscription at the vendor, best effort, when its endpoint or connection goes.
-
-## IntegrationWebhookSubscribeContext
-
-interface. Declared in `packages/kit-integrations/src/define.ts`.
-
-What `subscribe` and `renew` are handed.
-
-```ts
-interface IntegrationWebhookSubscribeContext
-```
-
-- `readonly client: IntegrationClient` — The connection's client, pinned to `hosts`.
-- `readonly connection: IntegrationConnection`
-- `readonly url: string` — The endpoint's public URL, to register with the vendor.
-- `readonly secret: string` — The endpoint's current secret, for a vendor that echoes one back (Graph's `clientState`).
-
-## IntegrationWebhookSubscription
-
-interface. Declared in `packages/kit-integrations/src/define.ts`.
-
-What the vendor answered a subscribe or a renew.
-
-```ts
-interface IntegrationWebhookSubscription
-```
-
-- `readonly subscriptionId: string`
-- `readonly expiresAt: Date | null` — Null.
-
-## IntegrationWebhookVerdict
-
-type. Declared in `packages/kit-integrations/src/define.ts`.
-
-A verifier's answer.
-
-```ts
-type IntegrationWebhookVerdict = | { readonly ok: true } | { readonly ok: false; readonly reason: string }
 ```

@@ -960,6 +960,8 @@ export const LAYOUT = Object.freeze({
       'client/env.ts': 'new in 1.x: what the client and token machinery are handed',
       'client/mcp-logo.ts':
         'new in 1.x: a remote MCP server’s logo, fetched by the server through the URL guard and kept as a data URL',
+      'client/running.ts':
+        'the client a tool builder is handed, which works only while a tool runs',
       'client/mcp-declared.ts':
         'new in 1.x: a vendor’s MCP server declared in code: its address, tool list cache, health and model tools',
       'client/mcp-direct.ts':
@@ -978,6 +980,9 @@ export const LAYOUT = Object.freeze({
         'new in 1.x: remote MCP servers as an organisation manages them: policy, servers, tools, trust, health',
       'mcp-connect.ts':
         'new in 1.x: connecting to a remote MCP server: none, an API key, or OAuth with the app’s client metadata document',
+      'native-tools.ts':
+        "how an integration's ordinary tools may be used: the choices over what their code says",
+      'tool-rules.ts': 'the admin’s and the person’s choices for a tool as they are now, one read',
       'mcp-servers.ts':
         'the servers behind one declared MCP integration: which are on, what an account permits, which accounts are allowed',
       'declared-tools.ts':
@@ -1235,6 +1240,8 @@ export const LAYOUT = Object.freeze({
         'the words of an integration card, pure: the one status, the button that fixes it and a sentence for each sign-in error, beside the other display wording',
       'components/integrations/AllowedDomainsField.tsx':
         'which accounts people may connect to an integration, by domain',
+      'components/integrations/ShareOrganisationAccount.tsx':
+        'the switch that lends the organisation’s account to people with none of their own',
       'components/integrations/IntegrationProducts.tsx':
         'the products of an integration that has several: a switch and the tools of each',
       'components/integrations/IntegrationCards.tsx':
@@ -1371,6 +1378,8 @@ export const LAYOUT = Object.freeze({
     large: {},
     single: {},
     added: {
+      'commands/integration-choices.ts':
+        '`integrations tools|products|share`: the choices of an integration’s page in Settings, and a person’s own',
       'commands/integrations.ts':
         'new in 1.x: `integrations list|status|test` over the integrations routes, with the screens’ plain status words',
       'report.ts':

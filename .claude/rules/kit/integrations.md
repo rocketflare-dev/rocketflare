@@ -134,8 +134,10 @@ its config into the unit's shared `config`. `pnpm cli integrations connect <id>`
 The context decides, never an argument. Never pass a user id to pick a credential.
 
 - **A run with a requester** uses that person's own connection; the organisation's is the fallback only for
-  `both`. For `user` alone a missing connection answers `not_connected`, which chat shows as Connect. The same
-  holds for a declared MCP integration and an AI tool connection; `ctx.integrations.mcp` follows the context too
+  `both`, and for a model's tool call only while an admin shares it (`policy.shareOrganisationAccount`, off on a new
+  installation). Otherwise a missing connection answers `not_connected`, which chat shows as Connect. The same
+  holds for a declared MCP integration and an AI tool connection. `ctx.integrations.client` and `.mcp`, reviewed code,
+  still fall back for `both`: never hand a model what they return from an account its person could not open
 - **No requester** (an event, a cron, a job) uses the organisation's connection only. Borrowing a person's
   token silently is a leak of their access
 - **`actAs` on `eventTrigger` or `eventBinding` needs that person's recorded consent** for the agent. The run
@@ -151,6 +153,13 @@ The context decides, never an argument. Never pass a user id to pick a credentia
   integration's tools reach chat, agent runs and MCP alike, under the other rules in `tools.md`. In chat the
   person approves a write on a card, and it runs as them on one `tool.called` row naming the approval;
   the assistant then goes on from the outcome by itself (`…/approvals/:approvalId/continue`, once)
+- **What your code says of approval is where a tool starts.** An admin, and a person for the account they connected, then
+  chooses Always allow, Needs approval or Off for each on its card: never build a switch, a setting or a tools page of your
+  own. A tool on Needs approval leaves the app's `/mcp`. Give each a readable `mcp.title`, and keep the builder free of vendor
+  calls: Settings builds the tools to list them, before anybody has connected
+- **Several products behind one sign-in: `products: { mail: { title, scopes, permissions, tools, startsOn } }`** instead of
+  `tools`, as `servers` below is for MCP. Tools are `<id>_<product>_<tool>`. A scope the vendor never returns (Microsoft's
+  `offline_access`) goes on `oauth2Auth`, or every account reads as lacking that product
 - A model's URL or path is joined to the integration's own base, never used whole
 
 ## MCP servers: three kinds of use

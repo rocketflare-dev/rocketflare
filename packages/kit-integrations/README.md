@@ -106,7 +106,9 @@ it advertised (`revoke.ts`).
 **A declared MCP integration** (`defineIntegration({ kind: 'mcp' })`) is an ordinary integration whose MCP half is
 `client/mcp-declared.ts`: the session over the connection's own client, the tool list cached on the installation
 (`mcp_tools`), the health (a named tool the server dropped is a problem) and the model's tools, which `client/tools.ts`
-wraps like any declared tool. `mcp-servers.ts` is the several servers one may have: which are on, what an account
+wraps like any declared tool. **How a declared tool may be used** is `tool-rules.ts` (the admin's and the person's choices as they are now) for both
+kinds: over an ordinary tool `native-tools.ts` lays them on what its code says, before it is offered and before each
+call. `mcp-servers.ts` is the several servers, or `products`, one may have: which are on, what an account
 permits and which accounts are allowed, asked by `client/acting.ts` at every call. **Code calling a tool itself** is `ctx.integrations.mcp(target)`
 (`client/mcp-direct.ts`, loaded on first use by `client/context.ts`): either kind, no approval, the policy, switch,
 who acts and the record checked at every call.

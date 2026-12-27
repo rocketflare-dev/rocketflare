@@ -40,6 +40,7 @@ interface ConnectOptions
 ```
 
 - `readonly owner?: 'org' | 'user'` — `user` (the person's own account, default) or `org` (the organisation's).
+- `readonly shared?: boolean` — Share the organisation's account, for an integration that takes either kind.
 - `readonly units?: readonly IntegrationUnit[]` — The units the integration is declared in; default.
 - `readonly label?: string`
 - `readonly vendor?: Pick<FakeVendor, 'fetchAs'>` — The vendor the real client calls; default the global `fetch`.
@@ -126,7 +127,8 @@ interface IsolationSetup
   - `readonly events?: IntegrationEvents` — Zod contracts of the events the integration emits (`<id>.<name>`).
   - `readonly webhooks?: IntegrationWebhooks` — Inbound webhooks.
   - `readonly outbound?: Readonly<Record<string, IntegrationOutboundWebhook>>` — Outbound webhooks, by key.
-  - `readonly tools?: ( ctx: AgentToolContext, client: IntegrationClient ) => readonly Tool[] | Promise<readonly Tool[]>` — Ordinary tools, built per request; their names get the integration id as a namespace.
+  - `readonly tools?: IntegrationToolBuilder` — Ordinary tools, built per request; their names get the integration id as a namespace.
+  - `readonly products?: Readonly<Record<string, IntegrationProduct>>` — In place of `tools`, for a vendor whose products an admin turns on one by one (Calendar, Mail) under one sign-in, by a short key (`calendar`).
   - `readonly kind?: 'mcp'` — Set by `defineIntegration({ kind: 'mcp', ... })`, never by hand.
   - `readonly mcp?: McpIntegrationSpec`
 - `readonly a: { tenant: Tenant; user: Person }` — Two organisations, each with a person.
@@ -163,7 +165,8 @@ interface McpCasesSetup
   - `readonly events?: IntegrationEvents` — Zod contracts of the events the integration emits (`<id>.<name>`).
   - `readonly webhooks?: IntegrationWebhooks` — Inbound webhooks.
   - `readonly outbound?: Readonly<Record<string, IntegrationOutboundWebhook>>` — Outbound webhooks, by key.
-  - `readonly tools?: ( ctx: AgentToolContext, client: IntegrationClient ) => readonly Tool[] | Promise<readonly Tool[]>` — Ordinary tools, built per request; their names get the integration id as a namespace.
+  - `readonly tools?: IntegrationToolBuilder` — Ordinary tools, built per request; their names get the integration id as a namespace.
+  - `readonly products?: Readonly<Record<string, IntegrationProduct>>` — In place of `tools`, for a vendor whose products an admin turns on one by one (Calendar, Mail) under one sign-in, by a short key (`calendar`).
   - `readonly kind?: 'mcp'` — Set by `defineIntegration({ kind: 'mcp', ... })`, never by hand.
   - `readonly mcp?: McpIntegrationSpec`
 - `readonly tenant: Tenant`
