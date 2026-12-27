@@ -2548,7 +2548,7 @@
     "kit-ui": {
       "name": "@rocketflare/kit-ui",
       "version": "1.23.0",
-      "digest": "e24c0ce456678339dc00efd7cf9b720f704ae6ff05f7785d543ebb412dd3ff3d",
+      "digest": "7d57fecd9413296c8697705273a2d87658b410d3a0d6a4f20841766f27cb489a",
       "dependencies": {
         "@casl/ability": "7.1.1",
         "@heroicons/react": "2.2.0",
@@ -2720,7 +2720,7 @@
         "src/display/domain-flows.ts": "ae040913d0a9089ccb7dc2e185cfdc8e4856d640b476cd4527fea8662155dcdb",
         "src/display/format.ts": "2c337538f6b3405f21f079958399861fc251e01c39fbd575fd36b6d413c535c8",
         "src/display/group-in-use.ts": "f781427379635ee59ce3b5d6ebe167f41467098319af9b5810efd15405e84056",
-        "src/display/integrations.ts": "47c472e121e688ba5411de0caeee6c1e95cb4e9611af90e56b14f5a0d3b6db95",
+        "src/display/integrations.ts": "6c4b08c44bd2c1a1dcb484939d4a2e8c663b662a1a0473ea46daabbc69e2f047",
         "src/display/mcp.ts": "0c2a548a10fac3a6f2afa6d613391ad2987e5c4bf024790029f8cbb5f5bae542",
         "src/display/words.ts": "82ec72a575e54f3a7fe7d5b19c61c5fcb51f97ee4cbeab52e4a4664acf9480a5",
         "src/hooks/useAccessRequests.ts": "ce7bbe2ff855a5f0c4abb1fc920261a38d47f918e61feef709bc4375140e41e3",

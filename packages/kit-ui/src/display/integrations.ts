@@ -202,7 +202,7 @@ export const CALLBACK_ERROR_WORDS: Readonly<Record<string, ErrorWords>> = {
     action: 'connect',
   },
   consent_refused: {
-    text: 'The service did not receive the approval it needs. Ask the person who runs your account there to approve, then connect again.',
+    text: 'The service has not given this app the permissions it needs. Check that the app is registered there with all of them, ask the person who runs your account there to approve, then connect again.',
     action: 'connect',
   },
   vendor_unavailable: {
