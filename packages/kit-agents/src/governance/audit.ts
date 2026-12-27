@@ -25,6 +25,7 @@ import {
   type ToolQuestionAnswer,
 } from '@rocketflare/kit-ai/tool-loop/agent-loop'
 import { ToolAsks, type ToolQuestion } from '@rocketflare/kit-ai/tool-loop/internal/question'
+import { realTool } from '@rocketflare/kit-ai/tool-loop/internal/surfaces'
 import {
   AUDIT_EXPORT_MAX_LIMIT,
   type AuditEvent,
@@ -180,8 +181,8 @@ export function auditedTools(tools: readonly Tool[], deps: ToolAuditDeps): Tool[
                   tool: tool.name,
                   toolCallId: call?.toolCallId ?? null,
                   ...(await recordedArgs(input, deps.fullArgs)),
-                  egress: tool.egress ?? null,
-                  sideEffects: tool.sideEffects === true,
+                  egress: realTool(tool).egress ?? null,
+                  sideEffects: realTool(tool).sideEffects === true,
                   approval:
                     approval?.status === 'resolved'
                       ? {
@@ -299,8 +300,8 @@ export async function recordToolCall(
           tool: input.tool.name,
           toolCallId: input.toolCallId,
           ...(await recordedArgs(input.input, input.fullArgs)),
-          egress: input.tool.egress ?? null,
-          sideEffects: input.tool.sideEffects === true,
+          egress: realTool(input.tool).egress ?? null,
+          sideEffects: realTool(input.tool).sideEffects === true,
           approval: null,
           outcome: 'started',
           ...input.data,
@@ -368,8 +369,8 @@ async function recordedCall<T>(
             tool: input.tool.name,
             toolCallId: input.toolCallId,
             ...(await recordedArgs(input.input, input.fullArgs)),
-            egress: input.tool.egress ?? null,
-            sideEffects: input.tool.sideEffects === true,
+            egress: realTool(input.tool).egress ?? null,
+            sideEffects: realTool(input.tool).sideEffects === true,
             ...data,
             outcome: 'started',
           },

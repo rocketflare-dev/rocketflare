@@ -63,7 +63,7 @@ import {
 import { runApprovedToolCall, type Tool } from '@rocketflare/kit-ai/tool-loop/agent-loop'
 import { judgeEgressCall } from '@rocketflare/kit-ai/tool-loop/internal/egress-guard'
 import type { ToolQuestion } from '@rocketflare/kit-ai/tool-loop/internal/question'
-import { hasApprovalGate } from '@rocketflare/kit-ai/tool-loop/internal/surfaces'
+import { hasApprovalGate, realTool } from '@rocketflare/kit-ai/tool-loop/internal/surfaces'
 import type {
   AnswerChatApprovalRequest,
   ChatApproval,
@@ -160,7 +160,7 @@ export async function answerChatApproval(
   }
   const tool = (await deps.buildTools(conversation)).find(t => t.name === row.toolName)
   // A question may come from a call that needed no approval of ours.
-  if (!tool?.handler || (!row.question && !hasApprovalGate(tool))) {
+  if (!tool?.handler || (!row.question && !hasApprovalGate(realTool(tool)))) {
     throw unavailable(
       'not_offered',
       'This can no longer run here: the organisation changed how this tool may be used. Ask again.'
@@ -189,8 +189,9 @@ export async function answerChatApproval(
     throw new BadRequestError('Pick one of the answers offered.')
   }
   // The card is worked out again, as late as it can be: what they approved is what it says now.
+  // With no account left to run it there is nothing to work out: the call only says to connect.
   let now: MadeCard | null = null
-  if (!row.question && (row.card || tool.approvalCard)) {
+  if (realTool(tool) === tool && !row.question && (row.card || tool.approvalCard)) {
     try {
       now = await makeApprovalCard(tool, reparsed.data, deps.signal && { signal: deps.signal })
     } catch (err) {

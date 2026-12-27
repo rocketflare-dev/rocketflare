@@ -8,6 +8,7 @@ import { kit } from '@kit-app/kit'
 import type { Tool } from '@rocketflare/kit-ai/tool-loop/agent-loop'
 import type { AgentToolContext } from '@rocketflare/kit-ai/tool-loop/internal/context'
 import { readToolEgress } from '@rocketflare/kit-ai/tool-loop/internal/egress'
+import { offeredOn } from '@rocketflare/kit-ai/tool-loop/internal/surfaces'
 import { type PersonActor, personActor } from '@rocketflare/kit-core/permissions/internal/actor'
 import { linkUserToTenant } from '@rocketflare/kit-testkit/fixtures/auth'
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
@@ -599,7 +600,7 @@ describe('whoever has no account to use is asked to connect, not to approve', ()
     const w = await world(db)
     await setUp(w, ASKING)
     const tools = async () => await offered(w, fakeSuite())
-    expect(byName(await tools(), 'suite_calendar_create').surfaces).toEqual(['chat', 'agents'])
+    expect(offeredOn(byName(await tools(), 'suite_calendar_create'), 'mcp')).toBe(false)
     const report = await readToolEgress([{ kind: 'core', id: 'core', tools }], ctx(w, 'member'))
     expect(report.tools.find(t => t.tool === 'suite_calendar_create')).toMatchObject({
       egress: true,

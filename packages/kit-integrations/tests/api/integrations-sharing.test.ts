@@ -156,23 +156,24 @@ describe('an integration that takes either kind of account', () => {
     expect(vendor.calls).toHaveLength(0)
     // With their own it is theirs, and a colleague's is no help to anybody else.
     await account(w, 'desk', 'user', 'member')
-    expect(JSON.parse(await run(tool))).toEqual({ owner: 'user', as: 'person' })
+    const theirs = await offered(w, 'member', 'desk_list', vendor)
+    expect(JSON.parse(await run(theirs))).toEqual({ owner: 'user', as: 'person' })
     expect(JSON.parse(await run(await offered(w, 'member2', 'desk_list', vendor)))).toMatchObject({
       error: 'not_connected',
     })
     expect(tokens(vendor.calls)).toEqual(['Bearer user-token'])
   })
 
-  it('is shared while an admin says so, from the next call on', async () => {
+  it('is shared while an admin says so, and stops at the next call', async () => {
     const w = await world(db)
     await account(w, 'desk', 'org')
+    await share(w, true)
     const tool = await offered(
       w,
       'member',
       'desk_list',
       fakeVendor(() => json({}))
     )
-    await share(w, true)
     expect(JSON.parse(await run(tool))).toEqual({ owner: 'org', as: 'person' })
     await share(w, false)
     expect(JSON.parse(await run(tool))).toMatchObject({ error: 'not_connected' })
@@ -322,13 +323,16 @@ describe('a server an admin added', () => {
     })
     // Its tools and its connections are as they were: only the name and the sharing leave them.
     expect(shared).toMatchObject({ shareOrganisationAccount: true, toolCount: 1 })
-    expect(await run(tool)).toContain('Data returned by acme_search')
+    const lent = await offered(w, 'member', 'acme_search', fake)
+    expect(await run(lent)).toContain('Data returned by acme_search')
     await updateMcpServerAs(as(w, 'admin'), server.id, { shareOrganisationAccount: false })
-    expect(JSON.parse(await run(tool))).toMatchObject({ error: 'not_connected' })
+    expect(JSON.parse(await run(lent))).toMatchObject({ error: 'not_connected' })
     await startMcpConnectionAs(as(w, 'member', { client: { fetch: fake.fetch } }), server.id, {
       owner: 'user',
     })
-    expect(await run(tool)).toContain('Data returned by acme_search')
+    expect(await run(await offered(w, 'member', 'acme_search', fake))).toContain(
+      'Data returned by acme_search'
+    )
   })
 
   it('is not reached to list its tools again, nor called connected, for a person it is not shared with', async () => {

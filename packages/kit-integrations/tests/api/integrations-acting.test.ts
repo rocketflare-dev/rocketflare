@@ -245,7 +245,7 @@ async function build(w: World, who: keyof World['people'] | null, env = {}) {
 describe('R1 a provider declares tools and gets the rest', () => {
   it('R1 a declared tool is namespaced, egress-answered and, when it writes, gated for approval', async () => {
     const w = await world(db)
-    await connectWith(w, { owner: 'org', creds: live })
+    await connectWith(w, { owner: 'user', creds: live })
     const { tools, byName } = await build(w, 'member')
     expect(tools.map(t => t.name).sort()).toEqual(['zed_create_thing', 'zed_list_things'])
     expect(byName('zed_list_things')).toMatchObject({

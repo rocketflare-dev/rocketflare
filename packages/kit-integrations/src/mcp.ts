@@ -863,7 +863,6 @@ export async function resolveMcpConnection(
   server: McpServerRow,
   acting: ActingParty
 ): Promise<ConnectionRow | null> {
-  const requesterUserId = acting.userId
   const rows = await env.db
     .select()
     .from(integrationConnections)
@@ -873,7 +872,17 @@ export async function resolveMcpConnection(
         eq(integrationConnections.mcpServerId, server.id)
       )
     )
-  const live = rows.filter(r => r.state !== 'disconnected')
+  return mcpConnectionFrom(rows, server, acting)
+}
+
+/** {@link resolveMcpConnection} over rows already read, which may be those of several servers. */
+export function mcpConnectionFrom(
+  rows: readonly ConnectionRow[],
+  server: McpServerRow,
+  acting: Pick<ActingParty, 'userId' | 'modelCall'>
+): ConnectionRow | null {
+  const requesterUserId = acting.userId
+  const live = rows.filter(r => r.mcpServerId === server.id && r.state !== 'disconnected')
   const own = requesterUserId
     ? live.find(r => r.ownerType === 'user' && r.ownerUserId === requesterUserId)
     : undefined
@@ -1254,12 +1263,14 @@ async function listAndCache(
  * the connection that fetched it, so one caller's list never replaces the shared one by another's
  * credential. A list with no hint (a legacy server) is the admin's to refresh. When the
  * fetch fails the cached list stands, and it is not tried again for the same span. The admin's
- * decisions are by name and untouched: a tool the server drops is no longer offered.
+ * decisions are by name and untouched: a tool the server drops is no longer offered. `onRefused` is
+ * told when the server refused the sign-in.
  */
 export async function withFreshMcpTools(
   env: ClientEnv,
   server: McpServerRow,
-  acting: ActingParty
+  acting: ActingParty,
+  onRefused?: () => void
 ): Promise<McpServerRow> {
   const cache = server.toolsCache
   if (!cache || cache.ttlMs === null || !server.toolsFetchedAt) return server
@@ -1274,6 +1285,7 @@ export async function withFreshMcpTools(
     return await listAndCache(env, server, connection, acting)
   } catch (error) {
     if (!(error instanceof McpClientError || error instanceof IntegrationError)) throw error
+    if (credentialRefused(error)) onRefused?.()
     const toolsCache = { ...cache, retryAt: new Date(now + span).toISOString() }
     await env.db
       .update(integrationMcpServers)

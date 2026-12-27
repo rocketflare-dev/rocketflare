@@ -21,7 +21,7 @@
 import { recordAudit } from '@rocketflare/kit-agents/governance/audit'
 import { ConflictError, NotFoundError } from '@rocketflare/kit-core/http/errors'
 import type { Actor } from '@rocketflare/kit-core/permissions/internal/actor'
-import { and, asc, eq, inArray } from 'drizzle-orm'
+import { and, asc, eq, inArray, or } from 'drizzle-orm'
 import {
   admitIntegrations,
   type ConnectionRow,
@@ -70,27 +70,88 @@ export type Resolution =
 
 const refuse = (hint: string): Resolution => ({ ok: false, error: 'not_connected', hint })
 
+/** What a resolution is decided from: how the integration is set up, and the accounts that may act. */
+export interface ActingRows {
+  readonly installation:
+    | Pick<typeof integrationInstallations.$inferSelect, 'enabled' | 'policy' | 'baseUrl'>
+    | undefined
+  readonly rows: readonly ConnectionRow[]
+}
+
+/**
+ * The connections of each of `integrationIds` that may act for `userId`: the organisation's and that
+ * person's own, the oldest first. One query, however many integrations.
+ */
+export async function connectionsActingFor(
+  db: Pick<ClientEnv['db'], 'select'>,
+  tenantId: string,
+  userId: string | null,
+  integrationIds: readonly string[]
+): Promise<ConnectionRow[]> {
+  if (integrationIds.length === 0) return []
+  return db
+    .select()
+    .from(integrationConnections)
+    .where(
+      and(
+        eq(integrationConnections.tenantId, tenantId),
+        inArray(integrationConnections.integrationId, [...integrationIds]),
+        ownedByOrgOr(userId)
+      )
+    )
+    .orderBy(asc(integrationConnections.createdAt), asc(integrationConnections.id))
+}
+
+/** The organisation's connections and `userId`'s own, never anybody else's. */
+const ownedByOrgOr = (userId: string | null) =>
+  or(
+    eq(integrationConnections.ownerType, 'org'),
+    ...(userId === null
+      ? []
+      : [
+          and(
+            eq(integrationConnections.ownerType, 'user'),
+            eq(integrationConnections.ownerUserId, userId)
+          ),
+        ])
+  )
+
 export async function resolveConnection(
   env: Pick<ClientEnv, 'db' | 'units'>,
   req: ActingRequest
 ): Promise<Resolution> {
   const { db } = env
+  const [[installation], rows] = await Promise.all([
+    db
+      .select({
+        enabled: integrationInstallations.enabled,
+        policy: integrationInstallations.policy,
+        baseUrl: integrationInstallations.baseUrl,
+      })
+      .from(integrationInstallations)
+      .where(
+        and(
+          eq(integrationInstallations.tenantId, req.tenantId),
+          eq(integrationInstallations.integrationId, req.integrationId)
+        )
+      ),
+    connectionsActingFor(db, req.tenantId, req.actAs?.userId ?? req.requesterUserId, [
+      req.integrationId,
+    ]),
+  ])
+  return resolveFrom(env, req, { installation, rows })
+}
+
+/** {@link resolveConnection} over rows already read, for whoever asks about several integrations. */
+export async function resolveFrom(
+  env: Pick<ClientEnv, 'db' | 'units'>,
+  req: ActingRequest,
+  { installation, rows }: ActingRows
+): Promise<Resolution> {
+  const { db } = env
   const registered = registeredIntegration(env.units, req.integrationId)
   if (!registered) return refuse('That integration is not available.')
   const { definition } = registered
-  const [installation] = await db
-    .select({
-      enabled: integrationInstallations.enabled,
-      policy: integrationInstallations.policy,
-      baseUrl: integrationInstallations.baseUrl,
-    })
-    .from(integrationInstallations)
-    .where(
-      and(
-        eq(integrationInstallations.tenantId, req.tenantId),
-        eq(integrationInstallations.integrationId, req.integrationId)
-      )
-    )
   if (!installation?.enabled) {
     return refuse(
       `${definition.title} is turned off for this organisation. Ask an admin to turn it on.`
@@ -102,16 +163,6 @@ export async function resolveConnection(
       `Enter the address first: an admin sets "${definition.baseUrl.label}" in the ${definition.title} settings.`
     )
   }
-  const rows = await db
-    .select()
-    .from(integrationConnections)
-    .where(
-      and(
-        eq(integrationConnections.tenantId, req.tenantId),
-        eq(integrationConnections.integrationId, req.integrationId)
-      )
-    )
-    .orderBy(asc(integrationConnections.createdAt), asc(integrationConnections.id))
   const server = req.server
     ? declaredServers(definition).find(s => s.key === req.server)
     : undefined

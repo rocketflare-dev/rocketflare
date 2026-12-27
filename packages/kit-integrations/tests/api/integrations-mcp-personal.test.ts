@@ -241,7 +241,7 @@ describe('a person makes a tool stricter', () => {
 describe('a person makes a tool looser', () => {
   it('Needs approval becomes Always allow for them alone, until every tool must ask first', async () => {
     const w = await world(db)
-    const { fake, connections } = await setup(w)
+    const { fake, connections } = await setup(w, ['member', 'admin'])
     const { tools } = await updateMyMcpToolsAs(as(w, 'member'), connections.member as string, {
       tools: [{ name: 'create', approval: 'allow' }],
     })

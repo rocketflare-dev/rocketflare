@@ -33,7 +33,12 @@ import {
   mayBeLimited,
   unitAutonomyLimits,
 } from '../../tool-loop/internal/surface-limits'
-import { hasApprovalGate, offeredOn } from '../../tool-loop/internal/surfaces'
+import {
+  hasApprovalGate,
+  offeredOn,
+  realTool,
+  standingFor,
+} from '../../tool-loop/internal/surfaces'
 import { getDocumentTool } from './get-document'
 import { listDocumentsTool } from './list-documents'
 import { lookupFactsTool } from './lookup-facts'
@@ -207,7 +212,7 @@ export function knowledgeRegistered(units: readonly { readonly id: string }[]): 
  * (a gated one too: chat asks about it, and `suggest` refuses it there). With none, the limits are
  * not read.
  */
-const limitable = (tool: Tool) => !!tool.handler && mayBeLimited(tool)
+const limitable = (tool: Tool) => !!tool.handler && mayBeLimited(realTool(tool))
 
 /** The unit each built tool came from, by object identity (a filter keeps it). */
 const toolOwners = new WeakMap<Tool, string>()
@@ -309,7 +314,7 @@ export async function toolsFor(
       : started(unitAutonomyLimits(ctx.db, ctx.scope.tenantId))
   const all = (await buildAgentTools(ctx))
     .filter(tool => offeredOn(tool, surface))
-    .map(tool => (surface === 'agents' && tool.asksInRuns ? askingTool(tool) : tool))
+    .map(tool => (surface === 'agents' ? asRunsHaveIt(tool) : tool))
   const offered = narrow ? narrow(all) : all
   const tools =
     surface === 'agents' || !offered.some(limitable)
@@ -338,9 +343,15 @@ export async function toolsFor(
   return judged
 }
 
-/** `tool` as a run has it where it {@link Tool.asksInRuns}: still its own unit's. */
-function askingTool(tool: Tool): Tool {
-  const asking: Tool = { ...tool, requiresApproval: true, requiresApprovalWhen: undefined }
+/**
+ * `tool` as a run has it: asking where it {@link Tool.asksInRuns}, still its own unit's. Of one that
+ * stands in for another, the other is what asks.
+ */
+function asRunsHaveIt(tool: Tool): Tool {
+  const real = realTool(tool)
+  if (!real.asksInRuns) return tool
+  const asks: Tool = { ...real, requiresApproval: true, requiresApprovalWhen: undefined }
+  const asking = real === tool ? asks : standingFor(tool, asks)
   toolOwners.set(asking, unitOfTool(tool))
   return asking
 }

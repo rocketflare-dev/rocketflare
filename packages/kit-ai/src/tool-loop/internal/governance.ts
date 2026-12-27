@@ -32,7 +32,7 @@ import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
 import type { Logger } from '@rocketflare/kit-core/observability/logger'
 import type { Tool, ToolSurface } from '../agent-loop'
 import { answersTrifecta } from './egress-guard'
-import { offeredOn } from './surfaces'
+import { offeredOn, realTool } from './surfaces'
 
 /** The facts the checks read off one tool. */
 type JudgedTool = Pick<
@@ -92,13 +92,14 @@ export function assessToolSet(
   tools: readonly JudgedTool[],
   options: { maxAutonomy?: MaxAutonomy } = {}
 ): ToolSetAssessment {
-  const { tier, raisedBy } = autonomyTier(tools)
+  const real = tools.map(realTool)
+  const { tier, raisedBy } = autonomyTier(real)
   return {
     tier,
     ...(options.maxAutonomy && { maxAutonomy: options.maxAutonomy }),
     autonomyExceeded: exceedsAutonomy(tier, options.maxAutonomy),
     raisedBy,
-    trifecta: trifecta(tools),
+    trifecta: trifecta(real),
     tools: tools.length,
   }
 }
@@ -221,7 +222,7 @@ export function admitAgentTools(
 ): ToolSetAssessment {
   const ceiling = lowerAutonomy(meta.maxAutonomy, tenantLimit)
   const assessment = assessToolSet(
-    tightenTools(tools, tenantLimit),
+    tightenTools(tools.map(realTool), tenantLimit),
     ceiling ? { maxAutonomy: ceiling } : {}
   )
   if (assessment.autonomyExceeded) {
@@ -253,7 +254,7 @@ const loggedChatSets = new Set<string>()
  * nobody (`refusingTool`).
  */
 export function refuseChatTrifecta(tools: readonly Tool[], logger: Pick<Logger, 'error'>): Tool[] {
-  const result = trifecta(surfaceToolSet(tools, 'chat'))
+  const result = trifecta(surfaceToolSet(tools, 'chat').map(realTool))
   if (!result.violated) return [...tools]
   const signature = `${result.readers.join(',')}|${result.egress.join(',')}`
   if (!loggedChatSets.has(signature)) {

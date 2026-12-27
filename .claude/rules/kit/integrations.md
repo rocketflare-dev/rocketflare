@@ -144,7 +144,8 @@ The context decides, never an argument. Never pass a user id to pick a credentia
 
 - **A run with a requester** uses that person's own connection; the organisation's is the fallback only for
   `both`, and for a model's tool call only while an admin shares it (`policy.shareOrganisationAccount`, off on a new
-  installation). Otherwise a missing connection answers `not_connected`, which chat shows as Connect. The same
+  installation). With no account to use, every tool of the integration asks them to connect, before any approval or
+  card (`client/connect-first.ts`); what judges a tool still reads the real one (`realTool`). The same
   holds for a declared MCP integration and an AI tool connection. `ctx.integrations.client` and `.mcp`, reviewed code,
   still fall back for `both`: never hand a model what they return from an account its person could not open
 - **No requester** (an event, a cron, a job) uses the organisation's connection only. Borrowing a person's
@@ -186,7 +187,7 @@ All three sit under the organisation's MCP policy (`off` refuses everything) and
   mean it: absent, only a tool the server marks read-only runs without asking. `'never'` is a reviewed choice per
   tool, and the card's Technical details lists it. A server that asks the person itself before most changes, but not all:
   `approval: 'never', approvalInRuns: 'ask'`, so chat shows its question alone and an agent run never changes anything unseen,
-  until an admin chooses Always allow for the tool. `reads: true` on a tool that only reads lets Settings say so before anyone has connected; calls go by the server's word. Whoever has no account to use is asked to connect, never to approve. A named tool the server drops is a health problem; never a `tools()` or
+  until an admin chooses Always allow for the tool. `reads: true` on a tool that only reads lets Settings say so before anyone has connected; calls go by the server's word. A named tool the server drops is a health problem; never a `tools()` or
   `health` of your own. A server that takes OAuth declares `oauth2Auth({ discover: true, scopes: [], pkce: true, flows: ['auth_code'] })`:
   no endpoint, no app of your own, the app's metadata document is its client id
 - **A vendor with one server per product: `servers: { calendar: { title, url, scopes, permissions, tools, startsOn } }`**

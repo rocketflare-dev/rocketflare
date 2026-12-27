@@ -21,8 +21,6 @@
  *   `never` chosen per tool; absent, only a tool the server marks read-only runs without asking.
  *   An admin's own choice per tool (`declared-tools.ts`) stands over it, and the organisation's
  *   "every tool asks first" (`trusted_only`) makes every one ask, `never` too.
- *   For whoever has no account to use, a tool that would ask is one that asks them to connect
- *   (`connectFirst`): it runs nothing, so nothing is approved and nothing runs unasked.
  *   `client/tools.ts` wraps them as it wraps every declared tool: who acts, the one `tool.called`
  *   row, the Connect card.
  */
@@ -37,7 +35,7 @@ import {
   mcpEffectiveApproval,
 } from '@rocketflare/kit-contracts/integrations'
 import { loggerFor } from '@rocketflare/kit-core/observability/logger'
-import { and, eq, sql } from 'drizzle-orm'
+import { and, eq, inArray, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import type { ConnectionRow } from '../connections'
 import { declaredToolChoice } from '../declared-tools'
@@ -57,6 +55,7 @@ import type { RegisteredIntegration } from '../registry'
 import { integrationInstallations } from '../schema'
 import type { DeclaredMcpToolsCache } from '../table-types'
 import type { ToolRules } from '../tool-rules'
+import { signInRefused } from './connect-first'
 import type { ClientEnv } from './env'
 import { IntegrationError } from './errors'
 import { type LongInstructions, sentDescription } from './mcp-instructions'
@@ -71,7 +70,7 @@ export const DECLARED_MCP_TOOLS_DEFAULT_FRESH_MS = 60 * 60 * 1000
 /** Never fresh for less than this: a `ttlMs` of 0 would list on every chat step. */
 export const DECLARED_MCP_TOOLS_MIN_FRESH_MS = 60_000
 
-type McpDefinition = IntegrationDefinition & {
+export type McpDefinition = IntegrationDefinition & {
   readonly mcp: NonNullable<IntegrationDefinition['mcp']>
 }
 
@@ -123,16 +122,37 @@ export async function cachedDeclaredMcpTools(
   tenantId: string,
   definition: McpDefinition
 ): Promise<DeclaredListing> {
-  const [row] = await env.db
-    .select({ mcpTools: integrationInstallations.mcpTools })
-    .from(integrationInstallations)
-    .where(
-      and(
-        eq(integrationInstallations.tenantId, tenantId),
-        eq(integrationInstallations.integrationId, definition.id)
-      )
-    )
-  return declaredListing(definition, row?.mcpTools ?? null)
+  return (await cachedDeclaredListings(env, tenantId, [definition])).get(
+    definition.id
+  ) as DeclaredListing
+}
+
+/** {@link cachedDeclaredMcpTools} of several integrations, by id, in one query. */
+export async function cachedDeclaredListings(
+  env: Pick<ClientEnv, 'db'>,
+  tenantId: string,
+  definitions: readonly McpDefinition[]
+): Promise<Map<string, DeclaredListing>> {
+  const rows =
+    definitions.length === 0
+      ? []
+      : await env.db
+          .select({
+            id: integrationInstallations.integrationId,
+            mcpTools: integrationInstallations.mcpTools,
+          })
+          .from(integrationInstallations)
+          .where(
+            and(
+              eq(integrationInstallations.tenantId, tenantId),
+              inArray(
+                integrationInstallations.integrationId,
+                definitions.map(d => d.id)
+              )
+            )
+          )
+  const kept = new Map(rows.map(r => [r.id, r.mcpTools]))
+  return new Map(definitions.map(d => [d.id, declaredListing(d, kept.get(d.id) ?? null)]))
 }
 
 /** Is `cache` still fresh at `now`? */
@@ -272,57 +292,16 @@ export interface DeclaredToolRules extends ToolRules {
 export interface DeclaredModelTool {
   readonly tool: Tool
   readonly server: string | null
-  /** The tool as it is with an account to run it, where `tool` only offers Connect (`connectFirst`). */
-  readonly real?: Tool
 }
 
 const answer = (error: string, hint: string) => JSON.stringify({ error, hint })
-
-const signInRefused = (title: string) =>
-  answer('not_connected', `${title} no longer accepts this sign-in. Reconnect it to carry on.`)
-
-/**
- * What whoever asks has to call a product with: an account, none, or one whose credential the vendor
- * refused just now, as its tools were listed.
- */
-export type ProductAccount = 'usable' | 'none' | 'refused'
-
-/**
- * A tool that would ask a person first, for one with no account to run it: nobody is asked, because
- * `client/tools.ts` answers `not_connected` before the handler. The handler sends nothing, so an account
- * connected since the tools were built does not run it unasked: it is offered again, asking as it then
- * must, the next time they are built. So it neither writes nor sends, and it stays off the app's `/mcp`,
- * where a tool that asks never is.
- */
-function connectFirst(tool: Tool, title: string, refused: boolean): Tool {
-  const { approvalMessage: _message, asksInRuns: _runs, ownChoice: _own, ...rest } = tool
-  return {
-    ...rest,
-    requiresApproval: false,
-    sideEffects: false,
-    egress: false,
-    egressAccepted: undefined,
-    surfaces: (tool.surfaces ?? DEFAULT_SURFACES).filter(s => s !== 'mcp'),
-    async handler() {
-      if (refused) return signInRefused(title)
-      return answer(
-        'mcp_tool_unavailable',
-        `${title} was connected after this answer began, so nothing was done. It can be used from the next message.`
-      )
-    },
-  }
-}
 
 /**
  * The model's tools of one declared MCP integration, before `client/tools.ts` wraps them. `client`
  * delegates to the connection resolved for the running call. `listing` is what the servers last
  * listed. One not listed yet (nobody connected) has every declared tool offered with an open
  * schema, so a call can answer `not_connected` and chat shows Connect. A declared tool its server no
- * longer lists is left out (its health says so), as is every tool of a product that is off. `account`
- * says whether whoever asks has one that can carry a call to a product now: with none, a tool that
- * would ask first is offered without asking and never reaches the vendor, so the call answers Connect at
- * once, and one made after they connected is refused until the tools are built again, under what the
- * server then says they do. `rules` are the organisation's setting
+ * longer lists is left out (its health says so), as is every tool of a product that is off. `rules` are the organisation's setting
  * and the admin's choices the tools are built under; `rulesNow` is asked again at each call, and a call
  * runs only while they still allow what the tool was built as (off refuses; asking first refuses a tool
  * built to run without).
@@ -335,8 +314,7 @@ export function declaredMcpModelTools(
   listing: DeclaredListing,
   rules: DeclaredToolRules,
   rulesNow: () => Promise<DeclaredToolRules>,
-  long: LongInstructions,
-  account: (server: string | null) => ProductAccount
+  long: LongInstructions
 ): DeclaredModelTool[] {
   const byName = new Map(listing.tools.map(t => [t.name, t] as const))
   const shapes = mcpToolShapes(definition.id, listing.tools)
@@ -438,15 +416,7 @@ export function declaredMcpModelTools(
         }
       },
     }
-    out.push(
-      (asks || asksInRuns) && account(server.key) !== 'usable'
-        ? {
-            tool: connectFirst(tool, title, account(server.key) === 'refused'),
-            server: server.key,
-            real: tool,
-          }
-        : { tool, server: server.key }
-    )
+    out.push({ tool, server: server.key })
   }
   return out
 }

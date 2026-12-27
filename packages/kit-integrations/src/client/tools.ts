@@ -10,6 +10,8 @@
  *   connection, the organisation's, or none, which answers `{ error: 'not_connected', hint }`
  *   without running the handler. The `client` the provider's builder was handed delegates to the
  *   connection resolved for the running call.
+ * - **A person with no account to use is offered Connect**, not the tool's approval
+ *   (`./connect-first.ts`).
  * - **Egress** defaults to accepted: a tool that sends data out and said nothing more gets
  *   `egressAccepted: 'the organisation connected <title>'`.
  * - **A write is gated**: a `sideEffects` tool is `requiresApproval` unless the provider decided
@@ -34,8 +36,10 @@ import { openUnits, ownTool } from '@rocketflare/kit-ai/knowledge/tools'
 import type { Tool } from '@rocketflare/kit-ai/tool-loop/agent-loop'
 import type { AgentToolContext } from '@rocketflare/kit-ai/tool-loop/internal/context'
 import { ToolAsks } from '@rocketflare/kit-ai/tool-loop/internal/question'
-import { standingFor } from '@rocketflare/kit-ai/tool-loop/internal/surfaces'
-import { INTEGRATION_CONNECT_CARD } from '@rocketflare/kit-contracts/integrations'
+import {
+  INTEGRATION_CONNECT_CARD,
+  type IntegrationMcpServerPolicy,
+} from '@rocketflare/kit-contracts/integrations'
 import { tenantFeatures } from '@rocketflare/kit-core/features/internal/features'
 import { loggerFor } from '@rocketflare/kit-core/observability/logger'
 import { KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
@@ -43,7 +47,7 @@ import { requesterMayUse } from '../access'
 import { INTEGRATIONS_FEATURE } from '../connections'
 import type { IntegrationDefinition } from '../define'
 import { credentialRefused } from '../mcp'
-import { permits, serversOn } from '../mcp-servers'
+import { type DeclaredListing, permits, serversOn } from '../mcp-servers'
 import {
   buildNativeTools,
   hasNativeTools,
@@ -55,18 +59,26 @@ import {
 } from '../native-tools'
 import { type IntegrationUnit, registeredIntegrations } from '../registry'
 import { type ToolRules, toolRules } from '../tool-rules'
-import { resolveConnection } from './acting'
+import {
+  type ActingRequest,
+  type ActingRows,
+  connectionsActingFor,
+  resolveConnection,
+  resolveFrom,
+} from './acting'
 import { createIntegrationClient } from './client'
+import { type Account, connectFirst, notRun } from './connect-first'
 import type { ClientEnv } from './env'
 import { NotConnectedError } from './errors'
 import {
+  cachedDeclaredListings,
   cachedDeclaredMcpTools,
   type DeclaredModelTool,
   declaredMcpModelTools,
   declaredMcpToolsFresh,
   isDeclaredMcp,
   listDeclaredMcpTools,
-  type ProductAccount,
+  type McpDefinition,
 } from './mcp-declared'
 import { instructionsTool, type LongInstructions, MCP_INSTRUCTIONS_TOOL } from './mcp-instructions'
 import { policyOf, remoteMcpTools, spokenName } from './mcp-tools'
@@ -92,18 +104,26 @@ export async function integrationTools(
   if (!features.includes(INTEGRATIONS_FEATURE)) return []
   const db = ctx.db as unknown as ClientEnv['db']
   const env: ClientEnv = { ...clientEnv, db, cfg: ctx.cfg as unknown as ClientEnv['cfg'], units }
-  // Both start together, so their first reads share a round trip; a remote tool named like a
-  // declared one is left out afterwards, never renamed.
+  // One read of the organisation's setting for the whole list.
+  let reading: Promise<IntegrationMcpServerPolicy> | undefined
+  const policy = () => {
+    reading ??= policyOf(env, tenantId)
+    return reading
+  }
   const long: LongInstructions = new Map()
   const longRemote: LongInstructions = new Map()
+  // Both start together, so their first reads share a round trip; a remote tool named like a
+  // declared one is left out afterwards, never renamed.
   const [declared, remoteAll] = await Promise.all([
-    declaredIntegrationTools(ctx, env, long),
-    remoteMcpTools(ctx, env, new Set([MCP_INSTRUCTIONS_TOOL]), longRemote).catch((err: unknown) => {
-      // One organisation's servers must not take the declared tools down with them. The tool
-      // checks build with no database at all, and see no remote tool (there is none to see).
-      loggerFor(ctx.cfg, {}).warn({ err }, 'remote MCP tools failed; left out')
-      return [] as Tool[]
-    }),
+    declaredIntegrationTools(ctx, env, long, policy),
+    remoteMcpTools(ctx, env, new Set([MCP_INSTRUCTIONS_TOOL]), longRemote, policy).catch(
+      (err: unknown) => {
+        // One organisation's servers must not take the declared tools down with them. The tool
+        // checks build with no database at all, and see no remote tool (there is none to see).
+        loggerFor(ctx.cfg, {}).warn({ err }, 'remote MCP tools failed; left out')
+        return [] as Tool[]
+      }
+    ),
   ])
   const taken = new Set(declared.map(t => t.name))
   const remote = remoteAll.filter(tool => {
@@ -125,7 +145,8 @@ export async function integrationTools(
 async function declaredIntegrationTools(
   ctx: AgentToolContext,
   env: ClientEnv,
-  long: LongInstructions
+  long: LongInstructions,
+  policy: () => Promise<IntegrationMcpServerPolicy>
 ): Promise<Tool[]> {
   const { db, units } = env
   const tenantId = ctx.scope.tenantId
@@ -141,6 +162,16 @@ async function declaredIntegrationTools(
     person,
     declared.map(r => r.definition.id)
   )
+  // Read once for every integration that is on, so a turn's reads do not grow with them.
+  const mcp = declared.map(r => r.definition).filter(isDeclaredMcp)
+  const [connections, listings] = await Promise.all([
+    connectionsActingFor(db, tenantId, person, [...on.keys()]),
+    cachedDeclaredListings(
+      env,
+      tenantId,
+      mcp.filter(d => on.has(d.id))
+    ),
+  ])
   const log = loggerFor(ctx.cfg, {})
   const out: Tool[] = []
   for (const registered of declared) {
@@ -154,49 +185,7 @@ async function declaredIntegrationTools(
         choices: undefined,
         mine: null,
       }
-    let built: readonly DeclaredModelTool[]
-    try {
-      built = isDeclaredMcp(definition)
-        ? await declaredMcpTools(ctx, env, registered, rules, rulesNow, long)
-        : (await buildNativeTools(definition, ctx, rules)).flatMap(native => {
-            const tool = nativeModelTool(native, definition, rules, rulesNow)
-            return tool ? [{ tool, server: native.product }] : []
-          })
-    } catch (err) {
-      log.warn({ err, integration: definition.id }, 'integration tools failed; left out')
-      continue
-    }
-    for (const { tool, server, real } of built) {
-      const wrapped = ownTool(wrap(tool, registered, ctx, env, server), registered.unit)
-      out.push(real ? standingFor(wrapped, wrap(real, registered, ctx, env, server)) : wrapped)
-    }
-  }
-  return out
-}
-
-/**
- * A declared MCP integration's model tools (`./mcp-declared.ts`), under the organisation's MCP
- * policy: none while it is `off`. The server's list comes from the installation's cache; a stale or
- * missing one is listed again over the connection whoever asks would use, and a failure falls back
- * to what the cache held. A tool that would ask first is offered as Connect to whoever has no account
- * to run it.
- */
-async function declaredMcpTools(
-  ctx: AgentToolContext,
-  env: ClientEnv,
-  registered: ReturnType<typeof registeredIntegrations>[number],
-  rules: ToolRules,
-  rulesNow: () => Promise<ToolRules>,
-  long: LongInstructions
-): Promise<DeclaredModelTool[]> {
-  const { definition } = registered
-  if (!isDeclaredMcp(definition)) return []
-  const tenantId = ctx.scope.tenantId
-  const policy = await policyOf(env, tenantId)
-  if (policy === 'off') return []
-  const now = (env.now ?? (() => new Date()))()
-  const accountFor = (server: string | null) =>
-    resolveConnection(env, {
+    const request: ActingRequest = {
       tenantId,
       integrationId: definition.id,
       requesterUserId: ctx.requester?.userId ?? null,
@@ -204,19 +193,101 @@ async function declaredMcpTools(
       actor: ctx.actor,
       runId: activeToolAudit()?.runId ?? null,
       modelCall: true,
-      ...(server && { server }),
-    })
-  let [listing, account] = await Promise.all([
-    cachedDeclaredMcpTools(env, tenantId, definition),
-    accountFor(null),
-  ])
-  const on = serversOn(definition, rules)
-  const stale = on.filter(s => !declaredMcpToolsFresh(listing.of(s.key), now))
+    }
+    const acting: ActingRows = {
+      installation: rules.installation,
+      rows: connections.filter(c => c.integrationId === definition.id),
+    }
+    let built: BuiltTools
+    try {
+      built = isDeclaredMcp(definition)
+        ? await declaredMcpTools(ctx, env, definition, request, rules, rulesNow, long, {
+            policy: await policy(),
+            listing: listings.get(definition.id) as DeclaredListing,
+            acting,
+          })
+        : {
+            tools: (await buildNativeTools(definition, ctx, rules)).flatMap(native => {
+              const tool = nativeModelTool(native, definition, rules, rulesNow)
+              return tool ? [{ tool, server: native.product }] : []
+            }),
+            acting,
+          }
+    } catch (err) {
+      log.warn({ err, integration: definition.id }, 'integration tools failed; left out')
+      continue
+    }
+    const accounts = new Map<string | null, Account>()
+    for (const { tool, server } of built.tools) {
+      const account = accounts.get(server) ?? (await accountOf(env, request, built, server))
+      accounts.set(server, account)
+      const real = wrap(tool, registered, ctx, env, server, 'usable')
+      const { handler } = wrap(tool, registered, ctx, env, server, account)
+      const offered = account === 'usable' || !handler ? real : connectFirst(real, handler)
+      out.push(ownTool(offered, registered.unit))
+    }
+  }
+  return out
+}
+
+/** An integration's tools before they are wrapped, and what says whose account would run each. */
+interface BuiltTools {
+  readonly tools: readonly DeclaredModelTool[]
+  readonly acting: ActingRows
+  /** The products whose vendor refused the sign-in just now. */
+  readonly refused?: ReadonlySet<string | null>
+}
+
+/**
+ * Does the person asking have an account to run a product's tools with (`./connect-first.ts`)? It is what
+ * {@link wrap} resolves again at the call. With nobody asking, nobody could connect one.
+ */
+async function accountOf(
+  env: ClientEnv,
+  request: ActingRequest,
+  { acting, refused }: BuiltTools,
+  server: string | null
+): Promise<Account> {
+  if (request.requesterUserId === null || request.actAs) return 'usable'
+  const found = await resolveFrom(env, { ...request, ...(server && { server }) }, acting)
+  if (!found.ok) return 'none'
+  return refused?.has(server) ? 'refused' : 'usable'
+}
+
+/**
+ * A declared MCP integration's model tools (`./mcp-declared.ts`), under the organisation's MCP
+ * policy: none while it is `off`. `listing` is what the installation's cache holds; a stale or missing
+ * list is asked for again over the connection whoever asks would use, and a failure falls back to what
+ * the cache held.
+ */
+async function declaredMcpTools(
+  ctx: AgentToolContext,
+  env: ClientEnv,
+  definition: McpDefinition,
+  request: ActingRequest,
+  rules: ToolRules,
+  rulesNow: () => Promise<ToolRules>,
+  long: LongInstructions,
+  read: {
+    readonly policy: IntegrationMcpServerPolicy
+    readonly listing: DeclaredListing
+    readonly acting: ActingRows
+  }
+): Promise<BuiltTools> {
+  const { tenantId } = request
+  const { policy } = read
+  let { listing, acting } = read
+  if (policy === 'off') return { tools: [], acting }
+  const now = (env.now ?? (() => new Date()))()
+  const stale = serversOn(definition, rules).filter(
+    s => !declaredMcpToolsFresh(listing.of(s.key), now)
+  )
   const refused = new Set<string | null>()
-  let failed = false
-  if (stale.length > 0 && account.ok) {
+  const account = stale.length > 0 ? await resolveFrom(env, request, acting) : null
+  if (account?.ok) {
     const client = createIntegrationClient(env, account)
     const { row } = account
+    let failed = false
     await Promise.all(
       stale
         .filter(s => permits(row, s))
@@ -231,24 +302,15 @@ async function declaredMcpTools(
           })
         )
     )
-    ;[listing, account] = await Promise.all([
-      cachedDeclaredMcpTools(env, tenantId, definition),
-      // The vendor may have refused the sign-in, and then there is no account to use.
-      failed ? accountFor(null) : account,
-    ])
+    listing = await cachedDeclaredMcpTools(env, tenantId, definition)
+    // The vendor may have refused the sign-in, and then there is no account to use.
+    if (failed) {
+      const person = request.actAs?.userId ?? request.requesterUserId
+      const rows = await connectionsActingFor(env.db, tenantId, person, [definition.id])
+      acting = { ...acting, rows }
+    }
   }
-  const accounts = new Map<string | null, ProductAccount>()
-  if (account.ok) {
-    const { row } = account
-    await Promise.all(
-      on.map(async s => {
-        // Another account of theirs may permit the product this one does not.
-        if (!permits(row, s) && !(await accountFor(s.key)).ok) return
-        accounts.set(s.key, refused.has(s.key) ? 'refused' : 'usable')
-      })
-    )
-  }
-  return declaredMcpModelTools(
+  const tools = declaredMcpModelTools(
     ctx,
     env,
     definition,
@@ -256,12 +318,12 @@ async function declaredMcpTools(
     listing,
     { ...rules, policy },
     async () => {
-      const [policyNow, now] = await Promise.all([policyOf(env, tenantId), rulesNow()])
-      return { ...now, policy: policyNow }
+      const [policyNow, current] = await Promise.all([policyOf(env, tenantId), rulesNow()])
+      return { ...current, policy: policyNow }
     },
-    long,
-    server => accounts.get(server) ?? 'none'
+    long
   )
+  return { tools, acting, refused }
 }
 
 /**
@@ -323,7 +385,8 @@ function wrap(
   registered: ReturnType<typeof registeredIntegrations>[number],
   ctx: AgentToolContext,
   env: ClientEnv,
-  server: string | null
+  server: string | null,
+  account: Account
 ): Tool {
   const { definition } = registered
   const handler = tool.handler
@@ -371,6 +434,10 @@ function wrap(
       if (!resolution.ok) {
         outer?.note({ integration: definition.id, connectionId: null, actingAs: null })
         return JSON.stringify({ error: resolution.error, hint: resolution.hint })
+      }
+      if (account !== 'usable') {
+        outer?.note({ integration: definition.id, connectionId: null, actingAs: null })
+        return notRun(account, definition.title)
       }
       const { row, acting } = resolution
       const notes = {

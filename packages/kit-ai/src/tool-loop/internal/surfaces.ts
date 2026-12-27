@@ -12,21 +12,21 @@ import {
   type ToolSurface,
 } from '../agent-loop'
 
-const standsFor = new WeakMap<Tool, Tool>()
+/** On the tool itself, so a copy of it (`{ ...tool }`, as chat and the limits make) keeps it. */
+const STANDS_FOR = Symbol('standsFor')
 
 /**
  * `tool`, offered to one person in place of `real`, which they cannot use yet (an integration with no
- * account of theirs). Whoever offers tools runs `tool`; a check that says what the app's tools may do
- * (the inventory) reads `real`.
+ * account of theirs). Whoever runs tools runs `tool`; whatever judges what a tool may do (the autonomy
+ * limits, the trifecta, the MCP server, the inventory, the audit record) reads `real`.
  */
 export function standingFor(tool: Tool, real: Tool): Tool {
-  standsFor.set(tool, real)
-  return tool
+  return { ...tool, [STANDS_FOR]: real } as Tool
 }
 
 /** The tool one stands in for ({@link standingFor}), or itself. */
-export function realTool(tool: Tool): Tool {
-  return standsFor.get(tool) ?? tool
+export function realTool<T extends object>(tool: T): T {
+  return (tool as { [STANDS_FOR]?: T })[STANDS_FOR] ?? tool
 }
 
 /** The surfaces a tool declares, or all of them. */
@@ -86,7 +86,8 @@ export function isRemoteMcpTool(tool: Pick<Tool, 'remoteMcp'>): boolean {
 }
 
 /** Why a tool that names `mcp` is still not offered there, or `null` when it is. */
-export function mcpUnavailableReason(tool: Tool): 'not_on_mcp' | 'terminal' | 'approval' | null {
+export function mcpUnavailableReason(offered: Tool): 'not_on_mcp' | 'terminal' | 'approval' | null {
+  const tool = realTool(offered)
   if (isRemoteMcpTool(tool) || !toolSurfaces(tool).includes('mcp')) return 'not_on_mcp'
   if (typeof tool.handler !== 'function') return 'terminal'
   if (hasApprovalGate(tool) && (!mcpWithoutApproval(tool) || mcpWithoutApprovalProblem(tool))) {
@@ -111,7 +112,8 @@ export interface McpToolProfile {
  * `mcp.scope` and `mcp.annotations` override the derived values one field at a time, except that a
  * tool offered without its approval (`mcp.withoutApproval`) is always a write, and a destructive one.
  */
-export function mcpToolProfile(tool: Tool): McpToolProfile {
+export function mcpToolProfile(offered: Tool): McpToolProfile {
+  const tool = realTool(offered)
   const unasked = tool.mcp?.withoutApproval !== undefined
   const writes = tool.sideEffects === true || unasked
   const scope = unasked ? 'mcp:write' : (tool.mcp?.scope ?? (writes ? 'mcp:write' : 'mcp:read'))

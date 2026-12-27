@@ -70,6 +70,8 @@ exports:
     change: compatible
   - row: kit-integrations/./mcp#ensureMcpInstallation
     change: compatible
+  - row: kit-integrations/./mcp#withFreshMcpTools
+    change: compatible
   - row: kit-integrations/./schema#integrationInstallations
     change: compatible
   - row: kit-integrations/./schema#integrationMcpServers
@@ -116,7 +118,8 @@ Admins choose Always allow, Needs approval or Off for every integration's tools,
 - A tool set to Needs approval is not offered on the app's own `/mcp`, where nobody can be asked
 - `defineIntegration({ products })` gives an ordinary integration products behind one sign-in, as `servers` does for MCP: `packages/kit-integrations/README.md`
 - **Access**: an integration, or an AI tool connection, that takes either kind of account no longer lends the organisation's to a person who has not connected theirs. An admin shares it with a switch, off for a new one. Existing ones are marked shared by the migration, so nothing stops working
-- A person with no account to use for a declared MCP integration is asked to connect at once, for a read or a change. Before, a tool whose server had not yet been listed asked for approval first and failed after it. A tool used right after connecting, before it was listed, is refused once and never run unasked
+- A person with no account to use for an integration is asked to connect at once, before any approval and before a tool's `approvalCard` is worked out: for ordinary tools, products, declared MCP and AI tool connections alike. Before, they could approve a call that then said "not connected". A tool used right after connecting, in the same answer, is refused once and never run unasked; the next message has it with its own approval
+- The database reads that build a chat turn's integration tools no longer grow with the number of integrations
 - An integration's page in Settings says when AI tool connections are off for the organisation, which leaves everyone without its tools, and has the button that turns them on for whoever may
 - `ctx.integrations.client` and `ctx.integrations.mcp`, called by the app's own code, are unchanged, as is work nobody asked for (an event, a schedule)
 - A person's looser choice no longer counts while their account needs reconnecting
@@ -138,6 +141,7 @@ Admins choose Always allow, Needs approval or Off for every integration's tools,
 
 - Tell each organisation's admin to review "Share the organisation's account with everyone" on every integration that takes both kinds of account: on, anyone who may use it can ask an agent to read whatever that account can. <!-- applies: info -->
 - In a test that connects an integration of `ownership: 'both'` with `connectAs(..., { owner: 'org' })` and calls its tools as a person, add `shared: true`, or expect `not_connected`. <!-- applies: grep apps/**/*.ts owner: 'org' -->
+- A test that builds an integration's tools as a person and expects `requiresApproval`, `egress` or an approval card must connect an account first (`connectAs`), and build the tools again after connecting. <!-- applies: grep apps/**/*.ts integrationTools -->
 - Remove any page or setting of the app's own that turns an integration's tools on, off or to approval: the integration's card does it. <!-- applies: info -->
 
 ## Conflicts to expect

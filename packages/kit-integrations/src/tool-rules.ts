@@ -26,6 +26,12 @@ export interface ToolRules {
   readonly servers?: IntegrationPolicy['servers']
   /** The person's own choices, while an account of theirs is the one that acts; else null. */
   readonly mine: ReadonlyMap<string, IntegrationMcpPersonalApproval> | null
+  /** The installation they were read from, for deciding whose account acts (`client/acting.ts`). */
+  readonly installation?: {
+    readonly enabled: true
+    readonly policy: IntegrationPolicy
+    readonly baseUrl: string | null
+  }
 }
 
 /** A connection that may carry a call: not disconnected, not waiting for a reconnect. */
@@ -50,6 +56,7 @@ export async function toolRules(
       .select({
         id: integrationInstallations.integrationId,
         policy: integrationInstallations.policy,
+        baseUrl: integrationInstallations.baseUrl,
       })
       .from(integrationInstallations)
       .where(
@@ -87,7 +94,7 @@ export async function toolRules(
           ),
   ])
   return new Map(
-    installations.map(({ id, policy }) => {
+    installations.map(({ id, policy, baseUrl }) => {
       const acting = accounts.filter(
         a =>
           a.integrationId === id &&
@@ -107,6 +114,7 @@ export async function toolRules(
           choices: policy.tools,
           servers: policy.servers,
           mine: acting.length > 0 ? mine : null,
+          installation: { enabled: true as const, policy, baseUrl },
         },
       ] as const
     })

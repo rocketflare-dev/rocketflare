@@ -87,16 +87,31 @@ export async function personalChoicesOf(
   tenantId: string,
   connectionId: string
 ): Promise<Map<string, IntegrationMcpPersonalApproval>> {
+  return (await personalChoicesOfAll(db, tenantId, [connectionId])).get(connectionId) ?? new Map()
+}
+
+/** {@link personalChoicesOf} of several connections, by connection, in one query. */
+export async function personalChoicesOfAll(
+  db: Pick<IntegrationsDatabase, 'select'>,
+  tenantId: string,
+  connectionIds: readonly string[]
+): Promise<Map<string, Map<string, IntegrationMcpPersonalApproval>>> {
+  const out = new Map<string, Map<string, IntegrationMcpPersonalApproval>>()
+  if (connectionIds.length === 0) return out
   const rows = await db
     .select()
     .from(integrationMcpConnectionToolChoices)
     .where(
       and(
         eq(integrationMcpConnectionToolChoices.tenantId, tenantId),
-        eq(integrationMcpConnectionToolChoices.connectionId, connectionId)
+        inArray(integrationMcpConnectionToolChoices.connectionId, [...connectionIds])
       )
     )
-  return new Map(rows.map(r => [r.toolName, r.approval] as const))
+  for (const { connectionId, toolName, approval } of rows) {
+    const of = out.get(connectionId) ?? new Map()
+    out.set(connectionId, of.set(toolName, approval))
+  }
+  return out
 }
 
 /**
