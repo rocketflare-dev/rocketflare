@@ -28,15 +28,7 @@ export function ShareOrganisationAccount({
   const words = shareAccountWarning(title)
   return (
     <>
-      <SettingToggle
-        id={id}
-        label={SHARE_ACCOUNT_LABEL}
-        description={SHARE_ACCOUNT_HELP}
-        checked={shared}
-        disabled={busy}
-        // A refusal is said by the hook that saves.
-        onChange={on => (on ? setConfirming(true) : void onSave(false).catch(() => {}))}
-      />
+      {/* First: a row that is last in its section has no line under it. */}
       <ConfirmModal
         isOpen={confirming}
         title={words.title}
@@ -51,6 +43,15 @@ export function ShareOrganisationAccount({
             () => {}
           )
         }
+      />
+      <SettingToggle
+        id={id}
+        label={SHARE_ACCOUNT_LABEL}
+        description={SHARE_ACCOUNT_HELP}
+        checked={shared}
+        disabled={busy}
+        // A refusal is said by the hook that saves.
+        onChange={on => (on ? setConfirming(true) : void onSave(false).catch(() => {}))}
       />
     </>
   )

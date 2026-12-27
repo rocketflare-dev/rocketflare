@@ -603,7 +603,13 @@ function Card({ item, scope, returnTo }: { item: Item; scope: 'org' | 'mine'; re
       {
         id: 'products',
         label: 'Products',
-        content: <IntegrationProducts {...shared} products={item.products} />,
+        content: (
+          <IntegrationProducts
+            {...shared}
+            products={item.products}
+            signsIn={integration.auth.includes('oauth2')}
+          />
+        ),
       },
       {
         id: 'tools',
@@ -666,47 +672,50 @@ function Card({ item, scope, returnTo }: { item: Item; scope: 'org' | 'mine'; re
     <div className="space-y-4">
       {mayConfigure && integration.ownership !== 'org' && installation && (
         <CardSection title="Who can connect">
-          <SettingToggle
-            id={`integration-${integration.id}-people-connect`}
-            label="Let people connect their own account"
-            description="Each person connects theirs under My connections."
-            checked={installation.policy.allowUserConnections}
-            disabled={busy}
-            onChange={checked => {
-              setResult(null)
-              update.mutate({
-                integrationId: integration.id,
-                body: { policy: { allowUserConnections: checked } },
-              })
-            }}
-          />
-          {integration.ownership === 'both' && (
-            <ShareOrganisationAccount
-              id={`integration-${integration.id}-share`}
-              title={integration.title}
-              shared={installation.policy.shareOrganisationAccount === true}
-              busy={busy}
-              onSave={shareOrganisationAccount =>
-                update.mutateAsync({
+          {/* One child: each row brings its own padding, and the section would space them apart again. */}
+          <div>
+            <SettingToggle
+              id={`integration-${integration.id}-people-connect`}
+              label="Let people connect their own account"
+              description="Each person connects theirs under My connections."
+              checked={installation.policy.allowUserConnections}
+              disabled={busy}
+              onChange={checked => {
+                setResult(null)
+                update.mutate({
                   integrationId: integration.id,
-                  body: { policy: { shareOrganisationAccount } },
+                  body: { policy: { allowUserConnections: checked } },
                 })
-              }
+              }}
             />
-          )}
-          {integration.limitsAccounts && (
-            <AllowedDomainsField
-              title={integration.title}
-              domains={installation.policy.allowedDomains ?? []}
-              busy={busy}
-              onSave={allowedDomains =>
-                update.mutateAsync({
-                  integrationId: integration.id,
-                  body: { policy: { allowedDomains } },
-                })
-              }
-            />
-          )}
+            {integration.ownership === 'both' && (
+              <ShareOrganisationAccount
+                id={`integration-${integration.id}-share`}
+                title={integration.title}
+                shared={installation.policy.shareOrganisationAccount === true}
+                busy={busy}
+                onSave={shareOrganisationAccount =>
+                  update.mutateAsync({
+                    integrationId: integration.id,
+                    body: { policy: { shareOrganisationAccount } },
+                  })
+                }
+              />
+            )}
+            {integration.limitsAccounts && (
+              <AllowedDomainsField
+                title={integration.title}
+                domains={installation.policy.allowedDomains ?? []}
+                busy={busy}
+                onSave={allowedDomains =>
+                  update.mutateAsync({
+                    integrationId: integration.id,
+                    body: { policy: { allowedDomains } },
+                  })
+                }
+              />
+            )}
+          </div>
         </CardSection>
       )}
 
