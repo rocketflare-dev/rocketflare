@@ -248,9 +248,11 @@ export function newestTag(lsRemote) {
  * The published plugins, each at its latest release with the tag it is installed from as `ref`:
  * `readAt(tag)` answers the plugins (`pluginsFromTree`) at one tag. Every plugin of the lockstep
  * tag, then each plugin's own newer tag in place of it (a plugin released only on its own tags
- * appears too). A plugin's own tag is read for that plugin alone.
+ * appears too). A plugin's own tag is read for that plugin alone. `current` is the ids the
+ * repository's default branch still holds: a plugin gone from it is retired (`connectors`, now part
+ * of `m365`) and left out, since its last release need not install beside what replaced it.
  */
-export function latestPlugins(tags, readAt) {
+export function latestPlugins(tags, readAt, { current = null } = {}) {
   const { lockstep } = newestReleases(tags)
   const byId = new Map()
   if (lockstep) for (const p of readAt(lockstep)) byId.set(p.id, { ...p, ref: lockstep })
@@ -260,7 +262,8 @@ export function latestPlugins(tags, readAt) {
     if (!p) throw new Error(`tag ${tag} has no plugin '${id}'`)
     byId.set(id, { ...p, ref: tag })
   }
-  return { lockstep, plugins: [...byId.values()].sort((a, b) => a.id.localeCompare(b.id)) }
+  const plugins = [...byId.values()].filter(p => !current || current.includes(p.id))
+  return { lockstep, plugins: plugins.sort((a, b) => a.id.localeCompare(b.id)) }
 }
 
 const ANSI = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, 'g')
@@ -483,7 +486,7 @@ function cmdResolve(args) {
           git('-C', dir, 'ls-tree', '-r', '--name-only', tag).split('\n').filter(Boolean),
           f => git('-C', dir, 'show', `${tag}:${f}`)
         )
-      const latest = latestPlugins(tags, readAt)
+      const latest = latestPlugins(tags, readAt, { current: readAt('HEAD').map(p => p.id) })
       plugins = latest.plugins
       ref = latest.lockstep ?? plugins[0]?.ref ?? null
       if (!ref) throw new Error(`${repo} has no release tag (X.Y.Z or <id>-vX.Y.Z)`)

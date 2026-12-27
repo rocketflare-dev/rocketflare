@@ -185,6 +185,13 @@ describe('per-plugin tags (#181)', () => {
     ])
   })
 
+  it('leaves out a plugin the repository no longer holds', () => {
+    const { plugins } = latestPlugins(TAGS, tag => at(tag, '3.14.0'), {
+      current: ['analytics', 'guide'],
+    })
+    expect(plugins.map(p => p.id)).toEqual(['analytics', 'guide'])
+  })
+
   it('reads a tree from a file list as readPlugins reads a checkout', () => {
     const tree: Record<string, string> = {
       'plugins/a/plugin.json': JSON.stringify({ id: 'a', version: '1.0.0' }),
