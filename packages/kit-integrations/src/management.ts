@@ -144,6 +144,28 @@ async function checkKey(
 }
 
 /**
+ * The answer to whoever just gave a refused key: the words of the integration's own `health`, which
+ * know the provider and what to do. The kit's own words stand where the check threw, where the health is
+ * the kit's (it speaks of a sign-in), and where the text repeats something typed into the form.
+ */
+function keyRefused(
+  definition: IntegrationDefinition,
+  { code, message }: IntegrationProblem,
+  typed: readonly string[]
+): ApiError {
+  const own =
+    definition.health !== undefined &&
+    code !== PROBE_FAILED.code &&
+    message.trim() !== '' &&
+    !typed.some(value => message.includes(value.trim()))
+  return new ApiError(
+    422,
+    own ? message.trim() : 'The service refused that key',
+    'credential_refused'
+  )
+}
+
+/**
  * `POST /api/integrations/:integrationId/connections`. An API key connects at once (a new
  * connection, or `connectionId` reconnected with the new key); a connection with no credential
  * likewise; OAuth is not available yet.
@@ -309,7 +331,7 @@ export async function startConnectionAs(
         .where(
           and(eq(integrationConnections.tenantId, tenantId), eq(integrationConnections.id, row.id))
         )
-      throw new ApiError(422, 'The service refused that key', 'credential_refused')
+      throw keyRefused(definition, checked.refused, Object.values(request.fields))
     }
     return { kind: 'connected', connection: await finishConnected(scope, registered, checked.row) }
   }
@@ -338,7 +360,7 @@ export async function startConnectionAs(
           eq(integrationConnections.id, connection.id)
         )
       )
-    throw new ApiError(422, 'The service refused that key', 'credential_refused')
+    throw keyRefused(definition, checked.refused, Object.values(request.fields))
   }
   // Only once the vendor took the key: nothing is started for a connection just deleted.
   return { kind: 'connected', connection: await finishConnected(scope, registered, checked.row) }

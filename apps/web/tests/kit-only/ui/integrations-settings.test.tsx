@@ -928,6 +928,8 @@ describe('Settings → Integrations', () => {
         shared: { id: 'rocketcrm' },
         settingsTabs: () => [
           { id: 'crm-settings', label: 'CRM options', content: <p>Pipeline stages</p> },
+          // Kept only so its old address leads to the integration's page.
+          { id: 'crm-old', label: 'Old CRM page', content: null },
         ],
       },
       {
@@ -946,6 +948,8 @@ describe('Settings → Integrations', () => {
     expect(card.compareDocumentPosition(own) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(screen.getByRole('tab', { name: 'RocketCRM' })).toBeInTheDocument()
     expect(screen.queryByRole('tab', { name: /CRM options/ })).toBeNull()
+    expect(screen.getByRole('region', { name: 'CRM options' })).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Old CRM page' })).toBeNull()
     // A unit with no integration keeps its own item.
     expect(screen.getByRole('tab', { name: 'Search' })).toBeInTheDocument()
   })

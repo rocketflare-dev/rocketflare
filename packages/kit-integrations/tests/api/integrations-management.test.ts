@@ -70,6 +70,45 @@ describe('R2 the first check and Test make a connection manageable', () => {
     expect(accepted).toMatchObject({ kind: 'connected', connection: { state: 'healthy' } })
   })
 
+  it('R2 a refused key is answered in the words of the integration’s own health, and in the kit’s where it gave none', async () => {
+    const said = async (probe: ConnectionProbe, connectionId?: string) => {
+      const error = await startConnectionAs(admin(probe), 'probed', {
+        method: 'api_key',
+        owner: 'org',
+        fields: { key: ' sk-typed ' },
+        ...(connectionId && { connectionId }),
+      }).then(
+        () => null,
+        (e: unknown) => e
+      )
+      expect(error).toMatchObject({ statusCode: 422, code: 'credential_refused' })
+      return (error as Error).message
+    }
+    const words = 'Probed did not accept this key. Copy it again from probed.example.com.'
+    const theirs = verdict({ ok: false, code: 'bad_key', message: words })
+    const kits = 'The service refused that key'
+    const [row] = await db
+      .select()
+      .from(integrationConnections)
+      .where(eq(integrationConnections.integrationId, 'probed'))
+    expect(await said(theirs, row?.id)).toBe(words)
+    expect(await said(verdict({ ok: false, code: 'bad_key', message: ' ' }), row?.id)).toBe(kits)
+    const echo = verdict({ ok: false, code: 'bad_key', message: 'No account for sk-typed.' })
+    expect(await said(echo, row?.id)).toBe(kits)
+    const throws: ConnectionProbe = async () => {
+      throw new Error('vendor said secret-detail')
+    }
+    expect(await said(throws, row?.id)).toBe(kits)
+    await db.delete(integrationConnections).where(eq(integrationConnections.id, row?.id ?? ''))
+    expect(await said(theirs)).toBe(words)
+    expect(await said(throws)).toBe(kits)
+    await startConnectionAs(admin(verdict({ ok: true })), 'probed', {
+      method: 'api_key',
+      owner: 'org',
+      fields: { key: 'good' },
+    })
+  })
+
   it('R2 Test stores the verdict: needs_reconnect when the vendor refuses the credential, healthy again after', async () => {
     const [row] = await db
       .select()
