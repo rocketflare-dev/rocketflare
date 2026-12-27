@@ -1,5 +1,5 @@
 /**
- * An integration's own settings on its admin card, drawn from the fields it declares
+ * An integration's own settings, under Configuration on its admin page, drawn from the fields it declares
  * (`settingsForm` on `defineIntegration`): a choice from a list or a short text each, one Save. The
  * server checks what is saved with the integration's own schema. Where its key is for the provider
  * chosen here, the key is asked for as soon as one is picked and saved with it, and a change says before it
@@ -13,7 +13,7 @@ import type {
 import { useId, useState } from 'react'
 import { FieldError } from '../shared'
 import { KeyFields } from './ApiKeyForm'
-import { CardBlock } from './CardSection'
+import { CardSection } from './CardSection'
 
 const missing = (field: IntegrationSettingField, value: string) =>
   value.trim() === '' && !(field.kind === 'text' && field.optional)
@@ -81,7 +81,7 @@ export function IntegrationSettingsForm({
   }
 
   return (
-    <CardBlock title="Settings">
+    <CardSection title="Settings">
       <form
         noValidate
         className="space-y-3"
@@ -171,6 +171,6 @@ export function IntegrationSettingsForm({
           Save
         </button>
       </form>
-    </CardBlock>
+    </CardSection>
   )
 }

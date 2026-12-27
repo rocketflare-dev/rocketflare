@@ -86,7 +86,7 @@ An integration may also have settings an admin fills in, and a vendor whose sand
 - A `revoke` hook is given `app` (the id and secret the sign-in was made with, null for a key) and `fetch` (pinned to the integration's hosts, no credential attached), for a vendor whose revocation is signed by the app.
 - A key is refused where the organisation limits which accounts connect (`policy.allowedDomains`), because a key does not say whose it is.
 - Connecting with a key renews a connection that was turned off, as a sign-in does, instead of answering `already_connected`.
-- Where the key is for a provider chosen in the integration's settings, it is asked for there as soon as one is picked, and one Save keeps both. Its page has no Connect button.
+- Where the key is for a provider chosen in the integration's settings, it is asked for there as soon as one is picked, and one Save keeps both. Its page has no Connect button. The settings are under **Configuration**, where the page opens until they and the key are given.
 - A connect refused for want of permissions now says the app may be registered without them, not only that somebody has to approve.
 - `oauth2Auth` with no `operatorApp` now says `needsOwnApp` and is not `available` until the organisation saves its app: before, Connect was offered and failed.
 - `settingsForm` on `defineIntegration` draws an admin form for the integration's `settings`: choices and short texts. `client.settings()` reads them. `pnpm cli integrations settings <id> [name=value]` does the same.

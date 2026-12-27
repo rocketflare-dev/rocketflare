@@ -190,6 +190,27 @@ it('with a key that works, asks for one only when another provider is picked', a
   )
 })
 
+it('keeps its settings under Configuration, and opens there while a key is owed', async () => {
+  const declaredTools = {
+    policy: 'any',
+    fetchedAt: null,
+    missing: [],
+    tools: [],
+  }
+  show(overview({ provider: 'tav' }, { declaredTools }))
+  expect(await screen.findByRole('tab', { name: 'Configuration', selected: true })).toBeVisible()
+  expect(screen.getByLabelText('Your key')).toBeVisible()
+  fireEvent.click(screen.getByRole('tab', { name: 'Tools' }))
+  expect(screen.getByLabelText('Provider')).not.toBeVisible()
+})
+
+it('opens on its tools once it works', async () => {
+  const declaredTools = { policy: 'any', fetchedAt: null, missing: [], tools: [] }
+  const organisationConnections = [connection('healthy')]
+  show(overview({ provider: 'tav' }, { declaredTools, organisationConnections }))
+  expect(await screen.findByRole('tab', { name: 'Tools', selected: true })).toBeVisible()
+})
+
 it('asks again for a key the provider refused', async () => {
   show(overview({ provider: 'tav' }, { organisationConnections: [connection('needs_reconnect')] }))
   expect(await screen.findByLabelText('Your key')).toBeVisible()

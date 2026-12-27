@@ -559,7 +559,7 @@ function Card({ item, scope, returnTo }: { item: Item; scope: 'org' | 'mine'; re
       : !on
         ? allowedHere
           ? keyWithSettings
-            ? 'Nobody can use it. Adding a key below turns it on.'
+            ? 'Nobody can use it. Adding a key under Configuration turns it on.'
             : 'Nobody can use it. Connecting an account turns it on.'
           : 'Nobody can use it until it is turned on.'
         : peopleOnly
@@ -608,6 +608,12 @@ function Card({ item, scope, returnTo }: { item: Item; scope: 'org' | 'mine'; re
     />
   )
 
+  // A choice or key still owed is under Configuration, so the page opens there, and stays once saved.
+  const [openedOn] = useState(() =>
+    scope === 'org' && (item.needsSetting || (keyWithSettings && action !== 'test'))
+      ? 'configuration'
+      : undefined
+  )
   // Its tools are a long list of their own, so a card that has them is in tabs; any other is short.
   const configurable = mayConfigure && installation ? item.declaredTools : undefined
   const tabs: TabConfig[] = []
@@ -684,6 +690,35 @@ function Card({ item, scope, returnTo }: { item: Item; scope: 'org' | 'mine'; re
 
   const configuration = (
     <div className="space-y-4">
+      {scope === 'org' && item.settingsForm && (
+        <IntegrationSettingsForm
+          title={integration.title}
+          form={item.settingsForm}
+          stored={installation?.settings ?? {}}
+          busy={busy}
+          keyFields={keyWithSettings ? integration.credentialFields : []}
+          hasKey={action === 'test'}
+          onSave={async (settings, key) => {
+            setResult(null)
+            if (settings) {
+              await update.mutateAsync({
+                integrationId: integration.id,
+                body: { settings, ...(key && { enabled: true }) },
+              })
+            } else await ensureOn()
+            if (!key) return
+            await connect.mutateAsync({
+              integrationId: integration.id,
+              body: {
+                method: 'api_key',
+                owner: 'org',
+                fields: key,
+                connectionId: active[0]?.id,
+              },
+            })
+          }}
+        />
+      )}
       {mayConfigure && integration.ownership !== 'org' && installation && (
         <CardSection title="Who can connect">
           {/* One child: each row brings its own padding, and the section would space them apart again. */}
@@ -842,35 +877,6 @@ function Card({ item, scope, returnTo }: { item: Item; scope: 'org' | 'mine'; re
             />
           </div>
         )}
-        {scope === 'org' && item.settingsForm && (
-          <IntegrationSettingsForm
-            title={integration.title}
-            form={item.settingsForm}
-            stored={installation?.settings ?? {}}
-            busy={busy}
-            keyFields={keyWithSettings ? integration.credentialFields : []}
-            hasKey={action === 'test'}
-            onSave={async (settings, key) => {
-              setResult(null)
-              if (settings) {
-                await update.mutateAsync({
-                  integrationId: integration.id,
-                  body: { settings, ...(key && { enabled: true }) },
-                })
-              } else await ensureOn()
-              if (!key) return
-              await connect.mutateAsync({
-                integrationId: integration.id,
-                body: {
-                  method: 'api_key',
-                  owner: 'org',
-                  fields: key,
-                  connectionId: active[0]?.id,
-                },
-              })
-            }}
-          />
-        )}
         {several && (
           <CardBlock title="Connected accounts">
             <ul className={ROWS_CLASS}>
@@ -908,6 +914,7 @@ function Card({ item, scope, returnTo }: { item: Item; scope: 'org' | 'mine'; re
         // Kept mounted: a half-typed domain or App ID outlives a look at another tab.
         <URLTabs
           param="view"
+          defaultTab={openedOn}
           keepMounted
           tabs={[
             ...tabs,
