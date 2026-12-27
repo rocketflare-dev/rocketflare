@@ -102,11 +102,11 @@ const finish = (environment: string, url: URL) =>
     params: { code: 'the-code' },
   })
 const connect = async (environment: string) => finish(environment, await begin(environment))
-async function clientIn(environment: string, id: string) {
+async function clientIn(environment: string, id: string, fetch = vendor.fetch) {
   const registered = registeredIntegration(units, 'books')
   if (!registered) throw new Error('unregistered')
   return createIntegrationClient(
-    { db: db as never, cfg: cfgIn(environment), units, fetch: vendor.fetch },
+    { db: db as never, cfg: cfgIn(environment), units, fetch },
     {
       registered,
       row: await rowOf(w, id),
@@ -177,33 +177,24 @@ describe('a connection stays in the environment it was made in', () => {
     nothingCrossed()
   })
 
+  /** A sandbox client whose connection is made again, in production, while `during` is answered. */
+  async function racing(id: string, during: string) {
+    let once = false
+    const fetch = (async (input: string | URL, init?: RequestInit) => {
+      const response = await vendor.fetch(input, init)
+      if (once || new URL(String(input)).pathname !== during) return response
+      once = true
+      await finish('production', await begin('production', id))
+      return during === '/token' ? response : json({}, { status: 401 })
+    }) as typeof globalThis.fetch
+    return clientIn('sandbox', id, fetch)
+  }
+
   it('a refresh that ends after a reconnect elsewhere stores nothing over it', async () => {
     const made = await connect('sandbox')
     await expire(made.id, 'sandbox-stale')
-    const client = await clientIn('sandbox', made.id)
-    const answer = vendor.fetch
-    const slow = {
-      ...vendor,
-      fetch: (async (input: string | URL, init?: RequestInit) => {
-        const response = await answer(input, init)
-        if (String(input).endsWith('/token')) {
-          await finish('production', await begin('production', made.id))
-        }
-        return response
-      }) as typeof fetch,
-    }
-    const registered = registeredIntegration(units, 'books')
-    if (!registered) throw new Error('unregistered')
-    const racing = createIntegrationClient(
-      { db: db as never, cfg: cfgIn('sandbox'), units, fetch: slow.fetch },
-      {
-        registered,
-        row: await rowOf(w, client.connection.id),
-        acting: { actor: systemActor('fixture-books'), userId: null, actingAs: 'system:x' },
-        baseUrl: null,
-      }
-    )
-    await racing.fetch('/v2/company').catch(() => {})
+    const client = await racing(made.id, '/token')
+    await client.fetch('/v2/company').catch(() => {})
     const { values } = await readCredentials(db as never, cfgIn(), {
       tenantId: w.tenant.id,
       connectionId: made.id,
@@ -211,6 +202,14 @@ describe('a connection stays in the environment it was made in', () => {
     expect(values.access).toMatch(/^live-/)
     expect(values.refresh).toMatch(/^live-/)
     nothingCrossed()
+  })
+
+  it('a call refused while it was reconnected elsewhere is not sent again with the new token', async () => {
+    const made = await connect('sandbox')
+    const client = await racing(made.id, '/v2/company')
+    await expect(client.fetch('/v2/company')).rejects.toMatchObject({ code: 'needs_reconnect' })
+    nothingCrossed()
+    expect((await rowOf(w, made.id)).state).toBe('healthy')
   })
 })
 

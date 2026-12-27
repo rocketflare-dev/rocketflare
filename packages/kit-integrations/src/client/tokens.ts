@@ -21,7 +21,7 @@
 import { and, eq } from 'drizzle-orm'
 import { claimRefresh, releaseRefreshClaim } from '../claims'
 import type { ConnectionRow } from '../connections'
-import type { OAuth2Auth } from '../define'
+import type { IntegrationDefinition, OAuth2Auth } from '../define'
 import { putCredential, readCredentials } from '../internal/credentials'
 import { MCP_GRANT_ISSUER_FIELD } from '../mcp'
 import type { RegisteredIntegration } from '../registry'
@@ -61,9 +61,15 @@ interface Stored {
   refresh: string | null
   grant: string | null
   values: Readonly<Record<string, string>>
+  /** The integration as the connection these belong to sees it (`./still-placed.ts`). */
+  definition: IntegrationDefinition
 }
 
-async function readStored(env: ClientEnv, row: ConnectionRow): Promise<Stored> {
+async function readStored(
+  env: ClientEnv,
+  registered: RegisteredIntegration,
+  row: ConnectionRow
+): Promise<Stored> {
   const { values, expiresAt } = await readCredentials(env.db, env.cfg, {
     tenantId: row.tenantId,
     connectionId: row.id,
@@ -74,6 +80,8 @@ async function readStored(env: ClientEnv, row: ConnectionRow): Promise<Stored> {
     refresh: values.refresh ?? null,
     grant: values.grant ?? null,
     values,
+    // At every read: the connection may be made again, elsewhere, between two of them.
+    definition: await stillPlaced(env, registered.definition, row),
   }
 }
 
@@ -94,7 +102,7 @@ export async function accessTokenFor(
 ): Promise<string> {
   const now = () => (env.now ?? (() => new Date()))()
   const stale = opts.force ? opts.stale : undefined
-  const first = await readStored(env, row)
+  const first = await readStored(env, registered, row)
   if (usable(first, now(), stale) && !(opts.force && !opts.stale)) return first.access as string
   const sleep = sleepFor(env)
   const deadline = now().getTime() + (env.cfg.INTEGRATIONS_REFRESH_CLAIM_SECONDS + 5) * 1000
@@ -108,7 +116,7 @@ export async function accessTokenFor(
     if (claim) {
       try {
         // The caller we queued behind may have refreshed while we waited for the claim.
-        const again = await readStored(env, row)
+        const again = await readStored(env, registered, row)
         if (usable(again, now(), stale) && !(opts.force && !opts.stale))
           return again.access as string
         return await refresh(env, registered, row, again, now)
@@ -117,7 +125,7 @@ export async function accessTokenFor(
       }
     }
     await sleep(POLL_MS)
-    const seen = await readStored(env, row)
+    const seen = await readStored(env, registered, row)
     if (usable(seen, now(), stale) && !(opts.force && !opts.stale)) return seen.access as string
     if (now().getTime() > deadline) {
       throw new IntegrationError('token_unavailable', 'The token could not be refreshed in time')
@@ -132,9 +140,8 @@ async function refresh(
   stored: Stored,
   now: () => Date
 ): Promise<string> {
-  // The hosts, the token endpoint and the app are those of the connection's own environment, asked
-  // now that its credential has been read.
-  const definition = await stillPlaced(env, registered.definition, row)
+  // The hosts, the token endpoint and the app are those of the connection's own environment.
+  const { definition } = stored
   const oauth = oauthOf({ definition })
   const [installation] = await env.db
     .select()
