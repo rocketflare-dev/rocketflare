@@ -221,7 +221,10 @@ describe('OAuth authorization code with PKCE', () => {
     ).rejects.toMatchObject({ statusCode: 403 })
   })
 
-  it('words a vendor refusal for a person and keeps what the vendor said out of it', async () => {
+  it.each([
+    ['a 400', { error: 'invalid_grant' }, 400],
+    ['a 200, as GitHub does', { error: 'bad_verification_code' }, 200],
+  ])('words a vendor refusal for a person and keeps what the vendor said out of it, said with %s', async (_how, refusal, status) => {
     const w = await world(db)
     await turnOn(w, 'zed')
     const member = scopeIn(w, 'member')
@@ -236,7 +239,7 @@ describe('OAuth authorization code with PKCE', () => {
       ).url
     )
     const vendor = fakeVendor(() =>
-      json({ error: 'invalid_grant', error_description: 'code the-code reused' }, { status: 400 })
+      json({ ...refusal, error_description: 'code the-code reused' }, { status })
     )
     const failure = await completeConnectAs(
       { ...member, client: { fetch: vendor.fetch } },

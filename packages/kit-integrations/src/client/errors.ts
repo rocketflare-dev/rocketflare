@@ -45,7 +45,13 @@ export class NotConnectedError extends IntegrationError {
   }
 }
 
-/** The token endpoint refused a grant. `invalid_grant` means the credential is dead: reconnect. */
+/** The codes that say the credential itself is dead: the standard one, and GitHub's. */
+const DEAD_GRANT = new Set(['invalid_grant', 'bad_refresh_token'])
+
+/**
+ * The token endpoint refused a grant, whatever the status it said so with. `invalid` means the
+ * credential is dead: reconnect.
+ */
 export class OAuthGrantError extends Error {
   constructor(
     readonly oauthError: string,
@@ -55,6 +61,6 @@ export class OAuthGrantError extends Error {
     this.name = 'OAuthGrantError'
   }
   get invalid(): boolean {
-    return this.oauthError === 'invalid_grant'
+    return DEAD_GRANT.has(this.oauthError)
   }
 }

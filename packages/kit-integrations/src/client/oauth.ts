@@ -79,6 +79,11 @@ export interface TokenGrant {
   readonly idToken: string | null
 }
 
+/** The vendor's `error` when it has a code's shape; anything else could be more of the body. */
+function refusalCode(error: unknown): string {
+  return typeof error === 'string' && /^[A-Za-z0-9_.-]{1,64}$/.test(error) ? error : 'token_error'
+}
+
 type FetchLike = (input: string | URL, init?: RequestInit) => Promise<Response>
 
 /** POST a grant to `tokenUrl` (pinned to `hosts`) and read the answer. */
@@ -119,8 +124,11 @@ export async function requestToken(
   } catch {
     // not JSON: handled below by status
   }
-  if (!response.ok) {
-    const error = typeof json.error === 'string' ? json.error.slice(0, 64) : 'token_error'
+  const accessToken = json.access_token
+  const granted = typeof accessToken === 'string' && accessToken !== ''
+  // GitHub refuses a grant with a 200 and an `error`, so a refusal is read from the body too.
+  if (!response.ok || (json.error && !granted)) {
+    const error = refusalCode(json.error)
     // A 5xx is the vendor failing, not our grant being refused.
     if (response.status >= 500) {
       throw new IntegrationError('token_unavailable', 'The token endpoint is unavailable', {
@@ -129,8 +137,7 @@ export async function requestToken(
     }
     throw new OAuthGrantError(error, response.status)
   }
-  const accessToken = json.access_token
-  if (typeof accessToken !== 'string' || !accessToken) {
+  if (!granted) {
     throw new IntegrationError('token_unavailable', 'The token endpoint sent no access token')
   }
   const expiresIn = Number(json.expires_in)
