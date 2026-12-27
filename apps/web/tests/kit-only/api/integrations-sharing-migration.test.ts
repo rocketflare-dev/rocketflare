@@ -5,6 +5,7 @@
  */
 import { readdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
+import { rows } from '@rocketflare/kit-sdk/db'
 import { createTestTenant } from '@rocketflare/kit-testkit/fixtures/auth'
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { sql } from 'drizzle-orm'
@@ -47,16 +48,16 @@ describe('the sharing migration', () => {
             (${tenant}, 'org', 'O', 'https://o.example.com', '{"kind":"none"}', 'org'),
             (${tenant}, 'user', 'U', 'https://u.example.com', '{"kind":"none"}', 'user')`)
         for (const statement of found) await tx.execute(sql.raw(statement as string))
-        policies = [
-          ...(await tx.execute(
+        policies = rows(
+          await tx.execute(
             sql`SELECT integration_id AS id, policy FROM integration_installations WHERE tenant_id = ${tenant} ORDER BY 1`
-          )),
-        ]
-        servers = [
-          ...(await tx.execute(
+          )
+        )
+        servers = rows(
+          await tx.execute(
             sql`SELECT slug, share_organisation_account AS shared FROM integration_mcp_servers WHERE tenant_id = ${tenant} ORDER BY 1`
-          )),
-        ]
+          )
+        )
         throw new RollBack()
       })
       .catch(error => {

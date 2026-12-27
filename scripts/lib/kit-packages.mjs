@@ -1386,6 +1386,7 @@ const CLI_ENTRIES = Object.freeze([
   'commands/features',
   'commands/feedback',
   'commands/groups',
+  'commands/integration-choices',
   'commands/integrations',
   'commands/keys',
   'commands/login',

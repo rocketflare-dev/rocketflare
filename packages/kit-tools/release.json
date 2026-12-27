@@ -426,7 +426,7 @@
     "kit-cli": {
       "name": "@rocketflare/kit-cli",
       "version": "1.23.0",
-      "digest": "5678403c8da335054e2017e42ddd0230035f361877c7ffb771ed0c542f31c53d",
+      "digest": "69b1737643d0111572cc8689824abdce5409114b36dc9d7ef317f7aaa971e7b3",
       "dependencies": {
         "chalk": "6.0.1",
         "commander": "15.0.0",
@@ -441,7 +441,7 @@
       "files": {
         "CLAUDE.md": "1e2727aa678c5afc64bd861494a30ce22fde60585096a899092db3ecf4807d4f",
         "README.md": "e19b797c36fde580f77eb207868e577a3acedcf8aa4f09128f95a0a6c97a2575",
-        "package.json": "6964e9dc40c146e3b094a4c9da607b749a69d4aa073dd804fa0342d36b53b17d",
+        "package.json": "af6755a7812efa4223ecde8e73d7ba3b016acb4e072fd433b1c771a3778d686b",
         "src/api.ts": "2eb92cf6f3b8bdd13fa0240bac18762afa331e432176f5b5e57e8b15eee66e88",
         "src/auth.ts": "0589b3c0e54c8982eff22db68ee3d43254130535c35e143339f7698ce54f2bea",
         "src/cli-names.ts": "040ef01e5b6db2eda5ef95ab09f704bd1b27654f8c92645972ef3e3ec9ae3f73",
@@ -1262,7 +1262,7 @@
     "kit-integrations": {
       "name": "@rocketflare/kit-integrations",
       "version": "1.23.0",
-      "digest": "00959f0a7e724cd39a02713af0314ccd0374db562e2e490b24dd3497a4405944",
+      "digest": "d1b305448e773e76f6edf3c8967f424c18416cf8d51d1583953b1fc73c58667c",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "hono": "4.13.16",
@@ -1388,7 +1388,7 @@
         "tests/api/integrations-routes.test.ts": "d5ac7d13abd169d7e944dbc208022274a788eb3c2a32a6506f7e55b35d8ce770",
         "tests/api/integrations-scheduled-tenants.test.ts": "6051285d7ba72c31cede7bfd53867d1fcd2a99883b5b579d727030365794e79d",
         "tests/api/integrations-services.test.ts": "42b04130b9b37e664ebd6636c7e0b408f95101766402702b791c981b51289e32",
-        "tests/api/integrations-sharing.test.ts": "c8f1f62ed6d0a6412ef22ec266fb552d6b8696ad74d91e95273fbf0e9c1b22c7",
+        "tests/api/integrations-sharing.test.ts": "fa9ada058fc6dc380c28a799a57e94ac9cafa566fea12fb9c027696480c0ec8f",
         "tests/api/integrations-testkit.test.ts": "8197883a786625be575e901378ff5aa1a5039dea32a8cc7141dfcf32f9fb9e5e",
         "tests/api/integrations-vault-binding.test.ts": "1270f917e63202054926def72bb459c12a091be1dd2e0e2a3fdbc6fc3f474165",
         "tests/api/integrations-vendor.ts": "6f9405c58740efe1ef06b6386e52975ba3d493a522c234c6733edac5126c4970",
@@ -2036,7 +2036,7 @@
     "kit-tools": {
       "name": "@rocketflare/kit-tools",
       "version": "1.23.0",
-      "digest": "2a6a67384ca5fcf5d3d23bfff7c1e3894d5bf04ae5551c5dae02ebd8beb5ccbc",
+      "digest": "a937eecff0683b339e454924ab50b3a317df793cf895f6d1f9f210ab8b13dc1f",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "oxc-parser": "0.160.0",
@@ -2105,7 +2105,7 @@
         "kit.json": "5859db3e59219fc43a8d4091732bc4a35e39d49a1244fb7bbe1a283eadbdfea6",
         "ledger/kit-agents.json": "a322843cd2166901e3c7ae9cdc8c17a25316e86fd1a287e52d15bc32a38ae9dc",
         "ledger/kit-ai.json": "ea4010b13282022df703bcbb40e22dda1908c94a458d33558097e9058f0e41b7",
-        "ledger/kit-cli.json": "1bf51c5b2e405deff746bcb0165dbe54386b27fe04770fe000bda5d1bd15d9e2",
+        "ledger/kit-cli.json": "7cc5641227f62b39a180a8b8c23e842eb1aeebb451cd85f6ae347fbe17da098c",
         "ledger/kit-contracts.json": "ee2924fb723cd860f1ee018f7e14c154e18850119de066d71b35f4c6a90d7c76",
         "ledger/kit-core.json": "cfc14c0cdcc73f00e5485e865c22103d1f266ebdfc0902b3ea4a5cff018f2f3a",
         "ledger/kit-evals.json": "05a74724feabfce697d954a3e7faf186431668a3b2a788c7cc4ffa70e41737ed",
