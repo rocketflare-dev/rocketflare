@@ -15,7 +15,6 @@ import {
   type IntegrationOverviewResponse,
   type IntegrationPolicy,
   integrationBaseUrlSchema,
-  mcpPersonalChoiceAllowed,
   type UpdateIntegrationInstallationRequest,
 } from '@rocketflare/kit-contracts/integrations'
 import { recordActivityAs } from '@rocketflare/kit-core/activity/activity'
@@ -42,8 +41,9 @@ import {
 import { declaredTools, mergeServerChoices, mergeToolChoices } from './declared-tools'
 import type { IntegrationDefinition } from './define'
 import { ownAppSecretAad } from './internal/credentials'
-import { ownDeclaredChoices } from './mcp-personal'
+import { ownChoiceCounts, ownDeclaredChoices } from './mcp-personal'
 import { accountAllowed, declaredListing, permits, productStates, serversOn } from './mcp-servers'
+import { hasNativeTools, mergeNativeChoices, nativeDeclaredTools } from './native-tools'
 import { describeIntegration, registeredIntegration, registeredIntegrations } from './registry'
 import { integrationConnections, integrationCredentials, integrationInstallations } from './schema'
 
@@ -201,11 +201,39 @@ export async function integrationOverviewAs(
   const ownChoices = new Map(
     await Promise.all(
       visible
-        .filter(v => v.definition.mcp)
+        .filter(({ definition: d }) =>
+          connections.some(c => c.integrationId === d.id && c.ownerUserId === auth.user.id)
+            ? d.mcp || hasNativeTools(d)
+            : false
+        )
         .map(
           async ({ definition: { id } }) =>
             [id, await ownDeclaredChoices(db, tenantId, auth.user.id, id)] as const
         )
+    )
+  )
+  const mayManage = (integrationId: string) =>
+    auth.ability.can('update', tenantInstance('Integration', { tenantId, integrationId }, tenantId))
+  const nativeTools = new Map(
+    await Promise.all(
+      visible
+        .filter(
+          ({ definition: d }) => hasNativeTools(d) && (mayManage(d.id) || ownChoices.get(d.id))
+        )
+        .map(async ({ definition }) => {
+          const choices = installationOf.get(definition.id)?.policy.tools
+          // One provider's builder that fails leaves its own page with no tools, never the others'.
+          const tools = await nativeDeclaredTools(scope, definition, choices).catch(
+            (err: unknown) => {
+              scope.logger?.warn(
+                { err, integration: definition.id },
+                'integration tools could not be listed'
+              )
+              return undefined
+            }
+          )
+          return [definition.id, tools] as const
+        })
     )
   )
   return {
@@ -214,16 +242,15 @@ export async function integrationOverviewAs(
       const mine = connections.filter(
         c => c.integrationId === entry.definition.id && c.ownerUserId === auth.user.id
       )
-      const canManage = auth.ability.can(
-        'update',
-        tenantInstance('Integration', { tenantId, integrationId: entry.definition.id }, tenantId)
-      )
-      const tools = declaredTools(
-        entry.definition,
-        declaredListing(entry.definition, installation?.mcpTools ?? null),
-        installation?.policy.tools,
-        mcpPolicy
-      )
+      const canManage = mayManage(entry.definition.id)
+      const tools =
+        nativeTools.get(entry.definition.id) ??
+        declaredTools(
+          entry.definition,
+          declaredListing(entry.definition, installation?.mcpTools ?? null),
+          installation?.policy.tools,
+          mcpPolicy
+        )
       const own = ownChoices.get(entry.definition.id)
       const products = productStates(
         entry.definition,
@@ -250,9 +277,7 @@ export async function integrationOverviewAs(
                   ...tools,
                   tools: tools.tools.map(t => {
                     const chose = own.get(t.name)
-                    const counts =
-                      chose && chose !== t.approval && mcpPersonalChoiceAllowed(t.approval, chose)
-                    return { ...t, mine: counts ? chose : null }
+                    return { ...t, mine: chose && ownChoiceCounts(t, chose) ? chose : null }
                   }),
                 }
               : tools,
@@ -321,12 +346,14 @@ export async function updateInstallationAs(
     ...request.policy,
   }
   if (request.policy?.tools) {
-    policy.tools = mergeToolChoices(
-      definition,
-      declaredListing(definition, existing?.mcpTools ?? null),
-      existing?.policy.tools,
-      request.policy.tools
-    )
+    policy.tools = hasNativeTools(definition)
+      ? await mergeNativeChoices(scope, definition, existing?.policy.tools, request.policy.tools)
+      : mergeToolChoices(
+          definition,
+          declaredListing(definition, existing?.mcpTools ?? null),
+          existing?.policy.tools,
+          request.policy.tools
+        )
   }
   if (request.policy?.servers) {
     policy.servers = mergeServerChoices(

@@ -16,6 +16,7 @@
  * policy (`allowUserConnections`) narrows what the matrix allows and never grants a power.
  */
 
+import type { AgentToolContext } from '@rocketflare/kit-ai/tool-loop/internal/context'
 import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
 import type {
   IntegrationConnection,
@@ -60,6 +61,12 @@ export interface IntegrationsScope {
   readonly jobs?: ValidatedJobs | null
   /** Where a failed revocation is logged (no secret ever is). Absent: not logged. */
   readonly logger?: Pick<Logger, 'warn'>
+  /**
+   * What an integration's tool builder is handed when Settings lists its tools (`native-tools.ts`):
+   * `c.env`, `platformOf(c)` and the app's contracts. Absent: empty ones, enough for a builder that
+   * only reads them when a tool runs.
+   */
+  readonly tools?: Pick<AgentToolContext, 'env' | 'platform' | 'contracts'>
   /** The seams a test replaces (`fetch`, `now`); what the vendor calls go through. */
   readonly client?: Partial<ClientEnv>
 }

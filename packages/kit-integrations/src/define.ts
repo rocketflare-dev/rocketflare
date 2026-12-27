@@ -502,6 +502,29 @@ export function on(
   return { on: event, title, handler, ...options }
 }
 
+/** An integration's ordinary tools, for whoever asks; `client` works only while one of them runs. */
+export type IntegrationToolBuilder = (
+  ctx: AgentToolContext,
+  client: IntegrationClient
+) => readonly Tool[] | Promise<readonly Tool[]>
+
+/** One product of an integration with ordinary tools (`IntegrationDefinition.products`). */
+export interface IntegrationProduct {
+  /** Its name under the integration's: "Calendar" of "Microsoft 365". */
+  readonly title: string
+  /**
+   * The scopes it needs, beside `oauth2Auth`'s own: asked for only while it is on. The vendor must name
+   * them in its answer exactly as here, or the product counts as not permitted; one it grants and never
+   * names (`offline_access`) belongs to `oauth2Auth`.
+   */
+  readonly scopes?: readonly string[]
+  /** What it may do, as plain sentences. */
+  readonly permissions?: readonly string[]
+  readonly tools: IntegrationToolBuilder
+  /** On until an admin says otherwise; `false` starts it off. */
+  readonly startsOn?: boolean
+}
+
 /** The integration, as a unit declares it. */
 export interface IntegrationDefinition<Settings extends z.ZodType = z.ZodType> {
   /** Lower case, `-` or `_` inside; the namespace of the integration's tools and events. */
@@ -600,11 +623,19 @@ export interface IntegrationDefinition<Settings extends z.ZodType = z.ZodType> {
    * with `on(event, title, handler)`.
    */
   readonly outbound?: Readonly<Record<string, IntegrationOutboundWebhook>>
-  /** Ordinary tools, built per request; their names get the integration id as a namespace. */
-  readonly tools?: (
-    ctx: AgentToolContext,
-    client: IntegrationClient
-  ) => readonly Tool[] | Promise<readonly Tool[]>
+  /**
+   * Ordinary tools, built per request; their names get the integration id as a namespace. An admin
+   * chooses Always allow, Needs approval or Off for each, and a person for their own account; until
+   * then each works as it is written here. Settings reads the list too, with a client that calls
+   * nothing: only read while building it, and never call the vendor.
+   */
+  readonly tools?: IntegrationToolBuilder
+  /**
+   * In place of `tools`, for a vendor whose products an admin turns on one by one (Calendar, Mail)
+   * under one sign-in, by a short key (`calendar`): the sign-in asks for the scopes of those that are
+   * on, and one that is off offers no tool. Its tools are named `<id>_<key>_<tool>`.
+   */
+  readonly products?: Readonly<Record<string, IntegrationProduct>>
   /**
    * Set by `defineIntegration({ kind: 'mcp', ... })`, never by hand: the integration is a vendor's
    * MCP server. Its health is the kit's (a session opens and every declared tool is still listed),
@@ -677,7 +708,7 @@ export interface McpIntegrationServer {
  * with `ctx.integrations.mcp(id)`. `auth` is `noAuth`, `apiKeyAuth` or `oauth2Auth`.
  */
 export interface McpIntegrationDeclaration<Settings extends z.ZodType = z.ZodType>
-  extends Omit<IntegrationDefinition<Settings>, 'tools' | 'health' | 'kind' | 'mcp'> {
+  extends Omit<IntegrationDefinition<Settings>, 'tools' | 'products' | 'health' | 'kind' | 'mcp'> {
   readonly kind: 'mcp'
   /** The server's address (https, its host on `hosts`); or `baseUrl` with `path`. */
   readonly url?: string
@@ -810,6 +841,7 @@ export function integrationProblems(def: IntegrationDefinition): string[] {
   }
   if (def.webhooks) problems.push(...webhookProblems(def.webhooks, def))
   if (def.outbound) problems.push(...outboundProblems(def.outbound, def))
+  problems.push(...nativeProductProblems(def))
   if (def.kind === 'mcp' || def.mcp) problems.push(...mcpProblems(def))
   return problems
 }
@@ -941,9 +973,9 @@ function mcpProblems(def: IntegrationDefinition): string[] {
   const problems: string[] = []
   const spec = def.mcp
   if (def.kind !== 'mcp' || !spec) return ['an MCP integration is declared with kind: "mcp"']
-  if (def.tools || def.health) {
+  if (def.tools || def.products || def.health) {
     problems.push(
-      'an MCP integration takes its tools and health from the server: no tools() or health'
+      'an MCP integration takes its tools and health from the server: no tools(), products or health'
     )
   }
   if (spec.servers) problems.push(...mcpServersProblems(def, spec))
@@ -972,27 +1004,57 @@ function mcpProblems(def: IntegrationDefinition): string[] {
 
 const MCP_SERVER_KEY = /^[a-z][a-z0-9]{0,23}$/
 
+/** Scopes a vendor grants and never names in its answer, so a product could never see them granted. */
+const NEVER_RETURNED_SCOPES: ReadonlySet<string> = new Set(['offline_access'])
+
+/** What a set of products or servers is checked for alike. */
+function productProblems(
+  def: IntegrationDefinition,
+  what: 'server' | 'product',
+  entries: Readonly<Record<string, { title: string; scopes?: readonly string[] }>>
+): string[] {
+  const problems: string[] = []
+  if (Object.keys(entries).length === 0) problems.push(`${what}s is empty`)
+  const oauth = def.auth.some(a => a.kind === 'oauth2')
+  for (const [key, entry] of Object.entries(entries)) {
+    if (!MCP_SERVER_KEY.test(key)) problems.push(`${what} "${key}" is not a key (a-z, 0-9)`)
+    if (!entry.title.trim()) problems.push(`${what} "${key}" has no title`)
+    if (entry.scopes?.length && !oauth)
+      problems.push(`${what} "${key}" has scopes but no oauth2Auth`)
+  }
+  return problems
+}
+
+function nativeProductProblems(def: IntegrationDefinition): string[] {
+  if (!def.products) return []
+  const problems = productProblems(def, 'product', def.products)
+  if (def.tools) problems.push('an integration takes products, or tools, not both')
+  for (const [key, { scopes = [] }] of Object.entries(def.products)) {
+    for (const scope of scopes.filter(s => NEVER_RETURNED_SCOPES.has(s))) {
+      problems.push(
+        `product "${key}" asks for ${scope}, which no vendor names in its answer: put it on oauth2Auth`
+      )
+    }
+  }
+  return problems
+}
+
 function mcpServersProblems(def: IntegrationDefinition, spec: McpIntegrationSpec): string[] {
   const problems: string[] = []
   const servers = Object.entries(spec.servers ?? {})
   if (spec.url || spec.path !== undefined || def.baseUrl) {
     problems.push('an MCP integration takes servers, or its one address, not both')
   }
-  if (servers.length === 0) problems.push('servers is empty')
+  problems.push(...productProblems(def, 'server', spec.servers ?? {}))
   if (def.auth.some(a => a.kind === 'oauth2' && a.discover)) {
     problems.push('servers share one declared sign-in: discover is for one server')
   }
-  const oauth = def.auth.some(a => a.kind === 'oauth2')
   for (const [key, server] of servers) {
-    if (!MCP_SERVER_KEY.test(key)) problems.push(`server "${key}" is not a key (a-z, 0-9)`)
-    if (!server.title.trim()) problems.push(`server "${key}" has no title`)
     const host = hostOf(server.url)
     if (!host) problems.push(`server "${key}" url is not an https URL`)
     else if (!def.hosts.includes(host)) {
       problems.push(`server "${key}" url host "${host}" is not in hosts`)
     }
-    if (server.scopes?.length && !oauth)
-      problems.push(`server "${key}" has scopes but no oauth2Auth`)
     if (!spec.tools.some(t => t.name.startsWith(`${key}.`))) {
       problems.push(`server "${key}" names no tools`)
     }

@@ -114,8 +114,9 @@ export const integrationPolicySchema = z.object({
   /** Extra OAuth scopes to request beyond the integration's own; never fewer. */
   extraScopes: z.array(z.string().min(1).max(200)).max(50),
   /**
-   * A declared MCP integration's tools an admin chose for, by the server's name for each: over the
-   * choice its code starts it with. In an update, the tools and the fields named change.
+   * The integration's tools an admin chose for, by each tool's own name (`<product>.<tool>` where it
+   * has products): over the choice its code starts it with. In an update, the tools and the fields
+   * named change.
    */
   tools: z
     .record(
@@ -130,8 +131,8 @@ export const integrationPolicySchema = z.object({
     )
     .optional(),
   /**
-   * The products (`servers`) of a declared MCP integration an admin turned on or off, by key: over
-   * where its code starts each. In an update, the products named change.
+   * The products (a declared MCP integration's `servers`, any other's `products`) an admin turned on
+   * or off, by key: over where its code starts each. In an update, the products named change.
    */
   servers: z.record(z.string().min(1).max(24), z.boolean()).optional(),
   /**
@@ -783,7 +784,8 @@ export const addIntegrationMcpServerRequestSchema = z
 export type AddIntegrationMcpServerRequest = z.infer<typeof addIntegrationMcpServerRequestSchema>
 
 /**
- * `PATCH /api/integrations/mcp/servers/:id`: change its name, address or how it signs in, checked
+ * `PATCH /api/integrations/mcp/servers/:id`: change its name, address, how it signs in or whether agents
+ * may use the organisation's account for a person with none (a 400 unless it takes either kind), checked
  * as the add is. The slug stays (its tools keep their names). A new address or a new kind of sign-in
  * is another server as far as credentials go: every connection to it is deleted, with its
  * credentials, its tools and every choice about them. A name alone keeps everything.
@@ -795,7 +797,7 @@ export const updateIntegrationMcpServerRequestSchema = z
     auth: integrationMcpAuthSchema.optional(),
   })
   .strict()
-  .refine(body => body.title !== undefined || body.url !== undefined || body.auth !== undefined, {
+  .refine(body => Object.values(body).some(value => value !== undefined), {
     message: 'nothing to change',
   })
 export type UpdateIntegrationMcpServerRequest = z.infer<
@@ -836,16 +838,27 @@ export const integrationMcpServerToolSchema = integrationMcpToolSchema.extend({
 })
 export type IntegrationMcpServerTool = z.infer<typeof integrationMcpServerToolSchema>
 
-/** A declared MCP integration's tools and the organisation's choice for each, as its card lists them. */
+/** An integration's tools and the organisation's choice for each, as its card lists them. */
 export const integrationDeclaredToolsSchema = z.object({
-  /** The organisation's setting, laid over every tool's own choice. */
+  /**
+   * The organisation's setting for AI tool connections, laid over every tool's own choice. Always
+   * `any` with `appTools`, which it does not govern.
+   */
   policy: integrationMcpServerPolicySchema,
-  /** When the server last listed them; null before the first connection. */
+  /**
+   * They are the app's own code and no MCP server's: what each does is known, so whether it changes
+   * things is not the admin's to correct (`sideEffects` is a 400), and one that asks is not offered to
+   * other apps over the app's MCP server.
+   */
+  appTools: z.literal(true).optional(),
+  /** When the server last listed them; null before the first connection, and with `appTools`. */
   fetchedAt: z.coerce.date().nullable(),
   tools: z.array(
     integrationMcpServerToolSchema.omit({ inputSchema: true }).extend({
       /** Its `allow` is where the code starts it, for chat: an agent run asks first until an admin chooses. */
       asksInRuns: z.literal(true).optional(),
+      /** Its `ask` is where the code starts it, and asks before some uses only until somebody chooses. */
+      asksSometimes: z.literal(true).optional(),
       /** The reader's own choice for the account they connected; null for none. Absent without one. */
       mine: integrationMcpToolApprovalSchema.nullable().optional(),
     })
@@ -855,19 +868,19 @@ export const integrationDeclaredToolsSchema = z.object({
 })
 export type IntegrationDeclaredTools = z.infer<typeof integrationDeclaredToolsSchema>
 
-/** One card of `GET /api/integrations`: the integration, its installation, and what the reader may see. */
-/** One product of a declared MCP integration that has several, as every reader sees it. */
+/** One product of an integration that has several, as every reader sees it. */
 export const integrationProductStateSchema = z.object({
   key: z.string(),
   title: z.string(),
   /** What it may do, as plain sentences. */
   permissions: z.array(z.string()),
   on: z.boolean(),
-  /** When its server last listed its tools; null before the first connection. */
+  /** When its server last listed its tools; null before the first connection, and for one with no server. */
   fetchedAt: z.coerce.date().nullable(),
 })
 export type IntegrationProductState = z.infer<typeof integrationProductStateSchema>
 
+/** One card of `GET /api/integrations`: the integration, its installation, and what the reader may see. */
 export const integrationOverviewItemSchema = z.object({
   integration: integrationDescriptorSchema,
   /** Null until an admin first turns it on or connects it. */
@@ -877,8 +890,8 @@ export const integrationOverviewItemSchema = z.object({
   /** The reader's own connections. */
   myConnections: z.array(integrationConnectionSchema),
   /**
-   * A declared MCP integration's tools and how each may be used, for a reader who may change that or
-   * has connected their own account. Absent for any other.
+   * Its tools and how each may be used, for a reader who may change that or has connected their own
+   * account. Absent for any other, and for an integration with none.
    */
   declaredTools: integrationDeclaredToolsSchema.optional(),
   /**

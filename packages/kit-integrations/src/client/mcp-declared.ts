@@ -31,8 +31,6 @@ import { ToolAsks } from '@rocketflare/kit-ai/tool-loop/internal/question'
 import {
   type IntegrationMcpServerPolicy,
   type IntegrationMcpTool,
-  type IntegrationMcpToolApproval,
-  type IntegrationPolicy,
   integrationMcpToolSchema,
   mcpEffectiveApproval,
 } from '@rocketflare/kit-contracts/integrations'
@@ -40,7 +38,7 @@ import { loggerFor } from '@rocketflare/kit-core/observability/logger'
 import { and, eq, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import type { ConnectionRow } from '../connections'
-import { declaredToolChoice, type ToolChoices } from '../declared-tools'
+import { declaredToolChoice } from '../declared-tools'
 import type { IntegrationClient, IntegrationDefinition, IntegrationHealth } from '../define'
 import { credentialRefused } from '../mcp'
 import {
@@ -56,6 +54,7 @@ import {
 import type { RegisteredIntegration } from '../registry'
 import { integrationInstallations } from '../schema'
 import type { DeclaredMcpToolsCache } from '../table-types'
+import type { ToolRules } from '../tool-rules'
 import type { ClientEnv } from './env'
 import { IntegrationError } from './errors'
 import { type LongInstructions, sentDescription } from './mcp-instructions'
@@ -262,15 +261,9 @@ export async function probeDeclaredMcp(
 /** Where a declared tool is offered when it names nowhere: chat and runs, never the app's `/mcp`. */
 const DEFAULT_SURFACES: readonly ToolSurface[] = ['chat', 'agents']
 
-/** What decides how each declared tool is offered. */
-export interface DeclaredToolRules {
+/** What decides how each declared tool is offered: the organisation's MCP policy, and every integration's rules. */
+export interface DeclaredToolRules extends ToolRules {
   readonly policy: IntegrationMcpServerPolicy
-  /** The admin's choice per tool (the installation's `policy.tools`). */
-  readonly choices: ToolChoices | undefined
-  /** The products an admin turned on or off (`policy.servers`). */
-  readonly servers?: IntegrationPolicy['servers']
-  /** The requester's own choices, when an account of theirs acts (`ownDeclaredChoices`); else null. */
-  readonly mine?: ReadonlyMap<string, IntegrationMcpToolApproval> | null
 }
 
 /** One of the model's tools, and the product it is of (null: the integration's one server). */
@@ -357,7 +350,9 @@ export function declaredMcpModelTools(
       isFailure: isFailedAnswer(title),
       mcp: { annotations: { openWorldHint: true } },
       async handler(input, call) {
-        const current = await rulesNow()
+        const read = await rulesNow()
+        // A person's choice is for their own account: it never reaches a call the organisation's makes.
+        const current = client.connection.ownerType === 'user' ? read : { ...read, mine: null }
         const { approval: now, asksInRuns: runsAskNow } = choiceUnder(current)
         if (current.policy === 'off') {
           return answer(

@@ -14,6 +14,8 @@
  *   `egressAccepted: 'the organisation connected <title>'`.
  * - **A write is gated**: a `sideEffects` tool is `requiresApproval` unless the provider decided
  *   either way (`requiresApproval`, `requiresApprovalWhen`).
+ * - **What an admin and the person chose** for each tool (`../native-tools.ts`) replaces that gate, and
+ *   is read again before every call.
  * - **The record is one thread.** Inside a run the existing `tool.called` row is enriched with
  *   `integration`, `connectionId`, `connectionOwner` and `actingAs` (and the run's `tool.end`
  *   event with the same). Where nothing records the call (chat, MCP) the same `tool.called` row
@@ -26,7 +28,6 @@
  * same record and the organisation's own policy and each tool's choice.
  */
 
-import { AsyncLocalStorage } from 'node:async_hooks'
 import { recordToolCall } from '@rocketflare/kit-agents/governance/audit'
 import { activeToolAudit } from '@rocketflare/kit-agents/governance/internal/tool-notes'
 import { openUnits, ownTool } from '@rocketflare/kit-ai/knowledge/tools'
@@ -37,18 +38,25 @@ import { INTEGRATION_CONNECT_CARD } from '@rocketflare/kit-contracts/integration
 import { tenantFeatures } from '@rocketflare/kit-core/features/internal/features'
 import { loggerFor } from '@rocketflare/kit-core/observability/logger'
 import { KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
-import { and, eq } from 'drizzle-orm'
 import { requesterMayUse } from '../access'
 import { INTEGRATIONS_FEATURE } from '../connections'
-import type { IntegrationClient } from '../define'
-import { ownDeclaredChoices } from '../mcp-personal'
+import type { IntegrationDefinition } from '../define'
 import { permits, serversOn } from '../mcp-servers'
+import {
+  buildNativeTools,
+  hasNativeTools,
+  type NativeTool,
+  nativeChoice,
+  nativeToolName,
+  stillAllowed,
+  underChoice,
+} from '../native-tools'
 import { type IntegrationUnit, registeredIntegrations } from '../registry'
-import { integrationInstallations } from '../schema'
+import { type ToolRules, toolRules } from '../tool-rules'
 import { resolveConnection } from './acting'
 import { createIntegrationClient } from './client'
 import type { ClientEnv } from './env'
-import { IntegrationError, NotConnectedError } from './errors'
+import { NotConnectedError } from './errors'
 import {
   cachedDeclaredMcpTools,
   type DeclaredModelTool,
@@ -58,37 +66,8 @@ import {
   listDeclaredMcpTools,
 } from './mcp-declared'
 import { instructionsTool, type LongInstructions, MCP_INSTRUCTIONS_TOOL } from './mcp-instructions'
-import { policyOf, remoteMcpTools } from './mcp-tools'
-
-/** The connection a running tool call resolved: what the provider's `client` delegates to. */
-const running = new AsyncLocalStorage<{ client: IntegrationClient }>()
-
-function delegating(integrationId: string): IntegrationClient {
-  const current = () => {
-    const store = running.getStore()
-    if (!store) {
-      throw new IntegrationError(
-        'not_connected',
-        `The ${integrationId} client is only usable while one of its tools runs`
-      )
-    }
-    return store.client
-  }
-  return {
-    fetch: (input, init) => current().fetch(input, init),
-    credentials: () => current().credentials(),
-    sdk: factory => current().sdk(factory),
-    get connection() {
-      return current().connection
-    },
-    get actingAs() {
-      return current().actingAs
-    },
-    get baseUrl() {
-      return current().baseUrl
-    },
-  }
-}
+import { policyOf, remoteMcpTools, spokenName } from './mcp-tools'
+import { delegating, running } from './running'
 
 /** What a call answers when its requester may no longer use the integration. */
 const UNAVAILABLE_HINT = 'This integration is not available to you. Ask an admin for access.'
@@ -149,37 +128,37 @@ async function declaredIntegrationTools(
   const tenantId = ctx.scope.tenantId
   const open = new Set(openUnits(ctx).map(u => u.id))
   const declared = registeredIntegrations(units).filter(
-    r => open.has(r.unit) && (r.definition.tools || isDeclaredMcp(r.definition))
+    r => open.has(r.unit) && (hasNativeTools(r.definition) || isDeclaredMcp(r.definition))
   )
   if (declared.length === 0) return []
-  const on = new Set(
-    (
-      await db
-        .select({ id: integrationInstallations.integrationId })
-        .from(integrationInstallations)
-        .where(
-          and(
-            eq(integrationInstallations.tenantId, tenantId),
-            eq(integrationInstallations.enabled, true)
-          )
-        )
-    ).map(r => r.id)
+  const person = ctx.actAs?.userId ?? ctx.requester?.userId ?? null
+  const on = await toolRules(
+    db,
+    tenantId,
+    person,
+    declared.map(r => r.definition.id)
   )
   const log = loggerFor(ctx.cfg, {})
   const out: Tool[] = []
   for (const registered of declared) {
     const { definition } = registered
-    if (!on.has(definition.id)) continue
+    const rules = on.get(definition.id)
+    if (!rules) continue
     // The requester's ability on this integration, as the screens ask it.
     if (!requesterMayUse(ctx, definition.id)) continue
+    const rulesNow = async (): Promise<ToolRules> =>
+      (await toolRules(db, tenantId, person, [definition.id])).get(definition.id) ?? {
+        choices: undefined,
+        mine: null,
+      }
     let built: readonly { readonly tool: Tool; readonly server: string | null }[]
     try {
       built = isDeclaredMcp(definition)
-        ? await declaredMcpTools(ctx, env, registered, long)
-        : ((await definition.tools?.(ctx, delegating(definition.id))) ?? []).map(tool => ({
-            tool,
-            server: null,
-          }))
+        ? await declaredMcpTools(ctx, env, registered, rules, rulesNow, long)
+        : (await buildNativeTools(definition, ctx, rules)).flatMap(native => {
+            const tool = nativeModelTool(native, definition, rules, rulesNow)
+            return tool ? [{ tool, server: native.product }] : []
+          })
     } catch (err) {
       log.warn({ err, integration: definition.id }, 'integration tools failed; left out')
       continue
@@ -201,34 +180,15 @@ async function declaredMcpTools(
   ctx: AgentToolContext,
   env: ClientEnv,
   registered: ReturnType<typeof registeredIntegrations>[number],
+  rules: ToolRules,
+  rulesNow: () => Promise<ToolRules>,
   long: LongInstructions
 ): Promise<DeclaredModelTool[]> {
   const { definition } = registered
   if (!isDeclaredMcp(definition)) return []
   const tenantId = ctx.scope.tenantId
-  const rulesNow = async () => {
-    const [policy, [row], mine] = await Promise.all([
-      policyOf(env, tenantId),
-      env.db
-        .select({ policy: integrationInstallations.policy })
-        .from(integrationInstallations)
-        .where(
-          and(
-            eq(integrationInstallations.tenantId, tenantId),
-            eq(integrationInstallations.integrationId, definition.id)
-          )
-        ),
-      ownDeclaredChoices(
-        env.db,
-        tenantId,
-        ctx.actAs?.userId ?? ctx.requester?.userId ?? null,
-        definition.id
-      ),
-    ])
-    return { policy, choices: row?.policy.tools, servers: row?.policy.servers, mine }
-  }
-  const rules = await rulesNow()
-  if (rules.policy === 'off') return []
+  const policy = await policyOf(env, tenantId)
+  if (policy === 'off') return []
   const now = (env.now ?? (() => new Date()))()
   let listing = await cachedDeclaredMcpTools(env, tenantId, definition)
   const stale = serversOn(definition, rules).filter(
@@ -267,10 +227,58 @@ async function declaredMcpTools(
     definition,
     delegating(definition.id),
     listing,
-    rules,
-    rulesNow,
+    { ...rules, policy },
+    async () => {
+      const [policyNow, now] = await Promise.all([policyOf(env, tenantId), rulesNow()])
+      return { ...now, policy: policyNow }
+    },
     long
   )
+}
+
+/**
+ * An ordinary tool as somebody's choice leaves it (`../native-tools.ts`), or null when it is Off. The
+ * choice is read again at each call, once the connection is known: a tool turned off since refuses, and
+ * so does one a person is now asked about, when nobody was asked about this call.
+ */
+function nativeModelTool(
+  { tool: coded, key }: NativeTool,
+  definition: IntegrationDefinition,
+  rules: ToolRules,
+  rulesNow: () => Promise<ToolRules>
+): Tool | null {
+  const choice = nativeChoice(key, rules)
+  const tool = underChoice(coded, choice)
+  if (!tool) return null
+  const built: Tool = {
+    ...tool,
+    ...(choice === 'ask' &&
+      !tool.approvalMessage && {
+        approvalMessage: `Call ${spokenName({ name: coded.name, title: coded.mcp?.title ?? null })} on ${definition.title}?`,
+      }),
+    ...(rules.mine && {
+      ownChoice: { integrationId: definition.id, mcpServerId: null, toolName: key },
+    }),
+  }
+  const handler = coded.handler
+  if (!handler) return built
+  return {
+    ...built,
+    async handler(input, call) {
+      const current = await rulesNow()
+      const own = running.getStore()?.client.connection.ownerType === 'user'
+      const now = underChoice(coded, nativeChoice(key, own ? current : { ...current, mine: null }))
+      const verdict = stillAllowed(built, now, input, call?.surface)
+      if (verdict === 'ok') return handler.call(coded, input, call)
+      return JSON.stringify({
+        error: 'integration_tool_unavailable',
+        hint:
+          verdict === 'off'
+            ? `This tool of ${definition.title} is turned off. Do not try it again.`
+            : `A person is now asked before this use of ${definition.title}. Ask again to use it as it is now.`,
+      })
+    },
+  }
 }
 
 function isNotConnected(result: string): boolean {
@@ -291,20 +299,13 @@ function wrap(
 ): Tool {
   const { definition } = registered
   const handler = tool.handler
-  const name = tool.name.startsWith(`${definition.id}_`)
-    ? tool.name
-    : `${definition.id}_${tool.name}`
-  const gated =
-    tool.sideEffects === true &&
-    tool.requiresApproval === undefined &&
-    tool.requiresApprovalWhen === undefined
+  const name = nativeToolName(definition.id, tool.name)
   const base: Tool = {
     ...tool,
     name,
     ...(tool.egress && !tool.egressAccepted && !tool.egressGuard
       ? { egressAccepted: `the organisation connected ${definition.title}` }
       : {}),
-    ...(gated ? { requiresApproval: true } : {}),
     // The provider's own cards stay; a `not_connected` answer adds the Connect card.
     cards(result, input) {
       const own = tool.cards?.(result, input) ?? []

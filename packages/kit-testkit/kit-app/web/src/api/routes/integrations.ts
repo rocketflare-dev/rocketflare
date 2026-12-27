@@ -50,6 +50,7 @@ import {
   updateIntegrationMcpToolsRequestSchema,
   updateIntegrationOutboundRequestSchema,
 } from '@rocketflare/kit-contracts/integrations'
+import { contractsOf } from '@rocketflare/kit-core/http/middleware/contracts'
 import { platformOf } from '@rocketflare/kit-core/http/middleware/platform'
 import { unitsOf } from '@rocketflare/kit-core/http/middleware/units'
 import { withAuthAndDb } from '@rocketflare/kit-core/http/route-helpers'
@@ -106,14 +107,17 @@ export const integrationsRouter = createRouter()
 /** The services' scope: this request's database, config, units, caller and jobs producer. */
 function scopeOf(c: Parameters<typeof withAuthAndDb>[0]): IntegrationsScope {
   const { db, cfg, auth, defer, logger } = withAuthAndDb(c)
+  const platform = platformOf(c)
   return {
     db,
     cfg,
     auth,
     defer,
     logger,
-    jobs: platformOf(c).jobs,
+    jobs: platform.jobs,
     units: unitsOf(c) as readonly IntegrationUnit[],
+    // What an integration's tool builder is handed when its page lists its tools.
+    tools: { env: c.env, platform, contracts: contractsOf(c) },
   }
 }
 

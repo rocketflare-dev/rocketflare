@@ -31,6 +31,7 @@ import {
   integrationConnections,
   integrationInstallations,
 } from '../schema'
+import { usable } from '../tool-rules'
 import type { ActingParty } from './client'
 import type { ClientEnv } from './env'
 
@@ -62,10 +63,6 @@ export type Resolution =
   | { readonly ok: false; readonly error: 'not_connected'; readonly hint: string }
 
 const refuse = (hint: string): Resolution => ({ ok: false, error: 'not_connected', hint })
-
-/** A connection that may carry a call: not disconnected, not waiting for a reconnect. */
-const usable = (row: ConnectionRow) =>
-  row.state !== 'disconnected' && row.state !== 'needs_reconnect'
 
 export async function resolveConnection(
   env: Pick<ClientEnv, 'db' | 'units'>,
