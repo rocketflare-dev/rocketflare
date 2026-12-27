@@ -124,7 +124,7 @@
     "kit-integrations/./define#McpIntegrationTool": { "kind": "interface", "tier": "public", "hash": "98fb6f1af329", "refs": ["McpToolApproval","ToolSurface"] },
     "kit-integrations/./define#McpToolApproval": { "kind": "type", "tier": "public", "hash": "5a526d9bfe73", "refs": [] },
     "kit-integrations/./define#NoAuth": { "kind": "interface", "tier": "public", "hash": "68796a0de73a", "refs": [] },
-    "kit-integrations/./define#OAuth2Auth": { "kind": "interface", "tier": "public", "hash": "2bf7436b70b7", "refs": ["IntegrationOAuthFlow"] },
+    "kit-integrations/./define#OAuth2Auth": { "kind": "interface", "tier": "public", "hash": "ff74baab5d42", "refs": ["IntegrationOAuthFlow"] },
     "kit-integrations/./define#apiKeyAuth": { "kind": "function", "tier": "public", "hash": "06b1d9d6c7d2", "refs": ["ApiKeyAuth"] },
     "kit-integrations/./define#defineIntegration": { "kind": "function", "tier": "public", "hash": "e23b928e8f5d", "refs": ["IntegrationDefinition","McpIntegrationDeclaration"] },
     "kit-integrations/./define#defineWebhooks": { "kind": "function", "tier": "public", "hash": "d0dd90faad30", "refs": ["IntegrationEvents","IntegrationWebhooks"] },

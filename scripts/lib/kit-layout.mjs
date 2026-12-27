@@ -1838,6 +1838,8 @@ export const LAYOUT = Object.freeze({
     added: {
       'integrations.ts':
         'new in 1.x: `@testkit/integrations`: a fake vendor that asserts host pinning and records who each call ran as, `connectAs`, and the copyable tenant-isolation and over-MCP cases',
+      'internal/chat-tool.ts':
+        'new in 1.x: `callToolInChat`: one tool asked for in chat through the whole app, and its approval answered with the digest of the card that was shown',
       'internal/notification-listener.ts':
         "a unit that subscribes to `kit.notification.created`, and the events recorded for one organisation, kit-internal: every producer's test reads it",
       'fixtures/outbound-vendor.ts':

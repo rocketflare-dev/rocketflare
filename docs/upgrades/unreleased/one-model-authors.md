@@ -10,6 +10,10 @@ exports:
     change: compatible
   - row: kit-tools/./dev/tool-egress#toolEgressReport
     change: compatible
+  - row: kit-integrations/./define#OAuth2Auth
+    change: compatible
+  - row: kit-sdk/./integrations#OAuth2Auth
+    change: compatible
 ---
 
 ## What changed

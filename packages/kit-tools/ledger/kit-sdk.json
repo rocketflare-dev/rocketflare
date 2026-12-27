@@ -302,7 +302,7 @@
     "kit-sdk/./integrations#McpToolApproval": { "kind": "type", "tier": "public", "hash": "5a526d9bfe73", "refs": [] },
     "kit-sdk/./integrations#NoAuth": { "kind": "interface", "tier": "public", "hash": "68796a0de73a", "refs": [] },
     "kit-sdk/./integrations#NotConnectedError": { "kind": "class", "tier": "public", "hash": "3a780d9ab7d1", "refs": ["IntegrationError"] },
-    "kit-sdk/./integrations#OAuth2Auth": { "kind": "interface", "tier": "public", "hash": "2bf7436b70b7", "refs": ["IntegrationOAuthFlow"] },
+    "kit-sdk/./integrations#OAuth2Auth": { "kind": "interface", "tier": "public", "hash": "ff74baab5d42", "refs": ["IntegrationOAuthFlow"] },
     "kit-sdk/./integrations#OwnChoice": { "kind": "type", "tier": "public", "hash": "d93a5259e5b6", "refs": ["Tool"] },
     "kit-sdk/./integrations#OwnToolChooser": { "kind": "interface", "tier": "public", "hash": "904f2216c6d8", "refs": ["Actor","IntegrationsDatabase"] },
     "kit-sdk/./integrations#WebhookTarget": { "kind": "interface", "tier": "public", "hash": "22f193884f68", "refs": ["IntegrationWebhookMode"] },

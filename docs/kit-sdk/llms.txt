@@ -289,7 +289,7 @@ IntegrationProduct integrations:416-431 interface — One product of an integrat
 IntegrationRequestInit integrations:432-443 interface — A request to the vendor.
 IntegrationSdkHooks integrations:444-456 interface — What `client.sdk(factory)` hands a vendor SDK's constructor.
 IntegrationTarget integrations:457-467 interface
-IntegrationToolBuilder integrations:468-477 type — An integration's ordinary tools, for whoever asks; `client` works only while one of them runs.
+IntegrationToolBuilder integrations:468-477 type — An integration's ordinary tools, for whoever asks.
 IntegrationWebhookContext integrations:478-493 interface — What `toEvents` is handed with a verified delivery's payload.
 IntegrationWebhookEvent integrations:494-502 type — One event `toEvents` hands back.
 IntegrationWebhookHandshake integrations-2:9-18 type — A vendor's URL validation, answered before the signature is verified.
@@ -309,13 +309,13 @@ noAuth integrations-2:186-195 const — A connection with no credential (a publi
 NoAuth integrations-2:196-205 interface
 NotConnectedError integrations-2:206-217 class — No connection may act for this call (see `acting.ts`).
 oauth2Auth integrations-2:218-227 function — `oauth2Auth({ authorizeUrl, tokenUrl, scopes, pkce: true, flows })`.
-OAuth2Auth integrations-2:228-249 interface — An OAuth 2 credential.
-on integrations-2:250-259 function — `outbound: { order_placed: on('shop.order_placed', 'When an order is placed', handler) }`.
-OwnChoice integrations-2:260-269 type — Which tool a call of it is, for a person to choose of (`Tool.ownChoice`).
-OwnToolChooser integrations-2:270-285 interface — Who answered.
-signStandardWebhook integrations-2:286-295 function — A Promise of the `webhook-*` headers (async: the HMAC is Web Crypto's) that sign `body` with `secret` (`whsec_` and the base64 of the key), as a sender writes them.
-standardWebhooks integrations-2:296-305 const — For an outbound handler whose target expects Standard Webhooks.
-WebhookTarget integrations-2:306-317 interface — Which route a delivery came to, and the id in its path.
+OAuth2Auth integrations-2:228-250 interface — An OAuth 2 credential.
+on integrations-2:251-260 function — `outbound: { order_placed: on('shop.order_placed', 'When an order is placed', handler) }`.
+OwnChoice integrations-2:261-270 type — Which tool a call of it is, for a person to choose of (`Tool.ownChoice`).
+OwnToolChooser integrations-2:271-286 interface — Who answered.
+signStandardWebhook integrations-2:287-296 function — A Promise of the `webhook-*` headers (async: the HMAC is Web Crypto's) that sign `body` with `secret` (`whsec_` and the base64 of the key), as a sender writes them.
+standardWebhooks integrations-2:297-306 const — For an outbound handler whose target expects Standard Webhooks.
+WebhookTarget integrations-2:307-318 interface — Which route a delivery came to, and the id in its path.
 backgroundMethods jobs:13-22 function — Shared by `JobCtx`, `CronCtx`, `EmailCtx` and the public-mount context (`./public`).
 BackgroundMethods jobs:23-42 interface — What every background context can do, tenant supplied per call.
 cronCtx jobs:43-52 function — Adapt the core `TaskContext`.

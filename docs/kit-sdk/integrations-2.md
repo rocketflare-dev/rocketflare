@@ -241,6 +241,7 @@ interface OAuth2Auth
 - `readonly discover?: true` — Only on `defineIntegration({ kind: 'mcp' })`, and only the code flow.
 - `readonly revocationUrl?: string` — RFC 7009 revocation endpoint, called on disconnect and remove with the refresh token (else the access token) and the client authentication the token endpoint uses.
 - `readonly scopes: readonly string[]` — The scopes the integration needs; the installation's policy may add, never remove.
+- `readonly scopeSeparator?: ','` — What the vendor wants between scopes, where it is not a space (RFC 6749).
 - `readonly pkce: true` — Always on.
 - `readonly flows: readonly IntegrationOAuthFlow[]`
 - `readonly adminConsentUrl?: string` — Where an admin grants the app to their whole vendor tenant (`admin_consent`).

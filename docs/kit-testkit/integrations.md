@@ -6,6 +6,8 @@
 
 **Functions:** [`connectAs`](#connectas) · [`deliverWebhook`](#deliverwebhook) · [`fakeVendor`](#fakevendor) · [`overMcpCases`](#overmcpcases) · [`tenantIsolationCases`](#tenantisolationcases)
 
+**Constants:** [`integrationTestEnv`](#integrationtestenv)
+
 **Interfaces:** [`ConnectedAs`](#connectedas) · [`ConnectOptions`](#connectoptions) · [`DeliverWebhookOptions`](#deliverwebhookoptions) · [`FakeVendor`](#fakevendor-1) · [`IsolationSetup`](#isolationsetup) · [`McpCasesSetup`](#mcpcasessetup) · [`VendorCall`](#vendorcall)
 
 **Types:** [`VendorRoutes`](#vendorroutes) · [`WebhookDestination`](#webhookdestination)
@@ -98,6 +100,16 @@ interface FakeVendor
 - `client( ranAs?: string, options?: { credentials?: Record<string, string> baseUrl?: string environment?: string settings?: Record<string, unknown> } ): IntegrationClient` — A database-free client over this vendor, for a tool's or a `health` function's own test.
 - `install(): void` — Make this the global `fetch` until the test ends (a code path that builds its own client).
 - `reset(): void`
+
+## integrationTestEnv
+
+const.
+
+Bindings of a deployment that ships integrations and MCP, holding the key `connectAs` sealed with.
+
+```ts
+const integrationTestEnv = async () => …
+```
 
 ## IsolationSetup
 

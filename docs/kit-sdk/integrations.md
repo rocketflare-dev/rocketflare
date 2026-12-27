@@ -469,7 +469,7 @@ interface IntegrationTarget
 
 type. Declared in `packages/kit-integrations/src/define.ts`.
 
-An integration's ordinary tools, for whoever asks; `client` works only while one of them runs.
+An integration's ordinary tools, for whoever asks.
 
 ```ts
 type IntegrationToolBuilder = ( ctx: AgentToolContext, client: IntegrationClient ) => readonly Tool[] | Promise<readonly Tool[]>

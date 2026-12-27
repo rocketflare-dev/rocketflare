@@ -186,6 +186,7 @@
     "kit-tools/./gate/test-tiers#kitChecksInputs": { "kind": "function", "tier": "public", "hash": "dcf630c6920a", "refs": ["KitChecksInputs"] },
     "kit-tools/./gate/test-tiers#kitChecksSummary": { "kind": "function", "tier": "public", "hash": "350b3d09e570", "refs": ["KitChecksInputs","KitChecksSummary","TestTiers"] },
     "kit-tools/./gate/test-tiers#kitPackages": { "kind": "function", "tier": "public", "hash": "e59e754e9fe1", "refs": [] },
+    "kit-tools/./gate/test-tiers#kitRequest": { "kind": "function", "tier": "public", "hash": "6abd08850b4a", "refs": ["TestTiers"] },
     "kit-tools/./gate/test-tiers#kitTestsCommand": { "kind": "function", "tier": "public", "hash": "88fb35e43ce6", "refs": [] },
     "kit-tools/./gate/test-tiers#packageKindDirs": { "kind": "function", "tier": "public", "hash": "ea4290ad5ee7", "refs": [] },
     "kit-tools/./gate/test-tiers#packageTestDirs": { "kind": "function", "tier": "public", "hash": "6ab128a60582", "refs": ["TestTiers"] },
