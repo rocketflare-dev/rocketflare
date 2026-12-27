@@ -131,6 +131,21 @@ async function run(more: Handlers = {}) {
 }
 
 describe('integrations tools', () => {
+  it('says a tool’s warning when it was just set to Always allow, and not otherwise', async () => {
+    const warning = 'It may send mail.'
+    const items = [
+      {
+        ...zed,
+        declaredTools: { ...zed.declaredTools, tools: [tool('send', 'ask', { warning })] },
+      },
+    ]
+    const { ctx, out } = await run({ '/api/integrations': () => jsonResponse({ items }) })
+    await runIntegrationsTools(ctx, 'zed')
+    expect(out.content()).not.toContain(warning)
+    await runIntegrationsTools(ctx, 'zed', { allow: ['send'] })
+    expect(out.content()).toContain(`send: ${warning}`)
+  })
+
   it('lists each tool with the organisation’s choice and the person’s own, in the screens’ words', async () => {
     const { ctx, out, sent } = await run()
     await runIntegrationsTools(ctx, 'zed')

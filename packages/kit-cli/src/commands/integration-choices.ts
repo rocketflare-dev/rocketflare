@@ -87,6 +87,7 @@ interface ToolRow {
   asksSometimes?: true | undefined
   asksInRuns?: true | undefined
   mine?: IntegrationMcpToolApproval | null | undefined
+  warning?: string | undefined
 }
 
 /** `integrations tools <id>`: each tool and its choice, after making the choices asked for. */
@@ -143,16 +144,24 @@ export async function runIntegrationsTools(
   }
 
   const tools = await listTools(ctx, found, chosen.length > 0, options.mine ?? false)
+  // What the page says before Always allow is chosen, said of the tools it was just chosen for.
+  const allowed = new Set(options.allow)
+  const warnings = tools.flatMap(t =>
+    t.warning && allowed.has(t.name) ? [`${neutralise(t.name)}: ${neutralise(t.warning)}`] : []
+  )
   ctx.out.data({ items: tools }, () =>
     tools.length === 0
       ? `${neutralise(found.title)} has no tools to choose for.`
-      : renderTable(tools, [
-          { header: 'Tool', value: t => t.name },
-          { header: 'Organisation', value: organisationWord },
-          ...(tools.some(t => t.mine !== undefined)
-            ? [{ header: 'Yours', value: (t: ToolRow) => (t.mine ? WORDS[t.mine] : '') }]
-            : []),
-        ])
+      : [
+          renderTable(tools, [
+            { header: 'Tool', value: t => t.name },
+            { header: 'Organisation', value: organisationWord },
+            ...(tools.some(t => t.mine !== undefined)
+              ? [{ header: 'Yours', value: (t: ToolRow) => (t.mine ? WORDS[t.mine] : '') }]
+              : []),
+          ]),
+          ...warnings,
+        ].join('\n')
   )
 }
 

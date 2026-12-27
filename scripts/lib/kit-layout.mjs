@@ -969,6 +969,8 @@ export const LAYOUT = Object.freeze({
         'new in 1.x: a remote MCP server’s logo, fetched by the server through the URL guard and kept as a data URL',
       'client/running.ts':
         'the client a tool builder is handed, which works only while a tool runs',
+      'client/connect-first.ts':
+        'new in 1.x: what a person with no account is offered in place of an integration’s tool: Connect',
       'client/mcp-declared.ts':
         'new in 1.x: a vendor’s MCP server declared in code: its address, tool list cache, health and model tools',
       'client/mcp-direct.ts':

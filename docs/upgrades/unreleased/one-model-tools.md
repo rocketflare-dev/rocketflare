@@ -8,6 +8,8 @@ touches_surfaces: []
 requires_surfaces: []
 manual: false
 exports:
+  - row: kit-ai/./tool-loop/agent-loop#Tool
+    change: compatible
   - row: kit-contracts/./integrations#addIntegrationMcpServerRequestSchema
     change: compatible
   - row: kit-contracts/./integrations#integrationDeclaredToolsSchema
@@ -68,6 +70,8 @@ exports:
     change: compatible
   - row: kit-integrations/./define#McpIntegrationDeclaration
     change: compatible
+  - row: kit-integrations/./define#McpIntegrationTool
+    change: compatible
   - row: kit-integrations/./mcp#ensureMcpInstallation
     change: compatible
   - row: kit-integrations/./mcp#withFreshMcpTools
@@ -76,13 +80,19 @@ exports:
     change: compatible
   - row: kit-integrations/./schema#integrationMcpServers
     change: compatible
+  - row: kit-sdk/./ai#Tool
+    change: compatible
   - row: kit-sdk/./integrations#IntegrationDefinition
     change: compatible
   - row: kit-sdk/./integrations#McpIntegrationDeclaration
     change: compatible
+  - row: kit-sdk/./integrations#McpIntegrationTool
+    change: compatible
   - row: kit-sdk/./schema-symbols#integrationInstallations
     change: compatible
   - row: kit-testkit/./integrations#ConnectOptions
+    change: compatible
+  - row: kit-ui/./display/mcp#allowWritesWords
     change: compatible
   - row: kit-ui/./display/mcp#policyOverrideNote
     change: compatible
@@ -120,6 +130,9 @@ Admins choose Always allow, Needs approval or Off for every integration's tools,
 - **Access**: an integration, or an AI tool connection, that takes either kind of account no longer lends the organisation's to a person who has not connected theirs. An admin shares it with a switch, off for a new one. Existing ones are marked shared by the migration, so nothing stops working
 - A person with no account to use for an integration is asked to connect at once, before any approval and before a tool's `approvalCard` is worked out: for ordinary tools, products, declared MCP and AI tool connections alike. Before, they could approve a call that then said "not connected". A tool used right after connecting, in the same answer, is refused once and never run unasked; the next message has it with its own approval
 - The database reads that build a chat turn's integration tools no longer grow with the number of integrations
+- `client.fetch(url, { countsForHealth: false })`: a 5xx, a timeout or a rate limit of that call does not mark the connection as failing, for one product of several behind a sign-in. A refused sign-in always counts. The kit's own calls to the servers of a declared MCP integration with `servers` do this
+- A sign-in the vendor stopped until its administrator approves says so (`consent_required`, or Microsoft's AADSTS65001, 90094 and 90095), where it said the connection was cancelled
+- `alwaysAllowWarning` on an integration's tool, or on a declared MCP tool: a sentence shown under the kit's own words before an admin or a person chooses Always allow for it, a tool that only reads included. `Tool.ownChoice.warning` carries it to an approval
 - An integration's page in Settings says when AI tool connections are off for the organisation, which leaves everyone without its tools, and has the button that turns them on for whoever may
 - `ctx.integrations.client` and `ctx.integrations.mcp`, called by the app's own code, are unchanged, as is work nobody asked for (an event, a schedule)
 - A person's looser choice no longer counts while their account needs reconnecting
@@ -142,6 +155,8 @@ Admins choose Always allow, Needs approval or Off for every integration's tools,
 - Tell each organisation's admin to review "Share the organisation's account with everyone" on every integration that takes both kinds of account: on, anyone who may use it can ask an agent to read whatever that account can. <!-- applies: info -->
 - In a test that connects an integration of `ownership: 'both'` with `connectAs(..., { owner: 'org' })` and calls its tools as a person, add `shared: true`, or expect `not_connected`. <!-- applies: grep apps/**/*.ts owner: 'org' -->
 - A test that builds an integration's tools as a person and expects `requiresApproval`, `egress` or an approval card must connect an account first (`connectAs`), and build the tools again after connecting. <!-- applies: grep apps/**/*.ts integrationTools -->
+- An integration whose tools use several products of one vendor: pass `countsForHealth: false` on the calls whose failure says nothing about the sign-in, never on the one `health` makes. <!-- applies: info -->
+- An app whose own approval card offers "Always allow" (`alwaysAllowOwnTool`): show `ownChoice.warning` before taking that answer. <!-- applies: grep apps/**/*.ts* alwaysAllowOwnTool -->
 - Remove any page or setting of the app's own that turns an integration's tools on, off or to approval: the integration's card does it. <!-- applies: info -->
 
 ## Conflicts to expect

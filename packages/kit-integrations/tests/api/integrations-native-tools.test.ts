@@ -39,6 +39,8 @@ const db = setupTestDatabase()
 type Who = keyof World['people']
 type Approval = 'allow' | 'ask' | 'off'
 
+const WARNING = 'Anyone can read what it publishes.'
+
 /** One tool of each kind an author writes, each calling `/<its name>`. */
 const deskTools = (_ctx: AgentToolContext, client: IntegrationClient): Tool[] => {
   const tool = (name: string, more: Partial<Tool> = {}): Tool => ({
@@ -65,6 +67,7 @@ const deskTools = (_ctx: AgentToolContext, client: IntegrationClient): Tool[] =>
     tool('publish', {
       sideEffects: true,
       requiresApproval: true,
+      alwaysAllowWarning: WARNING,
       mcp: { withoutApproval: 'the connected app asks its own person' },
     }),
   ]
@@ -423,6 +426,19 @@ describe('a person’s choice for the account they connected', () => {
       create?.ownChoice as NonNullable<Tool['ownChoice']>
     )
     expect(await everywhere(w, 'member', 'desk_create')).toMatchObject({ chat: 'runs' })
+  })
+
+  it('comes with the warning the tool’s author wrote, for the admin, the person and an approval', async () => {
+    const w = await world(db)
+    await connect(w, 'member')
+    const publish = (await on(w, 'chat', 'member'))('desk_publish')
+    expect(publish?.ownChoice?.warning).toBe(WARNING)
+    for (const who of ['admin', 'member'] as const) {
+      const { items } = await integrationOverviewAs(as(w, who))
+      const tools = items.find(i => i.integration.id === 'desk')?.declaredTools?.tools
+      const warned = tools?.filter(t => t.warning !== undefined)
+      expect(warned).toMatchObject([{ name: 'publish', warning: WARNING }])
+    }
   })
 
   it('never loosens a call the organisation’s account makes', async () => {

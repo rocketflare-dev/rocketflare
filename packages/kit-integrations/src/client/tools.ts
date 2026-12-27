@@ -45,6 +45,7 @@ import { loggerFor } from '@rocketflare/kit-core/observability/logger'
 import { KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
 import { requesterMayUse } from '../access'
 import { INTEGRATIONS_FEATURE } from '../connections'
+import { warningOf } from '../declared-tools'
 import type { IntegrationDefinition } from '../define'
 import { credentialRefused } from '../mcp'
 import { type DeclaredListing, permits, serversOn } from '../mcp-servers'
@@ -347,7 +348,12 @@ function nativeModelTool(
         approvalMessage: `Call ${spokenName({ name: coded.name, title: coded.mcp?.title ?? null })} on ${definition.title}?`,
       }),
     ...(rules.mine && {
-      ownChoice: { integrationId: definition.id, mcpServerId: null, toolName: key },
+      ownChoice: {
+        integrationId: definition.id,
+        mcpServerId: null,
+        toolName: key,
+        ...warningOf(coded),
+      },
     }),
   }
   const handler = coded.handler

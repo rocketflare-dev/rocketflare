@@ -13,6 +13,8 @@
  *   refreshes once more and retries once (a body that cannot be replayed is not retried);
  * - waits out a `429`'s `Retry-After` when it is within `maxRetryAfterMs`, up to
  *   `maxRateLimitRetries` times, else fails `rate_limited` carrying the delay;
+ * - counts towards the connection's health, unless the caller says its failure speaks for one product
+ *   only (`countsForHealth: false`); a refused sign-in always does;
  * - has a timeout and a response-size cap, counted while streaming;
  * - is a span (`integration.fetch <id>`) carrying whom it ran as (`rocketflare.tenant_id`,
  *   `user.id`, `rocketflare.run_id`, `rocketflare.integration.*`), never the URL's query or any
@@ -35,7 +37,12 @@ import type { Actor } from '@rocketflare/kit-core/permissions/internal/actor'
 import { and, eq, isNull, lt, or } from 'drizzle-orm'
 import type { ConnectionRow } from '../connections'
 import { recordCall } from '../counters'
-import type { ApiKeyAuth, IntegrationClient, IntegrationSdkHooks } from '../define'
+import type {
+  ApiKeyAuth,
+  IntegrationClient,
+  IntegrationRequestInit,
+  IntegrationSdkHooks,
+} from '../define'
 import { readCredentials } from '../internal/credentials'
 import { effectiveSettings, environmentAddress, placedDefinition } from '../placement'
 import type { RegisteredIntegration } from '../registry'
@@ -380,7 +387,19 @@ export function createIntegrationClient(
     }
   }
 
-  async function doFetch(input: string | URL, init: RequestInit = {}): Promise<Response> {
+  async function doFetch(
+    input: string | URL,
+    {
+      countsForHealth = true,
+      ...init
+    }: Omit<IntegrationRequestInit, 'countsForHealth'> & {
+      countsForHealth?: boolean
+    } = {}
+  ): Promise<Response> {
+    // A refused sign-in is always counted: no caller can hide that the connection stopped working.
+    const count = async (failed: boolean, refused = false) => {
+      if (countsForHealth || refused) await recordCall(env.db, row, { failed }, now())
+    }
     // Says why, and that it must be connected again, before the pin refuses every host.
     if (!placed) await stillPlaced(env, registered.definition, row)
     const url = toUrl(input)
@@ -399,7 +418,7 @@ export function createIntegrationClient(
         for (;;) {
           const response = await send(url, init, credential).catch(async error => {
             // A call that never got an answer (timeout, refused redirect) is a failed call.
-            await recordCall(env.db, row, { failed: true }, now())
+            await count(true)
             throw error
           })
           if (response.status === 401 && credential.kind === 'oauth' && !refreshed && canReplay) {
@@ -420,7 +439,7 @@ export function createIntegrationClient(
               rateRetries >= limits.maxRateLimitRetries
             ) {
               span?.setAttributes({ 'http.response.status_code': 429 })
-              await recordCall(env.db, row, { failed: true }, now())
+              await count(true)
               throw new IntegrationError(
                 'rate_limited',
                 `${definition.title} is rate limiting us`,
@@ -438,13 +457,9 @@ export function createIntegrationClient(
             'http.response.status_code': response.status,
             [ATTR.errorType]: response.status >= 500 ? String(response.status) : undefined,
           })
-          await touch()
-          await recordCall(
-            env.db,
-            row,
-            { failed: response.status >= 500 || response.status === 401 },
-            now()
-          )
+          // An uncounted failure is no use of the connection either, so an idle one is still checked.
+          if (countsForHealth || response.status < 500) await touch()
+          await count(response.status >= 500 || response.status === 401, response.status === 401)
           return capped(response, limits.maxResponseBytes)
         }
       }

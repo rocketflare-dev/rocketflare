@@ -6,6 +6,16 @@ Integrations (`kit:integrations`).
 
 The contents are in [`@rocketflare/kit-sdk/integrations`](integrations.md).
 
+## IntegrationWebhookHandshake
+
+type. Declared in `packages/kit-integrations/src/define.ts`.
+
+A vendor's URL validation, answered before the signature is verified.
+
+```ts
+type IntegrationWebhookHandshake = ( request: IntegrationWebhookRequest, rawBody: string, secrets: readonly string[] ) => IntegrationWebhookHandshakeAnswer | null | Promise<IntegrationWebhookHandshakeAnswer | null>
+```
+
 ## IntegrationWebhookHandshakeAnswer
 
 interface. Declared in `packages/kit-integrations/src/define.ts`.
@@ -160,6 +170,7 @@ interface McpIntegrationTool
 - `readonly approval?: McpToolApproval` — `ask`.
 - `readonly approvalInRuns?: 'ask'` — With `approval: 'never'`.
 - `readonly reads?: true` — It only reads, so Settings can say so before anyone has connected and the server been asked.
+- `readonly alwaysAllowWarning?: string` — As a tool's own (`Tool.alwaysAllowWarning`).
 - `readonly surfaces?: readonly ToolSurface[]` — Where the model is offered it; absent.
 
 ## McpToolApproval

@@ -10,9 +10,9 @@ Integrations (`kit:integrations`).
 
 **Classes:** [`IntegrationDefinitionError`](#integrationdefinitionerror) · [`IntegrationError`](#integrationerror) · [`NotConnectedError`](integrations-2.md#notconnectederror)
 
-**Interfaces:** [`ApiKeyAuth`](#apikeyauth-1) · [`ApiKeyTarget`](#apikeytarget) · [`BackgroundIntegrations`](#backgroundintegrations) · [`ContextIntegrations`](#contextintegrations) · [`IntegrationAccount`](#integrationaccount) · [`IntegrationClient`](#integrationclient) · [`IntegrationConnectedContext`](#integrationconnectedcontext) · [`IntegrationConsent`](#integrationconsent) · [`IntegrationConsentContinue`](#integrationconsentcontinue) · [`IntegrationConsentInput`](#integrationconsentinput) · [`IntegrationDefinition`](#integrationdefinition) · [`IntegrationEnvironment`](#integrationenvironment) · [`IntegrationEnvironments`](#integrationenvironments) · [`IntegrationIdentity`](#integrationidentity) · [`IntegrationMcp`](#integrationmcp) · [`IntegrationOutboundContext`](#integrationoutboundcontext) · [`IntegrationOutboundEvent`](#integrationoutboundevent) · [`IntegrationOutboundWebhook`](#integrationoutboundwebhook) · [`IntegrationProduct`](#integrationproduct) · [`IntegrationSdkHooks`](#integrationsdkhooks) · [`IntegrationTarget`](#integrationtarget) · [`IntegrationWebhookContext`](#integrationwebhookcontext) · [`IntegrationWebhookHandshakeAnswer`](integrations-2.md#integrationwebhookhandshakeanswer) · [`IntegrationWebhookRequest`](integrations-2.md#integrationwebhookrequest) · [`IntegrationWebhooks`](integrations-2.md#integrationwebhooks) · [`IntegrationWebhookSubscribeContext`](integrations-2.md#integrationwebhooksubscribecontext) · [`IntegrationWebhookSubscription`](integrations-2.md#integrationwebhooksubscription) · [`McpIntegrationDeclaration`](integrations-2.md#mcpintegrationdeclaration) · [`McpIntegrationServer`](integrations-2.md#mcpintegrationserver) · [`McpIntegrationTool`](integrations-2.md#mcpintegrationtool) · [`NoAuth`](integrations-2.md#noauth-1) · [`OAuth2Auth`](integrations-2.md#oauth2auth-1) · [`OwnToolChooser`](integrations-2.md#owntoolchooser) · [`WebhookTarget`](integrations-2.md#webhooktarget)
+**Interfaces:** [`ApiKeyAuth`](#apikeyauth-1) · [`ApiKeyTarget`](#apikeytarget) · [`BackgroundIntegrations`](#backgroundintegrations) · [`ContextIntegrations`](#contextintegrations) · [`IntegrationAccount`](#integrationaccount) · [`IntegrationClient`](#integrationclient) · [`IntegrationConnectedContext`](#integrationconnectedcontext) · [`IntegrationConsent`](#integrationconsent) · [`IntegrationConsentContinue`](#integrationconsentcontinue) · [`IntegrationConsentInput`](#integrationconsentinput) · [`IntegrationDefinition`](#integrationdefinition) · [`IntegrationEnvironment`](#integrationenvironment) · [`IntegrationEnvironments`](#integrationenvironments) · [`IntegrationIdentity`](#integrationidentity) · [`IntegrationMcp`](#integrationmcp) · [`IntegrationOutboundContext`](#integrationoutboundcontext) · [`IntegrationOutboundEvent`](#integrationoutboundevent) · [`IntegrationOutboundWebhook`](#integrationoutboundwebhook) · [`IntegrationProduct`](#integrationproduct) · [`IntegrationRequestInit`](#integrationrequestinit) · [`IntegrationSdkHooks`](#integrationsdkhooks) · [`IntegrationTarget`](#integrationtarget) · [`IntegrationWebhookContext`](#integrationwebhookcontext) · [`IntegrationWebhookHandshakeAnswer`](integrations-2.md#integrationwebhookhandshakeanswer) · [`IntegrationWebhookRequest`](integrations-2.md#integrationwebhookrequest) · [`IntegrationWebhooks`](integrations-2.md#integrationwebhooks) · [`IntegrationWebhookSubscribeContext`](integrations-2.md#integrationwebhooksubscribecontext) · [`IntegrationWebhookSubscription`](integrations-2.md#integrationwebhooksubscription) · [`McpIntegrationDeclaration`](integrations-2.md#mcpintegrationdeclaration) · [`McpIntegrationServer`](integrations-2.md#mcpintegrationserver) · [`McpIntegrationTool`](integrations-2.md#mcpintegrationtool) · [`NoAuth`](integrations-2.md#noauth-1) · [`OAuth2Auth`](integrations-2.md#oauth2auth-1) · [`OwnToolChooser`](integrations-2.md#owntoolchooser) · [`WebhookTarget`](integrations-2.md#webhooktarget)
 
-**Types:** [`ApiKeyPlacement`](#apikeyplacement) · [`IntegrationAuth`](#integrationauth) · [`IntegrationErrorCode`](#integrationerrorcode) · [`IntegrationEvents`](#integrationevents) · [`IntegrationHealth`](#integrationhealth) · [`IntegrationToolBuilder`](#integrationtoolbuilder) · [`IntegrationWebhookEvent`](#integrationwebhookevent) · [`IntegrationWebhookHandshake`](#integrationwebhookhandshake) · [`IntegrationWebhookVerdict`](integrations-2.md#integrationwebhookverdict) · [`IntegrationWebhookVerifier`](integrations-2.md#integrationwebhookverifier) · [`McpToolApproval`](integrations-2.md#mcptoolapproval) · [`OwnChoice`](integrations-2.md#ownchoice)
+**Types:** [`ApiKeyPlacement`](#apikeyplacement) · [`IntegrationAuth`](#integrationauth) · [`IntegrationErrorCode`](#integrationerrorcode) · [`IntegrationEvents`](#integrationevents) · [`IntegrationHealth`](#integrationhealth) · [`IntegrationToolBuilder`](#integrationtoolbuilder) · [`IntegrationWebhookEvent`](#integrationwebhookevent) · [`IntegrationWebhookHandshake`](integrations-2.md#integrationwebhookhandshake) · [`IntegrationWebhookVerdict`](integrations-2.md#integrationwebhookverdict) · [`IntegrationWebhookVerifier`](integrations-2.md#integrationwebhookverifier) · [`McpToolApproval`](integrations-2.md#mcptoolapproval) · [`OwnChoice`](integrations-2.md#ownchoice)
 
 ## alwaysAllowOwnTool
 
@@ -155,7 +155,7 @@ What an integration's code is handed to call the vendor, implemented by the clie
 interface IntegrationClient
 ```
 
-- `fetch(input: string | URL, init?: RequestInit): Promise<Response>` — `fetch`, with the credential attached and the host pinned.
+- `fetch(input: string | URL, init?: IntegrationRequestInit): Promise<Response>` — `fetch`, with the credential attached and the host pinned.
 - `credentials(): Promise<Readonly<Record<string, string>>>` — The raw credential fields (a fresh access token, an API key).
 - `sdk<T>(factory: (hooks: IntegrationSdkHooks) => T): T` — A vendor SDK built on this client's `fetch` (preferred) or its token provider.
 - `readonly connection: { readonly id: string readonly ownerType: 'org' | 'user' readonly ownerUserId: string | null }` — The connection this client acts for.
@@ -429,6 +429,18 @@ interface IntegrationProduct
 - `readonly tools: IntegrationToolBuilder`
 - `readonly startsOn?: boolean` — On until an admin says otherwise; `false` starts it off.
 
+## IntegrationRequestInit
+
+interface. Declared in `packages/kit-integrations/src/define.ts`.
+
+A request to the vendor.
+
+```ts
+interface IntegrationRequestInit extends RequestInit
+```
+
+- `countsForHealth?: false` — `false`.
+
 ## IntegrationSdkHooks
 
 interface. Declared in `packages/kit-integrations/src/define.ts`.
@@ -487,14 +499,4 @@ One event `toEvents` hands back.
 
 ```ts
 type IntegrationWebhookEvent<Events extends IntegrationEvents = IntegrationEvents> = { readonly [Name in keyof Events & string]: { readonly name: Name readonly payload: z.input<Events[Name]> } }[keyof Events & string]
-```
-
-## IntegrationWebhookHandshake
-
-type. Declared in `packages/kit-integrations/src/define.ts`.
-
-A vendor's URL validation, answered before the signature is verified.
-
-```ts
-type IntegrationWebhookHandshake = ( request: IntegrationWebhookRequest, rawBody: string, secrets: readonly string[] ) => IntegrationWebhookHandshakeAnswer | null | Promise<IntegrationWebhookHandshakeAnswer | null>
 ```

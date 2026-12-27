@@ -51,6 +51,22 @@ export function callbackUrl(cfg: { APP_URL: string }): string {
   return new URL(INTEGRATIONS_CALLBACK_PATH, cfg.APP_URL).toString()
 }
 
+/**
+ * Why the vendor sent the person back with nothing: an administrator has to approve first, or the
+ * person said no. `consent_required` says the first, and so do Microsoft's AADSTS65001 (nobody has
+ * consented), 90094 and 90095 (an administrator must), which come under several names, `access_denied`
+ * and `interaction_required` among them; AADSTS65004 is a person declining. Any other is as it was.
+ * https://learn.microsoft.com/entra/identity-platform/reference-error-codes
+ */
+function refusedBy(query: Readonly<Record<string, string>>): 'consent_refused' | 'access_denied' {
+  const codes = new Set(query.error_description?.match(/\bAADSTS\d+\b/g))
+  if (codes.has('AADSTS65004')) return 'access_denied'
+  const needsApproval =
+    query.error === 'consent_required' || NEEDS_APPROVAL.some(code => codes.has(code))
+  return needsApproval ? 'consent_refused' : 'access_denied'
+}
+const NEEDS_APPROVAL = ['AADSTS65001', 'AADSTS90094', 'AADSTS90095']
+
 export function settingsRedirect(
   outcome: { connected: string } | { error: CallbackErrorCode },
   returnTo?: string
@@ -92,7 +108,7 @@ export async function finishCallback(
   }
   // The vendor refused or the person declined: nothing to exchange.
   if (query.error && !query.code && !query.admin_consent) {
-    return settingsRedirect({ error: 'access_denied' }, returnTo)
+    return settingsRedirect({ error: refusedBy(query) }, returnTo)
   }
   const params: Record<string, string> = {}
   for (const [key, value] of Object.entries(query).slice(0, MAX_PARAMS)) {

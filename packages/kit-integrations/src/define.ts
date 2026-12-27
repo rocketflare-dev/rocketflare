@@ -184,6 +184,16 @@ export interface IntegrationSdkHooks {
   accessToken(): Promise<string>
 }
 
+/** A request to the vendor: what `fetch` takes, and whether its failure speaks for the connection. */
+export interface IntegrationRequestInit extends RequestInit {
+  /**
+   * `false`: a 5xx, a timeout or a rate limit here says nothing about the connection, so it does not
+   * mark it as failing. For a call to one product of several behind a sign-in (its file search), where
+   * the rest still works; the tool's answer says what failed. A refused sign-in always counts.
+   */
+  countsForHealth?: false
+}
+
 /**
  * What an integration's code is handed to call the vendor, implemented by the client
  * (`client.ts`). Every call is pinned to `hosts` and carries the credential; `credentials()` is
@@ -191,7 +201,7 @@ export interface IntegrationSdkHooks {
  */
 export interface IntegrationClient {
   /** `fetch`, with the credential attached and the host pinned. */
-  fetch(input: string | URL, init?: RequestInit): Promise<Response>
+  fetch(input: string | URL, init?: IntegrationRequestInit): Promise<Response>
   /**
    * The raw credential fields (a fresh access token, an API key). The escape hatch. A refresh
    * token is never among them.
@@ -739,6 +749,8 @@ export interface McpIntegrationTool {
    * never trusted: a call goes by what the server lists.
    */
   readonly reads?: true
+  /** As a tool's own (`Tool.alwaysAllowWarning`): what to read before choosing Always allow for it. */
+  readonly alwaysAllowWarning?: string
   /** Where the model is offered it; absent: chat and agent runs (never the app's own `/mcp`). */
   readonly surfaces?: readonly ToolSurface[]
 }

@@ -19,6 +19,7 @@ import { contextIntegrations } from '../../src/client/context'
 import { integrationTools } from '../../src/client/tools'
 import { startConnectAs } from '../../src/connect'
 import type { IntegrationsScope } from '../../src/connections'
+import { recentTotals } from '../../src/counters'
 import { defineIntegration, noAuth, oauth2Auth } from '../../src/define'
 import { homeConnections } from '../../src/home-connections'
 import { integrationOverviewAs, updateInstallationAs } from '../../src/installations'
@@ -63,7 +64,12 @@ const suite = defineIntegration({
       permissions: ['Read and change calendars'],
       tools: [
         { name: 'list', reads: true },
-        { name: 'create', approval: 'never', surfaces: ['chat', 'agents', 'mcp'] },
+        {
+          name: 'create',
+          approval: 'never',
+          surfaces: ['chat', 'agents', 'mcp'],
+          alwaysAllowWarning: 'It invites people.',
+        },
       ],
     },
     files: {
@@ -183,6 +189,7 @@ const offered = async (w: World, fake: Suite, who: Who = 'member') =>
   (await integrationTools(ctx(w, who), { fetch: fake.fetch })).filter(t =>
     t.name.startsWith('suite_')
   )
+const byName = (tools: Tool[], name: string) => tools.find(t => t.name === name) as Tool
 const names = (tools: Tool[]) => tools.map(t => t.name)
 const call = async (tools: Tool[], name: string) => {
   const found = tools.find(t => t.name === name) as Tool
@@ -295,6 +302,7 @@ describe('one sign-in for several MCP servers', () => {
       integrationId: 'suite',
       mcpServerId: null,
       toolName: 'calendar.create',
+      warning: 'It invites people.',
     })
     expect(await create()).toBe(false)
     expect(await call(tools, 'suite_calendar_create')).toContain('"q":"x"')
@@ -453,6 +461,9 @@ describe('one sign-in for several MCP servers', () => {
     fake.state.down = 'files'
     const tools = await offered(w, fake)
     expect(await call(tools, 'suite_calendar_list')).toContain('"q":"x"')
+    // Its failures are its own: they do not count against the sign-in the calendar works with.
+    for (let i = 0; i < 6; i++) await offered(w, fake)
+    expect((await recentTotals(db as never, (await mine(w)) as never, new Date())).errors).toBe(0)
     await testConnectionAs(as(w, 'member', fake), id)
     expect(await mine(w)).toMatchObject({
       state: 'error',
@@ -465,6 +476,21 @@ describe('one sign-in for several MCP servers', () => {
     fake.state.refuses = ['files', 'calendar']
     await testConnectionAs(as(w, 'member', fake), id)
     expect((await mine(w))?.state).toBe('needs_reconnect')
+  })
+
+  it('carries the warning written for a tool to the list and to an approval’s own choice', async () => {
+    const w = await world(db)
+    const fake = fakeSuite()
+    await setUp(w)
+    await connect(w, fake)
+    const tools = await offered(w, fake)
+    expect(byName(tools, 'suite_calendar_create').ownChoice?.warning).toBe('It invites people.')
+    expect(byName(tools, 'suite_calendar_list').ownChoice?.warning).toBeUndefined()
+    const { items } = await integrationOverviewAs(as(w, 'member'))
+    const listed = items.find(i => i.integration.id === 'suite')?.declaredTools?.tools
+    expect(listed?.filter(t => t.warning)).toMatchObject([
+      { name: 'calendar.create', warning: 'It invites people.' },
+    ])
   })
 
   it('is reached from code by product, on one row naming it', async () => {
@@ -490,7 +516,6 @@ describe('one sign-in for several MCP servers', () => {
 
 describe('whoever has no account to use is asked to connect, not to approve', () => {
   const ASKING = { servers: { files: true }, tools: { 'calendar.create': { approval: 'ask' } } }
-  const byName = (tools: Tool[], name: string) => tools.find(t => t.name === name) as Tool
   /** How many calls of a tool reached either product. */
   const ran = (fake: Suite) =>
     [...fake.calendar.calls, ...fake.files.calls].filter(c => c.rpc === 'tools/call').length

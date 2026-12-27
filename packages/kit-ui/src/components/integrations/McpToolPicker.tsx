@@ -20,7 +20,8 @@
  *   asks first anyway under the organisation's setting.
  *
  * A tool that changes things set to Always allow, alone or with its group, is confirmed first:
- * the AI could then change data without asking anyone. Every change is one save, and the controls
+ * the AI could then change data without asking anyone. So is any tool whose author wrote a warning,
+ * shown under those words every time Always allow is chosen. Every change is one save, and the controls
  * wait for it, so two quick changes never cross.
  *
  * **With `connectionId` the same list is a person's own** (My connections): the organisation's choice is
@@ -127,6 +128,8 @@ type PickerTool = Omit<IntegrationMcpServerTool, 'inputSchema'> & {
   asksInRuns?: true
   /** Needs approval is only where it starts, before some uses: chosen, it asks before every one. */
   asksSometimes?: true
+  /** What its author wants read before Always allow. */
+  warning?: string
 }
 /** Its choice may be made again: it says more than where the tool starts. */
 const startsHalfway = (tool: PickerTool) => Boolean(tool.asksInRuns || tool.asksSometimes)
@@ -579,6 +582,8 @@ export function McpToolPicker({
     changes: Change[]
     tool: string | null
     count: number
+    reads: boolean
+    warnings: string[]
   } | null>(null)
   const saving =
     serverUpdate.isPending ||
@@ -639,12 +644,22 @@ export function McpToolPicker({
       approval === 'allow'
         ? chosen.filter(t => t.effectiveSideEffects === 'write' && t.floor !== 'allow')
         : []
-    const first = risky[0]
+    const warned = approval === 'allow' ? chosen.filter(t => t.warning) : []
+    const asked = risky.length > 0 ? risky : warned
+    const first = asked[0]
     if (first) {
-      setConfirming({ changes, tool: single ? toolHeading(first) : null, count: risky.length })
+      setConfirming({
+        changes,
+        tool: single ? toolHeading(first) : null,
+        count: asked.length,
+        reads: risky.length === 0,
+        warnings: [...new Set(warned.flatMap(t => t.warning ?? []))],
+      })
     } else save(changes)
   }
-  const words = confirming ? allowWritesWords(title, confirming.tool, confirming.count) : null
+  const words = confirming
+    ? allowWritesWords(title, confirming.tool, confirming.count, confirming.reads)
+    : null
   const group = (label: string, every: string, list: PickerTool[]) =>
     list.length > 0 && (
       <Group
@@ -767,7 +782,14 @@ export function McpToolPicker({
       <ConfirmModal
         isOpen={confirming !== null}
         title={words?.title ?? ''}
-        message={words?.message ?? ''}
+        message={
+          <div className="space-y-2">
+            <p>{words?.message}</p>
+            {confirming?.warnings.map(warning => (
+              <p key={warning}>{warning}</p>
+            ))}
+          </div>
+        }
         confirmText={words?.confirm ?? 'Always allow'}
         confirmButtonClass="btn-warning"
         isLoading={saving}

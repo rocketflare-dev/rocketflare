@@ -48,7 +48,7 @@ import {
 } from '../../src/notices'
 import { pruneOperational } from '../../src/retention'
 import { authFor } from './integrations-fixture'
-import { fakeVendor, json, recordingTracer, toolUnits } from './integrations-vendor'
+import { fakeVendor, json, recordingTracer, tokens, toolUnits } from './integrations-vendor'
 import { cfgZ, clientFor, connectWith, rowOf, turnOn, world } from './integrations-world'
 
 const db = setupTestDatabase()
@@ -111,6 +111,69 @@ describe('counters and state', () => {
       .where(eq(integrationDailyCounters.connectionId, row.id))
     expect(rows).toHaveLength(1)
     expect(rows[0]?.day).toBe(utcDay(new Date()))
+  })
+
+  it('R2: a failure that speaks for one product only leaves the connection as it is; a refused sign-in never does', async () => {
+    const w = await world(db)
+    const row = await orgConn(w)
+    const statuses: Record<string, number> = { '/search': 503, '/busy': 429, '/refused': 401 }
+    const vendor = fakeVendor(call => {
+      if (call.url.pathname.endsWith('/token')) return tokens('a-2')
+      if (call.url.pathname === '/gone') throw new Error('no answer')
+      return json({}, { status: statuses[call.url.pathname] ?? 200 })
+    })
+    const client = clientFor(w, row, { fetch: vendor.fetch })
+    const one = { countsForHealth: false } as const
+    for (let i = 0; i < DEGRADED_MIN_CALLS; i++) {
+      expect((await client.fetch('https://api.zed.example.com/search', one)).status).toBe(503)
+    }
+    await expect(client.fetch('https://api.zed.example.com/gone', one)).rejects.toThrow()
+    await expect(client.fetch('https://api.zed.example.com/busy', one)).rejects.toThrow()
+    expect(await recentTotals(db as never, row, new Date())).toMatchObject({ calls: 0, errors: 0 })
+    // Nor does it count as use, which would keep the hourly check from looking.
+    expect((await rowOf(w, row.id)).lastUsedAt).toBeNull()
+    await settleFromCounters(envFor(), await rowOf(w, row.id))
+    expect((await rowOf(w, row.id)).state).toBe('healthy')
+
+    // The token renews and the vendor still says no.
+    const w2 = await world(db)
+    const key = await connectWith(w2, {
+      owner: 'org',
+      creds: [
+        { name: 'access', value: 'a-1' },
+        { name: 'refresh', value: 'r-1' },
+        { name: 'grant', value: 'auth_code' },
+      ],
+    })
+    const refused = clientFor(w2, key, { fetch: vendor.fetch })
+    for (let i = 0; i < DEGRADED_MIN_CALLS; i++) {
+      expect((await refused.fetch('https://api.zed.example.com/refused', one)).status).toBe(401)
+    }
+    await settleFromCounters(envFor(), await rowOf(w2, key.id))
+    expect((await rowOf(w2, key.id)).state).toBe('degraded')
+  })
+
+  it('R2: a dead refresh token asks to reconnect, whatever the call that finds it says', async () => {
+    const w = await world(db)
+    const row = await connectWith(w, {
+      owner: 'org',
+      creds: [
+        { name: 'access', value: 'a-1' },
+        { name: 'refresh', value: 'r-1' },
+        { name: 'grant', value: 'auth_code' },
+      ],
+    })
+    const vendor = fakeVendor(call =>
+      call.url.pathname.endsWith('/token')
+        ? json({ error: 'invalid_grant' }, { status: 400 })
+        : json({}, { status: 401 })
+    )
+    await expect(
+      clientFor(w, row, { fetch: vendor.fetch }).fetch('https://api.zed.example.com/search', {
+        countsForHealth: false,
+      })
+    ).rejects.toThrow()
+    expect((await rowOf(w, row.id)).state).toBe('needs_reconnect')
   })
 
   it('R2: counters say degraded at half failing, healthy again under a tenth, and never clear a refusal', () => {

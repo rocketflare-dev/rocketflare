@@ -170,6 +170,10 @@ The context decides, never an argument. Never pass a user id to pick a credentia
 - **Several products behind one sign-in: `products: { mail: { title, scopes, permissions, tools, startsOn } }`** instead of
   `tools`, as `servers` below is for MCP. Tools are `<id>_<product>_<tool>`. A scope the vendor never returns (Microsoft's
   `offline_access`) goes on `oauth2Auth`, or every account reads as lacking that product
+- **A call whose failure says nothing about the sign-in** (one product's search, where the rest works) passes
+  `countsForHealth: false` to `client.fetch`; never the one `health` makes
+- A tool whose risk its name does not show (it reads what strangers write, it sends) carries `alwaysAllowWarning`: one plain
+  sentence, shown wherever Always allow is chosen. An app's own card shows `ownChoice.warning`
 - A model's URL or path is joined to the integration's own base, never used whole
 
 ## MCP servers: three kinds of use

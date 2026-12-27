@@ -118,7 +118,7 @@ permits and which accounts are allowed, asked by `client/acting.ts` at every cal
 (`client/mcp-direct.ts`, loaded on first use by `client/context.ts`): either kind, no approval, the policy, switch,
 who acts and the record checked at every call.
 
-**Operations** (`health.ts`, `notices.ts`): every call adds to its day's counters
+**Operations** (`health.ts`, `notices.ts`): every call, but a failure its caller said is not the connection's, adds to its day's counters
 (`integration_daily_counters`); the hourly task (`unit.ts`, on the agents' `16 * * * *` tick) settles each
 connection's state from them (`degraded` at half of five or more calls failing, `healthy` again under a tenth,
 a refusal such as `needs_reconnect` never cleared by traffic), probes only connections with no traffic in the

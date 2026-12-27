@@ -185,13 +185,22 @@ export const ASKING_LEAVES_OTHER_APPS_WORDS =
 
 /**
  * The confirmation before a tool that changes things, or a group of them, runs without asking.
- * `tool` is the tool's heading; null for the whole group of `count` tools.
+ * `tool` is the tool's heading; null for the whole group of `count` tools. `reads`: they only read, and
+ * are confirmed for the warning their author wrote.
  */
 export function allowWritesWords(
   title: string,
   tool: string | null,
-  count = 1
+  count = 1,
+  reads = false
 ): { title: string; message: string; confirm: string } {
+  if (reads) {
+    return {
+      title: `Always allow ${tool ?? (count === 1 ? 'a tool' : `${count} tools`)}?`,
+      message: `The AI could then use ${tool ?? (count === 1 ? 'it' : 'them')} in ${title} without asking anyone.`,
+      confirm: 'Always allow',
+    }
+  }
   return tool
     ? {
         title: `Always allow ${tool}?`,

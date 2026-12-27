@@ -18,6 +18,12 @@ import { MCP_TOOL_DESCRIPTION_MAX_CHARS, mcpToolShapes } from './client/mcp-tool
 import type { IntegrationDefinition, McpIntegrationTool } from './define'
 import { type DeclaredListing, declaredServers, serverOfTool } from './mcp-servers'
 
+/** What to read before choosing Always allow for a tool, where its author wrote something. */
+export const warningOf = (tool: { readonly alwaysAllowWarning?: string }): { warning?: string } => {
+  const warning = tool.alwaysAllowWarning?.trim()
+  return warning ? { warning } : {}
+}
+
 export type ToolChoices = NonNullable<IntegrationPolicy['tools']>
 
 /** What the server lists, or until it has been asked, what the code says of the tool. */
@@ -136,6 +142,7 @@ export function declaredTools(
         readOnlyHint: listedOr(declared, listed).readOnlyHint,
         approval,
         ...(asksInRuns && { asksInRuns: true as const }),
+        ...warningOf(declared),
         sideEffects: choices?.[declared.name]?.sideEffects ?? null,
         effectiveSideEffects: sideEffects,
         agentName: shape?.ok ? shape.agentName : null,

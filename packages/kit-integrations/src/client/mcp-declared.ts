@@ -38,7 +38,7 @@ import { loggerFor } from '@rocketflare/kit-core/observability/logger'
 import { and, eq, inArray, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import type { ConnectionRow } from '../connections'
-import { declaredToolChoice } from '../declared-tools'
+import { declaredToolChoice, warningOf } from '../declared-tools'
 import type { IntegrationClient, IntegrationDefinition, IntegrationHealth } from '../define'
 import { credentialRefused } from '../mcp'
 import {
@@ -109,7 +109,8 @@ export function declaredMcpSession(
   key: string | null = null
 ): McpSession {
   return createMcpSession(
-    (input, init) => client.fetch(input, init),
+    // One product's server failing says nothing of the others behind the sign-in; the check names it.
+    (input, init) => client.fetch(input, key === null ? init : { ...init, countsForHealth: false }),
     declaredMcpUrl(definition, client.baseUrl, key),
     env.mcpLimits,
     { ...(env.now && { now: env.now }), clientName: env.cfg.APP_NAME }
@@ -366,7 +367,12 @@ export function declaredMcpModelTools(
           }
         : {}),
       ...(rules.mine && {
-        ownChoice: { integrationId: definition.id, mcpServerId: null, toolName: declared.name },
+        ownChoice: {
+          integrationId: definition.id,
+          mcpServerId: null,
+          toolName: declared.name,
+          ...warningOf(declared),
+        },
       }),
       surfaces: declared.surfaces ?? DEFAULT_SURFACES,
       isFailure: isFailedAnswer(title),

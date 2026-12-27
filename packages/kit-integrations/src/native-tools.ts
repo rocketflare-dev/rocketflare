@@ -29,7 +29,7 @@ import { authRequester } from '@rocketflare/kit-core/permissions/internal/member
 import { MCP_TOOL_DESCRIPTION_MAX_CHARS } from './client/mcp-tool-shape'
 import { delegating } from './client/running'
 import { type IntegrationsScope, tenantOf } from './connections'
-import type { ToolChoices } from './declared-tools'
+import { type ToolChoices, warningOf } from './declared-tools'
 import type { IntegrationDefinition } from './define'
 import { qualifiedTool, serversOn } from './mcp-servers'
 import type { ToolRules } from './tool-rules'
@@ -197,6 +197,7 @@ export async function nativeDeclaredTools(
         approval: chosen ?? coded.approval,
         ...(!chosen && coded.asksInRuns && { asksInRuns: true as const }),
         ...(!chosen && coded.asksSometimes && { asksSometimes: true as const }),
+        ...warningOf(tool),
         sideEffects: null,
         effectiveSideEffects: reads ? ('read' as const) : ('write' as const),
         agentName: nativeToolName(definition.id, tool.name),

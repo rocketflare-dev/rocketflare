@@ -296,6 +296,12 @@ export interface Tool<Input = unknown> {
     input: Input,
     call?: Pick<ToolCallInfo, 'context' | 'thread'>
   ): Promise<ToolApprovalCard> | ToolApprovalCard
+  /**
+   * On an integration's tool: a sentence a person reads before they choose Always allow for it, under
+   * the kit's own words, in Settings and in My connections. For a risk the name does not show ("Mail
+   * can contain text written to trick the assistant into sending something."). Plain text.
+   */
+  alwaysAllowWarning?: string
   /** May the approver change the arguments before approving? The route re-validates the edit. */
   allowEdits?: boolean
   /** What a rejection does. Defaults to `INTERRUPT_REJECTION.approval` (`cancel_run`). */
@@ -349,6 +355,8 @@ export interface Tool<Input = unknown> {
     /** The AI tool connection's server; null for an integration the code declares. */
     readonly mcpServerId: string | null
     readonly toolName: string
+    /** The tool's {@link Tool.alwaysAllowWarning}: show it before that answer is taken. */
+    readonly warning?: string
   }
 }
 

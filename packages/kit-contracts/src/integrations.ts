@@ -918,6 +918,8 @@ export const integrationDeclaredToolsSchema = z.object({
       asksInRuns: z.literal(true).optional(),
       /** Its `ask` is where the code starts it, and asks before some uses only until somebody chooses. */
       asksSometimes: z.literal(true).optional(),
+      /** What its author wants read before anybody chooses Always allow for it: plain text. */
+      warning: z.string().optional(),
       /** The reader's own choice for the account they connected; null for none. Absent without one. */
       mine: integrationMcpToolApprovalSchema.nullable().optional(),
     })

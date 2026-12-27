@@ -16,6 +16,7 @@ import {
 import {
   ASKING_LEAVES_OTHER_APPS_WORDS,
   ASKS_IN_RUNS_WORDS,
+  allowWritesWords,
   BACK_TO_ORGANISATION_LABEL,
 } from '@rocketflare/kit-ui/display/mcp'
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
@@ -439,6 +440,54 @@ describe('Settings → Integrations', () => {
       expect(await screen.findByText('It only reads.')).toBeInTheDocument()
       expect(screen.queryByRole('button', { name: /only reads|change things/i })).toBeNull()
       expect(screen.queryByRole('button', { name: /Check for new tools/ })).toBeNull()
+    })
+
+    it('shows a tool’s own warning, under the kit’s words, before an admin chooses Always allow', async () => {
+      const role = manager()
+      if (!role) return
+      const fetchMock = stub({
+        '/api/integrations': {
+          items: [
+            item({
+              declaredTools: {
+                ...item().declaredTools,
+                tools: [
+                  // One that only reads is asked about too, for its warning.
+                  tool('read_mail', { approval: 'ask', warning: 'Mail can carry a trick.' }),
+                  tool('send_mail', {
+                    approval: 'ask',
+                    warning: 'It writes to anybody.',
+                    readOnlyHint: false,
+                    effectiveSideEffects: 'write',
+                  }),
+                ],
+              },
+            }),
+          ],
+        },
+        [PUT]: installation('calendar'),
+      })
+      await renderAdminTab(role)
+      const choose = async (name: RegExp) => {
+        fireEvent.click(await screen.findByRole('button', { name }))
+        fireEvent.click(screen.getByRole('menuitemradio', { name: /^Always allow/ }))
+        return within(await screen.findByRole('dialog'))
+      }
+      const send = await choose(/^send.mail: Needs approval/i)
+      expect(send.getByText('It writes to anybody.')).toBeInTheDocument()
+      expect(
+        send.getByText(allowWritesWords('Calendar', 'send_mail').message, { exact: false })
+      ).toBeInTheDocument()
+      fireEvent.click(send.getByRole('button', { name: 'Cancel' }))
+      const read = await choose(/^read.mail: Needs approval/i)
+      expect(read.getByText('Mail can carry a trick.')).toBeInTheDocument()
+      expect(requestBody(fetchMock, PUT)).toBeUndefined()
+      fireEvent.click(read.getByRole('button', { name: 'Always allow' }))
+      await waitFor(() =>
+        expect(requestBody(fetchMock, PUT)).toEqual({
+          policy: { tools: { read_mail: { approval: 'allow' } } },
+        })
+      )
     })
 
     it('shares the organisation’s account only after saying what that opens, and stops in one click', async () => {
@@ -1344,6 +1393,7 @@ describe('My connections', () => {
       effectiveSideEffects: 'write',
       agentName: 'notes_create_page',
       problem: null,
+      warning: 'Everybody can read its pages.',
     }
     let mine: string | null = null
     const PUT = 'PUT /api/integrations/notes/my-tools'
@@ -1369,9 +1419,9 @@ describe('My connections', () => {
     renderWithProviders(<MyConnections />, { route: '/my-connections', session: sessionFor(role) })
     fireEvent.click(await screen.findByRole('button', { name: /^create.page: Needs approval/i }))
     fireEvent.click(screen.getByRole('menuitemradio', { name: /^Always allow/ }))
-    fireEvent.click(
-      within(await screen.findByRole('dialog')).getByRole('button', { name: /allow/i })
-    )
+    const dialog = within(await screen.findByRole('dialog'))
+    expect(dialog.getByText('Everybody can read its pages.')).toBeInTheDocument()
+    fireEvent.click(dialog.getByRole('button', { name: /allow/i }))
     await screen.findByRole('button', { name: /^create.page: Always allow/i })
     expect(requestBody(fetchMock, PUT)).toEqual({
       tools: [{ name: 'create_page', approval: 'allow' }],

@@ -467,6 +467,7 @@ interface Tool<Input = unknown>
 - `ownContextCheck?: string` — In a chat on a page (`defineChatContext`), the kit refuses a call that acts and names another record than the open one in a field the context's ref has too (`leadId`).
 - `approvalMessage?: string` — The question a person is asked.
 - `approvalCard?( input: Input, call?: Pick<ToolCallInfo, 'context' | 'thread'> ): Promise<ToolApprovalCard> | ToolApprovalCard` — **What the person reads before they approve this call in chat**, worked out here from the parsed input.
+- `alwaysAllowWarning?: string` — On an integration's tool.
 - `allowEdits?: boolean` — May the approver change the arguments before approving? The route re-validates the edit.
 - `onReject?: 'cancel_run' | 'tell_model'` — What a rejection does.
 - `surfaces?: readonly ToolSurface[]` — Where the tool is offered.
@@ -474,7 +475,7 @@ interface Tool<Input = unknown>
 - `cards?(result: string, input: Input): readonly UnitChatCard[]` — **Cards for the chat** (`UnitChatCard`).
 - `mcp?: ToolMcpOptions` — How the tool reads to an MCP client.
 - `remoteMcp?: { readonly serverId: string; readonly slug: string }` — **A remote MCP server's tool**, offered here by `kit:integrations`.
-- `ownChoice?: { readonly integrationId: string /** The AI tool connection's server; null for an integration the code declares. */ readonly mcpServerId: string | null readonly toolName: string }` — Set only by `kit:integrations`, when a call would use the requester's own account.
+- `ownChoice?: { readonly integrationId: string /** The AI tool connection's server; null for an integration the code declares. */ readonly mcpServerId: string | null readonly toolName: string /** The tool's {@link Tool.alwaysAllowWarning}: show it before that answer is taken. */ readonly warning?: string }` — Set only by `kit:integrations`, when a call would use the requester's own account.
 
 ## ToolApproval
 

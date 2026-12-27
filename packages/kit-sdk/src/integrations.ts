@@ -88,6 +88,7 @@ export {
   type IntegrationOutboundEvent,
   type IntegrationOutboundWebhook,
   type IntegrationProduct,
+  type IntegrationRequestInit,
   type IntegrationSdkHooks,
   type IntegrationToolBuilder,
   type IntegrationWebhookContext,
@@ -114,7 +115,7 @@ export {
  * For an app whose own approval card offers "always": keeps Always allow as the person's choice for
  * a tool of the account they connected (`Tool.ownChoice` on the tool that asked), where My
  * connections shows it and they change it. An admin's Off, and a workspace where every tool asks
- * first, still stand over it. Pass the answering request's context: 403 where that person's role may
+ * first, still stand over it. Show `ownChoice.warning`, where there is one, before that answer. Pass the answering request's context: 403 where that person's role may
  * not change the connection.
  */
 export {
