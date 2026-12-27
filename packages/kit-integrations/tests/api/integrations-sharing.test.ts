@@ -27,6 +27,7 @@ import {
   refreshMcpToolsAs,
   updateMcpPolicyAs,
   updateMcpServerAs,
+  updateMcpToolsAs,
 } from '../../src/mcp'
 import { startMcpConnectionAs } from '../../src/mcp-connect'
 import type { IntegrationUnit } from '../../src/registry'
@@ -323,6 +324,24 @@ describe('a server an admin added', () => {
       owner: 'user',
     })
     expect(await run(tool)).toContain('Data returned by acme_search')
+  })
+
+  it('is not reached to list its tools again, nor called connected, for a person it is not shared with', async () => {
+    const w = await world(db)
+    const { fake, server } = await add(w, 'both')
+    const later = { fetch: fake.fetch, now: () => new Date(Date.now() + 90 * 86_400_000) }
+    await integrationTools(ctx(w, 'member'), later)
+    expect(fake.calls).toHaveLength(0)
+    // With every tool off, whoever manages it is told whether they are connected: they are not.
+    await updateMcpToolsAs(as(w, 'admin'), server.id, {
+      tools: [{ name: 'search', approval: 'off' }],
+    })
+    const connect = () => offered(w, 'admin', 'acme_connect', fake)
+    expect(JSON.parse(await run(await connect()))).toMatchObject({ error: 'not_connected' })
+    await updateMcpServerAs(as(w, 'admin'), server.id, { shareOrganisationAccount: true })
+    expect(JSON.parse(await run(await connect()))).toMatchObject({ error: 'mcp_tools_off' })
+    await integrationTools(ctx(w, 'member'), later)
+    expect(fake.calls.length).toBeGreaterThan(0)
   })
 
   it('leaves the app’s own code, and work nobody asked for, the organisation’s connection', async () => {
