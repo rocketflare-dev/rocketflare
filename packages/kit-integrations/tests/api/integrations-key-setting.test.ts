@@ -192,6 +192,19 @@ describe('choosing another provider', () => {
     expect((await rowOf(w, id)).state).toBe('needs_reconnect')
   })
 
+  it('leaves another organisation’s key alone', async () => {
+    await choose('tav')
+    const { id } = await giveKey('tav-key')
+    const mine = w
+    w = await world(db)
+    await choose('tav')
+    await choose('bra')
+    w = mine
+    expect((await rowOf(w, id)).state).toBe('healthy')
+    await (await client()).fetch(TAV)
+    expect(vendor.calls).toHaveLength(1)
+  })
+
   it('keeps the key when another setting changes, or the same provider is saved again', async () => {
     await choose('tav')
     const { id } = await giveKey('tav-key')
