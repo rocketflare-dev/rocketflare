@@ -281,7 +281,6 @@ function tabContents(modules) {
       visit(value?.type === 'Identifier' ? values.get(value.name) : value, n => {
         if (n.type !== 'Property' || nameOf(n.key) !== 'content') return
         const shows = unwrap(n.value)
-        if (shows?.type === 'Literal' && shows.value === null) return
         const roots = new Set()
         visit(shows, c => {
           const name = c.type === 'Identifier' || c.type === 'JSXIdentifier' ? c.name : null

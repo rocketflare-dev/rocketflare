@@ -2049,7 +2049,7 @@
     "kit-tools": {
       "name": "@rocketflare/kit-tools",
       "version": "1.23.0",
-      "digest": "c9d350a25f00920f38ff34f9669cd9b918bda6abc29cc0f8aa46c25999356b99",
+      "digest": "d16e8d2b1445256c61ff1c68f45cfc85741fd53df24b542f2e55907234a944c1",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "oxc-parser": "0.160.0",
@@ -2242,7 +2242,7 @@
         "src/plugins/examples-copy.d.mts": "53c887ad50c191e882a929e46e8555bbea8903093c129c3228edd9b0e3e8c9d1",
         "src/plugins/examples-copy.mjs": "fea63e8cb14b8a41702df0e6a7421d8376e307ef58eb19ef5a1caf65ec38001b",
         "src/plugins/integration-rules.d.mts": "4fd4e582f371adce3a8d968828629381c912ae0bb6d2965249e537b9e6195756",
-        "src/plugins/integration-rules.mjs": "7d73cf9f667259fb236f424ed3a01e50377d6209a0dd1330a8d2cc35171175bf",
+        "src/plugins/integration-rules.mjs": "04ac7c4d6204e3d12b626fa4efd26cc4feb317c689207e6ef7de562a7ac5e657",
         "src/plugins/internal/examples-lib.d.mts": "c0ea27805904c06143db18a93f94f2316424faa0f503bae0f2357f923f0562e2",
         "src/plugins/internal/examples-lib.mjs": "7f79f3019b1471c92c5945ed1bf3153b730d86456f87af6fe045a165bc9347d4",
         "src/plugins/internal/kit-names.d.mts": "7b958adb4f725100b3b82d53038a14eae04688b5de17c622e53fba9e46a51e80",
