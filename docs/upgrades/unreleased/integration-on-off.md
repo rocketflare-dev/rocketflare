@@ -28,7 +28,7 @@ An integration's page in Settings says in words whether it is on, off or not set
 
 ## How to apply
 
-- A test of the app's own that looks for "Turned off" on an integration's card, or for "Technical details" on an AI tool connection without opening Details: look in the group named "On or off", or open the tab.
+- A test of the app's own that looks for "Turned off" on an integration's card, or for "Technical details" on an AI tool connection without opening Details: look in the group named "On or off", or open the tab. <!-- applies: grep apps/web/tests/** Turned off|Technical details -->
 
 ## Conflicts to expect
 

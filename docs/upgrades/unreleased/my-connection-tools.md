@@ -55,8 +55,8 @@ A person chooses how agents use the tools of an account they connected, looser a
 
 ## How to apply
 
-- Generate and apply the migration: it replaces one check constraint and changes no row.
-- An organisation that relied on Needs approval binding everyone: set AI tool connections to "every tool asks first", or the tool to Off. Nobody's stored choice becomes looser by upgrading.
+- Generate and apply the migration: it replaces one check constraint and changes no row. <!-- applies: always -->
+- An organisation that relied on Needs approval binding everyone: set AI tool connections to "every tool asks first", or the tool to Off. Nobody's stored choice becomes looser by upgrading. <!-- applies: always -->
 
 ## Conflicts to expect
 

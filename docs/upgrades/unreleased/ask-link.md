@@ -19,7 +19,7 @@ An agent can say where its question is answered, and the notification that a run
 
 ## How to apply
 
-- Nothing: it is on with the release.
+- An agent of the app's own whose question is answered on another page than its run: give it `askLink`. <!-- applies: info -->
 
 ## Conflicts to expect
 
