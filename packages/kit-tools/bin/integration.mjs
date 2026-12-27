@@ -5,9 +5,9 @@
  *     pnpm integration new <id> [--auth apikey|oauth2] [--in <domain|plugin>] [--new-domain]
  *                          [--title <name>] [--host <api host>] [--login-host <oauth host>]
  *
- * Writes a `defineIntegration` (hosts, auth, health, a read tool and an approval-gated write tool),
- * its test, and, for OAuth, the operator's secret names in the shared contract and
- * `apps/web/.dev.vars.example`. With `--new-domain` the domain `--in` names (default: the id) is
+ * Writes a `defineIntegration` (logo, permission sentences, hosts, auth, health, a tool that reads and
+ * one that changes something, each behind a permission), its test, and, for OAuth, the operator's
+ * secret names in the unit's contracts and `apps/web/.dev.vars.example`. With `--new-domain` the domain `--in` names (default: the id) is
  * created too, with its line in `apps/web/src/app.ts` and `packages/shared/src/app.ts`. The new
  * TypeScript is formatted with biome. Never overwrites a file. The plan is `src/integrations/new-integration.mjs`.
  *
@@ -26,6 +26,7 @@ import {
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..')
 const exists = rel => fs.existsSync(path.join(REPO_ROOT, rel))
+const read = rel => (exists(rel) ? fs.readFileSync(path.join(REPO_ROOT, rel), 'utf8') : null)
 
 /** The one domain the app has, when `--in` is left out. */
 function onlyDomain() {
@@ -64,6 +65,7 @@ function main(argv) {
     auth: option('--auth') ?? 'apikey',
     unit,
     exists,
+    read,
     newDomain,
     title: option('--title'),
     host: option('--host'),
@@ -76,7 +78,7 @@ function main(argv) {
     `Wrote:\n${written.map(f => `  ${f}`).join('\n')}\n\nNext:\n${plan.notes.map(n => `  - ${n}`).join('\n')}`
   )
   console.log(
-    '  - Replace the TODOs (hosts, URLs, scopes, the words people read), then `pnpm test config <the test>`.'
+    '  - Replace the TODOs (logo, hosts, URLs, scopes, the words people read), then `pnpm test config <the test>`.'
   )
 }
 

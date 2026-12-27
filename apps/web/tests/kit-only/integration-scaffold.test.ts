@@ -16,6 +16,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import {
+  addProperty,
   addToList,
   formatWritten,
   planIntegration,
@@ -28,6 +29,8 @@ const WEB = path.join(REPO, 'apps/web')
 const UNIT = 'zz-scaffold-check'
 /** A domain that does not exist yet: the scaffold creates it (`--new-domain`). */
 const NEW_UNIT = 'zz-scaffold-new'
+/** A plugin's package. */
+const PLUGIN = 'zz-scaffold-plugin'
 const inMemory = (present: string[]) => (rel: string) => present.includes(rel)
 
 describe('the plan', () => {
@@ -40,6 +43,7 @@ describe('the plan', () => {
     expect(plan.files.map((f: { path: string }) => f.path)).toEqual([
       'apps/web/src/billing/integrations/acme.ts',
       'apps/web/tests/billing/config/acme-integration.test.ts',
+      'packages/shared/src/billing/acme-access.ts',
     ])
     expect(plan.devVars).toBeNull()
     const source = plan.files[0].content
@@ -63,7 +67,7 @@ describe('the plan', () => {
       unit: 'billing',
       exists: inMemory(['apps/web/src/billing']),
     })
-    const shared = plan.files.find((f: { path: string }) => f.path.startsWith('packages/shared/'))
+    const shared = plan.files.find((f: { path: string }) => f.path.endsWith('-config.ts'))
     expect(shared?.path).toBe('packages/shared/src/billing/big-co-config.ts')
     expect(shared?.content).toContain('BIG_CO_CLIENT_ID')
     expect(shared?.content).toContain('BIG_CO_CLIENT_SECRET')
@@ -108,7 +112,9 @@ describe('the plan', () => {
       exists: inMemory(['apps/web/src/billing']),
       newDomain: true,
     })
-    expect(there.files).toHaveLength(2)
+    expect(there.files.map((f: { path: string }) => f.path)).not.toContain(
+      'apps/web/src/billing/index.ts'
+    )
   })
 
   it('R1: --title and --host are checked, so a quote or a URL cannot break the generated file', () => {
@@ -136,15 +142,80 @@ describe('the plan', () => {
     ).toThrow(/by hand/)
   })
 
-  it('a plugin keeps its test inside itself', () => {
+  const CONTRACT = `import { z } from 'zod'
+
+export const billingShared = {
+  id: 'billing',
+  label: 'Billing',
+} as const
+`
+  const SERVER = `import { billingShared } from './contracts/index'
+
+export const billingEngine = {
+  shared: billingShared,
+}
+`
+  /** A plan over a plugin's package holding `files`, and those files once the plan has edited them. */
+  const inPlugin = (files: Record<string, string>, over: object = {}) => {
+    const at = (rel: string) => `packages/plugin-billing/${rel}`
+    const read = (rel: string) => files[rel.replace('packages/plugin-billing/', '')] ?? null
     const plan = planIntegration({
       id: 'acme',
       unit: 'billing',
-      exists: inMemory(['apps/web/src/plugins/billing']),
+      exists: rel => rel === 'packages/plugin-billing' || read(rel) !== null,
+      read,
+      ...over,
     })
-    expect(plan.files[1].path).toBe(
-      'apps/web/src/plugins/billing/tests/config/acme-integration.test.ts'
+    const edited = Object.fromEntries(
+      plan.edits.map(e => [e.path, e.update(read(e.path) as string)])
     )
+    return { plan, paths: plan.files.map(f => f.path), edited, at }
+  }
+
+  it('a plugin gets everything in its package, wired, with a permission of its own', () => {
+    const { plan, paths, edited, at } = inPlugin(
+      { 'src/contracts/index.ts': CONTRACT, 'src/server.ts': SERVER },
+      { auth: 'oauth2' }
+    )
+    expect(paths).toEqual([
+      at('src/integrations/acme.ts'),
+      at('tests/config/acme-integration.test.ts'),
+      at('src/contracts/acme-access.ts'),
+      at('src/contracts/acme-config.ts'),
+    ])
+    expect(plan.files[1].content).toContain("from '@rocketflare/kit-testkit/integrations'")
+    expect(edited[at('src/contracts/index.ts')]).toContain('subjects: [BILLING_ACME_SUBJECT],')
+    const server = edited[at('src/server.ts')]
+    expect(server).toContain('integrations: [acmeIntegration],')
+    expect(server).toContain('grants: {')
+    expect(server).toContain("from './contracts/acme-access'")
+    expect(plan.notes.join('\n')).toContain('packages/plugin-billing/plugin.json')
+  })
+
+  it('a unit that has a permission keeps it, and what cannot be placed is a note', () => {
+    const contract = `export const BILLING_SUBJECT = 'BillingInvoice'
+export const billingShared = {
+  id: 'billing',
+  subjects: [BILLING_SUBJECT],
+}
+`
+    const { plan, paths, edited, at } = inPlugin({
+      'src/contracts/index.ts': contract,
+      'src/server.ts': SERVER.replace('\n}', '\n  integrations: [other],\n}'),
+    })
+    expect(paths).toHaveLength(2)
+    expect(plan.files[0].content).toContain("ctx.can?.('read', BILLING_SUBJECT)")
+    expect(edited[at('src/server.ts')]).toContain('integrations: [other, acmeIntegration],')
+    expect(edited[at('src/server.ts')]).not.toContain('grants')
+    const odd = inPlugin({
+      'src/contracts/index.ts': contract,
+      'src/server.ts': 'export const billingEngine = make(billingShared)\n',
+    })
+    expect(odd.edited).toEqual({})
+    expect(odd.plan.notes.join('\n')).toContain('integrations: [acmeIntegration]')
+    const computed = '  shared: billingShared,\n  integrations: all(),\n'
+    const step = { importLine: '', anchor: /^ {2}shared: \w+,$/m, property: 'integrations: [x],' }
+    expect(addProperty(computed, step)).toBeNull()
   })
 
   it('refuses a bad id, an unknown auth or unit, and never overwrites a file', () => {
@@ -156,7 +227,7 @@ describe('the plan', () => {
       planIntegration({ id: 'acme', auth: 'basic', unit: 'billing', exists: exists1 })
     ).toThrow(/apikey or oauth2/)
     expect(() => planIntegration({ id: 'acme', unit: 'nowhere', exists: exists1 })).toThrow(
-      /No domain or plugin/
+      /No domain "nowhere".*no plugin/
     )
     const taken = inMemory(['apps/web/src/billing', 'apps/web/src/billing/integrations/acme.ts'])
     expect(() => planIntegration({ id: 'acme', unit: 'billing', exists: taken })).toThrow(
@@ -193,6 +264,40 @@ describe('what it writes', () => {
   // A scratch root inside `apps/web/node_modules` (git-ignored, and not in any scan of the sources,
   // which run beside this test), so packages resolve as they do from the app.
   const SCRATCH = path.join(WEB, 'node_modules/.scaffold-check')
+  const scratchRead = (rel: string) =>
+    scratchExists(rel) ? fs.readFileSync(path.join(SCRATCH, rel), 'utf8') : null
+  /** A domain and a plugin's package as they are before their first integration, with no permission yet. */
+  const UNIT_FILES = {
+    [`packages/shared/src/${UNIT}/index.ts`]: `import type { SharedDomain } from '@rocketflare/kit-contracts/plugins/types'
+
+export const checkShared = {
+  id: '${UNIT}',
+  label: 'Check',
+} as const satisfies SharedDomain
+`,
+    [`apps/web/src/${UNIT}/index.ts`]: `import { defineDomain } from '@rocketflare/kit-sdk/domain'
+import { checkShared } from '@rocketflare/shared/${UNIT}/index'
+
+export const check = defineDomain({
+  id: '${UNIT}',
+  shared: checkShared,
+})
+`,
+    [`packages/plugin-${PLUGIN}/src/contracts/index.ts`]: `import type { SharedPlugin } from '@rocketflare/kit-contracts/plugins/api'
+
+export const pluginShared = {
+  id: '${PLUGIN}',
+  label: 'Plugin',
+} as const satisfies SharedPlugin
+`,
+    [`packages/plugin-${PLUGIN}/src/server.ts`]: `import type { ServerPlugin } from '@rocketflare/kit-sdk/plugin-types'
+import { pluginShared } from './contracts/index'
+
+export const pluginEngine = {
+  shared: pluginShared,
+} satisfies ServerPlugin<typeof pluginShared>
+`,
+  }
   const scratchExists = (rel: string) => fs.existsSync(path.join(SCRATCH, rel))
   const BIOME_BIN = path.join(REPO, 'node_modules/.bin/biome')
   const BIOME = path.join(os.tmpdir(), 'scaffold-check-biome')
@@ -209,19 +314,41 @@ describe('what it writes', () => {
   beforeAll(() => {
     clean()
     fs.mkdirSync(path.join(SCRATCH, 'apps/web/src', UNIT), { recursive: true })
-    fs.writeFileSync(path.join(SCRATCH, 'apps/web/src', UNIT, 'index.ts'), 'export {}\n')
-    // The two lists a new domain is wired into, as a fresh app has them.
-    for (const list of ['apps/web/src/app.ts', 'packages/shared/src/app.ts']) {
-      fs.mkdirSync(path.dirname(path.join(SCRATCH, list)), { recursive: true })
-      fs.copyFileSync(path.join(REPO, list), path.join(SCRATCH, list))
+    for (const [file, text] of Object.entries(UNIT_FILES)) {
+      fs.mkdirSync(path.dirname(path.join(SCRATCH, file)), { recursive: true })
+      fs.writeFileSync(path.join(SCRATCH, file), text)
     }
+    // The app's contracts, whole: they register each listed unit's permissions, which the tools name.
+    // Both halves of the units above are listed by hand; the new domain by the scaffold.
+    fs.cpSync(path.join(REPO, 'packages/shared/src'), path.join(SCRATCH, 'packages/shared/src'), {
+      recursive: true,
+    })
+    fs.copyFileSync(
+      path.join(REPO, 'apps/web/src/app.ts'),
+      path.join(SCRATCH, 'apps/web/src/app.ts')
+    )
+    const contracts = path.join(SCRATCH, 'packages/shared/src/app.ts')
+    const listed = [
+      [`./${UNIT}/index`, 'checkShared'],
+      [`../../plugin-${PLUGIN}/src/contracts/index`, 'pluginShared'],
+    ].reduce(
+      (text, [from, entry]) =>
+        addToList(text, {
+          list: 'SHARED_DOMAINS',
+          importLine: `import { ${entry} } from '${from}'`,
+          entry: `${entry}`,
+        }),
+      fs.readFileSync(contracts, 'utf8')
+    )
+    fs.writeFileSync(contracts, listed)
     for (const [id, auth, unit, newDomain] of [
       ['scaffold-key', 'apikey', UNIT, false],
       ['scaffold-oauth', 'oauth2', UNIT, false],
       ['scaffold-fresh', 'apikey', NEW_UNIT, true],
+      ['scaffold-packed', 'oauth2', PLUGIN, false],
     ] as const) {
       const written = writePlan(
-        planIntegration({ id, auth, unit, newDomain, exists: scratchExists }),
+        planIntegration({ id, auth, unit, newDomain, exists: scratchExists, read: scratchRead }),
         SCRATCH,
         fs
       )
@@ -322,7 +449,7 @@ describe('what it writes', () => {
     const web = fs.readFileSync(path.join(SCRATCH, 'apps/web/src/app.ts'), 'utf8')
     const shared = fs.readFileSync(path.join(SCRATCH, 'packages/shared/src/app.ts'), 'utf8')
     expect(web).toContain(`APP_DOMAINS = [zzScaffoldNew] as const`)
-    expect(shared).toContain(`SHARED_DOMAINS = [zzScaffoldNewShared] as const`)
+    expect(shared).toMatch(/SHARED_DOMAINS = \[[^\]]*\bzzScaffoldNewShared,?\s*\] as const/)
   })
 
   it('R3: the test it writes passes as written, and asserts who each call ran as', {
@@ -333,7 +460,7 @@ describe('what it writes', () => {
       `import { defineConfig } from 'vitest/config'
 export default defineConfig({
   root: ${JSON.stringify(SCRATCH)},
-  test: { include: ['apps/web/tests/*/config/*.test.ts'], exclude: [], environment: 'node' },
+  test: { include: ['apps/web/tests/*/config/*.test.ts', 'packages/*/tests/config/*.test.ts'], exclude: [], environment: 'node' },
   resolve: {
     alias: [
       { find: /^@testkit\\/integrations$/, replacement: ${JSON.stringify(`${REPO}/packages/kit-testkit/src/integrations.ts`)} },
@@ -353,8 +480,21 @@ import { SHARED_DOMAINS } from '../../../../../packages/shared/src/app'
 
 it('the new domain loads, and its two halves agree', () => {
   expect(APP_DOMAINS.map(d => d.id)).toEqual(['${NEW_UNIT}'])
-  expect(SHARED_DOMAINS.map(d => d.id)).toEqual(['${NEW_UNIT}'])
+  expect(SHARED_DOMAINS.map(d => d.id)).toContain('${NEW_UNIT}')
   expect(APP_DOMAINS[0]?.integrations?.map(i => i.id)).toEqual(['scaffold-fresh'])
+})
+`
+    )
+    fs.writeFileSync(
+      path.join(SCRATCH, `packages/plugin-${PLUGIN}/tests/config/plugin-wired.test.ts`),
+      `import { expect, it } from 'vitest'
+import { pluginEngine } from '../../src/server'
+
+it('the plugin lists the integration and grants the permission its tools ask for', () => {
+  expect(pluginEngine.integrations.map(i => i.id)).toEqual(['scaffold-packed'])
+  const granted: unknown[] = []
+  pluginEngine.grants.member((...rule: unknown[]) => granted.push(rule))
+  expect(granted).toEqual([['read', ...pluginEngine.shared.subjects]])
 })
 `
     )
@@ -375,7 +515,7 @@ it('the new domain loads, and its two halves agree', () => {
       const e = error as { stdout?: string; stderr?: string }
       throw new Error(`the scaffold's test does not pass:\n${e.stdout}\n${e.stderr}`)
     }
-    expect(out).toMatch(/Tests\s+13 passed/)
+    expect(out).toMatch(/Tests\s+26 passed/)
     const source = fs.readFileSync(
       path.join(SCRATCH, `apps/web/tests/${UNIT}/config/scaffold-key-integration.test.ts`),
       'utf8'

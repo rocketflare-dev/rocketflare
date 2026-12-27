@@ -123,7 +123,7 @@ import {
   writeDiffs,
 } from '../src/plugins/package/plugin-package.mjs'
 import { pluginDevProblems, pluginDevWarnings } from '../src/plugins/plugin-dev.mjs'
-import { shapeExceptionsOf, shapeProblems } from '../src/plugins/plugin-shape.mjs'
+import { ownSourceDirs, shapeExceptionsOf, shapeProblems } from '../src/plugins/plugin-shape.mjs'
 import { mountClaims } from '../src/plugins/plugin-sort.mjs'
 import { readAllowedSecretNames } from '../src/provision/app-secrets.mjs'
 import {
@@ -1764,7 +1764,7 @@ function manifestOf(surface) {
 
 /** The package's `src/` and the scaffold it laid into this app, tests excluded: `{ file, text }`. */
 function ownSources(id, surface) {
-  const dirs = [`${packageDirOf(id)}/src`, ...(surface.paths ?? []).filter(p => !p.includes('*'))]
+  const dirs = ownSourceDirs(packageDirOf(id), surface.paths)
   const files = [
     ...new Set(
       dirs

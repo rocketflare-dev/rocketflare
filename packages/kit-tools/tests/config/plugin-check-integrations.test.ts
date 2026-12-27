@@ -14,7 +14,7 @@ import {
   sealedCredentials,
   unguardedTools,
 } from '../../src/plugins/integration-rules.mjs'
-import { shapeExceptionProblems } from '../../src/plugins/plugin-shape.mjs'
+import { ownSourceDirs, shapeExceptionProblems } from '../../src/plugins/plugin-shape.mjs'
 
 const PKG = 'packages/plugin-acme'
 const APP = 'apps/web/src/plugins/acme'
@@ -195,6 +195,18 @@ describe('what an integration says of itself', () => {
       return []
     }
     expect((await facts({ tools })).error).toBe('client.fetch was used while the tools were built')
+  })
+})
+
+describe('the code that is read', () => {
+  it('is the package’s own and what it laid into the app, not its pristine scaffold or its skills', () => {
+    const paths = [
+      `${PKG}/**`,
+      `${APP}/**`,
+      'apps/cli/src/plugins/acme/**',
+      '.claude/skills/acme/**',
+    ]
+    expect(ownSourceDirs(PKG, paths)).toEqual([`${PKG}/src`, APP, 'apps/cli/src/plugins/acme'])
   })
 })
 

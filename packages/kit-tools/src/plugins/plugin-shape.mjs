@@ -124,6 +124,18 @@ export const shapeExceptionsOf = m =>
     ? m.shapeExceptions
     : []
 
+/**
+ * The folders a plugin's own code is in, in an app: its package's `src/`, and what its record's `paths` lay
+ * into the app (`apps/web/src/plugins/<id>/**`). Not the package's pristine `scaffold/`, nor its skills.
+ */
+export const ownSourceDirs = (packageDir, paths) => [
+  `${packageDir}/src`,
+  ...(paths ?? [])
+    .filter(p => p.startsWith('apps/'))
+    .map(p => p.replace(/\/\*\*$/, ''))
+    .filter(p => !p.includes('*')),
+]
+
 /** A test file is never judged by these rules. */
 export const isTestFile = file =>
   /(^|\/)tests\//.test(file) || /\.(test|spec)\.[cm]?[jt]sx?$/.test(file)

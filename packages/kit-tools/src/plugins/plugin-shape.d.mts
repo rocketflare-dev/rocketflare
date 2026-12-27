@@ -53,3 +53,4 @@ export function shapeExceptionProblems(
   manifest: unknown
 ): { field: string; problem: string; fix: string }[]
 export function shapeExceptionsOf(manifest: unknown): ShapeException[]
+export function ownSourceDirs(packageDir: string, paths?: readonly string[]): string[]
