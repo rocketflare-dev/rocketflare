@@ -67,7 +67,7 @@ const keyed = defineIntegration({
     return { externalAccountId: id, label: name }
   },
   products: {
-    issues: { title: 'Issues', description: 'Its issues.', tools: () => [] },
+    issues: { title: 'Issues', tools: () => [] },
   },
 })
 const units = [
