@@ -9,6 +9,7 @@ import {
   INTEGRATION_STATE_LABELS,
   type IntegrationConnection,
   type IntegrationConnectionState,
+  type IntegrationDescriptor,
   type IntegrationOverviewItem,
 } from '@rocketflare/kit-contracts/integrations'
 import { timeAgo } from './format'
@@ -66,6 +67,28 @@ export const ACTION_LABELS: Record<CardAction, string> = {
   connect: 'Connect',
   reconnect: 'Reconnect',
   test: 'Test connection',
+}
+
+/** A way to connect: signing in, a key, or nothing to prove. */
+export type ConnectMethod = IntegrationDescriptor['auth'][number]
+
+/**
+ * The ways a person may connect it now, the sign-in first. More than one: they choose. A sign-in
+ * nobody set up is left out, and so is a key where only some accounts are allowed, since a key does
+ * not say whose it is.
+ */
+export function connectMethods(
+  integration: Pick<IntegrationDescriptor, 'auth' | 'signInUnavailable'>,
+  allowedDomains: readonly string[] = []
+): ConnectMethod[] {
+  const usable = (['oauth2', 'api_key', 'none'] as const).filter(
+    method =>
+      integration.auth.includes(method) &&
+      !(method === 'oauth2' && integration.signInUnavailable) &&
+      !(method === 'api_key' && allowedDomains.length > 0)
+  )
+  const proven = usable.filter(method => method !== 'none')
+  return proven.length > 0 ? proven : usable
 }
 
 export const TURN_OFF_LABEL = 'Turn off'

@@ -232,7 +232,7 @@ async function reconnectTarget(
  * The owner's connection that has ended (disconnected, or refused by the vendor), for an integration
  * that allows one: its row stays and holds the only slot, so a fresh connect renews it.
  */
-async function endedConnection(
+export async function endedConnection(
   scope: IntegrationsScope,
   registered: RegisteredIntegration,
   owner: 'org' | 'user'

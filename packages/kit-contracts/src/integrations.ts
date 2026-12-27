@@ -261,8 +261,13 @@ export const integrationDescriptorSchema = z.object({
   credentialFields: z.array(integrationCredentialFieldSchema),
   /** What the connection may do, as plain sentences ("Can read calendars"). */
   permissions: z.array(z.string()),
-  /** False when it needs an app to sign in with, and neither the operator nor the organisation has set one up. */
+  /** False when there is no way to connect it: its sign-in needs an app nobody set up, and it takes no key. */
   available: z.boolean(),
+  /**
+   * Its sign-in cannot be used now: it needs an app, and neither the operator nor the organisation
+   * has set one up. One that also takes a key is still `available`, by the key alone.
+   */
+  signInUnavailable: z.literal(true).optional(),
   /** Its sign-in needs an app and the operator set none up: an organisation must save its own. */
   needsOwnApp: z.literal(true).optional(),
   /**

@@ -27,10 +27,12 @@ import { useSearchParams } from 'react-router'
 import {
   ACTION_LABELS,
   type CardStatus,
+  type ConnectMethod,
   callbackErrorWords,
   cardStatus,
   checkedSentence,
   connectionToAct,
+  connectMethods,
   type ErrorWords,
   mainAction,
   ownerOf,
@@ -77,6 +79,7 @@ import {
   ROWS_CLASS,
   TechnicalDetails,
 } from './CardSection'
+import { ConnectMethodChoice } from './ConnectMethodChoice'
 import {
   addressFieldId,
   IntegrationOutbound,
@@ -350,6 +353,7 @@ function Card({ item, scope, returnTo }: { item: Item; scope: 'org' | 'mine'; re
   const turnOff = useTurnOffIntegrationConnection()
   const update = useUpdateIntegrationInstallation()
   const [keyFormFor, setKeyFormFor] = useState<{ connectionId?: string } | null>(null)
+  const [choosingFor, setChoosingFor] = useState<{ connectionId?: string } | null>(null)
   const [confirming, setConfirming] = useState<IntegrationConnection | null>(null)
   const [confirmingOff, setConfirmingOff] = useState(false)
   const [result, setResult] = useState<TestResult | null>(null)
@@ -391,10 +395,10 @@ function Card({ item, scope, returnTo }: { item: Item; scope: 'org' | 'mine'; re
   const testingId = test.isPending ? test.variables : null
   const action = owed ? 'reconnect' : mainAction(status)
   const target = owed ?? connectionToAct(connections, status)
-  const usesKey = !integration.auth.includes('oauth2') && integration.auth.includes('api_key')
+  const methods = connectMethods(integration, installation?.policy.allowedDomains)
   // An integration that lives at the organisation's own address cannot connect before it is entered.
   const needsAddress = integration.baseUrl !== null && !installation?.baseUrl
-  const ready = integration.available && allowedHere && mayManage
+  const ready = integration.available && methods.length > 0 && allowedHere && mayManage
   // Its sign-in needs an app only this organisation can supply, and whoever is reading may.
   const needsApp = integration.needsOwnApp === true && !integration.available && mayConfigure
   // One connection is the common case: its actions live on the card, once. Several get a row each.
@@ -424,13 +428,16 @@ function Card({ item, scope, returnTo }: { item: Item; scope: 'org' | 'mine'; re
     }
   }
 
-  async function start(connectionId?: string) {
+  async function start(connectionId?: string, chosen?: ConnectMethod) {
     setResult(null)
-    if (usesKey) return setKeyFormFor({ connectionId })
+    if (!chosen && methods.length > 1) return setChoosingFor({ connectionId })
+    const method = chosen ?? methods[0]
+    if (method === 'api_key') return setKeyFormFor({ connectionId })
     await ensureOn()
-    const body = integration.auth.includes('oauth2')
-      ? ({ method: 'oauth2', owner, connectionId, returnTo } as const)
-      : ({ method: 'none', owner } as const)
+    const body =
+      method === 'oauth2'
+        ? ({ method: 'oauth2', owner, connectionId, returnTo } as const)
+        : ({ method: 'none', owner } as const)
     const answer = await connect.mutateAsync({ integrationId: integration.id, body })
     if (answer.kind === 'redirect') {
       const url = safeVendorUrl(answer.url)
@@ -829,6 +836,16 @@ function Card({ item, scope, returnTo }: { item: Item; scope: 'org' | 'mine'; re
         configuration
       )}
 
+      <ConnectMethodChoice
+        open={choosingFor !== null}
+        title={integration.title}
+        methods={methods}
+        onClose={() => setChoosingFor(null)}
+        onChoose={method => {
+          setChoosingFor(null)
+          void start(choosingFor?.connectionId, method)
+        }}
+      />
       <ApiKeyForm
         open={keyFormFor !== null}
         integration={integration}

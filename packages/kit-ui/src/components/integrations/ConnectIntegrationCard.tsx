@@ -16,6 +16,8 @@ import { useState } from 'react'
 import {
   ACTION_LABELS,
   CALLBACK_ERROR_WORDS,
+  type ConnectMethod,
+  connectMethods,
   problemSentence,
   reconnectReason,
 } from '../../display/integrations'
@@ -30,6 +32,7 @@ import { usePermissions } from '../../hooks/usePermissions'
 import { instanceOf } from '../permissions/AbilityContext'
 import type { ChatCardProps } from '../plugins/plugin-slots'
 import { ApiKeyForm } from './ApiKeyForm'
+import { ConnectMethodChoice } from './ConnectMethodChoice'
 import { IntegrationMark, useRedirectOutcome } from './IntegrationCards'
 
 /** The conversation's own path, so the sign-in brings the person back to it. Same-origin, relative. */
@@ -221,6 +224,7 @@ function ConnectDeclared({
   const { can } = usePermissions()
   const { user } = useAuth()
   const [keyForm, setKeyForm] = useState(false)
+  const [choosing, setChoosing] = useState(false)
   const [done, setDone] = useState(false)
 
   const found = overview.data?.items.find(i => i.integration.id === integrationId)
@@ -243,8 +247,10 @@ function ConnectDeclared({
     )
   }
 
+  const methods = connectMethods(integration, domains)
   const mayConnect =
     integration.available &&
+    methods.length > 0 &&
     integration.ownership !== 'org' &&
     installation?.policy.allowUserConnections !== false &&
     can(
@@ -266,18 +272,19 @@ function ConnectDeclared({
     )
   }
 
-  const usesKey = !integration.auth.includes('oauth2') && integration.auth.includes('api_key')
-
-  async function start() {
-    if (usesKey) return setKeyForm(true)
-    const body = integration.auth.includes('oauth2')
-      ? ({
-          method: 'oauth2',
-          owner: 'user',
-          ...(again ? { connectionId: again.id } : {}),
-          returnTo: chatReturnPath(conversationId),
-        } as const)
-      : ({ method: 'none', owner: 'user' } as const)
+  async function start(chosen?: ConnectMethod) {
+    if (!chosen && methods.length > 1) return setChoosing(true)
+    const method = chosen ?? methods[0]
+    if (method === 'api_key') return setKeyForm(true)
+    const body =
+      method === 'oauth2'
+        ? ({
+            method: 'oauth2',
+            owner: 'user',
+            ...(again ? { connectionId: again.id } : {}),
+            returnTo: chatReturnPath(conversationId),
+          } as const)
+        : ({ method: 'none', owner: 'user' } as const)
     const answer = await connect.mutateAsync({ integrationId: integration.id, body })
     if (answer.kind === 'redirect') {
       const url = safeVendorUrl(answer.url)
@@ -301,6 +308,16 @@ function ConnectDeclared({
       >
         {again ? ACTION_LABELS.reconnect : ACTION_LABELS.connect}
       </button>
+      <ConnectMethodChoice
+        open={choosing}
+        title={integration.title}
+        methods={methods}
+        onClose={() => setChoosing(false)}
+        onChoose={method => {
+          setChoosing(false)
+          void start(method)
+        }}
+      />
       <ApiKeyForm
         open={keyForm}
         integration={integration}
@@ -310,7 +327,13 @@ function ConnectDeclared({
           connect.mutate(
             {
               integrationId: integration.id,
-              body: { method: 'api_key', owner: 'user', fields, label },
+              body: {
+                method: 'api_key',
+                owner: 'user',
+                fields,
+                label,
+                ...(again ? { connectionId: again.id } : {}),
+              },
             },
             {
               onSuccess: () => {
