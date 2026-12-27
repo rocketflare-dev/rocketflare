@@ -105,6 +105,8 @@ const listItems = (client: IntegrationClient) =>
     description: 'List items in ${title}',
     schema: z.object({}),
     egress: true,
+    // Who receives what the call sends, for the data-leak check.
+    egressAccepted: 'only ${title}, about the account that is connected',
     handler: async () => {
       const res = await client.fetch(\`\${API}/items\`)
       return JSON.stringify({ status: res.status, items: res.ok ? await res.json() : [] })
@@ -623,9 +625,14 @@ export function planIntegration({
       append: devVarsBlock(id, title),
       marker: `${upper(id)}_CLIENT_ID`,
     }
-    notes.push(
-      `Spread \`${camel(id)}Config\` (${at.contracts}/${id}-config.ts) into the unit's shared \`config\`.`
-    )
+    const step = {
+      anchor: ID_LINE,
+      property: `config: { ...${camel(id)}Config },`,
+      importLine: `import { ${camel(id)}Config } from './${id}-config'`,
+    }
+    const written = created?.files.find(f => f.path === contract)
+    if (written) written.content = addProperty(written.content, step) ?? written.content
+    else wire(contract, [step], `${camel(id)}Config`)
     if (at.kind === 'plugin')
       notes.push(
         `List ${upper(id)}_CLIENT_ID and ${upper(id)}_CLIENT_SECRET in packages/plugin-${unit}/plugin.json \`vars\`, each with \`"secret": true\`.`

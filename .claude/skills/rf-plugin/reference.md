@@ -202,7 +202,8 @@ under `multi`, a host bound by id; without them the site stays anonymous.
 - Rows for `/rf-preflight` go in the scaffold's `preflight.md`.
 - A release tag is `<id>-vX.Y.Z`; a bare `X.Y.Z` tag holds every plugin in the repository at that version.
 - `plugin check` also warns, under `<id>:shape:…`, about fat routes and pages, role names, kit bindings read off env
-  and files it cannot sort into engine or scaffold. Excuse a misread once in `shapeExceptions`, with a reason.
+  and files it cannot sort into engine or scaffold. Excuse a misread once in `shapeExceptions`, with a reason. Under
+  `<id>:…` it also holds a plugin that connects a service to `.claude/rules/kit/integrations.md`, "Five rules".
 - `remove` leaves the tables, the toml blocks and the seeded host files.
 
 ## Dependencies

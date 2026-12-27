@@ -47,6 +47,7 @@ Read `apps/web/src/plugins/*/preflight.md` too: installed plugins add rows to th
 | `plugin check`: the folder is missing | finish the removal, `pnpm plugin remove <id> --apply`, or install it again |
 | `plugin check`: a barrel line missing or extra, or two versions that disagree | `/rf-plugin`: `pnpm plugin` writes both |
 | `plugin check`: a `requires` line | `pnpm plugin upgrade <id>`, or stay on the kit version it supports |
+| `plugin check`: seals a key or token itself, or a settings tab that connects a service | `pnpm plugin upgrade <id>`: a later release may use the kit's integrations. The app's own plugin: `/rf-integrate` |
 | `plugin check`: `coreEdits`, `dev.proxy`, `dev.siteHosts` | the plugin's release is too old: `pnpm plugin upgrade <id>`. The last two are warnings |
 
 **Never fix a plugin finding by editing `.rocketflare.json` or a barrel.**

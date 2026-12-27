@@ -166,9 +166,9 @@ export const billingEngine = {
       read,
       ...over,
     })
-    const edited = Object.fromEntries(
-      plan.edits.map(e => [e.path, e.update(read(e.path) as string)])
-    )
+    const edited: Record<string, string> = {}
+    for (const e of plan.edits)
+      edited[e.path] = e.update(edited[e.path] ?? (read(e.path) as string))
     return { plan, paths: plan.files.map(f => f.path), edited, at }
   }
 
@@ -184,7 +184,9 @@ export const billingEngine = {
       at('src/contracts/acme-config.ts'),
     ])
     expect(plan.files[1].content).toContain("from '@rocketflare/kit-testkit/integrations'")
-    expect(edited[at('src/contracts/index.ts')]).toContain('subjects: [BILLING_ACME_SUBJECT],')
+    const contract = edited[at('src/contracts/index.ts')]
+    expect(contract).toContain('subjects: [BILLING_ACME_SUBJECT],')
+    expect(contract).toContain('config: { ...acmeConfig },')
     const server = edited[at('src/server.ts')]
     expect(server).toContain('integrations: [acmeIntegration],')
     expect(server).toContain('grants: {')
@@ -344,7 +346,7 @@ export const pluginEngine = {
     for (const [id, auth, unit, newDomain] of [
       ['scaffold-key', 'apikey', UNIT, false],
       ['scaffold-oauth', 'oauth2', UNIT, false],
-      ['scaffold-fresh', 'apikey', NEW_UNIT, true],
+      ['scaffold-fresh', 'oauth2', NEW_UNIT, true],
       ['scaffold-packed', 'oauth2', PLUGIN, false],
     ] as const) {
       const written = writePlan(

@@ -437,7 +437,7 @@ for chat, runs and MCP with one choice each (Always allow, Needs approval or Off
 own account), products an admin turns on or off, health notices and the audit record, and shows them in Settings → Integrations, My
 connections and Admin. Access, a model's tools included, is the `Integration` and `IntegrationConnection` cells of the role
 matrix; a person's own connection is reconnected only by them. Where an integration takes either kind of account, agents use
-the organisation's for a person without their own only while an admin shares it. It is not login (§2). The `connectors` and `m365` plugins (5.0.0) run on it; `freeagent` still runs its own stack.
+the organisation's for a person without their own only while an admin shares it. It is not login (§2). A plugin that connects a vendor is one too, and `pnpm plugin check` fails one that keeps the credential itself.
 
 Where a credential may go can depend on the connection: a vendor's named `environments` (a sandbox and a production,
 picked by a config key and kept by each connection), or a key that follows an admin's choice of provider

@@ -161,6 +161,8 @@ pnpm plugin check <id>
 
 Then copy the package folder back to the plugin's repository and commit it there.
 
+- **A plugin that uses a key or a sign-in of an outside service, whatever else it does**: `/rf-integrate` with `--in <id>`
+  for that part, never a table, a settings tab or a sealed key of its own. `plugin check` fails it.
 - The app's own plugin lives at `packages/plugin-<id>/` in the app; `pnpm plugin add packages/plugin-<id>`
   wires it.
 - CI is the kit's `plugin-ci.yml`: reference.md, "CI in a plugin's own repository". A plugin named in

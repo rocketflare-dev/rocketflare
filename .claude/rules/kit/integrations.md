@@ -7,11 +7,26 @@ paths:
 # Integrations: a vendor an organisation connects
 
 `pnpm integration new <id> [--auth apikey|oauth2] [--in <domain|plugin>] [--title <name>] [--host <api host>]`
-writes the declaration, its test and, for OAuth, the operator's secret names. For a vendor that needs a domain
-of its own add `--new-domain`, which also writes the domain and its line in `apps/web/src/app.ts` and
-`packages/shared/src/app.ts`. Otherwise list the result under the unit's `integrations` slot, and for OAuth spread
-its config into the unit's shared `config`. `pnpm cli integrations connect <id>` connects an API-key integration
+writes the declaration, its permission and its test into a domain or a plugin's package, and prints what is left to do.
+For a vendor that needs a domain of its own add `--new-domain`. `pnpm cli integrations connect <id>` connects an API-key integration
 (`--enable` turns it on first; the key on stdin or `--key-file`, never an argument); `integrations settings <id> [name=value]` shows or changes its settings. What the kit holds and its gaps: `docs/CONCEPTS.md` §17.
+
+## Five rules
+
+1. **Code that uses somebody's credential with an outside service is an integration**, a search provider's API key
+   included. Its tools are declared there and nowhere else, or no admin can turn them off
+2. **Roles decide who, the integration decides how.** A tool asks for the permission of the page that shows the same data
+   (`ctx.can?.('read', SUBJECT)` where the tools are built), or an agent tells a person what the page hides. Never a
+   "who can use it" setting
+3. **Every tool is on Always allow, Needs approval or Off**, an admin's choice and then a person's for their own account.
+   Never lock one, nor build a switch of your own
+4. **The organisation's account is not lent.** With `ownership: 'both'` an agent uses only the person's own, or asks them to
+   connect it; the app's own code may use the organisation's
+5. **One vendor is two integrations when the organisation's connection is another kind of access** (an administrator's
+   consent to read everybody's directory), not merely another owner
+
+`pnpm plugin check` holds a plugin to what it can see of these. A changing tool that must start on Always allow, or a sealed
+key the app itself gives out, is recorded with its reason in `shapeExceptions` in `plugin.json`: the message has the form.
 
 ## Declaring
 
@@ -30,7 +45,8 @@ its config into the unit's shared `config`. `pnpm cli integrations connect <id>`
   provider the admin picks is `apiKeyAuth({ follows: { setting, values } })`, each value with its own hosts and
   header: a changed choice deletes the keys. Never pick a host from a setting in your own code
 - **A migration that moves connections in fills `environment` and `key_setting`** on `integration_connections` where the
-  integration declares them; left null, the connection calls nowhere and asks to be reconnected
+  integration declares them; left null, the connection calls nowhere and asks to be reconnected. Copy a value `sealSecret`
+  made without its `v1.<key id>.` label: with it the value is bound to the row it came from, and does not open in its new one
 - **Disconnect and remove revoke at the vendor, best effort**: declare `revocationUrl` in `oauth2Auth` (RFC 7009,
   on `hosts`) or `revoke(ctx)` on the integration; a failure is noted on the connection, never blocks. A vendor that
   wants the app's id and secret for it takes `ctx.app` (null for a key) and sends with `ctx.fetch`; never log either
@@ -99,8 +115,6 @@ its config into the unit's shared `config`. `pnpm cli integrations connect <id>`
   Without `subscribe`, an admin's Rotate shows the new secret once, to paste into the vendor's console
 - Replay (admin only) emits **new** events, so the agents run again; a vendor's resend or a queue retry never
   emits twice
-- The card shows "Updates from <Vendor>" (recent updates, Replay, the address with Copy, Rotate
-  secret); its main lines say none of webhook, endpoint, payload, HMAC or subscription
 - **Local**: `pnpm cli integrations endpoints` and the `pnpm dev` banner name the addresses; a vendor reaches
   them only through the tunnel (`pnpm dev:tunnel`, `SETUP.md` 1.10, read its warning first)
 - Test with `deliverWebhook` (`@testkit/integrations`; an endpoint or an app address, signed or not) and
@@ -130,10 +144,8 @@ its config into the unit's shared `config`. `pnpm cli integrations connect <id>`
   handler with `fixtures/outbound-vendor` as the model: emit, `deliverEvents`, `runQueuedJobs(env, db,
   'integrations.outbound')`, then verify the request with `verifyStandardWebhook`
 - **The handler is idempotent on `ctx.deliveryId`**, the same on every retry and every Replay: send it as the
-  message id (`standardWebhooks.sign(secret, ctx.deliveryId, new Date(), body)` for a target that expects
-  Standard Webhooks) so the target can drop a repeat. An integration of people's own accounts (`ownership: 'user'`)
+  message id so the target can drop a repeat. An integration of people's own accounts (`ownership: 'user'`)
   sends nothing: an outbound send is the organisation's
-- The card shows "Sends to <Vendor>": a switch with On or Off beside it per declared send, Turn on again after an automatic shut-off, and "Recent sends" with Replay. Its main lines say none of webhook, payload, endpoint, HMAC or digest
 - The log keeps a digest of what went out, never the body, and a reason in fixed words: never put a body, a URL
   with a secret or the vendor's message in an error you throw. `INTEGRATIONS_OUTBOUND_MAX_FAILURES` deliveries
   failing in a row turn the key off and tell the admins once
@@ -154,8 +166,6 @@ The context decides, never an argument. Never pass a user id to pick a credentia
   stays a system run with no access of its own
 - **A tool call names its integration**, and the existing `tool.called` row carries who it ran as. Never write
   a second audit row, and never a tool outside the unit's `tools` list that calls the vendor unrecorded
-- **A handler for an event about a restricted row runs as the system actor**: send no more than the
-  connected party may see
 
 ## Tools
 
@@ -163,10 +173,9 @@ The context decides, never an argument. Never pass a user id to pick a credentia
   integration's tools reach chat, agent runs and MCP alike, under the other rules in `tools.md`. In chat the
   person approves a write on a card, and it runs as them on one `tool.called` row naming the approval;
   the assistant then goes on from the outcome by itself (`…/approvals/:approvalId/continue`, once)
-- **What your code says of approval is where a tool starts.** An admin, and a person for the account they connected, then
-  chooses Always allow, Needs approval or Off for each on its card: never build a switch, a setting or a tools page of your
-  own. A tool on Needs approval leaves the app's `/mcp`. Give each a readable `mcp.title`, and keep the builder free of vendor
-  calls: Settings builds the tools to list them, before anybody has connected
+- **What your code says of approval is only where a tool starts.** A tool on Needs approval leaves the app's `/mcp`. Give each a
+  readable `mcp.title`, and keep the builder free of vendor calls: Settings builds the tools to list them, before anybody has
+  connected. Never leave a tool out for want of an account: called with none, it shows Connect
 - **Several products behind one sign-in: `products: { mail: { title, scopes, permissions, tools, startsOn } }`** instead of
   `tools`, as `servers` below is for MCP. Tools are `<id>_<product>_<tool>`. A scope the vendor never returns (Microsoft's
   `offline_access`) goes on `oauth2Auth`, or every account reads as lacking that product
@@ -210,6 +219,9 @@ All three sit under the organisation's MCP policy (`off` refuses everything) and
 
 ## Screens and words
 
+- **An organisation's connection is made in Settings → Integrations, a person's own under My connections.** Say the right one in
+  a hint or an error, and add no settings tab that connects: options go in `settingsForm`. A tab links still lead to stays with
+  `content: null`, and its address opens the integration's page
 - **The overview is plain**: one card, one status, one button. "Connected", "Needs attention", "Reconnect
   needed", "Turned off"; "Connect", "Reconnect", "Test connection". Never OAuth, token, scope, webhook,
   endpoint, tenant or payload in the main view; ids, permissions and the vendor's error sit in the card's
@@ -229,5 +241,6 @@ All three sit under the organisation's MCP policy (`off` refuses everything) and
 - Import `@testkit/integrations`: `fakeVendor` (it refuses a host off the list and records who each call ran
   as), `connectAs` (connects without a sign-in), `deliverWebhook`, `tenantIsolationCases`, `overMcpCases`. Copy the scaffold's
   test; it passes as written
-- Prove another organisation cannot read the connection, and that a member cannot use another member's
+- Prove another organisation cannot read the connection, and that a member cannot use another member's. Row-level security
+  hides a missing tenant filter: run the query on a handle it does not narrow, or the test passes without the filter
 - Never call the real vendor in a test, and never put a real key in one

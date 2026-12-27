@@ -9,8 +9,9 @@ argument-hint: "[the vendor, and what the app needs from it]"
 > **This app's additions.** If `docs/app/skills/rf-integrate.md` exists, read it first. It may add steps and narrow this skill, never relax its safety rules (what it says never to do, or to do only with a yes); where it tries to, this skill wins.
 
 `$ARGUMENTS` is the vendor and what the app needs from it. Empty: ask which vendor, and what for, in one
-question. First, `pnpm plugin list --available`: when a published plugin already connects this vendor
-(`connectors`, `m365`…), hand over to `/rf-plugin add <id>` and stop.
+question. First, `pnpm plugin list --available`: when a published plugin already connects this vendor,
+hand over to `/rf-plugin add <id>` and stop. In a plugin's own repository, or for one the app writes, every step below
+is the same with `--in <plugin>`.
 
 What the kit holds (connections, sealed credentials, sign-in, the host-pinned client, health, audit, the
 screens), the three ways to use an MCP server, and the gaps: `docs/CONCEPTS.md` §17. The rules every step
@@ -50,6 +51,14 @@ Ask with `AskUserQuestion`, one question at a time, only what step 1 left open:
 
 - **Whose account acts**: the organisation's, each person's, or both (`ownership`). A job, an event or a cron
   uses the organisation's only.
+- **One entry or two**: two when the organisation's connection is another kind of access, such as an administrator's consent
+  to read everybody's directory, beside people signing in for their own mail. Each has its own page and switch. Another
+  owner alone is one entry with `ownership: 'both'`.
+- **Products**, when one sign-in covers several (calendar, mail, files): which there are, which start on, and which scopes each needs.
+- **Sharing**, for `both`: agents use the organisation's account for people without their own only once an admin shares it.
+  Say so, and what that account can read: once shared, everyone who may use the integration can ask for it.
+- **Who may see the data**: the permission of the page that shows it, which each tool asks for too. No page yet: the new
+  permission the scaffold writes, and which roles hold it.
 - **How it signs in**: an API key, OAuth (a person's sign-in, an admin's consent for the whole vendor tenant,
   or the app's own credentials), and whether an organisation may bring its own vendor app instead of the
   operator's.
@@ -61,6 +70,13 @@ Ask with `AskUserQuestion`, one question at a time, only what step 1 left open:
 - **Sends to the vendor**, when the app must tell it of its own events: each is an `outbound` webhook (an
   event, a title, a handler), to the declared hosts or to an address an admin enters; an admin turns each on.
 - **Which writes may skip the person's yes**: none by default. Each exception is the person's, per tool.
+
+Then say what they will get, and change a choice where it surprises them:
+
+- **An admin** sees the vendor in Settings → Integrations: its logo, what it may do, Connect (for the organisation's account), and
+  Always allow, Needs approval or Off for each tool.
+- **A person** sees it under My connections when it takes their own account, with the same three choices for that account. With
+  none connected, the assistant shows Connect the first time a tool is needed, in chat.
 
 **Done when** each choice is answered, and added to the comparison file.
 
@@ -81,9 +97,11 @@ pnpm integration new <id> --new-domain --auth oauth2 --login-host <sign-in host>
 The second form gives the vendor a domain of its own, and signs in on another host than the API. A declared MCP integration edits the result to `kind: 'mcp'`. Then fill in, from the
 vendor's documentation:
 
+- **The logo and the words**: the vendor's own mark for the placeholder, `permissions` as a person reads them before
+  connecting (on each product, when it has them), and each tool's `mcp.title`.
 - **`hosts`**: every host it calls, nothing more. **Auth**: the endpoints, scopes and flows step 2 chose.
 - **`health`**: the cheapest read that proves the credential works.
-- **Tools**: one per need. A write asks by default; leaving `approval` out of an MCP tool, or marking a write
+- **Tools**: one per need, each offered on the permission step 2 settled. A write asks by default; leaving `approval` out of an MCP tool, or marking a write
   as not needing a yes, is a choice made per tool in step 2.
 - **Webhooks and events**: the events step 1 listed, with `defineWebhooks` in the mode step 2 chose. An agent
   that reacts to one starts from its event.
@@ -112,8 +130,8 @@ card in Settings shows the address to give the vendor (`pnpm cli integrations en
 
 ## 6. Check the safety rules
 
-Read each rule in `.claude/rules/kit/integrations.md` against the diff, and fix what fails before
-`pnpm gate`: no proxy and no bare `fetch` (only the integration's client), an SDK through `client.sdk` that
+Read each rule in `.claude/rules/kit/integrations.md` against the diff, run `pnpm plugin check <id>` for a plugin, and fix
+what fails before `pnpm gate`: no proxy and no bare `fetch` (only the integration's client), an SDK through `client.sdk` that
 runs on workerd and loads inside the handler, who acts decided by the context, approval on every write the
 person did not exempt, and the vendor's answers handed to a model only as untrusted content. The operator's
 secrets go through `/rf-provision`, which the person runs.
