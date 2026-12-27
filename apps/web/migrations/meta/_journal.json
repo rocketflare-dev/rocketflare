@@ -603,6 +603,13 @@
       "when": 1798366252395,
       "tag": "0085_share-existing-accounts",
       "breakpoints": true
+    },
+    {
+      "idx": 86,
+      "version": "7",
+      "when": 1798367624760,
+      "tag": "0086_integration_connection_place",
+      "breakpoints": true
     }
   ]
 }

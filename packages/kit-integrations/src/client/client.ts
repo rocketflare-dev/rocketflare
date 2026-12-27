@@ -37,10 +37,12 @@ import type { ConnectionRow } from '../connections'
 import { recordCall } from '../counters'
 import type { ApiKeyAuth, IntegrationClient, IntegrationSdkHooks } from '../define'
 import { readCredentials } from '../internal/credentials'
+import { effectiveSettings, environmentAddress, placedDefinition } from '../placement'
 import type { RegisteredIntegration } from '../registry'
-import { integrationConnections } from '../schema'
+import { integrationConnections, integrationInstallations } from '../schema'
 import { type ClientEnv, DEFAULT_CLIENT_LIMITS, sleepFor } from './env'
 import { IntegrationError } from './errors'
+import { stillPlaced } from './still-placed'
 import { accessTokenFor, declaresAppOnlyFlow } from './tokens'
 import { hostAllowed, isPublicHostname, pinnableBaseUrl } from './url-guard'
 
@@ -137,15 +139,21 @@ export function createIntegrationClient(
   }
 ): IntegrationClient {
   const { registered, row, acting } = target
-  const { definition } = registered
+  // What the connection was made for decides the hosts and where its key goes (`../placement.ts`);
+  // one that says nothing, where the integration has several places, calls nowhere.
+  const placed = placedDefinition(registered.definition, row)
+  const definition = placed ?? registered.definition
+  const environment = environmentAddress(registered.definition, row)
   // The installation's own host joins the declared ones; with none entered a declaration that asks
   // for one calls nowhere.
   const address =
-    target.pin === 'declared'
+    environment ??
+    (target.pin === 'declared'
       ? null
-      : pinnableBaseUrl(definition.baseUrl !== undefined, target.baseUrl)
-  const pinnedHosts =
-    target.pin === 'address'
+      : pinnableBaseUrl(definition.baseUrl !== undefined, target.baseUrl))
+  const pinnedHosts = !placed
+    ? []
+    : target.pin === 'address'
       ? address
         ? [address.hostname]
         : []
@@ -177,7 +185,12 @@ export function createIntegrationClient(
 
   /** Which kind of credential this connection holds: a stored `access` token means OAuth. */
   async function stored() {
-    return readCredentials(env.db, env.cfg, { tenantId: row.tenantId, connectionId: row.id })
+    const opened = await readCredentials(env.db, env.cfg, {
+      tenantId: row.tenantId,
+      connectionId: row.id,
+    })
+    await stillPlaced(env, registered.definition, row)
+    return opened
   }
 
   async function oauthToken(opts?: { force: boolean; stale?: string }): Promise<string> {
@@ -368,6 +381,8 @@ export function createIntegrationClient(
   }
 
   async function doFetch(input: string | URL, init: RequestInit = {}): Promise<Response> {
+    // Says why, and that it must be connected again, before the pin refuses every host.
+    if (!placed) await stillPlaced(env, registered.definition, row)
     const url = toUrl(input)
     const canReplay = replayable(init.body)
     return traced(
@@ -477,5 +492,18 @@ export function createIntegrationClient(
     connection: { id: row.id, ownerType: row.ownerType, ownerUserId: row.ownerUserId },
     actingAs: acting.actingAs,
     baseUrl: address ? normalisePublicUrl(address) : null,
+    environment: row.environment,
+    async settings() {
+      const [installation] = await env.db
+        .select({ settings: integrationInstallations.settings })
+        .from(integrationInstallations)
+        .where(
+          and(
+            eq(integrationInstallations.tenantId, row.tenantId),
+            eq(integrationInstallations.id, row.installationId)
+          )
+        )
+      return effectiveSettings(registered.definition, installation?.settings)
+    },
   }
 }

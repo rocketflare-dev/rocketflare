@@ -546,6 +546,8 @@ Never edit one by hand. `pnpm kit:regen` runs the first five, in this order:
 | `apps/web/migrations/` | `pnpm db:generate` |
 | `docs/upgrades/<version>.md`, `CHANGELOG.md` | `pnpm kit:release <version>` |
 
+A new one that nobody reviews gets a line in `.gitattributes`, so GitHub collapses it. The baselines stay open.
+
 ### <a name="replant"></a> The replant
 
 Moving a 0.x app to 1.x. Its tool, tests and guide are frozen at the tag 1.19.0 and are not on `main`; `docs/REPLANT.md`

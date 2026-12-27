@@ -41,9 +41,17 @@ import { and, count, desc, eq, type SQL } from 'drizzle-orm'
 import type { ClientEnv } from './client/env'
 import type { IntegrationsConfig } from './config'
 import { toConnection } from './connection-view'
+import type { IntegrationDefinition } from './define'
 import { deleteCredentials, putCredential } from './internal/credentials'
 import type { IntegrationsDatabase } from './internal/database'
-import { type IntegrationUnit, registeredIntegration } from './registry'
+import {
+  chosenKeySetting,
+  configuredEnvironment,
+  type Placement,
+  placedDefinition,
+  settingOwed,
+} from './placement'
+import { type IntegrationUnit, type RegisteredIntegration, registeredIntegration } from './registry'
 import { REVOKE_FAILED_CODE, revokeAtVendor } from './revoke'
 import { integrationConnections, integrationInstallations } from './schema'
 
@@ -238,6 +246,33 @@ export async function assertMayConnect(
   return { tenantId, installation, registered }
 }
 
+/**
+ * Where a connection made now belongs (`placement.ts`): the environment the config picks, or the
+ * one its sign-in was started in, and the provider the admin chose. The definition is the
+ * integration's as that connection will see it. 409 while either is still owed.
+ */
+export function placeNewConnection(
+  scope: Pick<IntegrationsScope, 'cfg'>,
+  registered: RegisteredIntegration,
+  installation: Pick<typeof integrationInstallations.$inferSelect, 'settings'>,
+  startedIn?: string
+): { placement: Placement; definition: IntegrationDefinition } {
+  const { definition } = registered
+  const placement: Placement = {
+    environment: startedIn ?? configuredEnvironment(definition, scope.cfg as never),
+    keySetting: chosenKeySetting(definition, installation.settings),
+  }
+  const placed = placedDefinition(definition, placement)
+  if (placed) return { placement, definition: placed }
+  const owed = settingOwed(definition, installation.settings)
+  throw new ConflictError(
+    owed
+      ? `Choose "${owed}" in the ${definition.title} settings first`
+      : `${definition.title} is not set up yet`,
+    'integration_unavailable'
+  )
+}
+
 /** What a new connection is made from (the connect flows, next ticket, call `createConnectionAs`). */
 export interface NewConnection {
   readonly integrationId: string
@@ -246,6 +281,8 @@ export interface NewConnection {
   readonly externalAccountId?: string | null
   readonly scopes?: readonly string[]
   readonly credentialExpiresAt?: Date | null
+  /** Where its credential was given (`placeNewConnection`); absent: where one made now belongs. */
+  readonly placement?: Placement
   /** Sealed values to store with it: `{ name, value, expiresAt? }`. */
   readonly credentials?: readonly { name: string; value: string; expiresAt?: Date | null }[]
 }
@@ -269,6 +306,8 @@ export async function createConnectionAs(
   )
   const ownerUserId = input.owner === 'user' ? auth.user.id : null
   const { many } = registered.definition
+  const { environment, keySetting } =
+    input.placement ?? placeNewConnection(scope, registered, installation).placement
   let row: ConnectionRow | undefined
   try {
     ;[row] = await db
@@ -285,6 +324,8 @@ export async function createConnectionAs(
         scopes: [...(input.scopes ?? [])],
         credentialExpiresAt: input.credentialExpiresAt ?? null,
         createdByUserId: auth.user.id,
+        environment,
+        keySetting,
       })
       .returning()
   } catch (error) {

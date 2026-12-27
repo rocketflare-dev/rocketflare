@@ -34,5 +34,9 @@ export function delegating(integrationId: string): IntegrationClient {
     get baseUrl() {
       return current().baseUrl
     },
+    get environment() {
+      return current().environment
+    },
+    settings: () => current().settings(),
   }
 }

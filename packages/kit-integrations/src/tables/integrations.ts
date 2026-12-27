@@ -117,6 +117,14 @@ export const integrationConnections = pgTable(
     externalAccountId: text('external_account_id'),
     /** The domain the vendor said the account belongs to (`account`); null when it named none. */
     accountDomain: text('account_domain'),
+    /**
+     * Where its credential may go, for an integration with more than one place (`placement.ts`): the
+     * vendor's environment it was made in, and the value of the setting its key was given for.
+     * Written with the credential and never changed without a new one. A data migration that moves a
+     * connection in sets them; null, where the integration declares places, calls nowhere.
+     */
+    environment: text('environment'),
+    keySetting: text('key_setting'),
     state: text('state').$type<IntegrationConnectionState>().notNull().default('healthy'),
     scopes: text('scopes').array().notNull().default([]),
     lastProblem: jsonb('last_problem').$type<IntegrationProblem>(),

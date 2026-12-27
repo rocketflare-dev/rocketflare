@@ -477,18 +477,18 @@ withKitDefaultRoles integration-2:310-319 function — Run this file's tests und
 withRoleMatrix integration-2:320-328 function — Run this file's tests under `matrix` (a value, or a function read when the file starts).
 connectAs integrations:13-22 function — Connect `integration` for `tenant`, as `user`, with `creds` (a name → value map, each sealed to its row as the vault does), skipping the consent a person would give.
 ConnectedAs integrations:23-33 interface
-ConnectOptions integrations:34-48 interface
-deliverWebhook integrations:49-58 function — POST `payload` to the receiving webhook route through the whole app, as the vendor would.
-DeliverWebhookOptions integrations:59-75 interface
-fakeVendor integrations:76-83 function
-FakeVendor integrations:84-99 interface
-IsolationSetup integrations:100-137 interface
-McpCasesSetup integrations:138-179 interface
-overMcpCases integrations:180-187 function
-tenantIsolationCases integrations:188-197 function — Tenant isolation, for any integration.
-VendorCall integrations:198-214 interface — One call the vendor received.
-VendorRoutes integrations:215-224 type — `routes` keys are `METHOD /path` or `/path` (any method); a value is a `Response`, any JSON value (answered 200), or a function of the call returning either.
-WebhookDestination integrations:225-233 type — Where a delivery goes.
+ConnectOptions integrations:34-50 interface
+deliverWebhook integrations:51-60 function — POST `payload` to the receiving webhook route through the whole app, as the vendor would.
+DeliverWebhookOptions integrations:61-77 interface
+fakeVendor integrations:78-85 function
+FakeVendor integrations:86-101 interface
+IsolationSetup integrations:102-141 interface
+McpCasesSetup integrations:142-185 interface
+overMcpCases integrations:186-193 function
+tenantIsolationCases integrations:194-203 function — Tenant isolation, for any integration.
+VendorCall integrations:204-220 interface — One call the vendor received.
+VendorRoutes integrations:221-230 type — `routes` keys are `METHOD /path` or `/path` (any method); a value is a `Response`, any JSON value (answered 200), or a function of the call returning either.
+WebhookDestination integrations:231-239 type — Where a delivery goes.
 ALWAYS_PROJECTS setup/isolation:11-20 const — The vitest projects each kind of kit check runs in, by the scaffold's names.
 alwaysProjectOf setup/isolation:21-30 function — The project a kit check of `kind` runs in, by its source.
 apiTestFiles setup/isolation:31-40 function — All *.test.ts files under `dir`, relative to it, recursively, sorted.

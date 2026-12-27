@@ -34,6 +34,7 @@ import {
   runIntegrationsConnect,
   runIntegrationsEndpoints,
   runIntegrationsList,
+  runIntegrationsSettings,
   runIntegrationsStatus,
   runIntegrationsTest,
 } from '@rocketflare/kit-cli/commands/integrations'
@@ -227,6 +228,14 @@ integrations
         keyFile: cmd.opts().keyFile,
         enable: cmd.opts().enable,
       })
+    )
+  )
+integrations
+  .command('settings <integrationId> [changes...]')
+  .description("show an integration's settings, or change them: name=value, one or more")
+  .action(
+    action((ctx, cmd) =>
+      runIntegrationsSettings(ctx, String(cmd.args[0] ?? ''), cmd.args.slice(1).map(String))
     )
   )
 integrations

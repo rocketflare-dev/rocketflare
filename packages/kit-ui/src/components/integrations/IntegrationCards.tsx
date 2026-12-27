@@ -27,10 +27,12 @@ import { useSearchParams } from 'react-router'
 import {
   ACTION_LABELS,
   type CardStatus,
+  type ConnectMethod,
   callbackErrorWords,
   cardStatus,
   checkedSentence,
   connectionToAct,
+  connectMethods,
   type ErrorWords,
   mainAction,
   ownerOf,
@@ -77,12 +79,14 @@ import {
   ROWS_CLASS,
   TechnicalDetails,
 } from './CardSection'
+import { ConnectMethodChoice } from './ConnectMethodChoice'
 import {
   addressFieldId,
   IntegrationOutbound,
   IntegrationOutboundFacts,
 } from './IntegrationOutbound'
 import { IntegrationProducts, IntegrationProductTools } from './IntegrationProducts'
+import { IntegrationSettingsForm } from './IntegrationSettingsForm'
 import { IntegrationUpdates, IntegrationUpdatesFacts } from './IntegrationUpdates'
 import { McpToolPicker } from './McpToolPicker'
 import { OwnAppSection } from './OwnAppSection'
@@ -168,13 +172,16 @@ export interface TestResult {
 function Sentence({
   item,
   status,
+  problemCode,
   showProblem,
 }: {
   item: Item
   status: CardStatus
+  problemCode?: string
   showProblem: boolean
 }) {
-  const problem = status === 'none' ? null : problemSentence(item.integration.title, status)
+  const problem =
+    status === 'none' ? null : problemSentence(item.integration.title, status, problemCode)
   const broken = status === 'needs_reconnect' || status === 'degraded' || status === 'error'
   const showing = showProblem && problem && status !== 'disconnected'
   return (
@@ -326,6 +333,7 @@ export function ConnectionFacts({
             <span className="break-all">{connection.externalAccountId}</span>
           </Fact>
         )}
+        {connection.environment && <Fact name="Environment">{connection.environment}</Fact>}
         {connection.scopes.length > 0 && (
           <Fact name="Granted">
             <ShowMore items={connection.scopes} noun="granted permissions">
@@ -351,6 +359,7 @@ function Card({ item, scope, returnTo }: { item: Item; scope: 'org' | 'mine'; re
   const turnOff = useTurnOffIntegrationConnection()
   const update = useUpdateIntegrationInstallation()
   const [keyFormFor, setKeyFormFor] = useState<{ connectionId?: string } | null>(null)
+  const [choosingFor, setChoosingFor] = useState<{ connectionId?: string } | null>(null)
   const [confirming, setConfirming] = useState<IntegrationConnection | null>(null)
   const [confirmingOff, setConfirmingOff] = useState(false)
   const [result, setResult] = useState<TestResult | null>(null)
@@ -392,10 +401,11 @@ function Card({ item, scope, returnTo }: { item: Item; scope: 'org' | 'mine'; re
   const testingId = test.isPending ? test.variables : null
   const action = owed ? 'reconnect' : mainAction(status)
   const target = owed ?? connectionToAct(connections, status)
-  const usesKey = !integration.auth.includes('oauth2') && integration.auth.includes('api_key')
+  const methods = connectMethods(integration, installation?.policy.allowedDomains)
   // An integration that lives at the organisation's own address cannot connect before it is entered.
   const needsAddress = integration.baseUrl !== null && !installation?.baseUrl
-  const ready = integration.available && allowedHere && mayManage
+  const ready =
+    integration.available && !item.needsSetting && methods.length > 0 && allowedHere && mayManage
   // Its sign-in needs an app only this organisation can supply, and whoever is reading may.
   const needsApp = integration.needsOwnApp === true && !integration.available && mayConfigure
   // One connection is the common case: its actions live on the card, once. Several get a row each.
@@ -425,13 +435,16 @@ function Card({ item, scope, returnTo }: { item: Item; scope: 'org' | 'mine'; re
     }
   }
 
-  async function start(connectionId?: string) {
+  async function start(connectionId?: string, chosen?: ConnectMethod) {
     setResult(null)
-    if (usesKey) return setKeyFormFor({ connectionId })
+    if (!chosen && methods.length > 1) return setChoosingFor({ connectionId })
+    const method = chosen ?? methods[0]
+    if (method === 'api_key') return setKeyFormFor({ connectionId })
     await ensureOn()
-    const body = integration.auth.includes('oauth2')
-      ? ({ method: 'oauth2', owner, connectionId, returnTo } as const)
-      : ({ method: 'none', owner } as const)
+    const body =
+      method === 'oauth2'
+        ? ({ method: 'oauth2', owner, connectionId, returnTo } as const)
+        : ({ method: 'none', owner } as const)
     const answer = await connect.mutateAsync({ integrationId: integration.id, body })
     if (answer.kind === 'redirect') {
       const url = safeVendorUrl(answer.url)
@@ -479,7 +492,11 @@ function Card({ item, scope, returnTo }: { item: Item; scope: 'org' | 'mine'; re
             ? scope === 'org' && mayConfigure
               ? 'Enter the address first'
               : 'Your administrator has not entered the address yet.'
-            : null
+            : item.needsSetting
+              ? scope === 'org' && mayConfigure
+                ? `Choose “${item.needsSetting}” first`
+                : 'Your administrator has not finished setting this one up yet.'
+              : null
 
   const turnOffAccount = !several && active.length > 0 && mayManage && !reason && (
     <button
@@ -765,7 +782,12 @@ function Card({ item, scope, returnTo }: { item: Item; scope: 'org' | 'mine'; re
         }
         sentence={
           <>
-            <Sentence item={item} status={status} showProblem={!(failed && !several)} />
+            <Sentence
+              item={item}
+              status={status}
+              problemCode={connectionToAct(connections, status)?.lastProblem?.code}
+              showProblem={!(failed && !several)}
+            />
             {owed && !several && <Owed words={why(owed)} />}
             {reason && <p className="text-sm text-muted">{reason}</p>}
           </>
@@ -796,6 +818,18 @@ function Card({ item, scope, returnTo }: { item: Item; scope: 'org' | 'mine'; re
               }
             />
           </div>
+        )}
+        {scope === 'org' && item.settingsForm && (
+          <IntegrationSettingsForm
+            title={integration.title}
+            form={item.settingsForm}
+            stored={installation?.settings ?? {}}
+            busy={busy}
+            onSave={settings => {
+              setResult(null)
+              return update.mutateAsync({ integrationId: integration.id, body: { settings } })
+            }}
+          />
         )}
         {several && (
           <CardBlock title="Connected accounts">
@@ -844,6 +878,16 @@ function Card({ item, scope, returnTo }: { item: Item; scope: 'org' | 'mine'; re
         configuration
       )}
 
+      <ConnectMethodChoice
+        open={choosingFor !== null}
+        title={integration.title}
+        methods={methods}
+        onClose={() => setChoosingFor(null)}
+        onChoose={method => {
+          setChoosingFor(null)
+          void start(choosingFor?.connectionId, method)
+        }}
+      />
       <ApiKeyForm
         open={keyFormFor !== null}
         integration={integration}

@@ -937,6 +937,13 @@ export const LAYOUT = Object.freeze({
       'lifecycle.ts': 'new in 1.x: what a membership ending does to connections',
       'base-url.ts':
         'new in 1.x: an installation’s address, read for the clients built from a connection row',
+      'placement.ts':
+        'where a connection’s credential may go: a vendor’s environments, and a key that follows a setting',
+      'hold.ts':
+        'holding connections whose credential was given for another address or setting, private',
+      'client/still-placed.ts':
+        'the check, once a credential is read, that it is for the place the client calls, private',
+      'client/flag.ts': 'moving a connection to a worse state from inside a call, private',
       'internal/database.ts': 'new in 1.x: the package’s view of the database',
       'tables/integrations.ts': 'new in 1.x: the five tenant tables',
       'client/url-guard.ts':
@@ -1284,6 +1291,10 @@ export const LAYOUT = Object.freeze({
         '"Add an AI tool connection": the address, a short name and how it signs in, beside the cards',
       'components/integrations/EditMcpServerForm.tsx':
         '"Edit" on an AI tool connection: its name, address and sign-in, and the warning before a new address signs everyone out, beside the add form',
+      'components/integrations/ConnectMethodChoice.tsx':
+        'choosing between a sign-in and a key where an integration takes both',
+      'components/integrations/IntegrationSettingsForm.tsx':
+        'an integration’s own settings on its admin card, drawn from the fields it declares',
       'components/integrations/BaseUrlField.tsx':
         'the address an admin enters for an integration that asks for one, on its card, beside the cards that hold it',
       'components/integrations/OwnAppSection.tsx':

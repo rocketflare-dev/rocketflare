@@ -20,25 +20,38 @@ import type {
   StartIntegrationConnectionResponse,
 } from '@rocketflare/kit-contracts/integrations'
 import { isSameOriginPath } from '@rocketflare/kit-contracts/plugins/api'
-import { ApiError, BadRequestError, NotFoundError } from '@rocketflare/kit-core/http/errors'
+import {
+  ApiError,
+  BadRequestError,
+  ForbiddenError,
+  NotFoundError,
+} from '@rocketflare/kit-core/http/errors'
 import { actorOfAuth } from '@rocketflare/kit-core/permissions/internal/actor'
 import { assertCanOn } from '@rocketflare/kit-core/permissions/internal/assert-can'
 import { tenantInstance } from '@rocketflare/kit-core/permissions/internal/subjects'
 import { and, eq } from 'drizzle-orm'
 import { mayRenewOwner } from './access'
 import { callbackUrl } from './callback'
-import { type ConnectScope, connectClientCredentialsAs, startConnectAs } from './connect'
+import {
+  type ConnectScope,
+  connectClientCredentialsAs,
+  endedConnection,
+  startConnectAs,
+} from './connect'
 import {
   admitIntegrations,
+  assertMayConnect,
   type ConnectionRow,
   createConnectionAs,
   loadConnectionFor,
+  placeNewConnection,
   tenantOf,
   toConnection,
 } from './connections'
 import type { IntegrationHealth } from './define'
 import { isWebhookProblem } from './health'
-import { putCredential } from './internal/credentials'
+import { deleteCredentials, putCredential } from './internal/credentials'
+import { accountAllowed, declaredServers, scopesOf } from './mcp-servers'
 import { actingOfAuth, probeConnection } from './probe'
 import { hasHealthCheck, registeredIntegration } from './registry'
 import { integrationConnections } from './schema'
@@ -200,8 +213,27 @@ export async function startConnectionAs(
     expiresAt: request.expiresAt ?? null,
   }))
 
-  if (request.connectionId) {
-    const row = await loadConnectionFor(scope, request.connectionId, 'update')
+  const { installation } = await assertMayConnect(scope, integrationId, request.owner)
+  if (!accountAllowed(installation.policy, null)) {
+    // Only a sign-in says whose account it is, and the organisation limits which may connect.
+    throw new ForbiddenError(
+      `Your organisation only allows some ${definition.title} accounts, and a key does not say whose it is. Sign in instead.`,
+      'account_not_allowed'
+    )
+  }
+  // A key's permissions were chosen where it was made and the vendor never lists them: every
+  // product is taken as allowed, and one the key does not cover fails with the vendor's own answer.
+  const scopes = scopesOf(declaredServers(definition))
+
+  const { placement } = placeNewConnection(scope, registered, installation)
+  const alsoSignsIn = definition.auth.some(a => a.kind === 'oauth2')
+
+  // One connection per owner keeps its row when it ends: a fresh connect renews it, as a sign-in does.
+  const renewed = request.connectionId
+    ? await loadConnectionFor(scope, request.connectionId, 'update')
+    : await endedConnection(scope, registered, request.owner)
+  if (renewed) {
+    const row = renewed
     if (
       row.integrationId !== integrationId ||
       row.ownerType !== request.owner ||
@@ -209,21 +241,34 @@ export async function startConnectionAs(
     ) {
       throw new NotFoundError('Not found: connection')
     }
-    for (const credential of credentials) {
-      await putCredential(db, cfg, { tenantId, connectionId: row.id }, credential)
-    }
-    const [updated] = await db
-      .update(integrationConnections)
-      .set({
-        state: 'healthy',
-        lastProblem: null,
-        credentialExpiresAt: request.expiresAt ?? null,
-        ...(request.label && { label: request.label }),
-      })
-      .where(
-        and(eq(integrationConnections.tenantId, tenantId), eq(integrationConnections.id, row.id))
-      )
-      .returning()
+    const updated = await db.transaction(async tx => {
+      const ids = { tenantId, connectionId: row.id }
+      const [renewedRow] = await tx
+        .update(integrationConnections)
+        .set({
+          state: 'healthy',
+          lastProblem: null,
+          credentialExpiresAt: request.expiresAt ?? null,
+          scopes,
+          environment: placement.environment,
+          keySetting: placement.keySetting,
+          // It may have been a sign-in, to an account the vendor named: nothing names a key's.
+          ...(alsoSignsIn && {
+            accountDomain: null,
+            externalAccountId: null,
+            ...(row.externalAccountId && { label: definition.title }),
+          }),
+          ...(request.label && { label: request.label }),
+        })
+        .where(
+          and(eq(integrationConnections.tenantId, tenantId), eq(integrationConnections.id, row.id))
+        )
+        .returning()
+      // All of the old credential goes: a sign-in's tokens left behind would be used before the key.
+      await deleteCredentials(tx, ids)
+      for (const credential of credentials) await putCredential(tx, cfg, ids, credential)
+      return renewedRow
+    })
     const after = updated ?? row
     if (definition.health) {
       const verdict = await runProbe(probe, after)
@@ -248,6 +293,8 @@ export async function startConnectionAs(
     owner: request.owner,
     label,
     credentialExpiresAt: request.expiresAt ?? null,
+    scopes,
+    placement,
     credentials,
   })
   if (definition.health) {

@@ -1211,7 +1211,8 @@ describe.each(MODES)('who is a visitor: %s', (_name, inMode) => {
       await change('expired', v =>
         d.db
           .update(userSessions)
-          .set({ expiresAt: new Date(Date.now() - 1000) })
+          // Long past: in `single` this is one transaction, whose `now()` is when it began.
+          .set({ expiresAt: new Date(0) })
           .where(eq(userSessions.userId, v.user.id))
       )
       // Another membership is nothing to fall back to.

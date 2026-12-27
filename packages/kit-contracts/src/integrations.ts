@@ -159,6 +159,44 @@ export const integrationCredentialFieldSchema = z.object({
 })
 export type IntegrationCredentialField = z.infer<typeof integrationCredentialFieldSchema>
 
+const settingFieldBase = {
+  /** Its key in the installation's `settings`. */
+  name: z.string().regex(/^[a-zA-Z][a-zA-Z0-9_]{0,47}$/),
+  label: z.string(),
+  /** What it changes, in plain words. */
+  help: z.string().optional(),
+}
+
+/**
+ * One field of an integration's settings, as an admin sees it: a choice from a list, which must be
+ * made, or a short text. It describes a screen; the integration's own schema decides what is saved.
+ */
+export const integrationSettingFieldSchema = z.discriminatedUnion('kind', [
+  z.object({
+    ...settingFieldBase,
+    kind: z.literal('choice'),
+    options: z.array(z.object({ value: z.string().min(1), label: z.string() })),
+  }),
+  z.object({
+    ...settingFieldBase,
+    kind: z.literal('text'),
+    /** It may be left empty, and is then not saved. */
+    optional: z.boolean().optional(),
+    maxLength: z.number().int().min(1).max(2000).optional(),
+  }),
+])
+export type IntegrationSettingField = z.infer<typeof integrationSettingFieldSchema>
+
+/** An integration's settings form and what is saved in it. */
+export const integrationSettingsFormSchema = z.object({
+  fields: z.array(integrationSettingFieldSchema),
+  /** By field name; a field with nothing saved and no default is left out. */
+  values: z.record(z.string(), z.string()),
+  /** The field the integration's key is for: changing it removes the key, and a new one is asked for. */
+  keyFollows: z.string().optional(),
+})
+export type IntegrationSettingsForm = z.infer<typeof integrationSettingsFormSchema>
+
 /**
  * A host name that names something on the internet, not inside a network or on this machine: no
  * IP literal (v4, v6, or a numeric or hex form of one), no single label, no `localhost`, no
@@ -267,8 +305,13 @@ export const integrationDescriptorSchema = z.object({
   credentialFields: z.array(integrationCredentialFieldSchema),
   /** What the connection may do, as plain sentences ("Can read calendars"). */
   permissions: z.array(z.string()),
-  /** False when it needs an app to sign in with, and neither the operator nor the organisation has set one up. */
+  /** False when there is no way to connect it: its sign-in needs an app nobody set up, and it takes no key. */
   available: z.boolean(),
+  /**
+   * Its sign-in cannot be used now: it needs an app, and neither the operator nor the organisation
+   * has set one up. One that also takes a key is still `available`, by the key alone.
+   */
+  signInUnavailable: z.literal(true).optional(),
   /** Its sign-in needs an app and the operator set none up: an organisation must save its own. */
   needsOwnApp: z.literal(true).optional(),
   /**
@@ -371,6 +414,8 @@ export const integrationConnectionSchema = z.object({
    * rest works; reconnecting asks for them.
    */
   needsPermission: z.array(z.string()).optional(),
+  /** The vendor's environment it was made in (`sandbox`), and stays in; null for a vendor with one. */
+  environment: z.string().nullable().default(null),
   /** On the overview: the organisation does not allow this account (`policy.allowedDomains`). */
   accountNotAllowed: z.literal(true).optional(),
 })
@@ -913,6 +958,10 @@ export const integrationOverviewItemSchema = z.object({
    * `declaredTools` are then named `<product>.<tool>`.
    */
   products: z.array(integrationProductStateSchema).optional(),
+  /** The integration's settings, for a reader who may change them. Absent when it declares no form. */
+  settingsForm: integrationSettingsFormSchema.optional(),
+  /** The label of a setting an admin must choose before it can be connected. */
+  needsSetting: z.string().optional(),
 })
 export type IntegrationOverviewItem = z.infer<typeof integrationOverviewItemSchema>
 

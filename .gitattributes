@@ -1,3 +1,22 @@
-# Drizzle's snapshot of the whole schema, one per migration: thousands of lines nobody reviews, so
-# GitHub collapses them in a pull request. The migration's own SQL stays open.
+# Generated files, which GitHub collapses in a pull request: a command writes them and a check compares
+# them with their source, so review the source. A migration's own SQL stays open, and so do the
+# baselines under scripts/, which a person must read.
+
+# Drizzle's snapshot of the whole schema, one per migration
 **/migrations/meta/*_snapshot.json linguist-generated
+
+# `pnpm kit:regen`
+docs/kit-sdk/** linguist-generated
+docs/kit-testkit/** linguist-generated
+docs/plugin-api.md linguist-generated
+packages/kit-tools/ledger/*.json linguist-generated
+packages/kit-tools/plugin-surface.json linguist-generated
+packages/kit-tools/release.json linguist-generated
+
+# The test kit's fixture app, copied from the app
+packages/kit-testkit/kit-app/** linguist-generated
+packages/kit-testkit/migrations/** linguist-generated
+packages/kit-testkit/ROUTE-CASES.md linguist-generated
+
+# `pnpm typecheck`
+apps/web/worker-configuration.d.ts linguist-generated

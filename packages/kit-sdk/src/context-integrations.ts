@@ -110,6 +110,8 @@ export function readOnlyIntegrations(integrations: ContextIntegrations): Context
         connection: client.connection,
         actingAs: client.actingAs,
         baseUrl: client.baseUrl,
+        environment: client.environment,
+        settings: () => client.settings(),
       }
     },
     resolveConnection: target => integrations.resolveConnection(target),

@@ -439,6 +439,11 @@ connections and Admin. Access, a model's tools included, is the `Integration` an
 matrix; a person's own connection is reconnected only by them. Where an integration takes either kind of account, agents use
 the organisation's for a person without their own only while an admin shares it. It is not login (§2). The `connectors` and `m365` plugins (5.0.0) run on it; `freeagent` still runs its own stack.
 
+Where a credential may go can depend on the connection: a vendor's named `environments` (a sandbox and a production,
+picked by a config key and kept by each connection), or a key that follows an admin's choice of provider
+(`apiKeyAuth({ follows })`, `settingsForm`), which is deleted when the choice changes. An integration that takes both
+a sign-in and a key lets the person choose.
+
 An MCP server is used three ways, all under the organisation's MCP policy (`off` until an admin sets it, or `createIntegrationsConfig` in the app's
 `src/config.ts` starts it elsewhere) and an
 on/off switch, each call on one `tool.called` row saying whom it ran as: **code** calls a tool itself with
@@ -477,6 +482,10 @@ operating it, `SETUP.md` and `docs/DEPLOY.md`.
   (or that need reconnecting), for declared integrations and AI tool connections alike, and the account menu's My connections
   carries their count once it is opened. It reads only the reader's own connections; an integration only a trigger acting as
   people uses is found by its event's `<id>.` prefix, and an account that takes an API key is finished on My connections
+- An organisation cannot pick an environment: the operator's config does, one for new connections at a time. A key that follows a
+  setting is that integration's only way to connect, and a settings form has choices and short texts only
+- A key given in Settings or the CLI is stored unchecked until its first call or a Test: no account is named (`identify`),
+  and `onConnected` does not run
 - The vendor's redirect must return in the browser that started it (the session and the signed state name one person)
 - Switching an installation back to the operator's app is tested at the service level, not in a browser
 - No Google Workspace provider is published

@@ -6,6 +6,44 @@ Integrations (`kit:integrations`).
 
 The contents are in [`@rocketflare/kit-sdk/integrations`](integrations.md).
 
+## IntegrationWebhookHandshakeAnswer
+
+interface. Declared in `packages/kit-integrations/src/define.ts`.
+
+What a handshake answers the vendor, as the vendor asked.
+
+```ts
+interface IntegrationWebhookHandshakeAnswer
+```
+
+- `readonly status?: number` — Default 200.
+- `readonly contentType: 'text/plain' | 'application/json'`
+- `readonly body: string`
+
+## IntegrationWebhookRequest
+
+interface. Declared in `packages/kit-integrations/src/define.ts`.
+
+A vendor's request as the webhook hooks see it.
+
+```ts
+interface IntegrationWebhookRequest
+```
+
+- `readonly method: string`
+- `readonly url: URL`
+- `readonly headers: Headers`
+
+## integrationWebhookRouter
+
+function. Declared in `packages/kit-integrations/src/webhooks-router.ts`.
+
+A router answering `POST` at its mount's own path for one target, every other method the same 404.
+
+```ts
+function integrationWebhookRouter(target: WebhookTarget)
+```
+
 ## IntegrationWebhooks
 
 interface. Declared in `packages/kit-integrations/src/define.ts`.

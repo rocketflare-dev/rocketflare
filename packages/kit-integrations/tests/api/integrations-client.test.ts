@@ -161,6 +161,25 @@ describe('refresh', () => {
     expect(JSON.stringify([failure.message, after.lastProblem])).not.toContain('refresh-secret-1')
   })
 
+  it('a refusal sent as a 200 (GitHub) asks for a reconnect too, and keeps none of the body', async () => {
+    const { w: x, row } = await fresh('stale-access', past())
+    const vendor = fakeVendor(() =>
+      json({
+        error: 'bad_refresh_token',
+        error_description: 'refresh-secret-1 is incorrect or expired',
+      })
+    )
+    const client = clientFor(x, row, { fetch: vendor.fetch })
+    const failure = await client.fetch('https://api.zed.example.com/things').catch(e => e)
+    expect(failure).toBeInstanceOf(IntegrationError)
+    expect(failure.code).toBe('needs_reconnect')
+    const after = await rowOf(x, row.id)
+    expect(after.state).toBe('needs_reconnect')
+    expect(JSON.stringify([failure.message, after.lastProblem])).not.toContain('refresh-secret-1')
+    // Only the token endpoint was asked: nothing went on with a dead credential.
+    expect(vendor.calls.map(c => c.url.pathname)).toEqual(['/common/token'])
+  })
+
   it('a vendor outage while refreshing changes nothing about the connection', async () => {
     const { w: x, row } = await fresh('stale-access', past())
     const vendor = fakeVendor(() => new Response('upstream down', { status: 503 }))
@@ -240,7 +259,9 @@ describe('401, 429, timeouts and size', () => {
     const { w: x, row } = await fresh()
     const hang = (async (_url: unknown, init?: RequestInit) =>
       new Promise<Response>((_resolve, reject) => {
-        init?.signal?.addEventListener('abort', () => reject(new DOMException('x', 'AbortError')))
+        const abort = () => reject(new DOMException('x', 'AbortError'))
+        if (init?.signal?.aborted) abort()
+        else init?.signal?.addEventListener('abort', abort, { once: true })
       })) as typeof fetch
     const client = clientFor(x, row, { fetch: hang, limits: { timeoutMs: 40 } })
     await expect(client.fetch('https://api.zed.example.com/slow')).rejects.toMatchObject({

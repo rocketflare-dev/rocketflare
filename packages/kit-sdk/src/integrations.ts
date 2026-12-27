@@ -66,6 +66,7 @@ export {
 export {
   type ApiKeyAuth,
   type ApiKeyPlacement,
+  type ApiKeyTarget,
   apiKeyAuth,
   defineIntegration,
   defineWebhooks,
@@ -78,6 +79,8 @@ export {
   type IntegrationConsentInput,
   type IntegrationDefinition,
   IntegrationDefinitionError,
+  type IntegrationEnvironment,
+  type IntegrationEnvironments,
   type IntegrationEvents,
   type IntegrationHealth,
   type IntegrationIdentity,

@@ -9,6 +9,9 @@
  * (`POST /api/integrations/:id/connections`, `PUT /api/integrations/:id/installation`). The key comes from stdin or
  * `--key-file`, never an argument (an argument is in the shell history and the process list), and
  * is never printed or logged.
+ *
+ * `integrations settings <id> [name=value …]` shows an integration's own settings, or changes them
+ * as the admin's form does.
  */
 import { readFile } from 'node:fs/promises'
 import {
@@ -198,6 +201,79 @@ export async function runIntegrationsTest(
   }
 }
 
+/**
+ * `integrations settings <integrationId> [name=value …]`: the integration's settings, or a change to
+ * those named (an empty value clears one). Changing the one its key is for removes the keys already
+ * given, as in Settings, and says so. An admin's action: the server refuses anyone else.
+ */
+export async function runIntegrationsSettings(
+  ctx: CommandContext,
+  integrationId: string,
+  changes: readonly string[] = []
+): Promise<void> {
+  const client = requireClient(ctx)
+  const { data: overview } = await callRoute(client, getIntegrationOverviewRoute, {})
+  const item = overview.items.find(i => i.integration.id === integrationId)
+  if (!item) {
+    throw new CliError(`No integration called ${neutralise(integrationId)}`, {
+      hint: `Run \`${ctx.binName} integrations status\` to see them all.`,
+    })
+  }
+  const title = neutralise(item.integration.title)
+  const form = item.settingsForm
+  if (!form) throw new CliError(`${title} has no settings you can change`)
+
+  const settings: Record<string, unknown> = { ...item.installation?.settings }
+  for (const change of changes) {
+    const [, name = '', value = ''] = /^([^=]+)=(.*)$/s.exec(change) ?? []
+    const field = form.fields.find(f => f.name === name)
+    if (!field) {
+      throw new CliError(`"${neutralise(change)}" is not a setting of ${title}, as name=value`, {
+        hint: `Its settings: ${form.fields.map(f => f.name).join(', ')}`,
+      })
+    }
+    if (field.kind === 'choice' && !field.options.some(o => o.value === value)) {
+      throw new CliError(`${neutralise(field.label)} is one of the values it lists`, {
+        hint: field.options.map(o => o.value).join(', '),
+      })
+    }
+    if (value.trim()) settings[name] = value.trim()
+    else delete settings[name]
+  }
+  if (changes.length === 0) {
+    ctx.out.data({ settings: form }, () =>
+      renderTable(
+        [...form.fields],
+        [
+          { header: 'Name', value: f => f.name },
+          { header: 'Setting', value: f => neutralise(f.label) },
+          { header: 'Value', value: f => neutralise(form.values[f.name] ?? 'Not set') },
+          {
+            header: 'Choices',
+            value: f => (f.kind === 'choice' ? f.options.map(o => o.value).join(', ') : ''),
+          },
+        ]
+      )
+    )
+    return
+  }
+  const { raw } = await callRoute(client, updateIntegrationInstallationRoute, {
+    params: { integrationId },
+    body: { settings },
+  })
+  const follows = form.keyFollows
+  const moved =
+    follows !== undefined &&
+    form.values[follows] !== undefined &&
+    settings[follows] !== form.values[follows]
+  ctx.out.data(raw, () =>
+    [
+      `Saved the settings of ${title}`,
+      ...(moved ? ['Every key already given for it was removed. Connect it with a new one.'] : []),
+    ].join('\n')
+  )
+}
+
 interface ConnectOptions {
   owner?: 'org' | 'user'
   /** A file holding the key. Without it the key is read from standard input. */
@@ -247,6 +323,12 @@ export async function runIntegrationsConnect(
   }
   if (!integration.available) {
     throw new CliError(`${neutralise(integration.title)} is not set up by the operator of this app`)
+  }
+  if (item.needsSetting) {
+    throw new CliError(
+      `Choose "${neutralise(item.needsSetting)}" for ${neutralise(integration.title)} first`,
+      { hint: `Run \`${ctx.binName} integrations settings ${neutralise(integrationId)}\`.` }
+    )
   }
   const fields = integration.credentialFields
   const field = fields[0]

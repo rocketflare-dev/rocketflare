@@ -67,7 +67,12 @@ export interface FakeVendor {
   /** A database-free client over this vendor, for a tool's or a `health` function's own test. */
   client(
     ranAs?: string,
-    options?: { credentials?: Record<string, string>; baseUrl?: string }
+    options?: {
+      credentials?: Record<string, string>
+      baseUrl?: string
+      environment?: string
+      settings?: Record<string, unknown>
+    }
   ): IntegrationClient
   /** Make this the global `fetch` until the test ends (a code path that builds its own client). */
   install(): void
@@ -158,6 +163,8 @@ export function fakeVendor(options: {
         },
         actingAs: ranAs,
         baseUrl: clientOptions.baseUrl ?? null,
+        environment: clientOptions.environment ?? null,
+        settings: async () => clientOptions.settings ?? {},
       }
     },
     install() {
@@ -193,12 +200,26 @@ export interface ConnectOptions {
   readonly vendor?: Pick<FakeVendor, 'fetchAs'>
   /** The installation's address, for an integration that declares `baseUrl`. */
   readonly baseUrl?: string
+  /** The installation's settings; a key that follows one is taken as given for the value here. */
+  readonly settings?: Readonly<Record<string, unknown>>
+  /** The environment it is connected in, for an integration that declares `environments`. */
+  readonly environment?: string
 }
 
 export interface ConnectedAs {
   readonly connection: typeof integrationConnections.$inferSelect
   /** The REAL client for this connection, acting as `person` (default) or `system:<unit>`. */
   client(acting?: { ranAs?: string; userId?: string | null }): IntegrationClient
+}
+
+/** The value a key given now is for: that of the setting it follows (`apiKeyAuth({ follows })`). */
+function keySettingOf(integration: IntegrationDefinition, stored: unknown): string | null {
+  const key = integration.auth.find(a => a.kind === 'api_key')
+  if (!key?.follows) return null
+  const parsed = integration.settings?.safeParse(stored)
+  const settings = (parsed?.success ? parsed.data : stored) as Record<string, unknown>
+  const value = settings[key.follows.setting]
+  return typeof value === 'string' ? value : null
 }
 
 /**
@@ -238,6 +259,7 @@ export async function connectAs(
       enabled: true,
       policy: { allowUserConnections: true, extraScopes: [], ...sharing },
       baseUrl: options.baseUrl ?? null,
+      settings: { ...options.settings },
     })
     .onConflictDoUpdate({
       target: [integrationInstallations.tenantId, integrationInstallations.integrationId],
@@ -247,6 +269,7 @@ export async function connectAs(
         ...(options.shared && {
           policy: sql`${integrationInstallations.policy} || ${JSON.stringify(sharing)}::jsonb`,
         }),
+        ...(options.settings ? { settings: { ...options.settings } } : {}),
       },
     })
     .returning()
@@ -262,6 +285,8 @@ export async function connectAs(
       slot: integration.many ? crypto.randomUUID() : 'default',
       label: options.label ?? `${integration.title} (test)`,
       createdByUserId: user.id,
+      environment: options.environment ?? null,
+      keySetting: keySettingOf(integration, installation.settings),
     })
     .returning()
   if (!connection) throw new Error('connectAs: no connection')

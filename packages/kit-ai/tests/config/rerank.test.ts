@@ -202,9 +202,11 @@ function stubReranker(
       sent.push([...documents])
       if (mode === 'fail') throw new RerankError('unavailable', 'down', 503)
       if (mode === 'hang') {
-        await new Promise((_, reject) =>
-          options?.signal?.addEventListener('abort', () => reject(new Error('aborted')))
-        )
+        await new Promise((_, reject) => {
+          const abort = () => reject(new Error('aborted'))
+          if (options?.signal?.aborted) abort()
+          else options?.signal?.addEventListener('abort', abort, { once: true })
+        })
       }
       // Ignores the signal entirely: the budget must still hold.
       if (mode === 'deaf') await new Promise(() => {})

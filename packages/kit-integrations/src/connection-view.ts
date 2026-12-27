@@ -25,5 +25,6 @@ export function toConnection(row: ConnectionRow): IntegrationConnection {
     credentialExpiresAt: row.credentialExpiresAt,
     createdAt: row.createdAt,
     createdByUserId: row.createdByUserId,
+    environment: row.environment,
   }
 }

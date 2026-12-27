@@ -221,36 +221,42 @@ describe('OAuth authorization code with PKCE', () => {
     ).rejects.toMatchObject({ statusCode: 403 })
   })
 
-  it('words a vendor refusal for a person and keeps what the vendor said out of it', async () => {
-    const w = await world(db)
-    await turnOn(w, 'zed')
-    const member = scopeIn(w, 'member')
-    const { state } = parts(
-      (
-        await startConnectAs(member, {
-          integrationId: 'zed',
-          owner: 'user',
-          flow: 'auth_code',
-          redirectUri: REDIRECT,
-        })
-      ).url
-    )
-    const vendor = fakeVendor(() =>
-      json({ error: 'invalid_grant', error_description: 'code the-code reused' }, { status: 400 })
-    )
-    const failure = await completeConnectAs(
-      { ...member, client: { fetch: vendor.fetch } },
-      { state, params: { code: 'the-code' } }
-    ).catch(e => e)
-    expect(failure.code).toBe('grant_refused')
-    expect(failure.message).not.toContain('the-code')
-    expect(
-      await db
-        .select()
-        .from(integrationConnections)
-        .where(eq(integrationConnections.tenantId, w.tenant.id))
-    ).toHaveLength(0)
-  })
+  it.each([
+    ['a 400', { error: 'invalid_grant' }, 400],
+    ['a 200, as GitHub does', { error: 'bad_verification_code' }, 200],
+  ])(
+    'words a vendor refusal for a person and keeps what the vendor said out of it, said with %s',
+    async (_how, refusal, status) => {
+      const w = await world(db)
+      await turnOn(w, 'zed')
+      const member = scopeIn(w, 'member')
+      const { state } = parts(
+        (
+          await startConnectAs(member, {
+            integrationId: 'zed',
+            owner: 'user',
+            flow: 'auth_code',
+            redirectUri: REDIRECT,
+          })
+        ).url
+      )
+      const vendor = fakeVendor(() =>
+        json({ ...refusal, error_description: 'code the-code reused' }, { status })
+      )
+      const failure = await completeConnectAs(
+        { ...member, client: { fetch: vendor.fetch } },
+        { state, params: { code: 'the-code' } }
+      ).catch(e => e)
+      expect(failure.code).toBe('grant_refused')
+      expect(failure.message).not.toContain('the-code')
+      expect(
+        await db
+          .select()
+          .from(integrationConnections)
+          .where(eq(integrationConnections.tenantId, w.tenant.id))
+      ).toHaveLength(0)
+    }
+  )
 
   it('reconnects an existing connection: new credentials, the problem cleared, the same row', async () => {
     const w = await world(db)
