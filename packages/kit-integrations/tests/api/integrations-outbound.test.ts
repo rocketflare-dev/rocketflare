@@ -47,7 +47,8 @@ import { fakeVendor } from '@rocketflare/kit-testkit/integrations'
 import { announcedTo } from '@rocketflare/kit-testkit/internal/notification-listener'
 import { and, eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { OUTBOUND_MAX_TRIES, processOutbound } from '../../src/outbound-job'
+import { oauth2Auth } from '../../src/define'
+import { mayDeliver, OUTBOUND_MAX_TRIES, processOutbound } from '../../src/outbound-job'
 import type { IntegrationUnit } from '../../src/registry'
 import { registeredIntegration } from '../../src/registry'
 import { KEY } from './integrations-fixture'
@@ -251,6 +252,35 @@ describe('who is sent what: the gates', () => {
     expect(await settle()).toEqual([])
     expect(await deliveriesOf(a)).toHaveLength(0)
     expect(vendorCalls('/hooks')).toHaveLength(0)
+  })
+
+  it('R6: an app the operator never set up sends only for an organisation that saved its own', async () => {
+    const a = await organisation()
+    const b = await organisation()
+    await switchOn(a)
+    await switchOn(b)
+    const found = registeredIntegration(kit.units as readonly IntegrationUnit[], OUTFIX_ID)
+    if (!found) throw new Error('the fixture is not registered')
+    const operatorApp = { clientIdKey: 'OUTFIX_CLIENT_ID', clientSecretKey: 'OUTFIX_CLIENT_SECRET' }
+    const signIn = oauth2Auth({
+      authorizeUrl: `https://${OUTFIX_HOST}/authorize`,
+      tokenUrl: `https://${OUTFIX_HOST}/token`,
+      scopes: [],
+      pkce: true,
+      flows: ['auth_code'],
+      operatorApp,
+    })
+    const entry = { ...found, definition: { ...found.definition, auth: [signIn] } }
+    const gates = { db, cfg, features: async () => ['integrations'] } as unknown as Parameters<
+      typeof mayDeliver
+    >[0]
+    const key = Object.keys(found.definition.outbound ?? {})[0] as string
+    await db
+      .update(integrationInstallations)
+      .set({ appMode: 'own_app', ownAppClientId: 'org-app', ownAppSecretEnc: 'sealed' })
+      .where(eq(integrationInstallations.tenantId, a.tenantId))
+    expect(await mayDeliver(gates, entry, key, a.tenantId)).toBe(true)
+    expect(await mayDeliver(gates, entry, key, b.tenantId)).toBe(false)
   })
 
   it('R6: an integration of people’s own accounts sends nothing, and an organisation’s connections only are sent to', async () => {

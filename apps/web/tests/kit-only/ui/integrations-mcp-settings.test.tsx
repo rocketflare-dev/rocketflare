@@ -21,9 +21,7 @@ import {
   BACK_TO_ORGANISATION_LABEL,
   backToOrganisationWords,
   EFFECT_LABELS,
-  GROUP_ALLOW_NOT_YOURS_WORDS,
   LOCKED_BY_ORGANISATION_WORDS,
-  looserThanOrganisationWords,
   MCP_ADD_LABEL,
   MCP_APPROVAL_CHOICES,
   MCP_AUTH_CHOICES,
@@ -284,7 +282,7 @@ const JARGON =
 describe('Settings → AI tool connections', () => {
   afterEach(() => vi.unstubAllGlobals())
 
-  it('R2: each connection is its own item in the Integrations group, with a dot when it needs attention, and AI tool connections sits with AI', async ({
+  it('R2: each connection is its own item in the Integrations group, with a dot when it needs attention, after what manages them', async ({
     skip,
   }) => {
     const role = admin()
@@ -297,13 +295,10 @@ describe('Settings → AI tool connections', () => {
     renderWithProviders(<SettingsLayout />, { session: sessionFor(role) })
     await screen.findByRole('tab', { name: /^Acme tracker/ })
     const group = inGroup()
-    // Where they are managed sits with the AI settings, apart from the connections themselves.
-    expect(within(group).queryByRole('tab', { name: 'AI tool connections' })).toBeNull()
-    expect(
-      within(screen.getByRole('tablist', { name: 'AI' })).getByRole('tab', {
-        name: 'AI tool connections',
-      })
-    ).toBeInTheDocument()
+    const names = within(group)
+      .getAllByRole('tab')
+      .map(t => t.textContent)
+    expect(names[0]).toMatch(/AI tool connections$/)
     expect(within(group).getByRole('tab', { name: 'Acme tracker' })).toBeInTheDocument()
     expect(
       within(group).getByRole('tab', { name: /Team notes.*needs attention/ })
@@ -1010,8 +1005,9 @@ describe('Settings → AI tool connections', () => {
     stub(w)
     await renderServerTab(role)
     const c = card()
-    expect(await within(c).findByText('Turned off')).toBeInTheDocument()
-    expect(within(c).getByText(/AI tool connections are turned off/)).toBeInTheDocument()
+    const strip = await within(c).findByRole('group', { name: 'On or off' })
+    expect(strip).toHaveTextContent(/^Off/)
+    expect(strip).toHaveTextContent(/AI tool connections are turned off/)
     expect(within(c).queryByRole('heading', { name: /^Tools/ })).toBeNull()
     expect(within(c).queryByRole('button', { name: 'Test connection' })).toBeNull()
   })
@@ -1193,12 +1189,7 @@ describe('Settings → AI tool connections', () => {
       MIXED_LABEL,
       ASKS_ANYWAY_WORDS,
       LOCKED_BY_ORGANISATION_WORDS,
-      GROUP_ALLOW_NOT_YOURS_WORDS,
-      ...(['allow', 'ask'] as const).flatMap(f => [
-        ownChoiceWords(f),
-        backToOrganisationWords(f),
-        looserThanOrganisationWords(f),
-      ]),
+      ...(['allow', 'ask'] as const).flatMap(f => [ownChoiceWords(f), backToOrganisationWords(f)]),
       policyOffHint(),
       notAllowedSentence(),
       nameHelp('Acme'),
@@ -1267,7 +1258,8 @@ describe('Settings → AI tool connections', () => {
     expect(main).toMatch(/Agents use it without asking anyone/)
     expect(main).toMatch(/Acme tracker says it only reads/)
     expect(main).not.toMatch(JARGON)
-    // The technical part is visible, in its own section at the bottom of the card.
+    // The technical part is a tab away.
+    fireEvent.click(within(c).getByRole('tab', { name: 'Details' }))
     const details = within(c).getByRole('region', { name: 'Technical details' })
     expect(details.textContent).toContain('https://tools.acme.example/mcp')
     expect(details.textContent).toContain('tracker_')
@@ -1287,6 +1279,7 @@ describe('Settings → AI tool connections', () => {
         routes: [],
         settingsTabs: () => [
           { id: 'mailbox', label: 'Mailbox', content: <p>Mailbox settings</p> },
+          { id: 'aardvark', label: 'aardvark', content: null },
           { id: 'mail-models', label: 'Mail models', content: null, group: 'AI' },
         ],
       },
@@ -1297,10 +1290,16 @@ describe('Settings → AI tool connections', () => {
     })
     await screen.findByRole('heading', { name: 'Acme tracker' })
     const group = inGroup()
-    expect(within(group).getByRole('tab', { name: 'Mailbox' })).toBeInTheDocument()
-    expect(within(group).getByRole('tab', { name: 'Acme tracker' })).toBeInTheDocument()
+    // What manages connections is first; the rest is by name, whichever kind each one is.
+    const names = within(group)
+      .getAllByRole('tab')
+      .map(t => t.getAttribute('aria-label') ?? t.textContent ?? '')
+    expect(names[0]).toMatch(/AI tool connections$/)
+    const at = (label: string) => names.findIndex(n => n.endsWith(label))
+    expect(at('aardvark')).toBeGreaterThan(0)
+    expect(at('Acme tracker')).toBeGreaterThan(at('aardvark'))
+    expect(at('Mailbox')).toBeGreaterThan(at('Acme tracker'))
     const ai = screen.getByRole('tablist', { name: 'AI' })
-    expect(within(ai).getByRole('tab', { name: 'AI tool connections' })).toBeInTheDocument()
     expect(within(ai).getByRole('tab', { name: 'Mail models' })).toBeInTheDocument()
     expect(
       await within(card()).findByRole('button', { name: 'Search issues: Always allow' })
@@ -1427,7 +1426,7 @@ describe('My connections: AI tool connections', () => {
   })
 })
 
-describe('My connections: making a connection’s tools stricter', () => {
+describe('My connections: choosing for a connection’s tools', () => {
   afterEach(() => vi.unstubAllGlobals())
 
   const OWN = ID(21)
@@ -1436,7 +1435,7 @@ describe('My connections: making a connection’s tools stricter', () => {
   /** A person's own tool: the organisation's choice (`approval`), theirs (`mine`) and what applies. */
   const mineTool = (name: string, over: Record<string, unknown> = {}) => ({
     ...tool(name, { title: name }),
-    mine: null as 'ask' | 'off' | null,
+    mine: null as 'allow' | 'ask' | 'off' | null,
     effective: 'allow',
     ...over,
   })
@@ -1529,7 +1528,7 @@ describe('My connections: making a connection’s tools stricter', () => {
     return { fetchMock, mine, ...view }
   }
 
-  it('R2: the list is the admin’s own, a logo header and the two groups with one choice per tool, and offers only what is as strict as the organisation chose', async ({
+  it('R2: the list is the admin’s own, a logo header and the two groups with one choice per tool, and offers all three unless the organisation turned it off', async ({
     skip,
   }) => {
     const session = person()
@@ -1543,8 +1542,7 @@ describe('My connections: making a connection’s tools stricter', () => {
     expect(within(mine).getByRole('list', { name: MCP_TOOL_GROUPS.write })).toBeInTheDocument()
     // Not the admin's: nothing to check for, nothing to correct.
     expect(within(mine).queryByRole('button', { name: 'Check for new tools' })).toBeNull()
-    // Where the organisation chose Always allow, all three; Needs approval, that and Off, with
-    // Always allow shown disabled, saying why.
+    // All three, wherever the organisation started it.
     const choicesOf = (name: string) => {
       fireEvent.click(within(mine).getByRole('button', { name }))
       const menu = within(mine).getByRole('menu')
@@ -1554,18 +1552,19 @@ describe('My connections: making a connection’s tools stricter', () => {
           i =>
             `${i.querySelector('.font-medium')?.textContent}${(i as HTMLButtonElement).disabled ? ' (disabled)' : ''}`
         )
-      const text = menu.textContent
       fireEvent.keyDown(document, { key: 'Escape' })
-      return { labels, text }
+      return { labels }
     }
     expect(choicesOf('Search issues: Always allow').labels).toEqual([
       'Always allow',
       'Needs approval',
       'Off',
     ])
-    const ask = choicesOf('Create issue: Needs approval')
-    expect(ask.labels).toEqual(['Always allow (disabled)', 'Needs approval', 'Off'])
-    expect(ask.text).toContain(looserThanOrganisationWords('ask'))
+    expect(choicesOf('Create issue: Needs approval').labels).toEqual([
+      'Always allow',
+      'Needs approval',
+      'Off',
+    ])
     // Where it chose Off: Off with a lock, its explanation the lock's name, and nothing to choose.
     expect(within(mine).queryByRole('button', { name: /^Purge everything:/ })).toBeNull()
     const lock = within(mine).getByRole('img', {
@@ -1642,16 +1641,29 @@ describe('My connections: making a connection’s tools stricter', () => {
     fireEvent.click(
       within(mine).getByRole('button', { name: 'Every tool that changes things: Needs approval' })
     )
-    // A group offers only the stricter choices; Always allow is the organisation's to give.
     const menu = within(mine).getByRole('menu')
-    expect(within(menu).getByRole('menuitemradio', { name: /Always allow/ })).toBeDisabled()
-    expect(menu.textContent).toContain(GROUP_ALLOW_NOT_YOURS_WORDS)
     fireEvent.click(within(menu).getByRole('menuitemradio', { name: /Off/ }))
     await waitFor(() =>
       expect(requestBody(fetchMock, `PUT ${URL_OWN}`)).toEqual({
         tools: [{ name: 'create_issue', approval: 'off' }],
       })
     )
+  })
+
+  it('R2: letting a tool that changes things run without asking is confirmed first', async ({
+    skip,
+  }) => {
+    const session = person()
+    if (!session) return skip('no role of this app lets a person manage only their own connection')
+    const { routes } = own()
+    const { mine, fetchMock } = await open(session, routes)
+    fireEvent.click(within(mine).getByRole('button', { name: 'Create issue: Needs approval' }))
+    fireEvent.click(within(mine).getByRole('menuitemradio', { name: /Always allow/ }))
+    const dialog = await screen.findByRole('dialog')
+    expect(sent(fetchMock)).toEqual([])
+    fireEvent.click(within(dialog).getByRole('button', { name: /allow/i }))
+    await within(mine).findByRole('button', { name: 'Create issue: Always allow' })
+    expect(sent(fetchMock)).toEqual([{ tools: [{ name: 'create_issue', approval: 'allow' }] }])
   })
 
   it('R7: while every tool asks first the list says so, and an icon beside each tool set to Always allow explains it', async ({

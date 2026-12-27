@@ -340,6 +340,16 @@ export interface Tool<Input = unknown> {
    * it), so a remote server's tool cannot be laundered through this app to another client.
    */
   remoteMcp?: { readonly serverId: string; readonly slug: string }
+  /**
+   * Set only by `kit:integrations`, when a call would use the requester's own account: which tool of
+   * which integration it is, so that answering its approval with "always" can be kept as their choice.
+   */
+  ownChoice?: {
+    readonly integrationId: string
+    /** The AI tool connection's server; null for an integration the code declares. */
+    readonly mcpServerId: string | null
+    readonly toolName: string
+  }
 }
 
 /** The surfaces a tool can be offered on. */

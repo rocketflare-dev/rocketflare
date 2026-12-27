@@ -12,6 +12,7 @@ import {
 import { eventDefinitions } from '@rocketflare/kit-core/events/internal/registry'
 import { type CoreUnit, isGovernedUnit } from '@rocketflare/kit-core/units/units'
 import { type IntegrationDefinition, integrationProblems, outboundEventProblems } from './define'
+import type { integrationInstallations } from './schema'
 
 /** What the registry reads from a unit: the integrations it declares. */
 export interface IntegrationUnit extends CoreUnit {
@@ -111,21 +112,35 @@ export function hasHealthCheck(units: readonly IntegrationUnit[], id: string): b
   )
 }
 
-/** What a client reads of an integration: the card on the overview, and what connecting asks for. */
+/** What of an installation says whether the organisation's own app is saved. */
+type OwnAppState = Pick<
+  typeof integrationInstallations.$inferSelect,
+  'appMode' | 'ownAppClientId' | 'ownAppSecretEnc'
+>
+
+/**
+ * What a client reads of an integration: the card on the overview, and what connecting asks for.
+ * `installation` is the organisation's: its own app makes an integration available where the
+ * operator configured none.
+ */
 export function describeIntegration(
   entry: RegisteredIntegration,
-  config: Readonly<Record<string, unknown>>
+  config: Readonly<Record<string, unknown>>,
+  installation: OwnAppState | null = null
 ): IntegrationDescriptor {
   const { definition: def } = entry
   const oauth = def.auth.find(a => a.kind === 'oauth2')
   const apiKey = def.auth.find(a => a.kind === 'api_key')
-  // Available when every OAuth app secret the operator would supply is configured, or when the
-  // integration needs none (a bring-your-own app can still connect).
+  // Available when every OAuth app secret the operator would supply is configured, when the
+  // organisation saved its own app, or when the integration needs none.
   const operatorApp = oauth?.operatorApp
-  const available =
-    !oauth ||
-    !operatorApp ||
-    (Boolean(config[operatorApp.clientIdKey]) && Boolean(config[operatorApp.clientSecretKey]))
+  const ownApp =
+    installation?.appMode === 'own_app' &&
+    Boolean(installation.ownAppClientId) &&
+    Boolean(installation.ownAppSecretEnc)
+  const needsOwnApp =
+    operatorApp !== undefined &&
+    !(config[operatorApp.clientIdKey] && config[operatorApp.clientSecretKey])
   return {
     id: def.id,
     unit: entry.unit,
@@ -138,7 +153,8 @@ export function describeIntegration(
     many: def.many ?? false,
     credentialFields: apiKey ? [...apiKey.fields] : [],
     permissions: [...(def.permissions ?? [])],
-    available,
+    available: !needsOwnApp || ownApp,
+    ...(needsOwnApp && { needsOwnApp: true as const }),
     ...(oauth?.discover && { discoversSignIn: true as const }),
     ...(def.account && { limitsAccounts: true as const }),
     baseUrl: def.baseUrl ? { label: def.baseUrl.label, help: def.baseUrl.help } : null,

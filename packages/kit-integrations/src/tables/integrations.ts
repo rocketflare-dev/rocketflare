@@ -306,8 +306,8 @@ export const integrationMcpConnectionToolChoices = pgTable(
     connectionId: uuid('connection_id').notNull(),
     /** The tool's name on the server, as `tools/list` gave it. */
     toolName: text('tool_name').notNull(),
-    /** `ask` or `off`: only ever stricter than the admin's choice. */
-    approval: text('approval').$type<'ask' | 'off'>().notNull(),
+    /** The person's own choice. It never turns on what the admin turned off. */
+    approval: text('approval').$type<'allow' | 'ask' | 'off'>().notNull(),
     ...timestamps(),
   },
   table => [
@@ -323,7 +323,7 @@ export const integrationMcpConnectionToolChoices = pgTable(
     ),
     check(
       'integration_mcp_connection_tool_choices_approval_chk',
-      sql`${table.approval} IN ('ask', 'off')`
+      sql`${table.approval} IN ('allow', 'ask', 'off')`
     ),
     tenantIsolation('integration_mcp_connection_tool_choices'),
   ]

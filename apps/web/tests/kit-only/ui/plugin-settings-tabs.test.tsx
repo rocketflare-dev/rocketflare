@@ -71,8 +71,12 @@ describe('unit settings tabs in the settings nav', () => {
       within(screen.getByRole('tablist', { name: group }))
         .getAllByRole('tab')
         .map(t => t.textContent)
-    expect(names('Integrations')).toEqual(['Mailbox'])
+    expect(names('Integrations')).toEqual(['API keys', 'Mailbox'])
     expect(names('App')).toEqual(['Receipts'])
+    const headings = screen
+      .getAllByRole('tablist')
+      .map(list => list.getAttribute('aria-labelledby'))
+    expect(document.getElementById(headings.at(-1) ?? '')).toHaveTextContent('Integrations')
     expect(names('AI')).toContain('Mail models')
     expect(names('Workspace')[0]).toBe('General')
   })

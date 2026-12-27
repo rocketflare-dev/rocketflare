@@ -15,8 +15,9 @@
  * answered) and wakes the run, exactly as if a person had said no. Never approve-by-default.
  */
 
+import { isSameOriginPath } from '@rocketflare/kit-contracts/identity/auth'
 import { CORE_UNIT_ID } from '@rocketflare/kit-contracts/org/domain-grants'
-import type { AgentHitl } from '@rocketflare/kit-contracts/registry/agents'
+import type { AgentHitl, AgentMeta } from '@rocketflare/kit-contracts/registry/agents'
 import type { KitDatabase } from '@rocketflare/kit-core/db/client'
 import { notifyMany } from '@rocketflare/kit-core/notifications/notifications'
 import type { MembershipRole } from '@rocketflare/kit-core/org/internal/tables/tenant-users'
@@ -165,6 +166,21 @@ export async function recipientsFor(
   return runAdmins(db, run, matrix)
 }
 
+/** {@link AgentMeta.askLink} for this run, or null: never a reason not to tell anybody. */
+export function askLinkOf(
+  meta: Pick<AgentMeta, 'inputSchema' | 'askLink'> | undefined,
+  input: unknown
+): string | null {
+  if (!meta?.askLink) return null
+  try {
+    const parsed = meta.inputSchema.safeParse(input)
+    const link = parsed.success ? meta.askLink(parsed.data) : null
+    return link && isSameOriginPath(link) ? link : null
+  } catch {
+    return null
+  }
+}
+
 /** Tell the people who can answer that a run is waiting on them (`reminder` for the second time). */
 export async function notifyApprovers(
   db: KitDatabase,
@@ -174,7 +190,7 @@ export async function notifyApprovers(
   ask: AgentRunInterruptRow,
   realtime: Realtime | undefined,
   matrix: RoleMatrix<string>,
-  options: { reminder?: boolean } = {}
+  options: { reminder?: boolean; link?: string | null } = {}
 ): Promise<void> {
   const recipients = await recipientsFor(db, run, approvers, ask, matrix)
   await notifyMany(
@@ -188,8 +204,13 @@ export async function notifyApprovers(
         : `${agentTitle} needs your decision`,
       body: ask.message,
       // The run id is what the bell deep-links to: the question is answered on the run page, in
-      // front of the timeline that explains why it is being asked.
-      data: { runId: run.id, interruptId: ask.id, ...(options.reminder && { reminder: true }) },
+      // front of the timeline that explains why it is being asked, unless the agent says where.
+      data: {
+        runId: run.id,
+        interruptId: ask.id,
+        ...(options.link && { link: options.link }),
+        ...(options.reminder && { reminder: true }),
+      },
     },
     realtime
   )

@@ -6,6 +6,16 @@ Integrations (`kit:integrations`).
 
 The contents are in [`@rocketflare/kit-sdk/integrations`](integrations.md).
 
+## IntegrationWebhookVerifier
+
+type. Declared in `packages/kit-integrations/src/define.ts`.
+
+A provider's own signature check (an HMAC of its making), in place of Standard Webhooks.
+
+```ts
+type IntegrationWebhookVerifier = ( request: IntegrationWebhookRequest, rawBody: string, secrets: readonly string[] ) => IntegrationWebhookVerdict | Promise<IntegrationWebhookVerdict>
+```
+
 ## McpIntegrationDeclaration
 
 interface. Declared in `packages/kit-integrations/src/define.ts`.
@@ -138,6 +148,32 @@ function. Declared in `packages/kit-integrations/src/define.ts`.
 ```ts
 function on( event: string, title: string, handler: IntegrationOutboundWebhook['handler'], options: { readonly target?: IntegrationOutboundTarget } = {} ): IntegrationOutboundWebhook
 ```
+
+## OwnChoice
+
+type. Declared in `packages/kit-integrations/src/mcp-personal.ts`.
+
+Which tool a call of it is, for a person to choose of (`Tool.ownChoice`).
+
+```ts
+type OwnChoice = NonNullable<Tool['ownChoice']>
+```
+
+## OwnToolChooser
+
+interface. Declared in `packages/kit-integrations/src/mcp-personal.ts`.
+
+Who answered.
+
+```ts
+interface OwnToolChooser
+```
+
+- `readonly db: IntegrationsDatabase`
+- `readonly tenantId: string`
+- `readonly userId: string`
+- `readonly actor: Actor`
+- `can(action: 'update', subject: 'IntegrationConnection'): boolean` — Their ability's answer.
 
 ## signStandardWebhook
 

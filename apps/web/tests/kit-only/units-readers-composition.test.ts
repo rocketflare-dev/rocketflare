@@ -25,7 +25,8 @@
  * after its turn. A remote server's trust route (`PUT …/mcp/servers/:id/trust`) then left it: each
  * tool's choice replaced the trust, and editing a server (`PATCH …/mcp/servers/:id`) joined it
  * before its removal. A chat on a page then sends and continues on paths of its own
- * (`/api/chat/contexts/conversations/:id/…`).
+ * (`/api/chat/contexts/conversations/:id/…`). A person's own choices for a declared
+ * integration's tools (`PUT /api/integrations/:integrationId/my-tools`) joined the integrations router.
  */
 
 import { readFileSync } from 'node:fs'

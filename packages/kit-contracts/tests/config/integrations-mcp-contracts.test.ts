@@ -237,35 +237,21 @@ describe('tools, their choices and the policy', () => {
     ])
   })
 
-  it('the effective choice is the strictest of the setting, the admin’s choice and the person’s, and a person is never looser than the admin', () => {
+  it('a person’s choice counts over the admin’s, either way, but never over an Off or a setting that every tool asks first', () => {
     const all = ['allow', 'ask', 'off'] as const
-    const rows: string[] = []
-    for (const policy of ['off', 'trusted_only', 'any'] as const) {
-      for (const admin of all) {
-        for (const own of [null, 'ask', 'off'] as const) {
-          const base = mcpEffectiveApproval(policy, admin)
-          const got = mcpEffectiveApproval(policy, admin, own)
-          // Never looser than either, and exactly the stricter of the two.
-          expect(got).toBe(mcpStricter(base, own ?? 'allow'))
-          rows.push(`${policy}/${admin}/${own} ${got}`)
-        }
+    for (const admin of all) {
+      for (const own of all) {
+        expect(mcpEffectiveApproval('any', admin, own)).toBe(admin === 'off' ? 'off' : own)
+        expect(mcpEffectiveApproval('off', admin, own)).toBe('off')
+        const asked = admin === 'off' || own === 'off' ? 'off' : 'ask'
+        expect(mcpEffectiveApproval('trusted_only', admin, own)).toBe(asked)
+        expect(mcpPersonalChoiceAllowed(admin, own)).toBe(admin !== 'off' || own === 'off')
       }
     }
-    expect(rows).toContain('any/allow/null allow')
-    expect(rows).toContain('any/allow/ask ask')
-    expect(rows).toContain('any/ask/off off')
-    expect(rows).toContain('any/off/ask off')
-    expect(rows).toContain('trusted_only/allow/null ask')
-    expect(rows).toContain('trusted_only/allow/off off')
-    expect(rows).toContain('off/allow/ask off')
-    expect(
-      all.flatMap(admin =>
-        all.filter(own => mcpPersonalChoiceAllowed(admin, own)).map(o => `${admin}>${o}`)
-      )
-    ).toEqual(['allow>allow', 'allow>ask', 'allow>off', 'ask>ask', 'ask>off', 'off>off'])
+    expect([mcpStricter('allow', 'ask'), mcpStricter('off', 'ask')]).toEqual(['ask', 'off'])
   })
 
-  it('a person’s request names Needs approval or Off, or null to go back; never Always allow', () => {
+  it('a person’s request names one of the three choices, or null to go back', () => {
     const ok = (approval: unknown) =>
       updateIntegrationMcpMyToolsRequestSchema.safeParse({ tools: [{ name: 'a', approval }] })
         .success
@@ -273,7 +259,7 @@ describe('tools, their choices and the policy', () => {
       true,
       true,
       true,
-      false,
+      true,
       false,
     ])
   })

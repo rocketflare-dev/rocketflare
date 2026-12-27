@@ -7,7 +7,7 @@ import { auditEvents, integrationConnections, integrationInstallations } from '@
 import { kit } from '@kit-app/kit'
 import type { Tool } from '@rocketflare/kit-ai/tool-loop/agent-loop'
 import type { AgentToolContext } from '@rocketflare/kit-ai/tool-loop/internal/context'
-import { personActor } from '@rocketflare/kit-core/permissions/internal/actor'
+import { type PersonActor, personActor } from '@rocketflare/kit-core/permissions/internal/actor'
 import { linkUserToTenant } from '@rocketflare/kit-testkit/fixtures/auth'
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { and, eq } from 'drizzle-orm'
@@ -22,6 +22,7 @@ import { homeConnections } from '../../src/home-connections'
 import { integrationOverviewAs, updateInstallationAs } from '../../src/installations'
 import { testConnectionAs } from '../../src/management'
 import { updateMcpPolicyAs } from '../../src/mcp'
+import { alwaysAllowOwnTool, updateMyDeclaredToolsAs } from '../../src/mcp-personal'
 import type { IntegrationUnit } from '../../src/registry'
 import { type FakeTool, fakeMcpServer, MCP_URL } from './integrations-mcp-fake'
 import { json, toolUnits } from './integrations-vendor'
@@ -236,6 +237,94 @@ describe('one sign-in for several MCP servers', () => {
     expect(JSON.parse(await call(tools, 'suite_files_list'))).toMatchObject({
       error: 'not_connected',
     })
+  })
+
+  it('a person who connected their account chooses for its tools, except one an admin turned off', async () => {
+    const w = await world(db)
+    const fake = fakeSuite()
+    await setUp(w, {
+      servers: { files: true },
+      tools: { 'calendar.create': { approval: 'ask' }, 'files.list': { approval: 'off' } },
+    })
+    const choose = (tools: object[], who: Who = 'member') =>
+      updateMyDeclaredToolsAs(as(w, who), 'suite', { tools } as never)
+    const create = async (who: Who = 'member') => {
+      const tool = (await offered(w, fake, who)).find(t => t.name === 'suite_calendar_create')
+      return tool ? Boolean(tool.requiresApproval) : 'not offered'
+    }
+    // Nothing to see or choose before.
+    expect((await item(w, 'member')).declaredTools).toBeUndefined()
+    await expect(choose([{ name: 'calendar.create', approval: 'off' }])).rejects.toMatchObject({
+      statusCode: 404,
+    })
+    await connect(w, fake)
+    expect(await create()).toBe(true)
+
+    await choose([{ name: 'calendar.create', approval: 'allow' }])
+    const shown = (await item(w, 'member')).declaredTools?.tools
+    expect(shown?.find(t => t.name === 'calendar.create')).toMatchObject({
+      approval: 'ask',
+      mine: 'allow',
+    })
+    const tools = await offered(w, fake)
+    expect(tools.find(t => t.name === 'suite_calendar_create')?.ownChoice).toEqual({
+      integrationId: 'suite',
+      mcpServerId: null,
+      toolName: 'calendar.create',
+    })
+    expect(await create()).toBe(false)
+    expect(await call(tools, 'suite_calendar_create')).toContain('"q":"x"')
+    // For nobody else.
+    expect(await create('admin')).toBe(true)
+    // Read again at each call: one built to run no longer does once they choose otherwise.
+    await choose([{ name: 'calendar.create', approval: 'off' }])
+    expect(await call(tools, 'suite_calendar_create')).toContain('mcp_tool_unavailable')
+    expect(await create()).toBe('not offered')
+    await choose([{ name: 'calendar.create', approval: null }])
+    expect(await create()).toBe(true)
+
+    await expect(choose([{ name: 'files.list', approval: 'allow' }])).rejects.toMatchObject({
+      statusCode: 400,
+      code: 'looser_than_organisation',
+    })
+    await expect(choose([{ name: 'nope', approval: 'ask' }])).rejects.toMatchObject({
+      statusCode: 400,
+      code: 'unknown_tool',
+    })
+    // And what they chose does not outlast an admin's Off, or a setting that every tool asks.
+    await choose([{ name: 'calendar.create', approval: 'allow' }])
+    await updateMcpPolicyAs(as(w, 'admin'), { mcpServers: 'trusted_only' })
+    expect(await create()).toBe(true)
+    await setUp(w, { tools: { 'calendar.create': { approval: 'off' } } })
+    expect(await create()).toBe('not offered')
+  })
+
+  it('keeps Always allow from an approval as that person’s choice, where their role lets them change it', async () => {
+    const w = await world(db)
+    const fake = fakeSuite()
+    await setUp(w, { tools: { 'calendar.create': { approval: 'ask' } } })
+    await connect(w, fake)
+    const own = { integrationId: 'suite', mcpServerId: null, toolName: 'calendar.create' }
+    const { auth } = as(w, 'member')
+    const person = {
+      db: as(w, 'member').db,
+      tenantId: w.tenant.id,
+      userId: auth.user.id,
+      actor: auth.actor as PersonActor,
+    }
+    const choice = async () =>
+      (await item(w, 'member')).declaredTools?.tools.find(t => t.name === 'calendar.create')?.mine
+    await expect(alwaysAllowOwnTool({ ...person, can: () => false }, own)).rejects.toMatchObject({
+      statusCode: 403,
+    })
+    expect(await choice()).toBeNull()
+    // Asked of the connection itself: a colleague's ability, which may change only their own, says no.
+    const { ability } = as(w, 'member2').auth
+    await expect(
+      alwaysAllowOwnTool({ ...person, can: (a, s) => ability.can(a, s) }, own)
+    ).rejects.toMatchObject({ statusCode: 403 })
+    await alwaysAllowOwnTool({ ...person, can: (a, s) => auth.ability.can(a, s) }, own)
+    expect(await choice()).toBe('allow')
   })
 
   it('shows what the code says a tool does until the server is asked, then the server’s word', async () => {

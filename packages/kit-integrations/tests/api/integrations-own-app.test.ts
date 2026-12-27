@@ -159,6 +159,32 @@ describe('R2 an organisation brings its own app', () => {
   })
 })
 
+describe('R2 an app the operator never set up', () => {
+  it('R2 is available to the organisation that saved its own, and to no other, until it goes back', async () => {
+    const [mine, other] = [await createTestTenant(db), await createTestTenant(db)]
+    const admin = await person(mine.id, 'admin')
+    const stranger = await person(other.id, 'admin')
+    const available = async (who: Person) => {
+      const { items } = (await (await api(who, 'GET', '')).json()) as {
+        items: { integration: { id: string; available: boolean; needsOwnApp?: true } }[]
+      }
+      const zen = items.find(i => i.integration.id === 'zen')?.integration
+      expect(zen?.needsOwnApp).toBe(true)
+      return zen?.available
+    }
+    expect(await available(admin)).toBe(false)
+
+    // What the card saves: the app alone. The integration is still off, and can now be turned on.
+    const saved = await saveOwn(admin, { enabled: undefined })
+    expect(await saved.json()).toMatchObject({ enabled: false, hasOwnAppSecret: true })
+    expect(await available(admin)).toBe(true)
+    expect(await available(stranger)).toBe(false)
+
+    await api(admin, 'PUT', '/zen/installation', { appMode: 'operator' })
+    expect(await available(admin)).toBe(false)
+  })
+})
+
 describe('R2 clearing returns the organisation to the operator’s app', () => {
   it('R2 after switching back, connecting signs in with the operator’s client id again', async () => {
     const tenant = await createTestTenant(db)

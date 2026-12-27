@@ -76,6 +76,7 @@ import {
   updateIntegrationMcpServerRoute,
   updateIntegrationMcpToolsRoute,
   updateIntegrationOutboundRoute,
+  updateMyIntegrationToolsRoute,
 } from '@rocketflare/kit-contracts/routes/integrations'
 import { KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
 import { apiKeyAuth, defineIntegration } from '@rocketflare/kit-integrations/define'
@@ -460,6 +461,21 @@ export const describeIntegrationsRoutes = conformance(
         host,
         resetIntegrationMcpMyToolsRoute,
         await callAs(host, resetIntegrationMcpMyToolsRoute, owner, params(own))
+      )
+      // The same for an integration the code declares: nobody without an account of theirs there.
+      const declaredOwn = {
+        params: { integrationId: CONFORMANCE_INTEGRATION },
+        body: { tools: [{ name: 'x', approval: 'off' }] },
+      }
+      await expectRefusal(
+        await callAs(host, updateMyIntegrationToolsRoute, member, declaredOwn),
+        declared(updateMyIntegrationToolsRoute, 404, 'not_found')
+      )
+      await expectRefusal(
+        await callAs(host, updateMyIntegrationToolsRoute, owner, declaredOwn, {
+          without: 'integrations',
+        }),
+        declared(updateMyIntegrationToolsRoute, 404, 'feature_disabled')
       )
       const changes = [
         [listIntegrationMcpMyToolsRoute, {}],

@@ -41,6 +41,7 @@ import { and, eq } from 'drizzle-orm'
 import { requesterMayUse } from '../access'
 import { INTEGRATIONS_FEATURE } from '../connections'
 import type { IntegrationClient } from '../define'
+import { ownDeclaredChoices } from '../mcp-personal'
 import { permits, serversOn } from '../mcp-servers'
 import { type IntegrationUnit, registeredIntegrations } from '../registry'
 import { integrationInstallations } from '../schema'
@@ -206,7 +207,7 @@ async function declaredMcpTools(
   if (!isDeclaredMcp(definition)) return []
   const tenantId = ctx.scope.tenantId
   const rulesNow = async () => {
-    const [policy, [row]] = await Promise.all([
+    const [policy, [row], mine] = await Promise.all([
       policyOf(env, tenantId),
       env.db
         .select({ policy: integrationInstallations.policy })
@@ -217,8 +218,14 @@ async function declaredMcpTools(
             eq(integrationInstallations.integrationId, definition.id)
           )
         ),
+      ownDeclaredChoices(
+        env.db,
+        tenantId,
+        ctx.actAs?.userId ?? ctx.requester?.userId ?? null,
+        definition.id
+      ),
     ])
-    return { policy, choices: row?.policy.tools, servers: row?.policy.servers }
+    return { policy, choices: row?.policy.tools, servers: row?.policy.servers, mine }
   }
   const rules = await rulesNow()
   if (rules.policy === 'off') return []

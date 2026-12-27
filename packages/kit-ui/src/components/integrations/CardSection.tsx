@@ -1,4 +1,9 @@
-import { LinkIcon } from '@heroicons/react/24/outline'
+import {
+  CheckCircleIcon,
+  ExclamationTriangleIcon,
+  LinkIcon,
+  PowerIcon,
+} from '@heroicons/react/24/outline'
 import { type ReactNode, useId } from 'react'
 import { EmptyState, SectionPanel } from '../shared'
 
@@ -163,6 +168,45 @@ export function CardHeader({
       </div>
       {children}
     </section>
+  )
+}
+
+/**
+ * Whether an integration or an AI tool connection is on for the organisation, in one line across
+ * its card with the button that changes it: a mark, the word, and what it means for people. The
+ * account's own health is the badge beside the name.
+ */
+export function OnOffStrip({
+  state,
+  words,
+  action,
+}: {
+  state: 'on' | 'off' | 'setup'
+  words: string
+  action?: ReactNode
+}) {
+  const look = {
+    on: { label: 'On', Icon: CheckCircleIcon, tone: 'text-success' },
+    off: { label: 'Off', Icon: PowerIcon, tone: 'text-muted' },
+    setup: { label: 'Not set up', Icon: ExclamationTriangleIcon, tone: 'text-warning' },
+  }[state]
+  return (
+    <div
+      role="group"
+      aria-label="On or off"
+      className="surface-inset flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-[var(--radius-control)] px-4 py-3"
+    >
+      <div className="flex min-w-0 flex-1 basis-60 items-center gap-3">
+        <look.Icon className={`size-6 shrink-0 ${look.tone}`} aria-hidden />
+        <p className="text-sm text-secondary">
+          <strong className="mr-2 text-base font-semibold text-[color:var(--text-primary)]">
+            {look.label}
+          </strong>
+          {words}
+        </p>
+      </div>
+      {action}
+    </div>
   )
 }
 

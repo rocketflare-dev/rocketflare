@@ -7,9 +7,9 @@
  * the order on screen; `group` is the heading each sits under in the settings nav.
  */
 import {
+  AdjustmentsHorizontalIcon,
   ChartBarIcon,
   Cog6ToothIcon,
-  CpuChipIcon,
   DocumentTextIcon,
   KeyIcon,
   LinkIcon,
@@ -51,14 +51,14 @@ export const CORE_SETTINGS_TABS: readonly SettingsTabInfo<CoreSettingsTabId>[] =
   },
   {
     id: 'people',
-    group: 'Workspace',
+    group: 'People and access',
     label: 'People',
     icon: UserGroupIcon,
     keywords: ['members', 'invite', 'invitations', 'roles'],
   },
   {
     id: 'groups',
-    group: 'Workspace',
+    group: 'People and access',
     label: 'Groups',
     icon: RectangleGroupIcon,
     guard: { action: 'manage', subject: 'Group' },
@@ -66,25 +66,25 @@ export const CORE_SETTINGS_TABS: readonly SettingsTabInfo<CoreSettingsTabId>[] =
   },
   {
     id: 'domains',
-    group: 'Workspace',
+    group: 'People and access',
     label: 'Domains',
     icon: PuzzlePieceIcon,
     guard: { action: 'manage', subject: 'Group' },
     keywords: ['domain access', 'grants', 'departments', 'plugins', 'roles'],
   },
   {
-    id: 'api-keys',
-    group: 'Workspace',
-    label: 'API keys',
-    icon: KeyIcon,
-    keywords: ['tokens', 'cli'],
-  },
-  {
     id: 'ai',
     group: 'AI',
-    label: 'AI',
+    label: 'Providers',
     icon: SparklesIcon,
-    keywords: ['providers', 'models', 'keys'],
+    keywords: ['ai', 'models', 'keys'],
+  },
+  {
+    id: 'agent-models',
+    group: 'AI',
+    label: 'Agent models',
+    icon: AdjustmentsHorizontalIcon,
+    guard: { action: 'manage', subject: 'AiConfig' },
   },
   {
     id: 'prompts',
@@ -92,13 +92,6 @@ export const CORE_SETTINGS_TABS: readonly SettingsTabInfo<CoreSettingsTabId>[] =
     label: 'Prompts',
     icon: DocumentTextIcon,
     keywords: ['system prompt'],
-  },
-  {
-    id: 'agent-models',
-    group: 'AI',
-    label: 'Agent models',
-    icon: CpuChipIcon,
-    guard: { action: 'manage', subject: 'AiConfig' },
   },
   {
     id: 'usage',
@@ -110,12 +103,20 @@ export const CORE_SETTINGS_TABS: readonly SettingsTabInfo<CoreSettingsTabId>[] =
   },
   {
     id: 'mcp',
-    // With the other AI settings: AI clients (Claude, ChatGPT) connecting to this app.
-    group: 'AI',
+    // AI clients (Claude, ChatGPT) connecting to this app: it opens the Integrations group, after
+    // AI tool connections, which is the other way round (`SettingsLayout`).
+    group: 'Integrations',
     label: 'MCP server',
     icon: LinkIcon,
     // The deployment ships it (the flag), and the reader may change it (owners and admins).
     guard: [{ feature: 'mcp' }, { action: 'manage', subject: 'McpSettings' }],
     keywords: ['claude', 'chatgpt', 'connectors', 'model context protocol', 'clients'],
+  },
+  {
+    id: 'api-keys',
+    group: 'Integrations',
+    label: 'API keys',
+    icon: KeyIcon,
+    keywords: ['tokens', 'cli'],
   },
 ]

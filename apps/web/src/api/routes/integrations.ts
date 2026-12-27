@@ -15,7 +15,8 @@
  * - `GET|POST /mcp/servers`            — the servers the reader may use; add one (admin).
  * - `POST /mcp/servers/:id/connections` — connect to one (a key or none at once; OAuth answers its URL).
  * - `GET|PUT /mcp/servers/:id/tools`, `POST …/tools/refresh` — its tools, each allow, ask or off.
- * - `GET|PUT|DELETE /mcp/connections/:id/tools` — the reader's own connection: make tools stricter, or back.
+ * - `GET|PUT|DELETE /mcp/connections/:id/tools` — the reader's own connection: choose for its tools, or back.
+ * - `PUT /:integrationId/my-tools`     — the same for their own account at an integration the code declares.
  * - `PATCH /mcp/servers/:id`          — edit its name, address or sign-in (admin).
  * - `DELETE /mcp/servers/:id`         — remove it.
  * - `GET /webhooks/deliveries`, `GET …/:id`, `POST …/:id/replay` — what webhooks delivered (never the
@@ -79,6 +80,7 @@ import { startMcpConnectionAs } from '@rocketflare/kit-integrations/mcp-connect'
 import {
   listMyMcpToolsAs,
   resetMyMcpToolsAs,
+  updateMyDeclaredToolsAs,
   updateMyMcpToolsAs,
 } from '@rocketflare/kit-integrations/mcp-personal'
 import {
@@ -252,6 +254,15 @@ integrationsRouter.post(
   validate('json', rotateIntegrationWebhookSecretRequestSchema),
   async c =>
     c.json(await rotateEndpointSecretAs(scopeOf(c), c.req.param('id'), c.req.valid('json')))
+)
+
+integrationsRouter.put(
+  '/:integrationId/my-tools',
+  validate('json', updateIntegrationMcpMyToolsRequestSchema),
+  async c => {
+    await updateMyDeclaredToolsAs(scopeOf(c), c.req.param('integrationId'), c.req.valid('json'))
+    return c.body(null, 204)
+  }
 )
 
 integrationsRouter.put(

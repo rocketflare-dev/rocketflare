@@ -582,6 +582,13 @@
       "when": 1798318470011,
       "tag": "0082_agent_run_question",
       "breakpoints": true
+    },
+    {
+      "idx": 83,
+      "version": "7",
+      "when": 1798357051190,
+      "tag": "0083_mcp-own-choices",
+      "breakpoints": true
     }
   ]
 }

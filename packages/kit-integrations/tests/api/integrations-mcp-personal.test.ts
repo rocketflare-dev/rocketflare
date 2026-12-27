@@ -1,5 +1,5 @@
 /**
- * A person makes the tools of their OWN AI tool connection stricter (`mcp-personal.ts`): the
+ * A person makes the tools of their OWN AI tool connection stricter or looser (`mcp-personal.ts`): the
  * admin's choice for a tool is the floor, the person may only go to Needs approval or Off, and
  * what applies is the strictest of the organisation's setting, the admin's choice and theirs,
  * computed for the connection that acts and read again before each call.
@@ -238,7 +238,27 @@ describe('a person makes a tool stricter', () => {
   })
 })
 
-describe('a choice looser than the organisation’s is refused', () => {
+describe('a person makes a tool looser', () => {
+  it('Needs approval becomes Always allow for them alone, until every tool must ask first', async () => {
+    const w = await world(db)
+    const { fake, connections } = await setup(w)
+    const { tools } = await updateMyMcpToolsAs(as(w, 'member'), connections.member as string, {
+      tools: [{ name: 'create', approval: 'allow' }],
+    })
+    expect(tools.find(t => t.name === 'create')).toMatchObject({
+      approval: 'ask',
+      mine: 'allow',
+      effective: 'allow',
+    })
+    const mineNow = await offered(w, 'member', fake)
+    expect(behaviour(mineNow, 'acme_create')).toEqual({ chat: 'runs', agents: 'runs' })
+    expect(behaviour(await offered(w, 'admin', fake), 'acme_create').chat).toBe('asks')
+    await updateMcpPolicyAs(as(w, 'admin'), { mcpServers: 'trusted_only' })
+    expect(behaviour(await offered(w, 'member', fake), 'acme_create').chat).toBe('asks')
+  })
+})
+
+describe('a choice for a tool the organisation turned off is refused', () => {
   it('a plain 400, naming nothing but the tools, and nothing is saved', async () => {
     const w = await world(db)
     const { connections } = await setup(w)
@@ -247,20 +267,11 @@ describe('a choice looser than the organisation’s is refused', () => {
       updateMyMcpToolsAs(as(w, 'member'), own, {
         tools: [
           { name: 'search', approval: 'ask' },
-          // Needs approval is the admin's choice, so there is no looser to give: nothing.
+          // The admin's own choice is no choice: nothing is kept.
           { name: 'create', approval: 'ask' },
         ],
       })
     ).resolves.toBeDefined()
-    // Always allow is looser than the admin's Needs approval (and never a choice the request takes).
-    expect(
-      await status(() =>
-        updateMyMcpToolsAs(as(w, 'member'), own, {
-          tools: [{ name: 'create', approval: 'allow' as never }],
-        })
-      )
-    ).toBe(400)
-    // Looser than the admin's: Needs approval where the admin chose Off.
     const refused = await updateMyMcpToolsAs(as(w, 'member'), own, {
       tools: [
         { name: 'list', approval: 'off' },
@@ -272,7 +283,7 @@ describe('a choice looser than the organisation’s is refused', () => {
     expect(kept.map(r => [r.toolName, r.approval])).toEqual([['search', 'ask']])
   })
 
-  it('a tool the admin made stricter after the person chose is no looser: the stored choice does not loosen it', async () => {
+  it('a tool the admin turned off after the person chose is off, whatever they chose', async () => {
     const w = await world(db)
     const { id, fake, connections } = await setup(w)
     await updateMyMcpToolsAs(as(w, 'member'), connections.member as string, {

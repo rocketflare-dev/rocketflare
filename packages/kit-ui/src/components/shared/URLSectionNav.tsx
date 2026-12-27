@@ -62,19 +62,19 @@ export function URLSectionNav({ groups, defaultTab, param = 'tab', label }: URLS
       </div>
 
       <nav aria-label={label} className="hidden lg:block">
-        <div className="sticky top-4 space-y-5">
+        <div className="sticky top-4 space-y-4">
           {groups.map((group, g) => {
             const headingId = `${baseId}-group-${g}`
             return (
               <div key={group.label}>
-                <h2 id={headingId} className="px-3 pb-1.5 text-xs font-medium text-muted">
+                <h2 id={headingId} className="px-3 pb-0.5 text-sm font-semibold text-base-content">
                   {group.label}
                 </h2>
                 <div
                   role="tablist"
                   aria-orientation="vertical"
                   aria-labelledby={headingId}
-                  className="flex flex-col gap-0.5"
+                  className="flex flex-col"
                 >
                   {group.tabs.map(tab => {
                     const selected = tab.id === active?.id
@@ -85,7 +85,7 @@ export function URLSectionNav({ groups, defaultTab, param = 'tab', label }: URLS
                         role="tab"
                         aria-selected={selected}
                         aria-controls={`${baseId}-panel`}
-                        className={`flex items-center gap-2.5 rounded-field px-3 py-1.5 text-left text-sm motion-safe:transition-colors pointer-coarse:min-h-11 ${
+                        className={`flex items-center gap-2.5 rounded-field px-3 py-1 text-left text-sm motion-safe:transition-colors pointer-coarse:min-h-11 ${
                           selected
                             ? 'bg-base-200 font-semibold text-base-content'
                             : 'text-secondary hover:bg-base-200 hover:text-base-content'

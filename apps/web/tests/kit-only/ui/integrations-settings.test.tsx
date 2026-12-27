@@ -8,7 +8,7 @@
 import { CALLBACK_ERROR_CODES } from '@rocketflare/kit-integrations/callback'
 import { roleThatCan, roleThatCannot } from '@rocketflare/kit-testkit/fixtures/roles'
 import { CALLBACK_ERROR_WORDS } from '@rocketflare/kit-ui/display/integrations'
-import { ASKS_IN_RUNS_WORDS } from '@rocketflare/kit-ui/display/mcp'
+import { ASKS_IN_RUNS_WORDS, BACK_TO_ORGANISATION_LABEL } from '@rocketflare/kit-ui/display/mcp'
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { Route, Routes, useLocation } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -306,6 +306,71 @@ describe('Settings → Integrations', () => {
         policy: { tools: { create_event: { approval: 'allow' } } },
       })
     )
+  })
+
+  describe('whether it is on', () => {
+    const PUT = 'PUT /api/integrations/files/installation'
+    const files = (over: object, installed: unknown) => ({
+      integration: descriptor({ id: 'files', title: 'Files', ownership: 'user', ...over }),
+      installation: installed,
+      organisationConnections: [],
+      myConnections: [],
+    })
+    const strip = () => screen.findByRole('group', { name: 'On or off' })
+    const open = async (item: unknown) => {
+      const role = manager()
+      if (!role) throw new Error('no role of this app manages integrations')
+      const fetchMock = stub({
+        '/api/integrations': { items: [item] },
+        [PUT]: installation('files'),
+      })
+      await renderAdminTab(role, 'files', 'Files')
+      return fetchMock
+    }
+
+    it('is said in words beside the button that changes it', async () => {
+      await open(files({}, installation('files')))
+      expect(await strip()).toHaveTextContent(/^On.*Each person connects their own account/)
+      expect(within(await strip()).getByRole('button', { name: 'Turn off' })).toBeInTheDocument()
+    })
+
+    it('is off until an admin turns it on', async () => {
+      const fetchMock = await open(files({}, installation('files', { enabled: false })))
+      expect(await strip()).toHaveTextContent(/^Off.*Nobody can use it/)
+      fireEvent.click(within(await strip()).getByRole('button', { name: 'Turn on' }))
+      await waitFor(() => expect(requestBody(fetchMock, PUT)).toEqual({ enabled: true }))
+    })
+
+    it('with no app from the operator, asks for one first and offers nothing it cannot do', async () => {
+      const fetchMock = await open(files({ available: false, needsOwnApp: true }, null))
+      expect(await strip()).toHaveTextContent(/^Not set up.*Add your Files app below/)
+      expect(screen.queryByRole('button', { name: 'Turn on' })).toBeNull()
+      const first = screen.getByRole('region', { name: 'First, add your Files app' })
+      expect(first).toHaveTextContent(/cannot be turned on without one/)
+      expect(within(first).queryByRole('button', { name: 'Cancel' })).toBeNull()
+      fireEvent.change(within(first).getByLabelText('App ID'), { target: { value: 'ours' } })
+      fireEvent.change(within(first).getByLabelText('App secret'), { target: { value: 's' } })
+      fireEvent.click(within(first).getByRole('button', { name: 'Save' }))
+      await waitFor(() =>
+        expect(requestBody(fetchMock, PUT)).toMatchObject({
+          appMode: 'own_app',
+          ownApp: { clientId: 'ours', clientSecret: 's' },
+        })
+      )
+    })
+
+    it('with that app saved, never offers a provided one', async () => {
+      const own = {
+        enabled: false,
+        appMode: 'own_app',
+        hasOwnAppSecret: true,
+        ownAppClientId: 'ours',
+      }
+      await open(files({ needsOwnApp: true }, installation('files', own)))
+      expect(within(await strip()).getByRole('button', { name: 'Turn on' })).toBeInTheDocument()
+      expect(screen.getByRole('region', { name: 'Your Files app' })).toHaveTextContent('ours')
+      expect(screen.queryByRole('button', { name: 'Use the provided app again' })).toBeNull()
+    })
   })
 
   describe('an integration with several products', () => {
@@ -1050,6 +1115,70 @@ describe('My connections', () => {
     expect(within(notes).queryByText(', needs connecting')).toBeNull()
     // An organisation-only integration is not offered here.
     expect(within(nav()).queryByRole('tab', { name: /Ledger/ })).toBeNull()
+  })
+
+  it('R2: a person can turn off their own account, and is not shown the organisation’s switch', async ({
+    skip,
+  }) => {
+    const role = roleThatCan('create', 'IntegrationConnection')
+    if (!role) return skip('no role of this app connects accounts')
+    stub({ '/api/integrations': { items: [overview.items[3]] } })
+    renderWithProviders(<MyConnections />, { route: '/my-connections', session: sessionFor(role) })
+    const notes = await screen.findByRole('listitem', { name: 'Notes' })
+    expect(within(notes).getByRole('button', { name: 'Turn off' })).toBeInTheDocument()
+    expect(within(notes).queryByRole('group', { name: 'On or off' })).toBeNull()
+  })
+
+  it('chooses for the tools of the account they connected, and goes back to the organisation’s', async ({
+    skip,
+  }) => {
+    const role = roleThatCan('create', 'IntegrationConnection')
+    if (!role) return skip('no role of this app connects accounts')
+    const tool = {
+      name: 'create_page',
+      title: null,
+      description: 'Makes a page',
+      readOnlyHint: false,
+      approval: 'ask',
+      sideEffects: null,
+      effectiveSideEffects: 'write',
+      agentName: 'notes_create_page',
+      problem: null,
+    }
+    let mine: string | null = null
+    const PUT = 'PUT /api/integrations/notes/my-tools'
+    const fetchMock = stub({
+      '/api/integrations': () => ({
+        items: [
+          {
+            ...overview.items[3],
+            declaredTools: {
+              policy: 'any',
+              fetchedAt: null,
+              missing: [],
+              tools: [{ ...tool, mine }],
+            },
+          },
+        ],
+      }),
+      [PUT]: (init: RequestInit | undefined) => {
+        mine = JSON.parse(String(init?.body)).tools[0].approval
+        return new Response(null, { status: 204 })
+      },
+    })
+    renderWithProviders(<MyConnections />, { route: '/my-connections', session: sessionFor(role) })
+    fireEvent.click(await screen.findByRole('button', { name: /^create.page: Needs approval/i }))
+    fireEvent.click(screen.getByRole('menuitemradio', { name: /^Always allow/ }))
+    fireEvent.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: /allow/i })
+    )
+    await screen.findByRole('button', { name: /^create.page: Always allow/i })
+    expect(requestBody(fetchMock, PUT)).toEqual({
+      tools: [{ name: 'create_page', approval: 'allow' }],
+    })
+    fireEvent.click(screen.getByRole('button', { name: BACK_TO_ORGANISATION_LABEL }))
+    await screen.findByRole('button', { name: /^create.page: Needs approval/i })
+    expect(screen.getByRole('tab', { name: 'Details' })).toBeInTheDocument()
   })
 
   it('R2: an item opens only its card, and the person connects their own account from it', async ({

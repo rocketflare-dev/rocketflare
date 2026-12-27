@@ -12,7 +12,7 @@
 
 import { AGENTS, agentDirectory } from '@kit-app/api/services/agents/registry'
 import { loadConfig } from '@kit-app/config'
-import { agentRunInterrupts, auditEvents } from '@kit-app/db/schema'
+import { agentRunInterrupts, auditEvents, notifications } from '@kit-app/db/schema'
 import { overrideResolveChatForTests } from '@rocketflare/kit-ai/models/internal/resolve'
 import type { ChatClient } from '@rocketflare/kit-ai/models/types'
 import type { Tool, ToolCallInfo } from '@rocketflare/kit-ai/tool-loop/agent-loop'
@@ -118,12 +118,23 @@ async function started(
   {
     person = true,
     approvers = 'requester',
-  }: { person?: boolean; approvers?: 'requester' | 'admin' } = {}
+    askLink,
+  }: {
+    person?: boolean
+    approvers?: 'requester' | 'admin'
+    askLink?: (input: unknown) => string | null
+  } = {}
 ) {
   const client = new FakeChatClient(turns, 'anthropic')
   state.client = client
   AGENTS[FIXTURE_AGENT] = {
-    meta: { ...original.meta, approvers, inputSchema: z.any(), outputSchema: z.any() },
+    meta: {
+      ...original.meta,
+      approvers,
+      ...(askLink && { askLink }),
+      inputSchema: z.any(),
+      outputSchema: z.any(),
+    },
     async run(ctx) {
       const resume = await ctx.checkpoint.load()
       const { terminalInput } = await runToolLoop(ctx.chat.client, {
@@ -196,6 +207,25 @@ function told(client: FakeChatClient, id: string) {
   )
   return blocks.find(b => b.type === 'tool_result' && b.toolUseId === id)
 }
+
+it.each([
+  ['the page the agent names', () => '/chat/1?thread=2', '/chat/1?thread=2'],
+  ['no page off this site', () => '//example.com', undefined],
+  [
+    'no page when naming one fails, and still tells them',
+    () => {
+      throw new Error('no')
+    },
+    undefined,
+  ],
+])('tells whoever may answer, with %s', async (_, askLink, link) => {
+  const s = await started([booking().tool as Tool], [BOOK, END], { askLink })
+  await s.attempt()
+  const rows = await db.select().from(notifications).where(eq(notifications.userId, s.user.id))
+  expect(rows.map(r => r.data)).toEqual([
+    { runId: s.run.id, interruptId: expect.any(String), ...(link && { link }) },
+  ])
+})
 
 it('parks on the service’s question, and sends the same call once more with the choice', async () => {
   const { tool, sent } = booking()

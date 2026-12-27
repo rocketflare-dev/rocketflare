@@ -48,8 +48,10 @@ export function notificationLink(
   }
   switch (notification.type) {
     // An agent parked on a question. The run page is where it is answered, in front of
-    // the timeline that explains why it is being asked.
+    // the timeline that explains why it is being asked, unless the agent says where (`askLink`).
     case 'agent_run_awaiting_input': {
+      const { link } = notification.data
+      if (typeof link === 'string' && isSameOriginPath(link)) return link
       const runId = id(notification.data.runId)
       return runId ? `/agents/runs/${runId}` : null
     }
