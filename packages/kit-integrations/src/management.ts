@@ -48,7 +48,7 @@ import {
   placeNewConnection,
   tenantOf,
 } from './connections'
-import type { IntegrationHealth } from './define'
+import type { IntegrationDefinition, IntegrationHealth } from './define'
 import { isWebhookProblem } from './health'
 import { deleteCredentials, putCredential } from './internal/credentials'
 import { accountAllowed, declaredServers, scopesOf } from './mcp-servers'
@@ -111,6 +111,39 @@ async function runProbe(
 }
 
 /**
+ * The first check of a key just given, for a new connection or a renewed one. An integration's own
+ * `health` that fails is the key refused. A declared MCP integration's check says more: only the
+ * vendor refusing the credential (`needsReconnect`) refuses the key, and a vendor that did not answer,
+ * or one product that failed, is kept on the connection as Test connection keeps it.
+ */
+async function checkKey(
+  scope: ManagementScope,
+  definition: IntegrationDefinition,
+  row: ConnectionRow
+): Promise<
+  | { readonly refused: IntegrationProblem; readonly row?: undefined }
+  | { readonly refused: null; readonly row: ConnectionRow }
+> {
+  if (!definition.health && !definition.mcp) return { refused: null, row }
+  const verdict = await runProbe(probeOf(scope), row)
+  if (!verdict.ok && (definition.health || verdict.needsReconnect)) {
+    return { refused: verdict.problem }
+  }
+  if (!definition.mcp) return { refused: null, row }
+  const [checked] = await scope.db
+    .update(integrationConnections)
+    .set({
+      healthCheckedAt: new Date(),
+      ...(!verdict.ok && { state: 'error' as const, lastProblem: verdict.problem }),
+    })
+    .where(
+      and(eq(integrationConnections.tenantId, row.tenantId), eq(integrationConnections.id, row.id))
+    )
+    .returning()
+  return { refused: null, row: checked ?? row }
+}
+
+/**
  * `POST /api/integrations/:integrationId/connections`. An API key connects at once (a new
  * connection, or `connectionId` reconnected with the new key); a connection with no credential
  * likewise; OAuth is not available yet.
@@ -121,7 +154,6 @@ export async function startConnectionAs(
   request: StartIntegrationConnectionRequest
 ): Promise<StartIntegrationConnectionResponse> {
   const { db, cfg, units, auth } = scope
-  const probe = probeOf(scope)
   admitIntegrations(auth)
   const tenantId = tenantOf(auth)
   const registered = registeredIntegration(units, integrationId)
@@ -269,23 +301,17 @@ export async function startConnectionAs(
       for (const credential of credentials) await putCredential(tx, cfg, ids, credential)
       return renewedRow
     })
-    const after = updated ?? row
-    if (definition.health) {
-      const verdict = await runProbe(probe, after)
-      if (!verdict.ok) {
-        await db
-          .update(integrationConnections)
-          .set({ state: 'needs_reconnect', lastProblem: verdict.problem })
-          .where(
-            and(
-              eq(integrationConnections.tenantId, tenantId),
-              eq(integrationConnections.id, row.id)
-            )
-          )
-        throw new ApiError(422, 'The service refused that key', 'credential_refused')
-      }
+    const checked = await checkKey(scope, definition, updated ?? row)
+    if (checked.refused) {
+      await db
+        .update(integrationConnections)
+        .set({ state: 'needs_reconnect', lastProblem: checked.refused })
+        .where(
+          and(eq(integrationConnections.tenantId, tenantId), eq(integrationConnections.id, row.id))
+        )
+      throw new ApiError(422, 'The service refused that key', 'credential_refused')
     }
-    return { kind: 'connected', connection: await finishConnected(scope, registered, after) }
+    return { kind: 'connected', connection: await finishConnected(scope, registered, checked.row) }
   }
 
   const connection = await createConnectionAs(scope, {
@@ -297,24 +323,25 @@ export async function startConnectionAs(
     placement,
     credentials,
   })
-  const row = await loadConnectionFor(scope, connection.id, 'read')
-  if (definition.health) {
-    const verdict = await runProbe(probe, row)
-    if (!verdict.ok) {
-      // A key the vendor refuses never becomes a connection: nothing to clean up by hand.
-      await db
-        .delete(integrationConnections)
-        .where(
-          and(
-            eq(integrationConnections.tenantId, tenantId),
-            eq(integrationConnections.id, connection.id)
-          )
+  const checked = await checkKey(
+    scope,
+    definition,
+    await loadConnectionFor(scope, connection.id, 'read')
+  )
+  if (checked.refused) {
+    // A key the vendor refuses never becomes a connection: nothing to clean up by hand.
+    await db
+      .delete(integrationConnections)
+      .where(
+        and(
+          eq(integrationConnections.tenantId, tenantId),
+          eq(integrationConnections.id, connection.id)
         )
-      throw new ApiError(422, 'The service refused that key', 'credential_refused')
-    }
+      )
+    throw new ApiError(422, 'The service refused that key', 'credential_refused')
   }
   // Only once the vendor took the key: nothing is started for a connection just deleted.
-  return { kind: 'connected', connection: await finishConnected(scope, registered, row) }
+  return { kind: 'connected', connection: await finishConnected(scope, registered, checked.row) }
 }
 
 /**
