@@ -6,6 +6,65 @@ Integrations (`kit:integrations`).
 
 The contents are in [`@rocketflare/kit-sdk/integrations`](integrations.md).
 
+## IntegrationWebhooks
+
+interface. Declared in `packages/kit-integrations/src/define.ts`.
+
+Inbound webhooks.
+
+```ts
+interface IntegrationWebhooks<Events extends IntegrationEvents = IntegrationEvents>
+```
+
+- `readonly mode: IntegrationWebhookMode` — `endpoint`.
+- `readonly appSecretKey?: string` — `app` mode only.
+- `readonly verify?: IntegrationWebhookVerifier` — Absent.
+- `readonly handshake?: IntegrationWebhookHandshake`
+- `readonly deliveryId?: (request: IntegrationWebhookRequest, payload: unknown) => string | null` — The vendor's id for a delivery, the same on every retry.
+- `readonly toEvents: ( payload: unknown, ctx: IntegrationWebhookContext ) => | readonly IntegrationWebhookEvent<Events>[] | Promise<readonly IntegrationWebhookEvent<Events>[]>` — The events a verified delivery becomes, each a name in `events` with a payload its contract accepts; none is fine.
+- `readonly resolveInstallation?: (payload: unknown) => string | null` — `app` mode only, and required there.
+- `readonly subscribe?: ( ctx: IntegrationWebhookSubscribeContext ) => Promise<IntegrationWebhookSubscription>` — `endpoint` mode, for a vendor whose subscriptions are made by API and expire (Graph).
+- `readonly renew?: ( ctx: IntegrationWebhookSubscribeContext & { readonly subscriptionId: string } ) => Promise<IntegrationWebhookSubscription>` — Extend a subscription before it expires; the hourly cron calls it well ahead.
+- `readonly unsubscribe?: (ctx: { readonly client: IntegrationClient readonly subscriptionId: string }) => Promise<void>` — End a subscription at the vendor, best effort, when its endpoint or connection goes.
+
+## IntegrationWebhookSubscribeContext
+
+interface. Declared in `packages/kit-integrations/src/define.ts`.
+
+What `subscribe` and `renew` are handed.
+
+```ts
+interface IntegrationWebhookSubscribeContext
+```
+
+- `readonly client: IntegrationClient` — The connection's client, pinned to `hosts`.
+- `readonly connection: IntegrationConnection`
+- `readonly url: string` — The endpoint's public URL, to register with the vendor.
+- `readonly secret: string` — The endpoint's current secret, for a vendor that echoes one back (Graph's `clientState`).
+
+## IntegrationWebhookSubscription
+
+interface. Declared in `packages/kit-integrations/src/define.ts`.
+
+What the vendor answered a subscribe or a renew.
+
+```ts
+interface IntegrationWebhookSubscription
+```
+
+- `readonly subscriptionId: string`
+- `readonly expiresAt: Date | null` — Null.
+
+## IntegrationWebhookVerdict
+
+type. Declared in `packages/kit-integrations/src/define.ts`.
+
+A verifier's answer.
+
+```ts
+type IntegrationWebhookVerdict = | { readonly ok: true } | { readonly ok: false; readonly reason: string }
+```
+
 ## IntegrationWebhookVerifier
 
 type. Declared in `packages/kit-integrations/src/define.ts`.

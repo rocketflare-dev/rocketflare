@@ -11,7 +11,7 @@ writes the declaration, its test and, for OAuth, the operator's secret names. Fo
 of its own add `--new-domain`, which also writes the domain and its line in `apps/web/src/app.ts` and
 `packages/shared/src/app.ts`. Otherwise list the result under the unit's `integrations` slot, and for OAuth spread
 its config into the unit's shared `config`. `pnpm cli integrations connect <id>` connects an API-key integration
-(`--enable` turns it on first; the key on stdin or `--key-file`, never an argument). What the kit holds and its gaps: `docs/CONCEPTS.md` §17.
+(`--enable` turns it on first; the key on stdin or `--key-file`, never an argument); `integrations settings <id> [name=value]` shows or changes its settings. What the kit holds and its gaps: `docs/CONCEPTS.md` §17.
 
 ## Declaring
 
@@ -23,6 +23,14 @@ its config into the unit's shared `config`. `pnpm cli integrations connect <id>`
   run time; a wildcard or a host you do not need lets a model-chosen URL reach it
 - **A secret is only a name in the declaration** (`operatorApp: { clientIdKey, clientSecretKey }`), the value
   in `.dev.vars` and `pnpm provision`, never in a toml, a default or a test
+- **A sandbox and a production on different hosts are `environments`**, never one `hosts` list with both: each has
+  its `baseUrl`, `hosts` and sign-in, a config key picks the one new connections are made in, and a connection keeps
+  its own for good. Read `client.baseUrl` (or fetch a path) and `client.environment`, never the config
+- **An admin's choice goes in `settings` with a `settingsForm`**, read with `client.settings()`. One key for a
+  provider the admin picks is `apiKeyAuth({ follows: { setting, values } })`, each value with its own hosts and
+  header: a changed choice deletes the keys. Never pick a host from a setting in your own code
+- **A migration that moves connections in fills `environment` and `key_setting`** on `integration_connections` where the
+  integration declares them; left null, the connection calls nowhere and asks to be reconnected
 - **Disconnect and remove revoke at the vendor, best effort**: declare `revocationUrl` in `oauth2Auth` (RFC 7009,
   on `hosts`) or `revoke(ctx)` on the integration; a failure is noted on the connection, never blocks
 - A vendor conversation the kit cannot do (m365's consent proof) is `completeConsent`, which hands back what
