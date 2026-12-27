@@ -38,11 +38,15 @@ export function shapeProblems(
 /** Where a parsed source names roles: source offsets of comparisons and of role-name lists. */
 export function roleUses(program: unknown, text: string): { comparisons: number[]; lists: number[] }
 
-export const EXCEPTABLE_RULES: readonly ShapeRule[]
+export type ExceptableRule = 'role-name' | 'vendor-credential' | 'unasked-change'
+/** Per rule, the field of an exception that names what it is about. */
+export const EXCEPTION_KEYS: Readonly<Record<ExceptableRule, 'file' | 'tool'>>
+export const EXCEPTABLE_RULES: readonly ExceptableRule[]
 
 export interface ShapeException {
-  rule: ShapeRule
-  file: string
+  rule: ExceptableRule
+  file?: string
+  tool?: string
   reason: string
 }
 export function shapeExceptionProblems(

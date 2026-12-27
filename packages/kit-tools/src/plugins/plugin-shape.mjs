@@ -68,20 +68,30 @@ const DEPRECATED_MEMBERS = Object.freeze([
   },
 ])
 
-/** The shape rules a manifest may record an exception to (`shapeExceptions`). */
-export const EXCEPTABLE_RULES = Object.freeze(['role-name'])
+/**
+ * The rules a manifest may record an exception to (`shapeExceptions`), each with the field that says what
+ * it is about: a file of the plugin, or a tool by the name the check gives it.
+ */
+export const EXCEPTION_KEYS = Object.freeze({
+  'role-name': 'file',
+  'vendor-credential': 'file',
+  'unasked-change': 'tool',
+})
+export const EXCEPTABLE_RULES = Object.freeze(Object.keys(EXCEPTION_KEYS))
+
+const EXCEPTION_EXAMPLES = EXCEPTABLE_RULES.map(
+  rule => `{ "rule": "${rule}", "${EXCEPTION_KEYS[rule]}": "…", "reason": "…" }`
+).join(' or ')
 
 /**
  * The TYPE problems of a manifest's `shapeExceptions`, as `pluginManifestProblems` reports every
- * field (`{ field, problem, fix }`): a list of `{ rule, file, reason }`, `rule` one of
- * `EXCEPTABLE_RULES`, `file` a repo-relative file of the plugin, `reason` one line. A use of the same words that
- * is not a role (an audience label, a stored measure name) is declared once, with its reason, and
- * `plugin check` shows it as a note instead of warning on every run.
+ * field (`{ field, problem, fix }`): a list of `{ rule, file | tool, reason }`, `rule` one of
+ * `EXCEPTABLE_RULES`, `reason` one line. What a rule misreads, or a choice it asks a reason for, is
+ * declared once, and `plugin check` shows it as a note instead of a finding on every run.
  */
 export function shapeExceptionProblems(m) {
   if (m?.shapeExceptions === undefined) return []
-  const fix =
-    'set "shapeExceptions" to [{ "rule": "role-name", "file": "<a file under paths>", "reason": "<one line: why these words are not roles>" }]'
+  const fix = `set "shapeExceptions" to a list of ${EXCEPTION_EXAMPLES}`
   if (!Array.isArray(m.shapeExceptions)) {
     return [
       { field: 'shapeExceptions', problem: 'declares shapeExceptions as other than a list', fix },
@@ -89,12 +99,10 @@ export function shapeExceptionProblems(m) {
   }
   const out = []
   for (const e of m.shapeExceptions) {
+    const about = Object.hasOwn(EXCEPTION_KEYS, e?.rule ?? '') ? e[EXCEPTION_KEYS[e.rule]] : null
     const ok =
-      typeof e === 'object' &&
-      e !== null &&
-      EXCEPTABLE_RULES.includes(e.rule) &&
-      typeof e.file === 'string' &&
-      e.file.trim() !== '' &&
+      typeof about === 'string' &&
+      about.trim() !== '' &&
       typeof e.reason === 'string' &&
       e.reason.trim() !== '' &&
       !/\n/.test(e.reason) &&
@@ -103,7 +111,7 @@ export function shapeExceptionProblems(m) {
       out.push({
         field: 'shapeExceptions',
         problem: `carries the entry ${JSON.stringify(e)}`,
-        fix: `${fix} — rule one of ${EXCEPTABLE_RULES.join(', ')}, reason at most 200 characters`,
+        fix: `${fix}, the reason on one line of at most 200 characters`,
       })
     }
   }

@@ -1619,6 +1619,11 @@ export const LAYOUT = Object.freeze({
         'the instance-check scanner and the kit’s gates: a name-only CASL check on a conditional pair is a listed gate; the `instance-checks` kit check reads it',
       'dev/job-payloads.ts':
         'the ids-only rule over every job payload schema (#389): the app gate test and `plugin check` read it',
+      'dev/integration-facts.ts':
+        'what each declared integration says of itself (logo, sentences, tools that start with nobody asked), as values: the value report carries it to `plugin check`',
+      'plugins/integration-rules.mjs':
+        'what `plugin check` holds a plugin that connects a service to',
+      'plugins/integration-rules.d.mts': 'with its module',
       'plugins/internal/kit-names.mjs':
         'what a plugin may import from the kit, by name: the public rows of the kit’s ledger, which `plugin check|add|upgrade` and `kit:upgrade` compare a plugin’s `uses` with',
       'plugins/internal/kit-names.d.mts': 'with its module',
