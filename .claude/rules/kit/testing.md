@@ -113,6 +113,10 @@ conformance suites: `packages/kit-testkit/README.md`.
   `retryDelayMs`) and asserts the behaviour there. Independent requests go together
 - A test over 1 s alone on an idle machine is waiting on something (a timeout, a backoff, a lock):
   that is the defect. On a busy or slow machine, `TEST_LATENCY_FACTOR=2` raises every limit
+- A test that fails only under load has a race: find it before raising a limit. Force the slow case (a
+  delay where you suspect it) and keep the fix that passes with it. Two that recur: a fake that waits on an
+  `AbortSignal` checks `signal.aborted` first, as `fetch` does; and Postgres' `now()` is when the
+  transaction began, so inside a long one expire a row with `new Date(0)`, never a second ago
 - The exceptions carry a named budget with its reason: a scan of every source file takes
   `scanTimeout(<files read>, process.env)` (`@rocketflare/kit-testkit/setup/latency`)
 - **An api test never reaches the internet**: the guard rejects with `OutboundNetworkError`. Use a

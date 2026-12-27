@@ -1,8 +1,9 @@
 /**
- * The MCP servers behind one declared integration, and what an organisation and an account allow of
+ * The products of one declared integration: the MCP servers behind it, and what an organisation and an account allow of
  * them. A vendor may run one server per product under one sign-in (`defineIntegration({ kind: 'mcp',
  * servers })`): a person connects once, an admin turns each product on, and the sign-in asks only
- * for the permissions of those that are on. Pure: no database, no network.
+ * for the permissions of those that are on. An integration with ordinary tools declares the same with
+ * `products`, which have no address here. Pure: no database, no network.
  *
  * **One list of tools.** `defineIntegration` puts every server's tools on `mcp.tools` under
  * `<server>.<tool>` (`calendar.create_event`), the name an admin's choice is kept under, so the
@@ -14,11 +15,11 @@ import type {
   IntegrationPolicy,
   IntegrationProductState,
 } from '@rocketflare/kit-contracts/integrations'
-import type { IntegrationDefinition } from './define'
+import type { IntegrationDefinition, IntegrationProduct, McpIntegrationServer } from './define'
 import type { DeclaredMcpServersCache, DeclaredMcpToolsCache } from './table-types'
 
 export interface DeclaredMcpServer {
-  /** Its key in `servers`; null for an integration that is one server. */
+  /** Its key in `servers` or `products`; null for an integration that is one server. */
   readonly key: string | null
   /** Its short name on the integration's own screen ("Calendar"). */
   readonly name: string
@@ -32,24 +33,32 @@ export interface DeclaredMcpServer {
 
 type Policy = Pick<IntegrationPolicy, 'servers' | 'allowedDomains'> | undefined
 
-/** The servers of a declared MCP integration, in the order the code names them; none for any other. */
+/**
+ * The servers of a declared MCP integration, or the products of one with ordinary tools, in the order
+ * the code names them; none for any other.
+ */
 export function declaredServers(definition: IntegrationDefinition): DeclaredMcpServer[] {
-  const { mcp, title } = definition
+  const { mcp, title, products } = definition
+  const named = (
+    entries: Readonly<Record<string, IntegrationProduct | Omit<McpIntegrationServer, 'tools'>>>
+  ) =>
+    Object.entries(entries).map(([key, entry]) => ({
+      key,
+      name: entry.title,
+      title: `${title} ${entry.title}`,
+      url: 'url' in entry ? entry.url : undefined,
+      scopes: entry.scopes ?? [],
+      permissions: entry.permissions ?? [],
+      startsOn: entry.startsOn ?? true,
+    }))
+  if (products) return named(products)
   if (!mcp) return []
   if (!mcp.servers) {
     return [
       { key: null, name: title, title, url: mcp.url, scopes: [], permissions: [], startsOn: true },
     ]
   }
-  return Object.entries(mcp.servers).map(([key, server]) => ({
-    key,
-    name: server.title,
-    title: `${title} ${server.title}`,
-    url: server.url,
-    scopes: server.scopes ?? [],
-    permissions: server.permissions ?? [],
-    startsOn: server.startsOn ?? true,
-  }))
+  return named(mcp.servers)
 }
 
 /** A server's tool as `mcp.tools`, the choices and the model's name have it. */
@@ -141,7 +150,7 @@ export function productStates(
   policy: Policy,
   cache: DeclaredMcpToolsCache | DeclaredMcpServersCache | null
 ): IntegrationProductState[] | undefined {
-  if (!definition.mcp?.servers) return undefined
+  if (!definition.mcp?.servers && !definition.products) return undefined
   const listing = declaredListing(definition, cache)
   return declaredServers(definition).map(server => {
     const fetchedAt = listing.of(server.key)?.fetchedAt

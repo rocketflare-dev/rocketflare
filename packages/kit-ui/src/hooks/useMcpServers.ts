@@ -92,15 +92,18 @@ export function useAddMcpServer() {
  * Change a server's name, address or sign-in. A new address or sign-in signs everyone out of it
  * and clears its tools, so every integrations query is fetched again.
  */
-export function useUpdateMcpServer(serverId: string) {
+export function useUpdateMcpServer(
+  serverId: string,
+  /** The form shows each refusal itself, beside the field it is about; a switch has no such place. */
+  { showErrorToast = false }: { showErrorToast?: boolean } = {}
+) {
   const refetch = useRefetch()
   return useMutation({
     mutationFn: (body: UpdateIntegrationMcpServerRequest) =>
-      // The form shows each refusal itself, beside the field it is about.
       callRoute(
         updateIntegrationMcpServerRoute,
         { params: { id: serverId }, body },
-        { showErrorToast: false }
+        { showErrorToast }
       ),
     onSuccess: refetch,
   })

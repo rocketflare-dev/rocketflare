@@ -38,6 +38,7 @@ import { tenantIsolation } from '@rocketflare/kit-core/db/internal/rls'
 import { tenants, users } from '@rocketflare/kit-core/schema'
 import { sql } from 'drizzle-orm'
 import {
+  boolean,
   check,
   foreignKey,
   jsonb,
@@ -82,6 +83,8 @@ export const integrationMcpServers = pgTable(
     /** How the app signs in; never the key. */
     auth: jsonb('auth').$type<IntegrationMcpAuth>().notNull(),
     ownership: text('ownership').$type<IntegrationOwnership>().notNull().default('org'),
+    /** A model's tool may use the organisation's connection for a person with none (`both` only). */
+    shareOrganisationAccount: boolean('share_organisation_account').notNull().default(false),
     /** The last `tools/list`, as the server gave it: shown to an admin, never trusted. */
     tools: jsonb('tools').$type<IntegrationMcpTool[]>().notNull().default([]),
     toolsFetchedAt: timestamp('tools_fetched_at', { withTimezone: true }),

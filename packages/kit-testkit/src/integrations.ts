@@ -31,7 +31,7 @@ import {
   integrationCredentials,
   integrationInstallations,
 } from '@rocketflare/kit-integrations/schema'
-import { and, eq } from 'drizzle-orm'
+import { and, eq, sql } from 'drizzle-orm'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 // ---- fakeVendor ----------------------------------------------------------------------------------
@@ -67,7 +67,12 @@ export interface FakeVendor {
   /** A database-free client over this vendor, for a tool's or a `health` function's own test. */
   client(
     ranAs?: string,
-    options?: { credentials?: Record<string, string>; baseUrl?: string }
+    options?: {
+      credentials?: Record<string, string>
+      baseUrl?: string
+      environment?: string
+      settings?: Record<string, unknown>
+    }
   ): IntegrationClient
   /** Make this the global `fetch` until the test ends (a code path that builds its own client). */
   install(): void
@@ -158,6 +163,8 @@ export function fakeVendor(options: {
         },
         actingAs: ranAs,
         baseUrl: clientOptions.baseUrl ?? null,
+        environment: clientOptions.environment ?? null,
+        settings: async () => clientOptions.settings ?? {},
       }
     },
     install() {
@@ -181,6 +188,11 @@ const TEST_KEY = 'testkit-integrations-key-0123456789-abcdefghijklmnopqrstuvwxyz
 export interface ConnectOptions {
   /** `user` (the person's own account, default) or `org` (the organisation's). */
   readonly owner?: 'org' | 'user'
+  /**
+   * Share the organisation's account, for an integration that takes either kind: its tools then use it
+   * for a person without their own. Off by default, as an organisation starts.
+   */
+  readonly shared?: boolean
   /** The units the integration is declared in; default: one unit holding it. */
   readonly units?: readonly IntegrationUnit[]
   readonly label?: string
@@ -188,12 +200,26 @@ export interface ConnectOptions {
   readonly vendor?: Pick<FakeVendor, 'fetchAs'>
   /** The installation's address, for an integration that declares `baseUrl`. */
   readonly baseUrl?: string
+  /** The installation's settings; a key that follows one is taken as given for the value here. */
+  readonly settings?: Readonly<Record<string, unknown>>
+  /** The environment it is connected in, for an integration that declares `environments`. */
+  readonly environment?: string
 }
 
 export interface ConnectedAs {
   readonly connection: typeof integrationConnections.$inferSelect
   /** The REAL client for this connection, acting as `person` (default) or `system:<unit>`. */
   client(acting?: { ranAs?: string; userId?: string | null }): IntegrationClient
+}
+
+/** The value a key given now is for: that of the setting it follows (`apiKeyAuth({ follows })`). */
+function keySettingOf(integration: IntegrationDefinition, stored: unknown): string | null {
+  const key = integration.auth.find(a => a.kind === 'api_key')
+  if (!key?.follows) return null
+  const parsed = integration.settings?.safeParse(stored)
+  const settings = (parsed?.success ? parsed.data : stored) as Record<string, unknown>
+  const value = settings[key.follows.setting]
+  return typeof value === 'string' ? value : null
 }
 
 /**
@@ -224,18 +250,27 @@ export async function connectAs(
   )
   const cfg = { ...testHost.config(createTestEnv()), OAUTH_ENCRYPTION_KEY: TEST_KEY } as never
   const store = db as never as Parameters<typeof putCredential>[0]
+  const sharing = options.shared ? { shareOrganisationAccount: true } : {}
   const [installation] = await store
     .insert(integrationInstallations)
     .values({
       tenantId: tenant.id,
       integrationId: integration.id,
       enabled: true,
-      policy: { allowUserConnections: true, extraScopes: [] },
+      policy: { allowUserConnections: true, extraScopes: [], ...sharing },
       baseUrl: options.baseUrl ?? null,
+      settings: { ...options.settings },
     })
     .onConflictDoUpdate({
       target: [integrationInstallations.tenantId, integrationInstallations.integrationId],
-      set: { enabled: true, ...(options.baseUrl ? { baseUrl: options.baseUrl } : {}) },
+      set: {
+        enabled: true,
+        ...(options.baseUrl ? { baseUrl: options.baseUrl } : {}),
+        ...(options.shared && {
+          policy: sql`${integrationInstallations.policy} || ${JSON.stringify(sharing)}::jsonb`,
+        }),
+        ...(options.settings ? { settings: { ...options.settings } } : {}),
+      },
     })
     .returning()
   if (!installation) throw new Error('connectAs: no installation')
@@ -250,6 +285,8 @@ export async function connectAs(
       slot: integration.many ? crypto.randomUUID() : 'default',
       label: options.label ?? `${integration.title} (test)`,
       createdByUserId: user.id,
+      environment: options.environment ?? null,
+      keySetting: keySettingOf(integration, installation.settings),
     })
     .returning()
   if (!connection) throw new Error('connectAs: no connection')
@@ -279,6 +316,13 @@ export async function connectAs(
     },
   }
 }
+
+/**
+ * Bindings of a deployment that ships integrations and MCP, holding the key `connectAs` sealed with: what a
+ * request through the whole app needs to use a connection it made (`callToolInChat`, `callMcpTool`).
+ */
+export const integrationTestEnv = async () =>
+  (await import('./fixtures/mcp')).mcpTestEnv({ OAUTH_ENCRYPTION_KEY: TEST_KEY })
 
 // ---- deliverWebhook ------------------------------------------------------------------------------
 
@@ -451,11 +495,6 @@ export interface McpCasesSetup {
  * - a colleague who has not connected is told to connect (`not_connected`) and the vendor sees nothing;
  * - the write tool needs approval, so it is not offered over MCP at all.
  */
-/** A deployment that ships MCP and integrations, as the cases need it. */
-const ON = async () =>
-  (await import('./fixtures/mcp')).mcpTestEnv({
-    OAUTH_ENCRYPTION_KEY: TEST_KEY,
-  })
 const callMcpTool: typeof import('./fixtures/mcp').callMcpTool = async (...args) =>
   (await import('./fixtures/mcp')).callMcpTool(...args)
 
@@ -468,7 +507,7 @@ export function overMcpCases(setup: () => McpCasesSetup | Promise<McpCasesSetup>
       const result = await callMcpTool(s.db as never, `${s.integration.id}_${s.readTool}`, {
         as: s.user.id,
         tenant: s.tenant.id,
-        env: await ON(),
+        env: await integrationTestEnv(),
       })
       expect(result.listed).toBe(true)
       expect(result.isError, String(result.text)).toBe(false)
@@ -483,7 +522,7 @@ export function overMcpCases(setup: () => McpCasesSetup | Promise<McpCasesSetup>
       const result = await callMcpTool(s.db as never, `${s.integration.id}_${s.readTool}`, {
         as: s.other.id,
         tenant: s.tenant.id,
-        env: await ON(),
+        env: await integrationTestEnv(),
       })
       expect(JSON.stringify(result.json ?? result.text)).toContain('not_connected')
       expect(s.vendor.calls).toHaveLength(0)
@@ -495,7 +534,7 @@ export function overMcpCases(setup: () => McpCasesSetup | Promise<McpCasesSetup>
       const result = await callMcpTool(s.db as never, `${s.integration.id}_${s.writeTool}`, {
         as: s.user.id,
         tenant: s.tenant.id,
-        env: await ON(),
+        env: await integrationTestEnv(),
       })
       expect(result.listed).toBe(false)
     })

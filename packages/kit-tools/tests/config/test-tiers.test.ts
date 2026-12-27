@@ -18,6 +18,7 @@ import {
   driverSeam,
   fixtureTestDirs,
   KIT_TESTS_ENV,
+  kitRequest,
   kitTestsCommand,
   packageKindDirs,
   packageTestDirs,
@@ -348,6 +349,23 @@ describe('pnpm test --kit', () => {
     expect(takeKitFlag(['--kit'])).toHaveProperty('error')
     expect(takeKitFlag(['--kit', '--failed'])).toHaveProperty('error')
     expect(takeKitFlag(['--kit='])).toHaveProperty('error')
+  })
+
+  it('runs a plugin’s tests alone, and refuses a name with none', () => {
+    const tiers = { packages: ['kit-alpha', 'plugin-theirs'], own: ['plugin-mine', 'plugin-bare'] }
+    write('packages/plugin-mine/tests/config/x.test.ts', '')
+    write('packages/plugin-theirs/tests/config/x.test.ts', '')
+    const asked = (value: string) => kitRequest(root, value, tiers)
+    // The app's own plugin is collected without the variable; an installed one is not.
+    expect(asked('plugin-mine')).toEqual({ kit: null, only: ['packages/plugin-mine/tests'] })
+    expect(asked('plugin-mine,plugin-theirs')).toEqual({
+      kit: 'plugin-theirs',
+      only: ['packages/plugin-theirs/tests', 'packages/plugin-mine/tests'],
+    })
+    expect(asked('kit-alpha,plugin-mine')).toEqual({ kit: 'kit-alpha', only: [] })
+    expect(asked('all')).toMatchObject({ only: [] })
+    expect(asked('plugin-bare')).toHaveProperty('error')
+    expect(asked('plugin-mien')).toHaveProperty('error')
   })
 
   it('names the command for one package or several', () => {

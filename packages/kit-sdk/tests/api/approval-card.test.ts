@@ -495,7 +495,7 @@ describe('approving a card', () => {
       t =>
         db
           .update(chatToolApprovals)
-          .set({ expiresAt: new Date(Date.now() - 1) })
+          .set({ expiresAt: new Date(0) })
           .where(eq(chatToolApprovals.tenantId, t.tenantId)),
       { code: 'approval_expired' },
     ],

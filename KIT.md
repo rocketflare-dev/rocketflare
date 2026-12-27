@@ -60,7 +60,7 @@ The names units import and the guides name, by package and subpath (generated). 
 |events:{recordActivityAs}
 |http:{cookieJar,createRouter,PersonCtx,rateLimit,requestCtx,RequestCtx,setFlowCookie,validate}
 |identity:{identityFor,IdpAppRole,provisionFor,resolveOwnerTenant,SsoRequirement}
-|integrations:{defineIntegration,integrationWebhookRouter,oauth2Auth,standardWebhooks}
+|integrations:{apiKeyAuth,defineIntegration,integrationWebhookRouter,oauth2Auth}
 |jobs:{jobCtx,JobCtx,JobHandler,perTenantTask}
 |knowledge:{EntityTypeRegistration,ingestDocument,ingestDocumentFile,ingestPlatformDocument,knowledgeSearchTool,searchKnowledge}
 |plugin-types:{AnyServerDomain,AnyServerPlugin,AnyUiDomain,AnyUiPlugin,PluginRouteTier,ServerPlugin,ServerUnit,UiPlugin,UiUnit}

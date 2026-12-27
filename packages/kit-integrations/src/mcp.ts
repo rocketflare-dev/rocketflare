@@ -258,6 +258,7 @@ export function toMcpServer(
     url: row.url,
     auth: row.auth,
     ownership: row.ownership,
+    shareOrganisationAccount: row.shareOrganisationAccount,
     // A value written any other way than the logo fetch is not shown.
     logo: row.logo && mcpLogoSchema.safeParse(row.logo).success ? row.logo : null,
     toolsFetchedAt: row.toolsFetchedAt,
@@ -623,6 +624,7 @@ export async function addMcpServerAs(
         url: body.url,
         auth: body.auth,
         ownership: body.ownership,
+        shareOrganisationAccount: body.shareOrganisationAccount ?? false,
         logo,
         createdByUserId: auth.user.id,
         updatedByUserId: auth.user.id,
@@ -685,7 +687,8 @@ function sameAuth(a: McpServerRow['auth'], b: McpServerRow['auth']): boolean {
  * the admin's choices for its tools too, and what was found about the old server (its tools,
  * their caching hints, the protocol, the sign-in discovery and any registered client, the logo).
  * An organisation server with no sign-in is connected again at once, as the add does; its tools
- * are listed when they are next checked. A new name alone keeps everything.
+ * are listed when they are next checked, and the organisation's account is not shared until an admin says
+ * so again. A new name, or the sharing alone, keeps everything.
  */
 export async function updateMcpServerAs(
   scope: IntegrationsScope,
@@ -697,12 +700,20 @@ export async function updateMcpServerAs(
   const parsed = updateIntegrationMcpServerRequestSchema.safeParse(request)
   if (!parsed.success) throw new ValidationError(parsed.error.issues)
   const body = parsed.data
-  const fields: ('title' | 'url' | 'auth')[] = []
+  const fields: NonNullable<IntegrationMcpExposureChanged['fields']> = []
   if (body.title !== undefined && body.title !== row.title) fields.push('title')
   if (body.url !== undefined && body.url !== row.url) fields.push('url')
   if (body.auth !== undefined && !sameAuth(body.auth, row.auth)) {
     fields.push('auth')
   }
+  const share = body.shareOrganisationAccount
+  if (share && row.ownership !== 'both') {
+    throw new BadRequestError(
+      `Only a connection that takes either kind of account shares the organisation's`,
+      'nothing_to_share'
+    )
+  }
+  if (share !== undefined && share !== row.shareOrganisationAccount) fields.push('sharing')
   if (fields.length === 0) {
     return toMcpServer(row, await exposuresOf(db, row.tenantId, [row.id]))
   }
@@ -719,6 +730,7 @@ export async function updateMcpServerAs(
       .set({
         title: body.title ?? row.title,
         auth: nextAuth,
+        shareOrganisationAccount: share ?? row.shareOrganisationAccount,
         updatedByUserId: auth.user.id,
       })
       .where(scoped)
@@ -795,6 +807,8 @@ export async function updateMcpServerAs(
         title: body.title ?? row.title,
         url: nextUrl,
         auth: nextAuth,
+        // Sharing was of the account that went with the old server.
+        shareOrganisationAccount: share ?? false,
         tools: [],
         toolsFetchedAt: null,
         toolsCache: null,
@@ -840,15 +854,15 @@ export async function listMcpToolsAs(
 
 /**
  * The connection a server's calls use, for whoever acts: with a person (`acting.userId`), their own
- * (`user`, `both`), else the organisation's where the server allows it (`both`); with none (a cron,
- * the hourly probe), the organisation's only. A disconnected one is no connection.
+ * (`user`, `both`), else the organisation's where the server allows it (`both`, and for a model's tool
+ * only while an admin shares it: `shareOrganisationAccount`); with none (a cron, the hourly probe), the
+ * organisation's only. A disconnected one is no connection.
  */
 export async function resolveMcpConnection(
   env: Pick<ClientEnv, 'db'>,
   server: McpServerRow,
   acting: ActingParty
 ): Promise<ConnectionRow | null> {
-  const requesterUserId = acting.userId
   const rows = await env.db
     .select()
     .from(integrationConnections)
@@ -858,13 +872,27 @@ export async function resolveMcpConnection(
         eq(integrationConnections.mcpServerId, server.id)
       )
     )
-  const live = rows.filter(r => r.state !== 'disconnected')
+  return mcpConnectionFrom(rows, server, acting)
+}
+
+/** {@link resolveMcpConnection} over rows already read, which may be those of several servers. */
+export function mcpConnectionFrom(
+  rows: readonly ConnectionRow[],
+  server: McpServerRow,
+  acting: Pick<ActingParty, 'userId' | 'modelCall'>
+): ConnectionRow | null {
+  const requesterUserId = acting.userId
+  const live = rows.filter(r => r.mcpServerId === server.id && r.state !== 'disconnected')
   const own = requesterUserId
     ? live.find(r => r.ownerType === 'user' && r.ownerUserId === requesterUserId)
     : undefined
   const org = live.find(r => r.ownerType === 'org')
   if (requesterUserId && server.ownership !== 'org' && own) return own
-  if (server.ownership === 'org' || server.ownership === 'both') return org ?? null
+  if (server.ownership === 'org') return org ?? null
+  if (server.ownership === 'both') {
+    const lent = !acting.modelCall || requesterUserId === null || server.shareOrganisationAccount
+    return lent ? (org ?? null) : null
+  }
   return null
 }
 
@@ -1235,12 +1263,14 @@ async function listAndCache(
  * the connection that fetched it, so one caller's list never replaces the shared one by another's
  * credential. A list with no hint (a legacy server) is the admin's to refresh. When the
  * fetch fails the cached list stands, and it is not tried again for the same span. The admin's
- * decisions are by name and untouched: a tool the server drops is no longer offered.
+ * decisions are by name and untouched: a tool the server drops is no longer offered. `onRefused` is
+ * told when the server refused the sign-in.
  */
 export async function withFreshMcpTools(
   env: ClientEnv,
   server: McpServerRow,
-  acting: ActingParty
+  acting: ActingParty,
+  onRefused?: () => void
 ): Promise<McpServerRow> {
   const cache = server.toolsCache
   if (!cache || cache.ttlMs === null || !server.toolsFetchedAt) return server
@@ -1255,6 +1285,7 @@ export async function withFreshMcpTools(
     return await listAndCache(env, server, connection, acting)
   } catch (error) {
     if (!(error instanceof McpClientError || error instanceof IntegrationError)) throw error
+    if (credentialRefused(error)) onRefused?.()
     const toolsCache = { ...cache, retryAt: new Date(now + span).toISOString() }
     await env.db
       .update(integrationMcpServers)

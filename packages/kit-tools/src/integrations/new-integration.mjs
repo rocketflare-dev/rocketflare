@@ -1,28 +1,27 @@
 /**
- * `pnpm integration new <id> [--auth apikey|oauth2] [--in <domain|plugin>] [--new-domain] [--title] [--host]`: what it writes, as
+ * `pnpm integration new <id> [--auth apikey|oauth2] [--in <domain|plugin>] [--new-domain|--new-plugin] [--title] [--host]`: what it writes, as
  * data. `planIntegration` is pure (it reads only whether a path exists, through the `exists` it is
  * handed) and `writePlan` writes it, refusing to overwrite a file.
  *
  * One new integration is:
  *
- * - `<unit>/integrations/<id>.ts`: a `defineIntegration` with `hosts`, its auth, a `health`, one read
- *   tool and one write tool that needs approval, every URL the integration's own and pinned;
- * - its test (`apps/web/tests/<domain>/config/` for a domain, `<plugin>/tests/config/` for a plugin): a test over `@testkit/integrations`' fake
- *   vendor, which passes as written (it asserts the host pinning, who each call ran as, and the
- *   approval);
- * - for OAuth, `packages/shared/src/<unit>/<id>-config.ts`: the operator's app secret names, as the
- *   config shape the unit's shared contract spreads into `config`, and a block in
+ * - `<id>.ts` in the unit's `integrations/`: a `defineIntegration` with a placeholder logo, permission
+ *   sentences, `hosts`, its auth, a `health`, one tool that reads and one that changes something, each
+ *   offered to those who may, every URL the integration's own and pinned;
+ * - its test, over the test kit's fake vendor, which passes as written, and one through the whole app
+ *   (`-approval.test.ts`), which passes once the app has the unit: the write asked for in chat and approved;
+ * - the permission those tools ask for: the unit's first subject, or, where it declares none, a new one
+ *   (`<id>-access.ts`) with grants;
+ * - for OAuth, `<id>-config.ts` beside the unit's contracts: the operator's app secret names, and a block in
  *   `apps/web/.dev.vars.example` naming them (commented: a secret is never a default).
  *
- * With `--new-domain` the domain is created as well: `apps/web/src/<unit>/index.ts`, its shared half
- * `packages/shared/src/<unit>/index.ts`, and one line in each of the two lists a domain with no UI,
- * tables or commands needs (`apps/web/src/app.ts`, `packages/shared/src/app.ts`). Chosen over only
- * printing the steps because the two lists are one-line arrays an edit cannot get wrong, and the
- * trial's failure was a developer hand-assembling five files from the rule.
+ * The unit is a domain (`apps/web/src/<unit>/`, contracts in `packages/shared`) or a plugin's package
+ * (`packages/plugin-<unit>/`): `placesOf`. With `--new-domain` the domain is created as well: its server
+ * and shared halves, and one line in each of the two lists a domain with no UI, tables or commands needs.
+ * With `--new-plugin` the plugin's package is: the least `pnpm plugin add packages/plugin-<unit>` takes.
  *
- * The unit is a domain (`apps/web/src/<unit>/`) or a plugin (`apps/web/src/plugins/<unit>/`). What
- * it cannot do for you is printed as `notes`: list the integration in the unit's `integrations`
- * slot and spread the config into its shared `config`.
+ * An edit to a file that is there finds one line it knows (`integrations: […]`, `shared: …,`, `id: …,`);
+ * where that is missing it is printed as a note instead, with the line to add.
  */
 import path from 'node:path'
 
@@ -34,6 +33,7 @@ const UNIT_PATTERN = /^[a-z][a-z0-9-]{0,47}$/
 
 const camel = id => id.replace(/[-_]+([a-z0-9])/g, (_, c) => c.toUpperCase())
 const upper = id => id.replace(/-/g, '_').toUpperCase()
+const pascal = id => camel(`-${id}`)
 const titleOf = id =>
   id
     .split(/[-_]+/)
@@ -47,8 +47,8 @@ export class ScaffoldError extends Error {
   }
 }
 
-/** The integration source, for `auth` (`apikey` or `oauth2`). */
-function integrationSource({ id, auth, title, host, loginHost }) {
+/** The integration source, for `auth` (`apikey` or `oauth2`). `subject` is what its tools ask for. */
+function integrationSource({ id, auth, title, host, loginHost, subject }) {
   const name = `${camel(id)}Integration`
   const login = loginHost
   const authBlock =
@@ -85,26 +85,88 @@ function integrationSource({ id, auth, title, host, loginHost }) {
  * expires and records who each call ran as. This file only says what ${title} is and what the app
  * does with it. Rules: \`.claude/rules/kit/integrations.md\`.
  */
-import type { Tool } from '@rocketflare/kit-sdk/ai'
+import { type AgentToolContext, defineTool, isolateName, toolCtx } from '@rocketflare/kit-sdk/ai'
 import { ${imports}, type IntegrationClient } from '@rocketflare/kit-sdk/integrations'
+import { ${subject.name} } from '${subject.from}'
 import { z } from 'zod'
 
 /** The one place the vendor's address is written; every call below uses it, so it stays pinned. */
 const API = 'https://${host}'
+
+// TODO: ${title}'s own mark, as an SVG. A data URL, so the page asks no other host for it.
+const LOGO =
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="6" fill="#64748b"/><text x="16" y="22" font-family="sans-serif" font-size="18" text-anchor="middle" fill="#fff">${title.charAt(0).toUpperCase().replace(/[<&]/, '?')}</text></svg>'
+
+/** Reads: runs without asking until an admin or the person chooses otherwise. */
+const listItems = (client: IntegrationClient) =>
+  defineTool({
+    // Exposed as \`${id}_list_items\`: the kit adds the id.
+    name: 'list_items',
+    // What Settings and the approval call it.
+    mcp: { title: 'List items' },
+    description: 'List items in ${title}',
+    schema: z.object({}),
+    egress: true,
+    // Who receives what the call sends, for the data-leak check.
+    egressAccepted: 'only ${title}, about the account that is connected',
+    handler: async () => {
+      const res = await client.fetch(\`\${API}/items\`)
+      return JSON.stringify({ status: res.status, items: res.ok ? await res.json() : [] })
+    },
+  })
+
+/** Changes something: \`sideEffects\` says so, and a person approves each use until they choose otherwise. */
+const createItem = (ctx: AgentToolContext, client: IntegrationClient) =>
+  defineTool<{ name: string }>({
+    name: 'create_item',
+    mcp: { title: 'Create an item' },
+    description: 'Create an item in ${title}',
+    schema: z.object({ name: z.string().min(1).max(200) }),
+    egress: true,
+    sideEffects: true,
+    requiresApproval: true,
+    // What the person reads before they approve. \`client\` works only in the handler: a card asks for its
+    // own, to read with. What it read and does not show goes in \`state\`: changed since, nothing runs.
+    approvalCard: async input => {
+      const own = await toolCtx(ctx).integrations.client({ integration: '${id}' })
+      return {
+        title: \`Create \${isolateName(input.name)} in ${title}?\`,
+        rows: [
+          { label: 'Name', value: input.name },
+          { label: 'Account', value: own.connection.ownerType === 'user' ? 'Your own' : 'The organisation’s' },
+        ],
+        undo: 'Delete it in ${title}.',
+        confirmLabel: 'Create',
+        state: { connection: own.connection.id },
+      }
+    },
+    // A risk the name does not show is \`alwaysAllowWarning\`: the person reads it before Always allow.
+    handler: async input => {
+      const res = await client.fetch(\`\${API}/items\`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(input),
+      })
+      return JSON.stringify({ status: res.status })
+    },
+  })
 
 export const ${name} = defineIntegration({
   id: '${id}',
   title: '${title}',
   // One plain sentence: what connecting it lets the app do. People read this on the card.
   description: 'TODO: what connecting ${title} lets this app do.',
+  icon: \`data:image/svg+xml,\${encodeURIComponent(LOGO)}\`,
   // The allow-list. Every other host is refused before a byte is sent.
   hosts: ['${host}'${auth === 'oauth2' ? `, '${login}'` : ''}],
   auth: [
 ${authBlock}
   ],
+  // TODO: whose account: 'org', 'user' or 'both'. With 'both' an agent uses the person's own, and the
+  // organisation's for people without one only once an admin shares it.
   ownership: 'both',
-  // What a connection may do, as plain sentences.
-  permissions: ['Can read items in ${title}', 'Can create items in ${title}, after someone approves'],
+  // What a connection may do, as plain sentences. People read them before they connect.
+  permissions: ['Can read items in ${title}', 'Can create items in ${title}'],
 
   // Runs when a connection is made, from Test connection, and about hourly for an idle one.
   health: async client => {
@@ -121,51 +183,28 @@ ${authBlock}
     return { ok: false, code: \`status_\${res.status}\`, message: '${title} did not answer as expected.' }
   },
 
-  tools: (_ctx, client: IntegrationClient) => [
-    {
-      // Exposed as \`${id}_list_items\`: the kit adds the id.
-      name: 'list_items',
-      description: 'List items in ${title}',
-      schema: z.object({}),
-      egress: true,
-      handler: async () => {
-        const res = await client.fetch(\`\${API}/items\`)
-        return JSON.stringify({ status: res.status, items: res.ok ? await res.json() : [] })
-      },
-    } satisfies Tool,
-    {
-      name: 'create_item',
-      description: 'Create an item in ${title}',
-      schema: z.object({ name: z.string().min(1).max(200) }),
-      egress: true,
-      sideEffects: true,
-      // A write waits for someone to approve it. Say so, rather than rely on the default.
-      requiresApproval: true,
-      handler: async input => {
-        const res = await client.fetch(\`\${API}/items\`, {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify(input),
-        })
-        return JSON.stringify({ status: res.status })
-      },
-    } satisfies Tool<{ name: string }>,
+  // Each tool is offered to those who may do the same on the app's own pages, and to nobody else. It only
+  // builds the list: the vendor is called in a handler, never here.
+  tools: (ctx, client) => [
+    ...(ctx.can?.('read', ${subject.name}) ? [listItems(client)] : []),
+    ...(ctx.can?.('create', ${subject.name}) ? [createItem(ctx, client)] : []),
   ],
 })
 `
 }
 
-function testSource({ id, importPath, title }) {
+function testSource({ id, importPath, title, subject, testkit }) {
   const name = `${camel(id)}Integration`
   return `/**
- * ${title}'s integration against \`@testkit/integrations\`' fake vendor: no network, no database.
+ * ${title}'s integration against the test kit's fake vendor: no network, no database.
  * Written by \`pnpm integration new ${id}\`; it passes as written, and grows with the integration.
  *
  * \`fakeVendor\` fails the test at once on a call to a host that is not in \`hosts\`, and records each
- * call with who it ran as. For the cases that need the database (tenant isolation, calls over MCP),
- * copy \`tenantIsolationCases\` and \`overMcpCases\` from the same module.
+ * call with who it ran as. For the other cases that need the database (tenant isolation, calls over MCP),
+ * add \`tenantIsolationCases\` and \`overMcpCases\` from the same module.
  */
-import { fakeVendor } from '@testkit/integrations'
+import { fakeVendor } from '${testkit.vendor}'
+import { ${subject.name} } from '${subject.from}'
 import { describe, expect, it } from 'vitest'
 import { ${name} } from '${importPath}'
 
@@ -176,9 +215,14 @@ const routes = {
 }
 const vendor = () => fakeVendor({ hosts: ${name}.hosts, routes })
 
-/** The tools the integration builds, by name. */
-function toolsOf(client: ReturnType<ReturnType<typeof vendor>['client']>) {
-  const tools = ${name}.tools?.({} as never, client) as readonly {
+/** The tools the integration offers a person who may do \`actions\`, by name. */
+function toolsOf(
+  client: ReturnType<ReturnType<typeof vendor>['client']>,
+  actions: readonly string[] = ['read', 'create']
+) {
+  const can = (action: string, subject: string) =>
+    subject === ${subject.name} && actions.includes(action)
+  const tools = ${name}.tools?.({ can } as never, client) as readonly {
     name: string
     requiresApproval?: boolean
     sideEffects?: boolean
@@ -188,6 +232,18 @@ function toolsOf(client: ReturnType<ReturnType<typeof vendor>['client']>) {
 }
 
 describe('${id} integration', () => {
+  it('has a logo of its own and says what it may do', () => {
+    expect(${name}.icon).toMatch(/^data:image\\//)
+    expect(${name}.permissions?.length).toBeGreaterThan(0)
+  })
+
+  it('offers each tool only to those who may', () => {
+    const offered = (...actions: string[]) => Object.keys(toolsOf(vendor().client(), actions))
+    expect(offered()).toEqual([])
+    expect(offered('read')).toEqual(['list_items'])
+    expect(offered('create')).toEqual(['create_item'])
+  })
+
   it('health is ok when ${title} answers', async () => {
     const v = vendor()
     expect(await ${name}.health?.(v.client('system:probe'))).toEqual({ ok: true })
@@ -204,13 +260,14 @@ describe('${id} integration', () => {
   it('the read tool calls only declared hosts, as the person it runs for', async () => {
     const v = vendor()
     const tools = toolsOf(v.client('person'))
+    expect(tools.list_items?.sideEffects).toBeUndefined()
     const out = JSON.parse((await tools.list_items?.handler?.({} as never, undefined as never)) ?? '{}')
     expect(out.items).toHaveLength(1)
     expect(v.calls.every(c => ${name}.hosts.includes(c.url.hostname))).toBe(true)
     expect(v.callsAs('person')).toHaveLength(1)
   })
 
-  it('the write tool needs approval and sends what it was given', async () => {
+  it('the tool that changes something starts by asking, and sends what it was given', async () => {
     const v = vendor()
     const tools = toolsOf(v.client('person'))
     expect(tools.create_item?.sideEffects).toBe(true)
@@ -222,11 +279,72 @@ describe('${id} integration', () => {
 `
 }
 
+/** The test through the whole app: the write asked for in chat, its card, and the answer. */
+function approvalTestSource({ id, auth, importPath, title, role, testkit }) {
+  const name = `${camel(id)}Integration`
+  const creds = auth === 'oauth2' ? "{ access: 'token' }" : "{ apiKey: 'key' }"
+  return `/**
+ * Creating an item in ${title} through the whole app: asked for in chat, shown on its card, approved.
+ * Written by \`pnpm integration new ${id}\`. It needs the app to have the unit: a plugin's passes once
+ * \`pnpm plugin add\` has wired it.
+ */
+import {
+  callToolInChat,
+  createTestSession,
+  createTestTenant,
+  createTestUser,
+  linkUserToTenant,
+  sessionCookieHeader,
+  setupTestDatabase,
+} from '${testkit.app}'
+import { connectAs, fakeVendor, integrationTestEnv } from '${testkit.vendor}'
+import { describe, expect, it } from 'vitest'
+import { ${name} } from '${importPath}'
+
+const db = setupTestDatabase()
+
+/** The model asks to create an item for a ${role}, with an account of their own connected. */
+async function askToCreate() {
+  const tenant = await createTestTenant(db)
+  const user = await createTestUser(db)
+  await linkUserToTenant(db, user.id, tenant.id, '${role}')
+  const vendor = fakeVendor({ hosts: ${name}.hosts, routes: { 'POST /items': { id: 'i2' } } })
+  vendor.install()
+  await connectAs(db, tenant, user, ${name}, ${creds})
+  const asked = await callToolInChat({
+    env: await integrationTestEnv(),
+    headers: sessionCookieHeader(await createTestSession(db, user.id, tenant.id)),
+    tool: '${id}_create_item',
+    input: { name: 'Second' },
+  })
+  return { ...asked, vendor }
+}
+
+describe('${id}: creating an item in chat', () => {
+  it('shows what it would do and does nothing, then does it once approved', async () => {
+    const { asked, answer, vendor } = await askToCreate()
+    expect(asked?.card?.title).toContain('Second')
+    expect(vendor.calls).toEqual([])
+    expect((await answer('resolved')).status).toBe(200)
+    expect(vendor.calls.map(c => [c.method, c.url.pathname, c.body])).toEqual([
+      ['POST', '/items', '{"name":"Second"}'],
+    ])
+  })
+
+  it('does nothing when they cancel', async () => {
+    const { answer, vendor } = await askToCreate()
+    expect((await answer('cancelled')).status).toBe(200)
+    expect(vendor.calls).toEqual([])
+  })
+})
+`
+}
+
 function configSource({ id, title }) {
   return `/**
  * The operator's ${title} app, as config: the names of the two secrets the deployment holds when
  * its OAuth app is the one every organisation uses (an organisation may bring its own instead).
- * Spread it into the unit's shared contract: \`config: { ...${camel(id)}Config }\`. Values are
+ * Spread it into the unit's contract: \`config: { ...${camel(id)}Config }\`. Values are
  * secrets: \`.dev.vars\` locally, \`pnpm provision\` in a deployment, never a toml or git.
  */
 import { z } from 'zod'
@@ -249,25 +367,223 @@ export function devVarsBlock(id, title = titleOf(id)) {
 `
 }
 
-/**
- * Where a unit lives: a domain's folder, else a plugin's. `exists(rel)` answers for a repo-relative
- * path. A unit that is neither is refused, naming `--new-domain`, which creates it.
- */
-export function unitDirOf(unit, exists) {
-  if (!UNIT_PATTERN.test(unit)) throw new ScaffoldError(`"${unit}" is not a domain or plugin id`)
-  for (const dir of [`apps/web/src/${unit}`, `apps/web/src/plugins/${unit}`]) {
-    if (exists(dir)) return dir
-  }
-  throw new ScaffoldError(
-    `No domain or plugin "${unit}" under apps/web/src. Name one with --in <domain|plugin>, or add --new-domain to create the domain "${unit}" for it.`
-  )
+/** The new permission an integration's tools ask for, where the unit declares none. */
+function accessSource({ title, subject }) {
+  return `/** Who may use ${title}'s data in this app. TODO: name it after what the app's pages show of it. */
+export const ${subject.name} = '${subject.value}'
+`
 }
+
+/** Members get what the two tools ask for. Support is left to the author: no line, no access. */
+const GRANTS = name => `grants: {
+    owner: can => can('manage', ${name}),
+    admin: can => can('manage', ${name}),
+    member: can => {
+      can('read', ${name})
+      can('create', ${name})
+    },
+    // TODO: \`support\` is staff from outside the organisation. Left out, they get none of it.
+  },`
+
+/**
+ * Where a unit's parts go: a domain's folder and its contracts in `packages/shared`, or a plugin's package.
+ * `exists(rel)` answers for a repo-relative path. A unit that is neither is refused, naming
+ * `--new-domain`, which creates it.
+ */
+export function placesOf(unit, exists, { create = false } = {}) {
+  if (!UNIT_PATTERN.test(unit)) throw new ScaffoldError(`"${unit}" is not a domain or plugin id`)
+  const plugin = `packages/plugin-${unit}`
+  if (exists(plugin))
+    return {
+      kind: 'plugin',
+      dir: `${plugin}/src`,
+      server: `${plugin}/src/server.ts`,
+      contracts: `${plugin}/src/contracts`,
+      contractsImport: file => `../contracts/${file}`,
+      tests: `${plugin}/tests`,
+      testkit: {
+        vendor: '@rocketflare/kit-testkit/integrations',
+        app: '@rocketflare/kit-testkit/integration',
+      },
+      fromTest: {
+        integration: id => `../../src/integrations/${id}`,
+        contracts: file => `../../src/contracts/${file}`,
+      },
+    }
+  if (!create && !exists(`apps/web/src/${unit}`))
+    throw new ScaffoldError(
+      `No domain "${unit}" under apps/web/src and no plugin at ${plugin}. Name one with --in <domain|plugin>, add --new-domain to create the domain "${unit}" for it, or --new-plugin to create the plugin.`
+    )
+  const contracts = file => `@rocketflare/shared/${unit}/${file}`
+  return {
+    kind: 'domain',
+    dir: `apps/web/src/${unit}`,
+    server: `apps/web/src/${unit}/index.ts`,
+    contracts: `packages/shared/src/${unit}`,
+    contractsImport: contracts,
+    tests: `apps/web/tests/${unit}`,
+    testkit: { vendor: '@testkit/integrations', app: '@testkit/integration' },
+    fromTest: { integration: id => `@/${unit}/integrations/${id}`, contracts },
+  }
+}
+
+/**
+ * A new plugin's package: the least `pnpm plugin add packages/plugin-<unit>` takes. It is the app's own, so
+ * its `repo` is `.`, this repository. `read` gives the app's versions of the libraries it names.
+ */
+function pluginParts({ unit, title, secrets, read }) {
+  const json = file => JSON.parse(read(file) ?? '{}')
+  const kit = json('.rocketflare.json').kit?.version ?? '1.0.0'
+  const app = json('apps/web/package.json')
+  const version = name => app.dependencies?.[name] ?? app.devDependencies?.[name] ?? '*'
+  const name = `@rocketflare/plugin-${unit}`
+  const shared = `${camel(unit)}Shared`
+  const text = value => `${JSON.stringify(value, null, 2)}\n`
+  const files = {
+    'plugin.json': text({
+      format: 1,
+      id: unit,
+      label: title,
+      version: '0.1.0',
+      package: name,
+      repo: '.',
+      kit: `>=${kit} <${Number(kit.split('.')[0]) + 1}`,
+      uses: {},
+      requires: { surfaces: [], plugins: [] },
+      dependencies: {},
+      bindings: [],
+      crons: [],
+      apiPrefixes: [],
+      vars: secrets.map(([key, description]) => ({ key, secret: true, description })),
+      workerExports: [],
+      skills: [],
+      events: [],
+      schema: { tables: [], rlsExcluded: [] },
+      migrations: [],
+    }),
+    'package.json': text({
+      name,
+      version: '0.1.0',
+      private: true,
+      type: 'module',
+      exports: { './server': './src/server.ts', './contracts': './src/contracts/index.ts' },
+      scripts: { typecheck: 'tsc --noEmit' },
+      dependencies: {
+        '@rocketflare/kit-contracts': 'workspace:*',
+        '@rocketflare/kit-sdk': 'workspace:*',
+      },
+      peerDependencies: { zod: version('zod') },
+      devDependencies: {
+        '@rocketflare/kit-core': 'workspace:*',
+        '@rocketflare/kit-testkit': 'workspace:*',
+        typescript: version('typescript'),
+        vitest: version('vitest'),
+        zod: version('zod'),
+      },
+    }),
+    'tsconfig.json': text({
+      extends: '../../tsconfig.base.json',
+      compilerOptions: { types: [], jsx: 'react-jsx' },
+      include: ['src/**/*'],
+    }),
+    'README.md': `# ${name}\n\nTODO: what connecting ${title} adds to this app, and for whom.\n`,
+    'CLAUDE.md': '@README.md\n',
+    'src/contracts/index.ts': `/** \`${unit}\`, shared half: the plugin's id, its permissions and the names of its secrets. */
+import type { SharedPlugin } from '@rocketflare/kit-contracts/plugins/api'
+
+export const ${shared} = {
+  id: '${unit}',
+  label: '${title}',
+} as const satisfies SharedPlugin
+`,
+    'src/server.ts': `/** \`${unit}\`, server half: its integration, and who may use what it offers. */
+import type { ServerPlugin } from '@rocketflare/kit-sdk/plugin-types'
+import { ${shared} } from './contracts/index'
+
+export const ${camel(unit)}Server = {
+  shared: ${shared},
+} satisfies ServerPlugin<typeof ${shared}>
+`,
+    'src/registry.test-d.ts': `/**
+ * The type registrations this package's own typecheck compiles against, in place of an app's
+ * \`src/env.ts\`. Test-only: no entry exports it, and an app never loads it.
+ */
+import type { KitConfig, KitSchema } from '@rocketflare/kit-sdk/types'
+import type { ${shared} } from './contracts'
+
+declare module '@rocketflare/kit-core/db/client' {
+  interface DatabaseRegistry {
+    schema: KitSchema
+  }
+}
+
+declare module '@rocketflare/kit-core/config/registry' {
+  interface ConfigRegistry {
+    config: KitConfig
+  }
+}
+
+declare module '@rocketflare/kit-contracts/registry/registry' {
+  interface KitRegistry {
+    units: readonly [typeof ${shared}]
+  }
+}
+`,
+  }
+  return Object.entries(files).map(([file, content]) => ({
+    path: `packages/plugin-${unit}/${file}`,
+    content,
+  }))
+}
+
+/** The permissions a unit's contract lists as its `subjects`: `{ name, file }`, the file of its contracts. */
+function declaredSubjects(source) {
+  const list = source?.match(/^\s*subjects: \[([^\]]*)\]/m)?.[1] ?? ''
+  return list
+    .split(',')
+    .map(x => x.trim())
+    .filter(x => /^\w+$/.test(x))
+    .flatMap(name => {
+      if (new RegExp(`^export const ${name}\\b`, 'm').test(source)) return [{ name, file: 'index' }]
+      const from = new RegExp(`^import \\{[^}]*\\b${name}\\b[^}]*\\} from '\\./([\\w/-]+)'`, 'm')
+      const file = source.match(from)?.[1]
+      return file ? [{ name, file }] : []
+    })
+}
+
+/**
+ * `source` with an import and one property of the unit's object: a list it has gains the entry, else the
+ * property goes after the line `anchor` finds. Null when that line is missing, or the property is there
+ * and is no plain list.
+ */
+export function addProperty(source, { importLine, anchor, property }) {
+  if (!source) return null
+  const [, name, entry] = property.match(/^(\w+): (?:\[(\w+)\],)?/)
+  let body
+  if (new RegExp(`^ {2}${name}:`, 'm').test(source)) {
+    const list = source.match(new RegExp(`^ {2}${name}: \\[([\\w\\s,]*)\\]`, 'm'))
+    if (!list || !entry) return null
+    const entries = [...list[1].split(',').map(x => x.trim()), entry].filter(Boolean)
+    body = source.replace(list[0], `  ${name}: [${entries.join(', ')}]`)
+  } else {
+    const found = source.match(anchor)
+    if (!found) return null
+    const at = found.index + found[0].length
+    body = `${source.slice(0, at)}\n  ${property}${source.slice(at)}`
+  }
+  const first = body.search(/^import\b/m)
+  return first === -1
+    ? `${importLine}\n${body}`
+    : `${body.slice(0, first)}${importLine}\n${body.slice(first)}`
+}
+const SHARED_LINE = /^ {2}shared: \w+,$/m
+const ID_LINE = /^ {2}id: .+,$/m
 
 const HOST_PATTERN = /^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$/
 const TITLE_PATTERN = /^[^'`\\$\r\n]{1,60}$/
 
 /** A new domain's two files and the two app-owned lists that wire it (`domains.md`, "Five lists"). */
-function domainParts({ unit, id, title }) {
+function domainParts({ unit, id, title, subject }) {
   const shared = `${camel(unit)}Shared`
   const server = camel(unit)
   const integration = `${camel(id)}Integration`
@@ -281,9 +597,13 @@ function domainParts({ unit, id, title }) {
  */
 import type { SharedDomain } from '@rocketflare/kit-contracts/plugins/types'
 
+/** Who may use ${title}'s data in this app. TODO: name it after what the app's pages show of it. */
+export const ${subject.name} = '${subject.value}'
+
 export const ${shared} = {
   id: '${unit}',
   label: '${title}',
+  subjects: [${subject.name}],
 } as const satisfies SharedDomain
 `,
       },
@@ -293,7 +613,7 @@ export const ${shared} = {
  * \`${unit}\`: an app domain, server half. Written by \`pnpm integration new ${id} --new-domain\`.
  * Rules: \`.claude/rules/kit/domains.md\`.
  */
-import { ${shared} } from '@rocketflare/shared/${unit}/index'
+import { ${shared}, ${subject.name} } from '@rocketflare/shared/${unit}/index'
 import { defineDomain } from '@rocketflare/kit-sdk/domain'
 import { ${integration} } from './integrations/${id}'
 
@@ -301,6 +621,7 @@ export const ${server} = defineDomain({
   id: '${unit}',
   shared: ${shared},
   integrations: [${integration}],
+  ${GRANTS(subject.name)}
 })
 `,
       },
@@ -356,18 +677,20 @@ export function addToList(src, { list, importLine, entry }) {
 }
 
 /**
- * The plan for one integration. `exists` tells whether a repo-relative path is there; `unit` is the
- * domain or plugin id. With `newDomain` a missing domain is created: its server and shared halves,
+ * The plan for one integration. `exists` tells whether a repo-relative path is there and `read` gives
+ * its text (null when it is not); `unit` is the domain or plugin id. With `newDomain` a missing domain is created: its server and shared halves,
  * and its line in `apps/web/src/app.ts` and `packages/shared/src/app.ts` (a domain with no UI,
- * tables or commands needs no more of the five lists). Throws `ScaffoldError` for a bad id, an
+ * tables or commands needs no more of the five lists); with `newPlugin` a missing plugin's package is. Throws `ScaffoldError` for a bad id, an
  * unknown unit, or a file already there.
  */
 export function planIntegration({
   id,
   auth = 'apikey',
   unit,
-  exists,
+  exists: onDisk,
+  read: readDisk = () => null,
   newDomain = false,
+  newPlugin = false,
   title = titleOf(id),
   host = `api.${id.replace(/_/g, '-')}.example.com`,
   loginHost = `login.${id.replace(/_/g, '-')}.example.com`,
@@ -393,47 +716,140 @@ export function planIntegration({
       throw new ScaffoldError(`${flag} is a bare host name such as api.acme.com, not "${value}".`)
     }
   }
-  let dir
-  let created = null
-  if (newDomain && !exists(`apps/web/src/${unit}`) && !exists(`apps/web/src/plugins/${unit}`)) {
-    if (!UNIT_PATTERN.test(unit)) {
-      throw new ScaffoldError(`"${unit}" is not a legal domain id`)
-    }
-    dir = `apps/web/src/${unit}`
-    created = domainParts({ unit, id, title })
-  } else {
-    dir = unitDirOf(unit, exists)
+  const secrets =
+    auth === 'oauth2'
+      ? [
+          [`${upper(id)}_CLIENT_ID`, `The client id of the app registered at ${title}`],
+          [`${upper(id)}_CLIENT_SECRET`, 'Its client secret'],
+        ]
+      : []
+  const pluginDir = `packages/plugin-${unit}`
+  if (newPlugin && (newDomain || onDisk(`apps/web/src/${unit}`)))
+    throw new ScaffoldError(
+      `"${unit}" cannot be a new plugin and ${newDomain ? 'a new domain' : 'the domain this app has'}: one id is one or the other.`
+    )
+  const packaged =
+    newPlugin && UNIT_PATTERN.test(unit) && !onDisk(`${pluginDir}/package.json`)
+      ? pluginParts({ unit, title, secrets, read: readDisk })
+      : []
+  // From here a package about to be written is as one that is there.
+  const written = new Map(packaged.map(f => [f.path, f.content]))
+  const exists = rel => written.has(rel) || (written.size > 0 && rel === pluginDir) || onDisk(rel)
+  const read = rel => written.get(rel) ?? readDisk(rel)
+  const at = placesOf(unit, exists, { create: newDomain })
+  const fresh = at.kind === 'domain' && !exists(at.dir)
+  const contract = `${at.contracts}/index.ts`
+  const [declared] = declaredSubjects(read(contract))
+  const own = unit === id.replace(/_/g, '-') ? id : `${unit}-${id}`
+  const subject = {
+    name: declared?.name ?? `${upper(own)}_SUBJECT`,
+    value: pascal(own),
+    file: declared?.file ?? (fresh ? 'index' : `${id}-access`),
   }
-  // A domain's tests live in `apps/web/tests/<domain>/<tier>/`, a plugin's inside the plugin.
-  const isPlugin = dir.startsWith('apps/web/src/plugins/')
+  const integration = `${camel(id)}Integration`
+  const created = fresh ? domainParts({ unit, id, title, subject }) : null
   const files = [
+    ...packaged,
     ...(created?.files ?? []),
     {
-      path: `${dir}/integrations/${id}.ts`,
-      content: integrationSource({ id, auth, title, host, loginHost }),
+      path: `${at.dir}/integrations/${id}.ts`,
+      content: integrationSource({
+        id,
+        auth,
+        title,
+        host,
+        loginHost,
+        subject: { ...subject, from: at.contractsImport(subject.file) },
+      }),
     },
     {
-      path: isPlugin
-        ? `${dir}/tests/config/${id}-integration.test.ts`
-        : `apps/web/tests/${unit}/config/${id}-integration.test.ts`,
+      path: `${at.tests}/config/${id}-integration.test.ts`,
       content: testSource({
         id,
         title,
-        importPath: isPlugin ? `../../integrations/${id}` : `@/${unit}/integrations/${id}`,
+        testkit: at.testkit,
+        importPath: at.fromTest.integration(id),
+        subject: { ...subject, from: at.fromTest.contracts(subject.file) },
+      }),
+    },
+    {
+      path: `${at.tests}/api/${id}-approval.test.ts`,
+      content: approvalTestSource({
+        id,
+        auth,
+        title,
+        testkit: at.testkit,
+        importPath: at.fromTest.integration(id),
+        // The new permission's grants name members; a permission that was there is the unit's to give.
+        role: declared ? 'owner' : 'member',
       }),
     },
   ]
-  const notes = created
-    ? [
-        `Created the domain "${unit}" (${dir}/index.ts, packages/shared/src/${unit}/index.ts) and listed it in apps/web/src/app.ts and packages/shared/src/app.ts. It has no UI, tables or commands yet; the other three lists (\`app-ui.ts\`, \`app-schema.ts\`, \`apps/cli/src/app.ts\`) get a line when it does.`,
-      ]
-    : [
-        `List it in ${dir}: add \`integrations: [${camel(id)}Integration]\` to the unit (import it from './integrations/${id}').`,
-      ]
+  const edits = [...(created?.edits ?? [])]
+  const notes = []
+  /** One property a unit's file gains, or the note that says to add it. */
+  const wire = (file, steps, marker) => {
+    const missing = []
+    let source = read(file)
+    for (const step of steps) {
+      const next = addProperty(source, step)
+      if (next) source = next
+      else missing.push(step)
+    }
+    if (missing.length < steps.length)
+      edits.push({
+        path: file,
+        marker,
+        update: now => steps.reduce((text, step) => addProperty(text, step) ?? text, now),
+      })
+    for (const { property, importLine } of missing)
+      notes.push(`In ${file}, add \`${property}\` to the unit (\`${importLine}\`).`)
+  }
+  if (created) {
+    notes.push(
+      `Created the domain "${unit}" (${at.server}, ${contract}) and listed it in apps/web/src/app.ts and packages/shared/src/app.ts. It has no UI, tables or commands yet; the other three lists (\`app-ui.ts\`, \`app-schema.ts\`, \`apps/cli/src/app.ts\`) get a line when it does.`
+    )
+  } else {
+    const steps = [
+      {
+        anchor: SHARED_LINE,
+        property: `integrations: [${integration}],`,
+        importLine: `import { ${integration} } from './integrations/${id}'`,
+      },
+    ]
+    if (!declared) {
+      files.push({
+        path: `${at.contracts}/${subject.file}.ts`,
+        content: accessSource({ title, subject }),
+      })
+      wire(
+        contract,
+        [
+          {
+            anchor: ID_LINE,
+            property: `subjects: [${subject.name}],`,
+            importLine: `import { ${subject.name} } from './${subject.file}'`,
+          },
+        ],
+        subject.name
+      )
+      steps.push({
+        anchor: SHARED_LINE,
+        property: GRANTS(subject.name),
+        importLine: `import { ${subject.name} } from '${at.kind === 'plugin' ? './contracts' : at.contracts.replace('packages/shared/src', '@rocketflare/shared')}/${subject.file}'`,
+      })
+    }
+    wire(at.server, steps, `./integrations/${id}'`)
+  }
+  notes.push(
+    declared
+      ? `Its tools ask for \`${subject.name}\`, the unit's first permission. Ask for the one of the page that shows the same data.`
+      : `Its tools ask for a new permission, \`${subject.name}\`. Where a page of the app shows the same data, ask for that page's instead.`
+  )
   let devVars = null
   if (auth === 'oauth2') {
     files.push({
-      path: `packages/shared/src/${unit}/${id}-config.ts`,
+      path: `${at.contracts}/${id}-config.ts`,
       content: configSource({ id, title }),
     })
     devVars = {
@@ -441,17 +857,34 @@ export function planIntegration({
       append: devVarsBlock(id, title),
       marker: `${upper(id)}_CLIENT_ID`,
     }
-    notes.push(
-      `Spread \`${camel(id)}Config\` (packages/shared/src/${unit}/${id}-config.ts) into the unit's shared \`config\`.`
-    )
+    const step = {
+      anchor: ID_LINE,
+      property: `config: { ...${camel(id)}Config },`,
+      importLine: `import { ${camel(id)}Config } from './${id}-config'`,
+    }
+    const born = created?.files.find(f => f.path === contract)
+    if (born) born.content = addProperty(born.content, step) ?? born.content
+    else wire(contract, [step], `${camel(id)}Config`)
+    if (at.kind === 'plugin' && packaged.length === 0)
+      notes.push(
+        `List ${upper(id)}_CLIENT_ID and ${upper(id)}_CLIENT_SECRET in packages/plugin-${unit}/plugin.json \`vars\`, each with \`"secret": true\`.`
+      )
   }
-  const taken = files.filter(f => exists(f.path)).map(f => f.path)
+  if (packaged.length > 0)
+    notes.push(
+      `Created the plugin "${unit}" in ${pluginDir}, this app's own. Commit it, then \`pnpm plugin add ${pluginDir} --apply\` wires it into the app; the test in tests/api passes from then on.`
+    )
+  if (at.kind === 'plugin')
+    notes.push(
+      `After an edit: \`pnpm plugin export ${unit} --in-place\`, then \`pnpm plugin check ${unit}\`.`
+    )
+  const taken = files.filter(f => onDisk(f.path)).map(f => f.path)
   if (taken.length > 0) {
     throw new ScaffoldError(
       `Not overwriting ${taken.join(', ')}. Delete it first, or pick another id.`
     )
   }
-  return { id, auth, unit, dir, files, edits: created?.edits ?? [], devVars, notes }
+  return { id, auth, unit, dir: at.dir, files, edits, devVars, notes }
 }
 
 /**
@@ -484,7 +917,7 @@ export function writePlan(plan, root, fs) {
       written.push(plan.devVars.path)
     }
   }
-  return written
+  return [...new Set(written)]
 }
 
 /**

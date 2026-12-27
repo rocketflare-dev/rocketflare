@@ -14,9 +14,10 @@ import { connectApiKeyAs } from '../../src/connect'
 import { createConnectionAs } from '../../src/connections'
 import { apiKeyAuth, defineIntegration, type IntegrationConnectedContext } from '../../src/define'
 import { updateInstallationAs } from '../../src/installations'
+import { startConnectionAs } from '../../src/management'
 import type { IntegrationUnit } from '../../src/registry'
 import { fakeVendor, json } from './integrations-vendor'
-import { scopeIn, world } from './integrations-world'
+import { rowOf, scopeIn, world } from './integrations-world'
 
 const db = setupTestDatabase()
 
@@ -50,8 +51,27 @@ const hooked = defineIntegration({
     if (failNext) throw new Error('vendor said secret-token-123')
   },
 })
+/** What a vendor that takes a key can bring: a check, the account's name, a first sync. */
+const keyed = defineIntegration({
+  ...hooked,
+  id: 'keyed',
+  title: 'Keyed',
+  health: async client =>
+    (await client.fetch('https://api.hooked.example.com/me')).ok
+      ? { ok: true }
+      : { ok: false, code: 'refused', message: 'No.' },
+  identify: async client => {
+    const { id, name } = (await (
+      await client.fetch('https://api.hooked.example.com/me')
+    ).json()) as { id: string; name: string }
+    return { externalAccountId: id, label: name }
+  },
+  products: {
+    issues: { title: 'Issues', tools: () => [] },
+  },
+})
 const units = [
-  { id: 'fixture-hooked', kind: 'plugin', integrations: [hooked] },
+  { id: 'fixture-hooked', kind: 'plugin', integrations: [hooked, keyed] },
 ] as unknown as readonly IntegrationUnit[]
 
 describe('onConnected', () => {
@@ -181,5 +201,60 @@ describe('onConnected', () => {
     } finally {
       enqueueFor = null
     }
+  })
+
+  it('a key given in Settings, chat or the CLI names the account and starts the first sync, each time', async () => {
+    const w = await world(db)
+    const pending: Promise<unknown>[] = []
+    let account = { id: 'acc-1', name: 'Acme' }
+    const scope = {
+      ...scopeIn(w, 'admin', pending, { units }),
+      client: { fetch: fakeVendor(() => json(account)).fetch },
+    }
+    await updateInstallationAs(scope, 'keyed', { enabled: true, policy: {} })
+    const give = async (token: string, connectionId?: string) => {
+      const made = await startConnectionAs(scope, 'keyed', {
+        method: 'api_key',
+        owner: 'org',
+        fields: { token },
+        ...(connectionId && { connectionId }),
+      } as never)
+      if (made.kind !== 'connected') throw new Error(made.kind)
+      return made.connection
+    }
+    seen.length = 0
+    const made = await give('k-1')
+    expect(made.label).toBe('Acme')
+    expect(seen).toHaveLength(0)
+    await Promise.all(pending.splice(0))
+    expect(seen).toEqual([
+      { tenantId: w.tenant.id, connectionId: made.id, state: 'healthy', actingAs: 'person:200' },
+    ])
+
+    account = { id: 'acc-2', name: 'Beta' }
+    expect(await give('k-2', made.id)).toMatchObject({ id: made.id, label: 'Beta' })
+    await Promise.all(pending.splice(0))
+    expect(seen).toHaveLength(2)
+    expect(await rowOf(w, made.id)).toMatchObject({ externalAccountId: 'acc-2' })
+  })
+
+  it('a key the vendor refuses starts nothing', async () => {
+    const w = await world(db)
+    const pending: Promise<unknown>[] = []
+    const scope = {
+      ...scopeIn(w, 'admin', pending, { units }),
+      client: { fetch: fakeVendor(() => json({}, { status: 401 })).fetch },
+    }
+    await updateInstallationAs(scope, 'keyed', { enabled: true, policy: {} })
+    seen.length = 0
+    await expect(
+      startConnectionAs(scope, 'keyed', {
+        method: 'api_key',
+        owner: 'org',
+        fields: { token: 'bad' },
+      } as never)
+    ).rejects.toMatchObject({ code: 'credential_refused' })
+    await Promise.all(pending.splice(0))
+    expect(seen).toHaveLength(0)
   })
 })

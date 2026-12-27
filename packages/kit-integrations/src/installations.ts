@@ -15,7 +15,6 @@ import {
   type IntegrationOverviewResponse,
   type IntegrationPolicy,
   integrationBaseUrlSchema,
-  mcpPersonalChoiceAllowed,
   type UpdateIntegrationInstallationRequest,
 } from '@rocketflare/kit-contracts/integrations'
 import { recordActivityAs } from '@rocketflare/kit-core/activity/activity'
@@ -28,7 +27,7 @@ import {
 import { sealSecret } from '@rocketflare/kit-core/identity/providers/internal/keyring'
 import { assertCanOn } from '@rocketflare/kit-core/permissions/internal/assert-can'
 import { tenantInstance } from '@rocketflare/kit-core/permissions/internal/subjects'
-import { and, eq, inArray, ne, or } from 'drizzle-orm'
+import { and, eq, inArray, or } from 'drizzle-orm'
 import { policyOf } from './client/mcp-tools'
 import {
   admitIntegrations,
@@ -41,55 +40,16 @@ import {
 } from './connections'
 import { declaredTools, mergeServerChoices, mergeToolChoices } from './declared-tools'
 import type { IntegrationDefinition } from './define'
+import { holdKeysOfOtherSetting, holdPersonalConnections } from './hold'
 import { ownAppSecretAad } from './internal/credentials'
-import { ownDeclaredChoices } from './mcp-personal'
+import { ownChoiceCounts, ownDeclaredChoices } from './mcp-personal'
 import { accountAllowed, declaredListing, permits, productStates, serversOn } from './mcp-servers'
+import { hasNativeTools, mergeNativeChoices, nativeDeclaredTools } from './native-tools'
+import { chosenKeySetting, keyFollows, settingOwed, settingsFormOf } from './placement'
 import { describeIntegration, registeredIntegration, registeredIntegrations } from './registry'
-import { integrationConnections, integrationCredentials, integrationInstallations } from './schema'
+import { integrationConnections, integrationInstallations } from './schema'
 
 type InstallationRow = typeof integrationInstallations.$inferSelect
-
-/**
- * Every person's own connection of an integration whose address moved: `needs_reconnect`, its
- * sealed credentials deleted. Its owner gave them for the old host; only they may give one for the
- * new host, by reconnecting.
- */
-async function holdPersonalConnections(
-  tx: IntegrationsScope['db'],
-  tenantId: string,
-  integrationId: string
-): Promise<void> {
-  const held = await tx
-    .update(integrationConnections)
-    .set({
-      state: 'needs_reconnect',
-      lastProblem: {
-        code: 'address_changed',
-        message:
-          'The address of this integration changed. Reconnect your account to use it at the new address.',
-        at: new Date(),
-      },
-    })
-    .where(
-      and(
-        eq(integrationConnections.tenantId, tenantId),
-        eq(integrationConnections.integrationId, integrationId),
-        eq(integrationConnections.ownerType, 'user'),
-        ne(integrationConnections.state, 'disconnected')
-      )
-    )
-    .returning({ id: integrationConnections.id })
-  if (held.length === 0) return
-  await tx.delete(integrationCredentials).where(
-    and(
-      eq(integrationCredentials.tenantId, tenantId),
-      inArray(
-        integrationCredentials.connectionId,
-        held.map(h => h.id)
-      )
-    )
-  )
-}
 
 /** An installation on the wire. Never the secret: only whether one is set. */
 export function toInstallation(row: InstallationRow, canManage = true): IntegrationInstallation {
@@ -201,11 +161,39 @@ export async function integrationOverviewAs(
   const ownChoices = new Map(
     await Promise.all(
       visible
-        .filter(v => v.definition.mcp)
+        .filter(({ definition: d }) =>
+          connections.some(c => c.integrationId === d.id && c.ownerUserId === auth.user.id)
+            ? d.mcp || hasNativeTools(d)
+            : false
+        )
         .map(
           async ({ definition: { id } }) =>
             [id, await ownDeclaredChoices(db, tenantId, auth.user.id, id)] as const
         )
+    )
+  )
+  const mayManage = (integrationId: string) =>
+    auth.ability.can('update', tenantInstance('Integration', { tenantId, integrationId }, tenantId))
+  const nativeTools = new Map(
+    await Promise.all(
+      visible
+        .filter(
+          ({ definition: d }) => hasNativeTools(d) && (mayManage(d.id) || ownChoices.get(d.id))
+        )
+        .map(async ({ definition }) => {
+          const choices = installationOf.get(definition.id)?.policy.tools
+          // One provider's builder that fails leaves its own page with no tools, never the others'.
+          const tools = await nativeDeclaredTools(scope, definition, choices).catch(
+            (err: unknown) => {
+              scope.logger?.warn(
+                { err, integration: definition.id },
+                'integration tools could not be listed'
+              )
+              return undefined
+            }
+          )
+          return [definition.id, tools] as const
+        })
     )
   )
   return {
@@ -214,22 +202,25 @@ export async function integrationOverviewAs(
       const mine = connections.filter(
         c => c.integrationId === entry.definition.id && c.ownerUserId === auth.user.id
       )
-      const canManage = auth.ability.can(
-        'update',
-        tenantInstance('Integration', { tenantId, integrationId: entry.definition.id }, tenantId)
-      )
-      const tools = declaredTools(
-        entry.definition,
-        declaredListing(entry.definition, installation?.mcpTools ?? null),
-        installation?.policy.tools,
-        mcpPolicy
-      )
+      const canManage = mayManage(entry.definition.id)
+      const tools =
+        nativeTools.get(entry.definition.id) ??
+        declaredTools(
+          entry.definition,
+          declaredListing(entry.definition, installation?.mcpTools ?? null),
+          installation?.policy.tools,
+          mcpPolicy
+        )
       const own = ownChoices.get(entry.definition.id)
       const products = productStates(
         entry.definition,
         installation?.policy,
         installation?.mcpTools ?? null
       )
+      const settingsForm = canManage
+        ? settingsFormOf(entry.definition, installation?.settings)
+        : undefined
+      const needsSetting = settingOwed(entry.definition, installation?.settings)
       return {
         integration: describeIntegration(
           entry,
@@ -242,6 +233,8 @@ export async function integrationOverviewAs(
           .map(row => wire(row, entry.definition)),
         myConnections: mine.map(row => full(row, entry.definition)),
         ...(products && { products }),
+        ...(settingsForm && { settingsForm }),
+        ...(needsSetting && { needsSetting }),
         // Whoever connected their account sees what is done with it, and their own choices.
         ...((canManage || own) &&
           tools && {
@@ -250,9 +243,7 @@ export async function integrationOverviewAs(
                   ...tools,
                   tools: tools.tools.map(t => {
                     const chose = own.get(t.name)
-                    const counts =
-                      chose && chose !== t.approval && mcpPersonalChoiceAllowed(t.approval, chose)
-                    return { ...t, mine: counts ? chose : null }
+                    return { ...t, mine: chose && ownChoiceCounts(t, chose) ? chose : null }
                   }),
                 }
               : tools,
@@ -321,12 +312,14 @@ export async function updateInstallationAs(
     ...request.policy,
   }
   if (request.policy?.tools) {
-    policy.tools = mergeToolChoices(
-      definition,
-      declaredListing(definition, existing?.mcpTools ?? null),
-      existing?.policy.tools,
-      request.policy.tools
-    )
+    policy.tools = hasNativeTools(definition)
+      ? await mergeNativeChoices(scope, definition, existing?.policy.tools, request.policy.tools)
+      : mergeToolChoices(
+          definition,
+          declaredListing(definition, existing?.mcpTools ?? null),
+          existing?.policy.tools,
+          request.policy.tools
+        )
   }
   if (request.policy?.servers) {
     policy.servers = mergeServerChoices(
@@ -339,6 +332,12 @@ export async function updateInstallationAs(
     throw new BadRequestError(
       `${definition.title} does not say whose account is connected`,
       'accounts_not_named'
+    )
+  }
+  if (request.policy?.shareOrganisationAccount && definition.ownership !== 'both') {
+    throw new BadRequestError(
+      `${definition.title} takes one kind of account, so there is nothing to share`,
+      'nothing_to_share'
     )
   }
   const own: Partial<typeof integrationInstallations.$inferInsert> = {}
@@ -391,6 +390,10 @@ export async function updateInstallationAs(
       })
       .returning()
     if (addressChanged) await holdPersonalConnections(tx, tenantId, integrationId)
+    // The key was given for the provider chosen before: it is deleted, never sent to the new one.
+    if (request.settings !== undefined && keyFollows(definition)) {
+      await holdKeysOfOtherSetting(tx, tenantId, definition, chosenKeySetting(definition, settings))
+    }
     return saved
   })
   if (!row) throw new Error('integration installation upsert returned no row')
@@ -426,6 +429,9 @@ export async function updateInstallationAs(
           ...(request.policy?.servers && { servers: request.policy.servers }),
           ...(request.policy?.allowedDomains && {
             allowedDomains: request.policy.allowedDomains,
+          }),
+          ...(request.policy?.shareOrganisationAccount !== undefined && {
+            shareOrganisationAccount: request.policy.shareOrganisationAccount,
           }),
           // Which host it moved from and to; never the path or query, which may hold a token.
           ...(addressChanged && {

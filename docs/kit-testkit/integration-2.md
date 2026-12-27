@@ -6,6 +6,25 @@
 
 The contents are in [`@rocketflare/kit-testkit/integration`](integration.md).
 
+## RunAgentOptions
+
+interface. Declared in `packages/kit-testkit/src/internal/agent-runs.ts`.
+
+```ts
+interface RunAgentOptions
+```
+
+- `agents?: AgentDirectory` — The agents to run against.
+  - `keys(): readonly string[]` — Every installed agent key, in the registry's order (core first, then each unit's).
+  - `get(agentKey: string): Def | undefined` — The agent's definition; `undefined` for a key no installed unit declares.
+  - `unitOf(agentKey: string): string` — The unit that owns an agent.
+- `tenantId: string`
+- `agentKey: string`
+- `input: unknown`
+- `userId?: string | null` — Who the run is for; its tools answer what this person may read.
+- `subject?: RunSubject | null` — The record the run is about (`{ type: '<unit id>:<name>', id }`); none by default.
+- `announce?: boolean` — Announce the settle as the Workflow's `finish` does (`kit.agent-run.settled`).
+
 ## runCron
 
 function. Declared in `packages/kit-testkit/src/fixtures/entry-points.ts`.
@@ -235,6 +254,21 @@ interface TestVisitor
 - `host: string`
 - `headers: { Cookie: string }` — The `Cookie` header alone, for a request the test builds itself.
 - `request(path: string, init?: RequestInit, options?: RequestOptions): Promise<Response>` — `path` on their host, as their browser sends it.
+
+## ToolCalledInChat
+
+interface. Declared in `packages/kit-testkit/src/fixtures/chat-tool.ts`.
+
+```ts
+interface ToolCalledInChat
+```
+
+- `readonly conversationId: string`
+- `readonly text: string` — What the model read of the call.
+- `readonly frames: KitAguiEvent[]`
+- `readonly modelCalls: PlatformChatCall[]` — What the model was sent; `modelCalls[0].tools` is what it was offered.
+- `readonly asked: ChatApproval | null` — The ask as its card reads it, `card` the tool's own; null when nobody was asked.
+- `answer(status: 'resolved' | 'cancelled'): Promise<Response>` — Approve what was shown, or cancel it, as the card does.
 
 ## toolJson
 

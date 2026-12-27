@@ -135,6 +135,8 @@ export function planPackageAdd(input: {
   recordsFile?: string
   sidecar?: string | null
   installedIds?: readonly string[]
+  /** The installed plugins the app wrote itself: one is never offered an upgrade. */
+  ownIds?: readonly string[]
 }): PackagePlan
 export function installedPackage(
   root: string,
@@ -186,7 +188,7 @@ export function applyPackagePlan(input: {
   allowDirty?: boolean
   work?: string | null
   afterWrite?: (index: number, rel: string) => void
-}): { exitCode: number }
+}): { exitCode: number; deferred: string[] }
 export function writeDiffs(work: string, plan: PackagePlan): void
 export function packageUses(
   dir: string,

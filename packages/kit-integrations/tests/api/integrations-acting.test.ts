@@ -1,7 +1,8 @@
 /**
  * Whose credential acts, and the tools built on it (`acting.ts`, `tools.ts`):
  *
- * - a requester's own connection, the organisation's as the fallback only for `both`, none at all
+ * - a requester's own connection, the organisation's as the fallback only for `both` (a model's tool
+ *   only where it is shared: `integrations-sharing.test.ts`), none at all
  *   for a user-only integration; no requester uses the organisation's only; `actAs` needs the
  *   person's own recorded consent;
  * - a member leaving ends their connections;
@@ -244,7 +245,7 @@ async function build(w: World, who: keyof World['people'] | null, env = {}) {
 describe('R1 a provider declares tools and gets the rest', () => {
   it('R1 a declared tool is namespaced, egress-answered and, when it writes, gated for approval', async () => {
     const w = await world(db)
-    await connectWith(w, { owner: 'org', creds: live })
+    await connectWith(w, { owner: 'user', creds: live })
     const { tools, byName } = await build(w, 'member')
     expect(tools.map(t => t.name).sort()).toEqual(['zed_create_thing', 'zed_list_things'])
     expect(byName('zed_list_things')).toMatchObject({
@@ -397,6 +398,7 @@ describe('R4 one thread: the same row, whichever door', () => {
   it('R4 chat and MCP, which have no run, write the same tool.called row with runId null, before the call', async () => {
     const w = await world(db)
     const org = await connectWith(w, { owner: 'org', creds: live })
+    await turnOn(w, 'zed', { shareOrganisationAccount: true })
     const vendor = fakeVendor(() => json({}))
     const { byName } = await build(w, 'member', { fetch: vendor.fetch })
     await byName('zed_list_things').handler?.({}, { toolCallId: 'chat-1' })
@@ -432,6 +434,7 @@ describe('R4 one thread: the same row, whichever door', () => {
   it('R4 a call whose row cannot be written does not run', async () => {
     const w = await world(db)
     await connectWith(w, { owner: 'org', creds: live })
+    await turnOn(w, 'zed', { shareOrganisationAccount: true })
     const vendor = fakeVendor(() => json({}))
     const ctx = toolCtx(w, 'member')
     const broken = {

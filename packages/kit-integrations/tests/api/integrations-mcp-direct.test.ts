@@ -99,10 +99,13 @@ function as(w: World, who: Who, fake?: Fake): IntegrationsScope {
   return scopeIn(w, who, [], { units, ...(fake ? { client: { fetch: fake.fetch } } : {}) })
 }
 
-/** The policy `any`, the declared integration on, and the organisation's connection to it. */
+/** The policy `any`, the declared integration on and its account shared, and the organisation's connection to it. */
 async function declare(w: World, fake: Fake) {
   await updateMcpPolicyAs(as(w, 'admin'), { mcpServers: 'any' })
-  await updateInstallationAs(as(w, 'admin'), 'tracker', { enabled: true })
+  await updateInstallationAs(as(w, 'admin'), 'tracker', {
+    enabled: true,
+    policy: { shareOrganisationAccount: true },
+  })
   return createConnectionAs(as(w, 'admin', fake), {
     integrationId: 'tracker',
     owner: 'org',

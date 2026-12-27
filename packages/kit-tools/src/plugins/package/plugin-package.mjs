@@ -99,6 +99,7 @@ import {
   addBarrelLine,
   BARREL_KINDS,
   BARRELS,
+  barrelExportName,
   barrelLines,
   CLAUDE_SETTINGS_FILE,
   claudeHookProblems,
@@ -125,6 +126,7 @@ import {
   setClaudeHooks,
   skillDirProblem,
   skillTarget,
+  tupleEntries,
   undeclaredManifestRoles,
   unregisteredRoles,
 } from '../internal/plugin-lib.mjs'
@@ -979,7 +981,10 @@ function finishWrites(plan, { root, format, texts, records, sidecar }) {
   return plan
 }
 
-/** The commands an applied plan runs, in order. */
+/**
+ * The commands an applied plan runs, in order. One marked `readsSources` parses the packages'
+ * TypeScript, so `applyPackagePlan` leaves it to the person while a source file holds conflict markers.
+ */
 function commandsFor(root, pluginJson, { declarations }) {
   const bindings = (pluginJson?.bindings ?? []).length > 0
   const node = process.execPath
@@ -1007,7 +1012,8 @@ function commandsFor(root, pluginJson, { declarations }) {
     ['unit-doors', 'packages/kit-tools/bin/unit-doors.mjs'],
     ['plugin-api-doc', 'packages/kit-tools/bin/plugin-api-doc.mjs'],
   ]) {
-    if (existsSync(path.join(root, bin))) cmds.push({ id, cmd: node, args: [bin] })
+    if (existsSync(path.join(root, bin)))
+      cmds.push({ id, cmd: node, args: [bin], readsSources: true })
   }
   // A binding changes `Cloudflare.Env`: the generated types follow the tomls.
   if (declarations && bindings && rootScripts(root).types)
@@ -1021,13 +1027,51 @@ const rootScripts = root => tryJson(path.join(root, 'package.json'))?.scripts ??
 const declaresToml = m => ['bindings', 'crons', 'vars'].some(k => (m?.[k] ?? []).length > 0)
 
 /**
+ * The lines of the plugin barrels that already name plugin `id`, as `<file>:<line>: <text>`: an import
+ * from a folder or a package called by the id, or a list entry with the name its line would have. None
+ * for a recorded plugin, whose lines are the plugin command's own.
+ */
+function wiredByHand(root, id, installedIds) {
+  if (installedIds.includes(id)) return []
+  const out = []
+  for (const kind of BARREL_KINDS) {
+    const { file, constName } = BARRELS[kind]
+    if (!existsSync(path.join(root, file))) continue
+    const text = readFileSync(path.join(root, file), 'utf8')
+    const lines = text.split('\n')
+    const name = barrelExportName(kind, id)
+    const entry = constName && tupleEntries(text, constName).includes(name)
+    lines.forEach((line, i) => {
+      const spec = /^(?:import|export) (?!type\b).*from ['"]([^'"]+)['"]/.exec(line)?.[1]
+      const named = spec !== undefined && specifierNames(spec, id)
+      const listed = entry && line.startsWith(`export const ${constName} =`)
+      if (named || listed) out.push(`${file}:${i + 1}: ${line.trim()}`)
+    })
+  }
+  return out
+}
+
+/** Is `spec` a folder of the app called `id` (`./id/ui`, `@/plugins/id`), or a package `plugin-<id>`? */
+function specifierNames(spec, id) {
+  const parts = spec.replace(/\.[cm]?[jt]sx?$/, '').split('/')
+  if (/^@[^/]/.test(spec)) return parts[1] === pluginPackageId(id)
+  return parts.find(p => !['.', '..', '@', 'plugins'].includes(p)) === id
+}
+
+/** What a person may do when their app's own plugin has the id of the one they asked for. */
+const KEEP_BOTH_WAYS = [
+  `to have both, give yours another id (its folder, its \`id\`, its lines in the plugin barrels and its record), commit, and run the command again`,
+  `to have this one instead, take yours out first (its lines, its folder, its record); its tables and their data stay, and are yours to move or drop`,
+]
+
+/**
  * The plan for installing a package plugin. `release` is `readPackageRelease`'s (checked), or, for
  * an app-owned plugin, `{ appOwned: true, id, dir: root, pluginJson, packageJson, files }`.
  *
  * @param {{ root: string, release: any, names: any, format: Function, api?: {
  *   warn: string[], note: string[] }, source: { repo: string|null, subdir: string, version: string|null,
  *   commit: string|null }, today: string, recordsFile?: string, sidecar?: string|null,
- *   installedIds?: string[] }} input
+ *   installedIds?: string[], ownIds?: string[] }} input  `ownIds`: the installed ones the app wrote.
  */
 export function planPackageAdd(input) {
   const { root, release, names, format, today } = input
@@ -1063,7 +1107,24 @@ export function planPackageAdd(input) {
         : 'That is a bug in the plugin. Nothing has been written.',
     ])
   if ((input.installedIds ?? []).includes(id) && appOwned)
-    return planAppOwnedRewire(plan, { root, id, pluginJson, packageJson, format })
+    return planAppOwnedRewire(plan, { ...input, id, pluginJson, packageJson })
+  if ((input.ownIds ?? []).includes(id))
+    return refuse(
+      plan,
+      'installed',
+      `this app already has a plugin '${id}', and it is the app's own: a release of another plugin never takes its place`,
+      [],
+      KEEP_BOTH_WAYS
+    )
+  const byHand = appOwned ? [] : wiredByHand(root, id, input.installedIds ?? [])
+  if (byHand.length > 0)
+    return refuse(
+      plan,
+      'installed',
+      `this app already has a plugin '${id}' of its own, wired in by hand and not recorded in .rocketflare.json`,
+      byHand,
+      KEEP_BOTH_WAYS
+    )
   if ((input.installedIds ?? []).includes(id))
     return refuse(
       plan,
@@ -1217,14 +1278,16 @@ export function planPackageAdd(input) {
 /**
  * `plugin add` of the app's own package when it is already installed: its barrel lines re-written
  * from its manifest as it is now (`barrelTarget`), so a package that gained (or dropped) a scaffold
- * assembly file is wired to it. Nothing else is written — no scaffold, records, hooks or
+ * assembly file is wired to it. Nothing else is written — no scaffold, hooks or
  * dependencies — and a line already right is left alone. A barrel whose bytes are not what the
  * barrel writer would write (`normaliseBarrel`: a stray blank line, lines out of order) is
- * re-written as the writer's, and a note says what moved. A released plugin never comes here: it
+ * re-written as the writer's, and a note says what moved. A skill declared since is laid in as `add`
+ * would have, and recorded; a skill file the app has is never written over. A released plugin never comes here: it
  * moves by `plugin upgrade`. Each assembly file must be in the app (the scaffold's copy), or the
  * line would import nothing.
  */
-function planAppOwnedRewire(plan, { root, id, pluginJson, packageJson, format }) {
+function planAppOwnedRewire(plan, input) {
+  const { root, id, release, pluginJson, packageJson, names, format } = input
   plan.command = 'rewire'
   const view = packageBarrelView(pluginJson, packageJson)
   const missing = assemblyOf(view)
@@ -1269,8 +1332,30 @@ function planAppOwnedRewire(plan, { root, id, pluginJson, packageJson, format })
         .filter(l => before.includes(l) && !text.includes(l)),
     })
   }
-  if (texts.size === 0) plan.notes.push(`${id} is wired as its manifest says: nothing to write`)
-  finishWrites(plan, { root, format, texts, records: new Map(), sidecar: null })
+  const records = new Map()
+  const skills = [...scaffoldSources(release.files, pluginJson)].filter(([app]) =>
+    app.startsWith(SKILLS_ROOT)
+  )
+  const lacking = skills.filter(([app]) => !readEntry(root, app))
+  if (lacking.length > 0) {
+    const from = file => readEntry(release.dir, `${packageDirOf(id)}/${file}`).bytes
+    const entries = new Map(lacking.map(([app, file]) => [app, from(file)]))
+    for (const [rel, bytes] of renderScaffold(entries, { names, format, label: 'skills' })) {
+      put(plan, rel, { kind: 'file', bytes }, 'scaffold')
+      plan.scaffold.added.push({ path: rel })
+    }
+    const recordsFile = input.recordsFile ?? KIT_MANIFEST
+    const surface = tryJson(path.join(root, recordsFile))?.surfaces?.find(s => s.id === id)
+    const roots = pluginSkillDirs(pluginJson).map(dir => `${skillTarget(dir)}**`)
+    const paths = [...new Set([...(surface?.paths ?? []), ...roots])]
+    if (surface) {
+      texts.set(recordsFile, recordsText(root, recordsFile, id, { ...surface, paths }))
+      plan.records.push({ path: recordsFile, what: `surface '${id}'` })
+    }
+  }
+  if (texts.size === 0 && plan.writes.length === 0)
+    plan.notes.push(`${id} is wired as its manifest says: nothing to write`)
+  finishWrites(plan, { root, format, texts, records, sidecar: null })
   return plan
 }
 
@@ -2135,7 +2220,7 @@ export function renderPackagePlan(plan, { label = 'this app', source = null } = 
       '',
       plan.command === 'remove'
         ? `Tables left in the database: ${plan.tables.join(', ')} — \`pnpm db:generate --name plugin-${plan.id}-remove\` writes the DROP; read it before \`pnpm db:migrate\`.`
-        : `Tables: ${plan.tables.join(', ')} — after --apply: \`pnpm db:generate --name plugin-${plan.id}\`, read the SQL, then \`pnpm db:migrate\`.`
+        : `Tables: ${plan.tables.join(', ')} — after --apply: \`pnpm db:generate --name plugin-${plan.id}${plan.to ? `-${plan.to}` : ''}\`, read the SQL, then \`pnpm db:migrate\`.`
     )
   }
   lines.push('', `Undo after --apply: ${UNDO}. ${NOT_UNDONE}.`)
@@ -2144,11 +2229,16 @@ export function renderPackagePlan(plan, { label = 'this app', source = null } = 
 
 // ------------------------------------------------------------------ apply
 
+/** A file the generators and the plugin check parse. */
+const SOURCE_FILE = /\.(?:[cm]?ts|tsx|[cm]?js|jsx)$/
+
 /**
  * Carry out a plan: the tree is checked once more (clean, unless `allowDirty`), every write in the
  * plan's order (deletes first, records last; a kill between two is undone by git alone), the
  * plan's diffs under `work`, then the commands through `run`, stopping at the first failure.
- * `{ exitCode }`: 0, or 1 when the tree changed or a command failed.
+ * A command that reads the sources waits while one was written with conflict markers: it is named in
+ * the log and in `deferred`, and is no failure.
+ * `{ exitCode, deferred }`: 0, or 1 when the tree changed or a command failed.
  */
 export function applyPackagePlan({
   root,
@@ -2169,7 +2259,7 @@ export function applyPackagePlan({
       warn(
         `plugin ${plan.command}: refused: the git tree is not clean (or changed while planning). Nothing was written.`
       )
-      return { exitCode: 1 }
+      return { exitCode: 1, deferred: [] }
     }
   }
   if (work) writeDiffs(work, plan)
@@ -2185,19 +2275,34 @@ export function applyPackagePlan({
       rmSync(dir, { recursive: true, force: true })
   }
   log(`✔ ${plan.writes.length} file(s) written or deleted`)
+  const line = c => `${c.cmd === process.execPath ? 'node' : c.cmd} ${c.args.join(' ')}`
+  const marked = plan.package.conflicts
+    .filter(c => c.kind === 'conflict' && SOURCE_FILE.test(c.path))
+    .map(c => c.path)
+  const deferred = []
   for (const c of plan.commands) {
-    log(`▸ ${c.cmd === process.execPath ? 'node' : c.cmd} ${c.args.join(' ')}`)
+    if (c.readsSources && marked.length > 0) {
+      deferred.push(line(c))
+      continue
+    }
+    log(`▸ ${line(c)}`)
     const r = run(c.cmd, c.args)
     if (r.status !== 0) {
       warn(
         `plugin ${plan.command}: \`${c.cmd} ${c.args.join(' ')}\` failed (exit ${r.status}). Every file was written; fix it, then run the rest of the list by hand.`
       )
       warn(`To undo: ${UNDO}. ${NOT_UNDONE}.`)
-      return { exitCode: 1 }
+      return { exitCode: 1, deferred }
     }
   }
+  if (deferred.length > 0) {
+    log(`${marked.length} source file(s) hold conflict markers:`)
+    for (const file of marked) log(`  ${file}`)
+    log('Once every marker is resolved, run:')
+    for (const command of [...deferred, `pnpm plugin check ${plan.id}`]) log(`  ${command}`)
+  }
   log(`To undo: ${UNDO}. ${NOT_UNDONE}.`)
-  return { exitCode: 0 }
+  return { exitCode: 0, deferred }
 }
 
 /** The plan's diffs, written under `work` (the release's work folder, ignored by git). */
@@ -2410,7 +2515,8 @@ export function ownSubpathImports(root, id, packageName) {
  * The package rules `plugin check` holds a plugin package to (Part 1.2), as findings `{ severity,
  * key, file, problem, fix }`: `plugin.json` against `package.json`; exports only the subpaths the
  * kit wires or the plugin's own files import, each to a file under `src/` that exists; a README and a `CLAUDE.md` that is
- * `@README.md`; no `internal/` tier; and, for an installed one, a readable `release.json` of the
+ * `@README.md`; no `internal/` tier; for the app's own, each declared skill where agents find it (an app
+ * may have deleted a published one's); and, for an installed one, a readable `release.json` of the
  * package's own `package.json` version.
  */
 export function packageFindings(root, id, { appOwned = false } = {}) {
@@ -2575,7 +2681,28 @@ export function packageFindings(root, id, { appOwned = false } = {}) {
       'exists: a plugin package has no kit-internal tier',
       'move it out; what is not exported is private already'
     )
-  if (appOwned) return out
+  if (appOwned) {
+    for (const dir of pluginSkillDirs(pluginJson)) {
+      const at = `skills/${dir}/SKILL.md`
+      if (!existsSync(path.join(root, into, at)))
+        f(
+          'fail',
+          'skill',
+          `${into}/plugin.json`,
+          `declares the skill ${dir}, and ${into}/${at} does not exist`,
+          'write it, or drop it from "skills"'
+        )
+      else if (!existsSync(path.join(root, skillTarget(dir), 'SKILL.md')))
+        f(
+          'fail',
+          'skill',
+          `${into}/plugin.json`,
+          `declares the skill ${dir}, which is not in ${skillTarget(dir)}, so no agent finds it`,
+          `commit, then \`pnpm plugin add ${into} --apply\` lays it in`
+        )
+    }
+    return out
+  }
   // Sealed means it has its own release manifest, or a surface that records it installed from a
   // release (`classifyPluginFolders`). With neither, it is a package nobody installed: the
   // author's own checkout after `plugin convert`, or the app's own plugin.

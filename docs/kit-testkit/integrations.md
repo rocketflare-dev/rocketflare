@@ -6,6 +6,8 @@
 
 **Functions:** [`connectAs`](#connectas) · [`deliverWebhook`](#deliverwebhook) · [`fakeVendor`](#fakevendor) · [`overMcpCases`](#overmcpcases) · [`tenantIsolationCases`](#tenantisolationcases)
 
+**Constants:** [`integrationTestEnv`](#integrationtestenv)
+
 **Interfaces:** [`ConnectedAs`](#connectedas) · [`ConnectOptions`](#connectoptions) · [`DeliverWebhookOptions`](#deliverwebhookoptions) · [`FakeVendor`](#fakevendor-1) · [`IsolationSetup`](#isolationsetup) · [`McpCasesSetup`](#mcpcasessetup) · [`VendorCall`](#vendorcall)
 
 **Types:** [`VendorRoutes`](#vendorroutes) · [`WebhookDestination`](#webhookdestination)
@@ -40,10 +42,13 @@ interface ConnectOptions
 ```
 
 - `readonly owner?: 'org' | 'user'` — `user` (the person's own account, default) or `org` (the organisation's).
+- `readonly shared?: boolean` — Share the organisation's account, for an integration that takes either kind.
 - `readonly units?: readonly IntegrationUnit[]` — The units the integration is declared in; default.
 - `readonly label?: string`
 - `readonly vendor?: Pick<FakeVendor, 'fetchAs'>` — The vendor the real client calls; default the global `fetch`.
 - `readonly baseUrl?: string` — The installation's address, for an integration that declares `baseUrl`.
+- `readonly settings?: Readonly<Record<string, unknown>>` — The installation's settings; a key that follows one is taken as given for the value here.
+- `readonly environment?: string` — The environment it is connected in, for an integration that declares `environments`.
 
 ## deliverWebhook
 
@@ -92,9 +97,19 @@ interface FakeVendor
 - `fetchAs(ranAs: string): typeof fetch` — The `fetch` a client acting as `ranAs` uses; every call it makes is recorded with `ranAs`.
 - `readonly calls: readonly VendorCall[]`
 - `callsAs(ranAs: string): readonly VendorCall[]`
-- `client( ranAs?: string, options?: { credentials?: Record<string, string>; baseUrl?: string } ): IntegrationClient` — A database-free client over this vendor, for a tool's or a `health` function's own test.
+- `client( ranAs?: string, options?: { credentials?: Record<string, string> baseUrl?: string environment?: string settings?: Record<string, unknown> } ): IntegrationClient` — A database-free client over this vendor, for a tool's or a `health` function's own test.
 - `install(): void` — Make this the global `fetch` until the test ends (a code path that builds its own client).
 - `reset(): void`
+
+## integrationTestEnv
+
+const.
+
+Bindings of a deployment that ships integrations and MCP, holding the key `connectAs` sealed with.
+
+```ts
+const integrationTestEnv = async () => …
+```
 
 ## IsolationSetup
 
@@ -116,7 +131,9 @@ interface IsolationSetup
   - `readonly auth: readonly IntegrationAuth[]` — One or more ways to connect.
   - `readonly ownership: IntegrationOwnership` — Who may own a connection.
   - `readonly many?: boolean` — Several connections per owner (two workspaces), or one.
+  - `readonly environments?: IntegrationEnvironments` — The vendor's named environments (a sandbox and production on different hosts).
   - `readonly settings?: Settings` — Validates an installation's `settings` on write.
+  - `readonly settingsForm?: readonly IntegrationSettingField[]` — The settings an admin sees on the integration's page, in this order, each a key of `settings`.
   - `readonly identify?: (client: IntegrationClient) => Promise<IntegrationIdentity>` — Names the account a connection was just made for (its label, the vendor's id for it), called with the new connection's client.
   - `readonly account?: (input: { readonly idToken: string }) => IntegrationAccount | Promise<IntegrationAccount>` — Names the account from the `id_token` the vendor's token endpoint sent with a code sign-in (ask for `openid`), before anything is stored; the token itself is never kept.
   - `readonly completeConsent?: ( input: IntegrationConsentInput ) => Promise<IntegrationConsent | IntegrationConsentContinue>` — The vendor conversation after an `admin_consent` redirect, which the kit cannot know (m365's `admin_consent=True` plus an `id_token` that proves the tenant).
@@ -126,7 +143,8 @@ interface IsolationSetup
   - `readonly events?: IntegrationEvents` — Zod contracts of the events the integration emits (`<id>.<name>`).
   - `readonly webhooks?: IntegrationWebhooks` — Inbound webhooks.
   - `readonly outbound?: Readonly<Record<string, IntegrationOutboundWebhook>>` — Outbound webhooks, by key.
-  - `readonly tools?: ( ctx: AgentToolContext, client: IntegrationClient ) => readonly Tool[] | Promise<readonly Tool[]>` — Ordinary tools, built per request; their names get the integration id as a namespace.
+  - `readonly tools?: IntegrationToolBuilder` — Ordinary tools, built per request; their names get the integration id as a namespace.
+  - `readonly products?: Readonly<Record<string, IntegrationProduct>>` — In place of `tools`, for a vendor whose products an admin turns on one by one (Calendar, Mail) under one sign-in, by a short key (`calendar`).
   - `readonly kind?: 'mcp'` — Set by `defineIntegration({ kind: 'mcp', ... })`, never by hand.
   - `readonly mcp?: McpIntegrationSpec`
 - `readonly a: { tenant: Tenant; user: Person }` — Two organisations, each with a person.
@@ -153,7 +171,9 @@ interface McpCasesSetup
   - `readonly auth: readonly IntegrationAuth[]` — One or more ways to connect.
   - `readonly ownership: IntegrationOwnership` — Who may own a connection.
   - `readonly many?: boolean` — Several connections per owner (two workspaces), or one.
+  - `readonly environments?: IntegrationEnvironments` — The vendor's named environments (a sandbox and production on different hosts).
   - `readonly settings?: Settings` — Validates an installation's `settings` on write.
+  - `readonly settingsForm?: readonly IntegrationSettingField[]` — The settings an admin sees on the integration's page, in this order, each a key of `settings`.
   - `readonly identify?: (client: IntegrationClient) => Promise<IntegrationIdentity>` — Names the account a connection was just made for (its label, the vendor's id for it), called with the new connection's client.
   - `readonly account?: (input: { readonly idToken: string }) => IntegrationAccount | Promise<IntegrationAccount>` — Names the account from the `id_token` the vendor's token endpoint sent with a code sign-in (ask for `openid`), before anything is stored; the token itself is never kept.
   - `readonly completeConsent?: ( input: IntegrationConsentInput ) => Promise<IntegrationConsent | IntegrationConsentContinue>` — The vendor conversation after an `admin_consent` redirect, which the kit cannot know (m365's `admin_consent=True` plus an `id_token` that proves the tenant).
@@ -163,7 +183,8 @@ interface McpCasesSetup
   - `readonly events?: IntegrationEvents` — Zod contracts of the events the integration emits (`<id>.<name>`).
   - `readonly webhooks?: IntegrationWebhooks` — Inbound webhooks.
   - `readonly outbound?: Readonly<Record<string, IntegrationOutboundWebhook>>` — Outbound webhooks, by key.
-  - `readonly tools?: ( ctx: AgentToolContext, client: IntegrationClient ) => readonly Tool[] | Promise<readonly Tool[]>` — Ordinary tools, built per request; their names get the integration id as a namespace.
+  - `readonly tools?: IntegrationToolBuilder` — Ordinary tools, built per request; their names get the integration id as a namespace.
+  - `readonly products?: Readonly<Record<string, IntegrationProduct>>` — In place of `tools`, for a vendor whose products an admin turns on one by one (Calendar, Mail) under one sign-in, by a short key (`calendar`).
   - `readonly kind?: 'mcp'` — Set by `defineIntegration({ kind: 'mcp', ... })`, never by hand.
   - `readonly mcp?: McpIntegrationSpec`
 - `readonly tenant: Tenant`

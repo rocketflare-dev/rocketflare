@@ -146,6 +146,16 @@ describe('kit:verify over a plugin package', () => {
     expect(text).toContain('`pnpm test --kit plugin-orders` runs those of each package it edits')
   })
 
+  it('in the kit repository names the export for a plugin edited there, not the kit’s own manifest', () => {
+    const t = app()
+    const m = JSON.parse(read(t, '.rocketflare.json'))
+    t.write('.rocketflare.json', `${JSON.stringify({ ...m, app: null }, null, 2)}\n`)
+    t.write(SERVER, "export const orders = 'mine'\nexport const total = 1\n")
+    const text = renderReport(verifyTree(t.root))
+    expect(text).toContain(`pnpm plugin export ${PLUGIN_ID} --in-place`)
+    expect(text).not.toContain('CONTRIBUTING.md')
+  })
+
   it('faults a release manifest edited to match an edited file, or of another version than its package', () => {
     const t = app()
     const text = "export const orders = 'mine'\nexport const total = 1\n"

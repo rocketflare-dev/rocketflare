@@ -7,7 +7,8 @@
  * - `oauth2Auth({ revocationUrl })`: RFC 7009. The refresh token when there is one (the vendor
  *   then ends its access tokens too), else the access token; client authentication as the token
  *   endpoint uses it (`client_id`, `client_secret` in the body).
- * - `revoke(ctx)`: the integration's own call, through its pinned client, after the URL.
+ * - `revoke(ctx)`: the integration's own call, through its pinned client, after the URL. For a sign-in
+ *   it is handed the app's id and secret too, with a `fetch` that carries no credential.
  * - Neither declared, or no credential stored: nothing is called.
  * - A remote MCP server's connection: RFC 7009 at the revocation endpoint its authorization server
  *   advertised, when it advertised one (`revokeAtMcpServer`).
@@ -18,14 +19,16 @@ import type { Logger } from '@rocketflare/kit-core/observability/logger'
 import { actorOfAuth } from '@rocketflare/kit-core/permissions/internal/actor'
 import { and, eq } from 'drizzle-orm'
 import { installationBaseUrl } from './base-url'
-import { appCredentials } from './client/app'
+import { type AppCredentials, appCredentials } from './client/app'
 import { type ActingParty, createIntegrationClient } from './client/client'
 import type { ClientEnv } from './client/env'
-import { fillTenant, REVOKE_TIMEOUT_MS, requestRevocation } from './client/oauth'
+import { fillTenant, pinnedFetch, REVOKE_TIMEOUT_MS, requestRevocation } from './client/oauth'
+import { stillPlaced } from './client/still-placed'
 import type { ConnectionRow, IntegrationsScope } from './connections'
 import type { OAuth2Auth } from './define'
 import { readCredentials } from './internal/credentials'
 import { MCP_GRANT_ISSUER_FIELD, mcpOAuthApp } from './mcp'
+import { placedDefinition } from './placement'
 import { registeredIntegration } from './registry'
 import { integrationInstallations, integrationMcpServers } from './schema'
 import { unsubscribeAtVendor } from './webhook-subscriptions'
@@ -51,7 +54,9 @@ export async function revokeAtVendor(scope: Revoker, row: ConnectionRow): Promis
   const { db, cfg, units } = scope
   const registered = registeredIntegration(units, row.integrationId)
   if (!registered) return null
-  const { definition } = registered
+  // Its own environment's addresses; one that may call nowhere has nowhere to be revoked.
+  const definition = placedDefinition(registered.definition, row)
+  if (!definition) return null
   // First, while the credential still exists: the vendor stops sending before the sign-in is revoked.
   const party: ActingParty | null =
     scope.acting ??
@@ -82,21 +87,22 @@ export async function revokeAtVendor(scope: Revoker, row: ConnectionRow): Promis
       tenantId: row.tenantId,
       connectionId: row.id,
     })
+    await stillPlaced(env, registered.definition, row)
     const refreshToken = values.refresh ?? null
     const accessToken = values.access ?? Object.values(values)[0] ?? null
     if (!refreshToken && !accessToken) return null
+    const [installation] = await db
+      .select()
+      .from(integrationInstallations)
+      .where(
+        and(
+          eq(integrationInstallations.tenantId, row.tenantId),
+          eq(integrationInstallations.id, row.installationId)
+        )
+      )
     if (oauth && revocationUrl) {
       step = 'revocation_url'
       const token = refreshToken ?? accessToken
-      const [installation] = await db
-        .select()
-        .from(integrationInstallations)
-        .where(
-          and(
-            eq(integrationInstallations.tenantId, row.tenantId),
-            eq(integrationInstallations.id, row.installationId)
-          )
-        )
       if (!installation || !token) throw new Error('no installation')
       const app = await appCredentials(cfg as never, installation, oauth)
       await requestRevocation(
@@ -120,6 +126,12 @@ export async function revokeAtVendor(scope: Revoker, row: ConnectionRow): Promis
         acting: party,
         baseUrl: await installationBaseUrl(env.db, row),
       })
+      // As the client tells them apart: only a sign-in stores a token or how it was granted.
+      const signedIn = oauth && !oauth.discover && Boolean(values.access || values.grant)
+      const app =
+        signedIn && installation
+          ? await appCredentials(cfg as never, installation, oauth).catch(() => undefined)
+          : null
       const signal = AbortSignal.timeout(REVOKE_TIMEOUT_MS)
       let timer: ReturnType<typeof setTimeout> | undefined
       const timeout = new Promise<never>((_, reject) => {
@@ -127,7 +139,16 @@ export async function revokeAtVendor(scope: Revoker, row: ConnectionRow): Promis
       })
       try {
         await Promise.race([
-          definition.revoke({ client, refreshToken, accessToken, signal }),
+          definition.revoke({
+            client,
+            refreshToken,
+            accessToken,
+            get app() {
+              return appForHook(app)
+            },
+            fetch: pinnedFetch(env.fetch ?? fetch, definition.hosts),
+            signal,
+          }),
           timeout,
         ])
       } finally {
@@ -138,6 +159,14 @@ export async function revokeAtVendor(scope: Revoker, row: ConnectionRow): Promis
   } catch (error) {
     return revokeFailed(scope, row, step, error)
   }
+}
+
+/** The app as a `revoke` hook reads it; `undefined` is a sign-in whose app is not set up any more. */
+function appForHook(found: AppCredentials | null | undefined) {
+  if (found === undefined) throw new Error('the app of this sign-in is not set up')
+  if (found === null) return null
+  const { clientId, clientSecret } = found
+  return { clientId, ...(clientSecret && { clientSecret }) }
 }
 
 /** A failed revocation logged (never the error itself: a vendor's message or a URL may carry a token). */

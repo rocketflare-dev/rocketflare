@@ -48,12 +48,14 @@ import {
   useMcpPolicy,
   useMcpServerConnections,
   useRemoveMcpServer,
+  useUpdateMcpServer,
 } from '../../hooks/useMcpServers'
 import { usePermissions } from '../../hooks/usePermissions'
 import { instanceOf } from '../permissions/AbilityContext'
 import { ConfirmModal, Modal, SectionPanelSkeleton, URLTabs } from '../shared'
 import {
   CardHeader,
+  CardSection,
   Fact,
   FactGroup,
   Facts,
@@ -71,6 +73,7 @@ import {
   type TestResult,
 } from './IntegrationCards'
 import { McpToolPicker } from './McpToolPicker'
+import { ShareOrganisationAccount } from './ShareOrganisationAccount'
 
 /** A key goes in once, here, and is never shown again. */
 function KeyModal({
@@ -159,6 +162,7 @@ export function McpServerCard({
   const test = useTestIntegrationConnection()
   const turnOff = useTurnOffIntegrationConnection()
   const remove = useRemoveMcpServer()
+  const edit = useUpdateMcpServer(serverId, { showErrorToast: true })
   const [keyFor, setKeyFor] = useState<{ connectionId?: string; as?: 'org' | 'user' } | null>(null)
   const [confirming, setConfirming] = useState<'off' | 'remove' | null>(null)
   const [result, setResult] = useState<TestResult | null>(null)
@@ -394,7 +398,7 @@ export function McpServerCard({
         connectionId={live[0].id}
       />
     ) : null
-  const details = (
+  const technical = (
     <TechnicalDetails>
       <FactGroup>
         <Facts>
@@ -426,6 +430,23 @@ export function McpServerCard({
       )}
     </TechnicalDetails>
   )
+  const details =
+    mayConfigure && server.ownership === 'both' ? (
+      <div className="space-y-4">
+        <CardSection title="Whose account is used">
+          <ShareOrganisationAccount
+            id={`mcp-${server.id}-share`}
+            title={server.title}
+            shared={server.shareOrganisationAccount === true}
+            busy={edit.isPending}
+            onSave={shareOrganisationAccount => edit.mutateAsync({ shareOrganisationAccount })}
+          />
+        </CardSection>
+        {technical}
+      </div>
+    ) : (
+      technical
+    )
 
   return (
     <li className="space-y-4" aria-label={server.title}>

@@ -23,6 +23,7 @@ function toolsOf(
   const own = (name: string) => name.startsWith(prefix)
   return {
     policy: list.policy,
+    ...(list.appTools && { appTools: true as const }),
     fetchedAt: product.fetchedAt,
     tools: list.tools
       .filter(t => own(t.name))
@@ -35,16 +36,19 @@ export function IntegrationProducts({
   integrationId,
   title,
   products,
+  signsIn,
 }: {
   integrationId: string
   title: string
   products: readonly IntegrationProductState[]
+  /** A sign-in gives permissions one by one; a key already has its own. */
+  signsIn: boolean
 }) {
   const update = useUpdateIntegrationInstallation()
   return (
     <CardSection
       title="Products"
-      description={`Choose what people may use with their ${title} account. Someone already connected is asked to reconnect for a product you turn on. One you turn off stops at once.`}
+      description={`Choose what people may use with their ${title} account.${signsIn ? ' Someone already connected may be asked to reconnect for a product you turn on.' : ''} One you turn off stops at once.`}
     >
       {/* One child: each row brings its own padding, and the section would space them apart again. */}
       <div>

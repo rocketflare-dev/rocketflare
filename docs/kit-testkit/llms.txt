@@ -388,107 +388,111 @@ aguiTypes integration:27-36 function — The event types of a run, in order — 
 appRoleMatrix integration:37-46 function — The matrix in force.
 bearerHeader integration:47-54 function
 callMcpTool integration:55-64 function — Call one tool over the REAL `/mcp` as `as` in `tenant`, the way a connected client would.
-cleanDatabase integration:65-74 function — TRUNCATE every table in `public` (drizzle's bookkeeping lives in schema `drizzle`).
-confirmUploadRequest integration:75-82 function
-connectMcp integration:83-92 function — A live connection for `userId` in `tenantId` — what a completed consent leaves behind.
-createAgentRunWorkflow integration:93-102 function — The Workflow class over the app's host.
-createExecutionContext integration:103-110 function
-createFakeWorkflowStep integration:111-118 function
-createTestApiKey integration:119-128 function — A tenant API key created by `userId` (who must be a member), carrying the app's prefix (its `APP_SLUG`, as `kit.config` loads it).
-createTestEnv integration:129-138 function — A fresh env per call (KV and queue state are not shared between calls).
-createTestGlobalAdmin integration:139-148 function — A platform staff account (`users.isGlobalAdmin`), the gate for `/api/admin/*`.
-createTestQueryClient integration:149-158 function — A fresh client with retries off so failing queries settle immediately.
-createTestSession integration:159-168 function — A cookie session for `userId` (optionally pinned to `tenantId`).
-createTestTenant integration:169-176 function
-createTestTenantWithUser integration:177-186 function — Tenant + one member in one call (default `owner`).
-createTestUser integration:187-194 function
-createUploadRequest integration:195-202 function
-CronScope integration:203-217 interface — What one `runCron` tick runs.
-customEvents integration:218-227 function — The kit CUSTOM events of a run, `name` → `value`, in order.
-deliverEvents integration:228-235 function
-directUpload integration:236-245 function — All three steps; answers the CONFIRM response (or the first step's, when it refused).
-enableMcp integration:246-255 function — Turn MCP on for a tenant (plus any other settings), as an admin's PUT would.
-errorResponse integration:256-263 function
-EventDelivery integration:264-275 interface
-FakeWorkflowStepOptions integration:276-286 interface
-IDS integration:287-294 const
-InterruptDeclinedError integration:295-306 class — A person said no to something whose rejection means STOP (`onReject: 'cancel_run'` — the default for an `approval`).
-json integration:307-314 function
-jsonResponse integration:315-324 function — JSON `Response` helper for `vi.stubGlobal('fetch', …)`.
-kitDefaultRoleMatrix integration:325-334 function — The kit's default cells (`kitRoles`, read from kit-core, never from the app's matrix), with every role the app declares added as the kit adds one (a copy of the built-in role it is `like`).
-linkUserToTenant integration:335-344 function — Membership row, at ANY role the app registers (`RegisteredRole`: the kit's four and its own).
-makeAgentRun integration:345-354 function — An agent run as `GET /api/agents/runs/:id` answers it (`useAgentRun`'s data).
-makeSession integration:355-364 function — A signed-in owner of Acme by default, its permissions packed from the app's units.
-makeTenant integration:365-372 function
-makeUploadTicket integration:373-382 function — An upload ticket as `POST /api/uploads` answers it (what `api.upload` reads before the `PUT`), parsed through the schema its route contract answers.
-makeUser integration:383-390 function
-markAppStale integration:391-400 function — Mark this tab stale, as when the server answers with a newer build than the one the tab loaded (kit-ui's `api/app-version`, `docs/CONCEPTS.md` §7 "Deploy skew").
-mcpClient integration:401-410 function — The SDK client over `request()` — the real app, a real JSON-RPC exchange in either era.
-mcpTestEnv integration:411-420 function — A test env whose deployment ships the MCP server.
-McpToolCallResult integration:421-437 interface — What `callMcpTool` saw.
-notFoundResponse integration:438-445 const
-paged integration:446-455 function — `{ items, pagination }` for a one-page list response.
-PlatformChatCall integration:456-469 interface — What the platform model was asked, one entry per chat call.
-PlatformChatTurn integration:470-483 interface — One model turn of scriptPlatformChat.
-putUpload integration:484-493 function — `PUT` to a ticket's URL with its headers (overridable, to test what the store refuses).
-RecordedMessage integration:494-504 interface
-renderWithProviders integration:505-514 function — `renderWithProviders` mounts the same provider tree `App.tsx` does — the app's UI assembly → QueryClient → Auth → Ability → Router — so a plugin's page and nav item are exercised through the kit's REAL guards and the app it is installed in.
-request integration:515-522 function
-requestBody integration:523-532 function — Body of the JSON request made to `"METHOD /path"`, or undefined if never called.
-RequestOptions integration:533-544 interface
-resetAppVersion integration:545-554 function — Put the tab's build state back as a fresh page has it.
-roleCan integration:555-564 function — Whether `role` may `action` every `subject` record (an unconditional cell, `roleHolds`) in the matrix in force.
-roleThatCan integration:565-574 function — The highest-ranked role of the matrix in force that may `action` every `subject` record (an unconditional cell, `roleHolds`), or null when none may.
-roleThatCannot integration:575-584 function — The lowest-ranked role of the matrix in force that may NOT `action` a `subject` record it does not own (no unconditional cell), or null when every role may.
-roleWhere integration:585-594 function — The highest-ranked role of the matrix in force whose compiled ability passes `test`, for a person of an organisation (by default the UI fixtures' `IDS.user` in `IDS.tenant`, so a record naming that person reads as theirs), or null when none does.
-RouteTable integration:595-604 type — `{ 'GET /api/members': handler }`; the method defaults to GET when omitted from the key.
-rulesFor integration:605-614 function — Packed rules exactly as the server emits them for a role of the app's, for `IDS.user`.
-runAgent integration:615-622 function
-RunAgentOptions integration:623-640 interface
-runCron integration-2:9-18 function — One cron tick through the real dispatcher; a report per task it ran.
-runQueuedJobs integration-2:19-28 function — `runQueuedJobs(env, db, type)` — run the queued jobs of one `type` (`integrations.inbox`, a plugin's own) through the real consumer and say whether each acked or would be retried.
-SCHEDULED_TASKS integration-2:29-38 const — The merged cron table — the kit's tasks, then every installed plugin's and domain's — derived from the app's units on every read, as the dispatcher derives it on every tick.
-ScheduledTask integration-2:39-48 type — A cron task.
-scriptPlatformChat integration-2:49-58 function — Script the PLATFORM chat model — the `AI` binding's stub — so a request resolves a real chat client through the real seam (`resolveChat` → `platformChat` → the Workers AI adapter) and no module needs `vi.mock`.
-SESSION_COOKIE_NAME integration-2:59-68 const — The login cookie.
-sessionCookieHeader integration-2:69-78 function — `{ Cookie }` header for a token from `createTestSession`.
-setupTestDatabase integration-2:79-88 function — Shared pooled handle for fixtures/assertions (max 5 connections per fork).
-stubFetch integration-2:89-98 function — Stub `fetch` from a route table.
-stubHealthFetch integration-2:99-108 function — Stub `fetch` so `/api/health` answers with the given app info; everything else 404s.
-stubs integration-2:109-118 function — Typed access to the in-memory stubs behind a `createTestEnv()` env.
-stubSessionFetch integration-2:119-128 function — Layer a `/auth/session` answer over whatever `fetch` the test already installed.
-TaskReport integration-2:129-142 interface
-tenantRoleKeys integration-2:143-152 function — The roles of the organisation's own people in the matrix in force, highest rank first.
-testDatabaseUrl integration-2:153-160 function
-TestEnv integration-2:161-175 type — Structurally `Cloudflare.Env` so it can be passed straight to `app.request`, `queue()` and `scheduled()`.
-testKitUi integration-2:176-183 function
-TestMcpConnection integration-2:184-196 interface
-TestSeed integration-2:197-212 interface — Plain, JSON-serialisable — vitest's `provide()` requires it.
-TestUploadFile integration-2:213-224 interface
-TestVisitor integration-2:225-238 interface
-toolJson integration-2:239-248 function — The text of a tool result with the untrusted-data notice line removed, parsed as JSON.
-unauthorizedResponse integration-2:249-256 const
-uniqueId integration-2:257-266 function — Unique suffix for parallel-safe fixtures, and SLUG-SAFE.
-visitorAs integration-2:267-274 function
-VisitorOptions integration-2:275-289 interface
-waitOnExecutionContext integration-2:290-299 function — Await everything passed to `waitUntil`, including promises enqueued while draining.
-withAppRoleMatrix integration-2:300-309 function — Run this plugin package's test file under the app's composed matrix instead of the kit's default.
-withKitDefaultRoles integration-2:310-319 function — Run this file's tests under the kit's default cells (kitDefaultRoleMatrix).
-withRoleMatrix integration-2:320-328 function — Run this file's tests under `matrix` (a value, or a function read when the file starts).
-connectAs integrations:13-22 function — Connect `integration` for `tenant`, as `user`, with `creds` (a name → value map, each sealed to its row as the vault does), skipping the consent a person would give.
-ConnectedAs integrations:23-33 interface
-ConnectOptions integrations:34-47 interface
-deliverWebhook integrations:48-57 function — POST `payload` to the receiving webhook route through the whole app, as the vendor would.
-DeliverWebhookOptions integrations:58-74 interface
-fakeVendor integrations:75-82 function
-FakeVendor integrations:83-98 interface
-IsolationSetup integrations:99-135 interface
-McpCasesSetup integrations:136-176 interface
-overMcpCases integrations:177-184 function
-tenantIsolationCases integrations:185-194 function — Tenant isolation, for any integration.
-VendorCall integrations:195-211 interface — One call the vendor received.
-VendorRoutes integrations:212-221 type — `routes` keys are `METHOD /path` or `/path` (any method); a value is a `Response`, any JSON value (answered 200), or a function of the call returning either.
-WebhookDestination integrations:222-230 type — Where a delivery goes.
+callToolInChat integration:65-74 function — Say one thing in a new conversation to a model that calls `tool` once with `input`.
+CallToolInChatOptions integration:75-87 interface
+cleanDatabase integration:88-97 function — TRUNCATE every table in `public` (drizzle's bookkeeping lives in schema `drizzle`).
+confirmUploadRequest integration:98-105 function
+connectMcp integration:106-115 function — A live connection for `userId` in `tenantId` — what a completed consent leaves behind.
+createAgentRunWorkflow integration:116-125 function — The Workflow class over the app's host.
+createExecutionContext integration:126-133 function
+createFakeWorkflowStep integration:134-141 function
+createTestApiKey integration:142-151 function — A tenant API key created by `userId` (who must be a member), carrying the app's prefix (its `APP_SLUG`, as `kit.config` loads it).
+createTestEnv integration:152-161 function — A fresh env per call (KV and queue state are not shared between calls).
+createTestGlobalAdmin integration:162-171 function — A platform staff account (`users.isGlobalAdmin`), the gate for `/api/admin/*`.
+createTestQueryClient integration:172-181 function — A fresh client with retries off so failing queries settle immediately.
+createTestSession integration:182-191 function — A cookie session for `userId` (optionally pinned to `tenantId`).
+createTestTenant integration:192-199 function
+createTestTenantWithUser integration:200-209 function — Tenant + one member in one call (default `owner`).
+createTestUser integration:210-217 function
+createUploadRequest integration:218-225 function
+CronScope integration:226-240 interface — What one `runCron` tick runs.
+customEvents integration:241-250 function — The kit CUSTOM events of a run, `name` → `value`, in order.
+deliverEvents integration:251-258 function
+directUpload integration:259-268 function — All three steps; answers the CONFIRM response (or the first step's, when it refused).
+enableMcp integration:269-278 function — Turn MCP on for a tenant (plus any other settings), as an admin's PUT would.
+errorResponse integration:279-286 function
+EventDelivery integration:287-298 interface
+FakeWorkflowStepOptions integration:299-309 interface
+IDS integration:310-317 const
+InterruptDeclinedError integration:318-329 class — A person said no to something whose rejection means STOP (`onReject: 'cancel_run'` — the default for an `approval`).
+json integration:330-337 function
+jsonResponse integration:338-347 function — JSON `Response` helper for `vi.stubGlobal('fetch', …)`.
+kitDefaultRoleMatrix integration:348-357 function — The kit's default cells (`kitRoles`, read from kit-core, never from the app's matrix), with every role the app declares added as the kit adds one (a copy of the built-in role it is `like`).
+linkUserToTenant integration:358-367 function — Membership row, at ANY role the app registers (`RegisteredRole`: the kit's four and its own).
+makeAgentRun integration:368-377 function — An agent run as `GET /api/agents/runs/:id` answers it (`useAgentRun`'s data).
+makeSession integration:378-387 function — A signed-in owner of Acme by default, its permissions packed from the app's units.
+makeTenant integration:388-395 function
+makeUploadTicket integration:396-405 function — An upload ticket as `POST /api/uploads` answers it (what `api.upload` reads before the `PUT`), parsed through the schema its route contract answers.
+makeUser integration:406-413 function
+markAppStale integration:414-423 function — Mark this tab stale, as when the server answers with a newer build than the one the tab loaded (kit-ui's `api/app-version`, `docs/CONCEPTS.md` §7 "Deploy skew").
+mcpClient integration:424-433 function — The SDK client over `request()` — the real app, a real JSON-RPC exchange in either era.
+mcpTestEnv integration:434-443 function — A test env whose deployment ships the MCP server.
+McpToolCallResult integration:444-460 interface — What `callMcpTool` saw.
+notFoundResponse integration:461-468 const
+paged integration:469-478 function — `{ items, pagination }` for a one-page list response.
+PlatformChatCall integration:479-492 interface — What the platform model was asked, one entry per chat call.
+PlatformChatTurn integration:493-506 interface — One model turn of scriptPlatformChat.
+putUpload integration:507-516 function — `PUT` to a ticket's URL with its headers (overridable, to test what the store refuses).
+RecordedMessage integration:517-527 interface
+renderWithProviders integration:528-537 function — `renderWithProviders` mounts the same provider tree `App.tsx` does — the app's UI assembly → QueryClient → Auth → Ability → Router — so a plugin's page and nav item are exercised through the kit's REAL guards and the app it is installed in.
+request integration:538-545 function
+requestBody integration:546-555 function — Body of the JSON request made to `"METHOD /path"`, or undefined if never called.
+RequestOptions integration:556-567 interface
+resetAppVersion integration:568-577 function — Put the tab's build state back as a fresh page has it.
+roleCan integration:578-587 function — Whether `role` may `action` every `subject` record (an unconditional cell, `roleHolds`) in the matrix in force.
+roleThatCan integration:588-597 function — The highest-ranked role of the matrix in force that may `action` every `subject` record (an unconditional cell, `roleHolds`), or null when none may.
+roleThatCannot integration:598-607 function — The lowest-ranked role of the matrix in force that may NOT `action` a `subject` record it does not own (no unconditional cell), or null when every role may.
+roleWhere integration:608-617 function — The highest-ranked role of the matrix in force whose compiled ability passes `test`, for a person of an organisation (by default the UI fixtures' `IDS.user` in `IDS.tenant`, so a record naming that person reads as theirs), or null when none does.
+RouteTable integration:618-627 type — `{ 'GET /api/members': handler }`; the method defaults to GET when omitted from the key.
+rulesFor integration:628-637 function — Packed rules exactly as the server emits them for a role of the app's, for `IDS.user`.
+runAgent integration:638-644 function
+RunAgentOptions integration-2:9-27 interface
+runCron integration-2:28-37 function — One cron tick through the real dispatcher; a report per task it ran.
+runQueuedJobs integration-2:38-47 function — `runQueuedJobs(env, db, type)` — run the queued jobs of one `type` (`integrations.inbox`, a plugin's own) through the real consumer and say whether each acked or would be retried.
+SCHEDULED_TASKS integration-2:48-57 const — The merged cron table — the kit's tasks, then every installed plugin's and domain's — derived from the app's units on every read, as the dispatcher derives it on every tick.
+ScheduledTask integration-2:58-67 type — A cron task.
+scriptPlatformChat integration-2:68-77 function — Script the PLATFORM chat model — the `AI` binding's stub — so a request resolves a real chat client through the real seam (`resolveChat` → `platformChat` → the Workers AI adapter) and no module needs `vi.mock`.
+SESSION_COOKIE_NAME integration-2:78-87 const — The login cookie.
+sessionCookieHeader integration-2:88-97 function — `{ Cookie }` header for a token from `createTestSession`.
+setupTestDatabase integration-2:98-107 function — Shared pooled handle for fixtures/assertions (max 5 connections per fork).
+stubFetch integration-2:108-117 function — Stub `fetch` from a route table.
+stubHealthFetch integration-2:118-127 function — Stub `fetch` so `/api/health` answers with the given app info; everything else 404s.
+stubs integration-2:128-137 function — Typed access to the in-memory stubs behind a `createTestEnv()` env.
+stubSessionFetch integration-2:138-147 function — Layer a `/auth/session` answer over whatever `fetch` the test already installed.
+TaskReport integration-2:148-161 interface
+tenantRoleKeys integration-2:162-171 function — The roles of the organisation's own people in the matrix in force, highest rank first.
+testDatabaseUrl integration-2:172-179 function
+TestEnv integration-2:180-194 type — Structurally `Cloudflare.Env` so it can be passed straight to `app.request`, `queue()` and `scheduled()`.
+testKitUi integration-2:195-202 function
+TestMcpConnection integration-2:203-215 interface
+TestSeed integration-2:216-231 interface — Plain, JSON-serialisable — vitest's `provide()` requires it.
+TestUploadFile integration-2:232-243 interface
+TestVisitor integration-2:244-257 interface
+ToolCalledInChat integration-2:258-272 interface
+toolJson integration-2:273-282 function — The text of a tool result with the untrusted-data notice line removed, parsed as JSON.
+unauthorizedResponse integration-2:283-290 const
+uniqueId integration-2:291-300 function — Unique suffix for parallel-safe fixtures, and SLUG-SAFE.
+visitorAs integration-2:301-308 function
+VisitorOptions integration-2:309-323 interface
+waitOnExecutionContext integration-2:324-333 function — Await everything passed to `waitUntil`, including promises enqueued while draining.
+withAppRoleMatrix integration-2:334-343 function — Run this plugin package's test file under the app's composed matrix instead of the kit's default.
+withKitDefaultRoles integration-2:344-353 function — Run this file's tests under the kit's default cells (kitDefaultRoleMatrix).
+withRoleMatrix integration-2:354-362 function — Run this file's tests under `matrix` (a value, or a function read when the file starts).
+connectAs integrations:15-24 function — Connect `integration` for `tenant`, as `user`, with `creds` (a name → value map, each sealed to its row as the vault does), skipping the consent a person would give.
+ConnectedAs integrations:25-35 interface
+ConnectOptions integrations:36-52 interface
+deliverWebhook integrations:53-62 function — POST `payload` to the receiving webhook route through the whole app, as the vendor would.
+DeliverWebhookOptions integrations:63-79 interface
+fakeVendor integrations:80-87 function
+FakeVendor integrations:88-103 interface
+integrationTestEnv integrations:104-113 const — Bindings of a deployment that ships integrations and MCP, holding the key `connectAs` sealed with.
+IsolationSetup integrations:114-153 interface
+McpCasesSetup integrations:154-197 interface
+overMcpCases integrations:198-205 function
+tenantIsolationCases integrations:206-215 function — Tenant isolation, for any integration.
+VendorCall integrations:216-232 interface — One call the vendor received.
+VendorRoutes integrations:233-242 type — `routes` keys are `METHOD /path` or `/path` (any method); a value is a `Response`, any JSON value (answered 200), or a function of the call returning either.
+WebhookDestination integrations:243-251 type — Where a delivery goes.
 ALWAYS_PROJECTS setup/isolation:11-20 const — The vitest projects each kind of kit check runs in, by the scaffold's names.
 alwaysProjectOf setup/isolation:21-30 function — The project a kit check of `kind` runs in, by its source.
 apiTestFiles setup/isolation:31-40 function — All *.test.ts files under `dir`, relative to it, recursively, sorted.

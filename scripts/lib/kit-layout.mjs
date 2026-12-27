@@ -937,6 +937,13 @@ export const LAYOUT = Object.freeze({
       'lifecycle.ts': 'new in 1.x: what a membership ending does to connections',
       'base-url.ts':
         'new in 1.x: an installation’s address, read for the clients built from a connection row',
+      'placement.ts':
+        'where a connection’s credential may go: a vendor’s environments, and a key that follows a setting',
+      'hold.ts':
+        'holding connections whose credential was given for another address or setting, private',
+      'client/still-placed.ts':
+        'the check, once a credential is read, that it is for the place the client calls, private',
+      'client/flag.ts': 'moving a connection to a worse state from inside a call, private',
       'internal/database.ts': 'new in 1.x: the package’s view of the database',
       'tables/integrations.ts': 'new in 1.x: the five tenant tables',
       'client/url-guard.ts':
@@ -960,6 +967,10 @@ export const LAYOUT = Object.freeze({
       'client/env.ts': 'new in 1.x: what the client and token machinery are handed',
       'client/mcp-logo.ts':
         'new in 1.x: a remote MCP server’s logo, fetched by the server through the URL guard and kept as a data URL',
+      'client/running.ts':
+        'the client a tool builder is handed, which works only while a tool runs',
+      'client/connect-first.ts':
+        'new in 1.x: what a person with no account is offered in place of an integration’s tool: Connect',
       'client/mcp-declared.ts':
         'new in 1.x: a vendor’s MCP server declared in code: its address, tool list cache, health and model tools',
       'client/mcp-direct.ts':
@@ -978,6 +989,9 @@ export const LAYOUT = Object.freeze({
         'new in 1.x: remote MCP servers as an organisation manages them: policy, servers, tools, trust, health',
       'mcp-connect.ts':
         'new in 1.x: connecting to a remote MCP server: none, an API key, or OAuth with the app’s client metadata document',
+      'native-tools.ts':
+        "how an integration's ordinary tools may be used: the choices over what their code says",
+      'tool-rules.ts': 'the admin’s and the person’s choices for a tool as they are now, one read',
       'mcp-servers.ts':
         'the servers behind one declared MCP integration: which are on, what an account permits, which accounts are allowed',
       'declared-tools.ts':
@@ -1235,6 +1249,8 @@ export const LAYOUT = Object.freeze({
         'the words of an integration card, pure: the one status, the button that fixes it and a sentence for each sign-in error, beside the other display wording',
       'components/integrations/AllowedDomainsField.tsx':
         'which accounts people may connect to an integration, by domain',
+      'components/integrations/ShareOrganisationAccount.tsx':
+        'the switch that lends the organisation’s account to people with none of their own',
       'components/integrations/IntegrationProducts.tsx':
         'the products of an integration that has several: a switch and the tools of each',
       'components/integrations/IntegrationCards.tsx':
@@ -1277,6 +1293,10 @@ export const LAYOUT = Object.freeze({
         '"Add an AI tool connection": the address, a short name and how it signs in, beside the cards',
       'components/integrations/EditMcpServerForm.tsx':
         '"Edit" on an AI tool connection: its name, address and sign-in, and the warning before a new address signs everyone out, beside the add form',
+      'components/integrations/ConnectMethodChoice.tsx':
+        'choosing between a sign-in and a key where an integration takes both',
+      'components/integrations/IntegrationSettingsForm.tsx':
+        'an integration’s own settings on its admin card, drawn from the fields it declares',
       'components/integrations/BaseUrlField.tsx':
         'the address an admin enters for an integration that asks for one, on its card, beside the cards that hold it',
       'components/integrations/OwnAppSection.tsx':
@@ -1371,6 +1391,8 @@ export const LAYOUT = Object.freeze({
     large: {},
     single: {},
     added: {
+      'commands/integration-choices.ts':
+        '`integrations tools|products|share`: the choices of an integration’s page in Settings, and a person’s own',
       'commands/integrations.ts':
         'new in 1.x: `integrations list|status|test` over the integrations routes, with the screens’ plain status words',
       'report.ts':
@@ -1597,6 +1619,11 @@ export const LAYOUT = Object.freeze({
         'the instance-check scanner and the kit’s gates: a name-only CASL check on a conditional pair is a listed gate; the `instance-checks` kit check reads it',
       'dev/job-payloads.ts':
         'the ids-only rule over every job payload schema (#389): the app gate test and `plugin check` read it',
+      'dev/integration-facts.ts':
+        'what each declared integration says of itself (logo, sentences, tools that start with nobody asked), as values: the value report carries it to `plugin check`',
+      'plugins/integration-rules.mjs':
+        'what `plugin check` holds a plugin that connects a service to',
+      'plugins/integration-rules.d.mts': 'with its module',
       'plugins/internal/kit-names.mjs':
         'what a plugin may import from the kit, by name: the public rows of the kit’s ledger, which `plugin check|add|upgrade` and `kit:upgrade` compare a plugin’s `uses` with',
       'plugins/internal/kit-names.d.mts': 'with its module',
@@ -1811,6 +1838,8 @@ export const LAYOUT = Object.freeze({
     added: {
       'integrations.ts':
         'new in 1.x: `@testkit/integrations`: a fake vendor that asserts host pinning and records who each call ran as, `connectAs`, and the copyable tenant-isolation and over-MCP cases',
+      'fixtures/chat-tool.ts':
+        'new in 1.x: `callToolInChat`: one tool asked for in chat through the whole app, and its approval answered with the digest of the card that was shown',
       'internal/notification-listener.ts':
         "a unit that subscribes to `kit.notification.created`, and the events recorded for one organisation, kit-internal: every producer's test reads it",
       'fixtures/outbound-vendor.ts':

@@ -7,8 +7,18 @@
 
 import { CALLBACK_ERROR_CODES } from '@rocketflare/kit-integrations/callback'
 import { roleThatCan, roleThatCannot } from '@rocketflare/kit-testkit/fixtures/roles'
-import { CALLBACK_ERROR_WORDS } from '@rocketflare/kit-ui/display/integrations'
-import { ASKS_IN_RUNS_WORDS, BACK_TO_ORGANISATION_LABEL } from '@rocketflare/kit-ui/display/mcp'
+import { IntegrationCards } from '@rocketflare/kit-ui/components/integrations/IntegrationCards'
+import {
+  CALLBACK_ERROR_WORDS,
+  SHARE_ACCOUNT_LABEL,
+  shareAccountWarning,
+} from '@rocketflare/kit-ui/display/integrations'
+import {
+  ASKING_LEAVES_OTHER_APPS_WORDS,
+  ASKS_IN_RUNS_WORDS,
+  allowWritesWords,
+  BACK_TO_ORGANISATION_LABEL,
+} from '@rocketflare/kit-ui/display/mcp'
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { Route, Routes, useLocation } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -373,6 +383,162 @@ describe('Settings → Integrations', () => {
     })
   })
 
+  describe('an integration with the app’s own tools', () => {
+    const PUT = 'PUT /api/integrations/calendar/installation'
+    const tool = (name: string, over: Record<string, unknown> = {}) => ({
+      name,
+      title: null,
+      description: null,
+      readOnlyHint: true,
+      approval: 'allow',
+      sideEffects: null,
+      effectiveSideEffects: 'read',
+      agentName: `calendar_${name}`,
+      problem: null,
+      ...over,
+    })
+    const item = (over: Record<string, unknown> = {}) => ({
+      ...overview.items[0],
+      declaredTools: {
+        policy: 'any',
+        appTools: true,
+        fetchedAt: null,
+        missing: [],
+        tools: [
+          tool('list_events'),
+          tool('send_invite', {
+            approval: 'ask',
+            asksSometimes: true,
+            readOnlyHint: false,
+            effectiveSideEffects: 'write',
+          }),
+        ],
+      },
+      ...over,
+    })
+
+    it('saves a choice, says what asking means for other apps, and has nothing to correct', async () => {
+      const role = manager()
+      if (!role) return
+      const fetchMock = stub({
+        '/api/integrations': { items: [item()] },
+        [PUT]: installation('calendar'),
+      })
+      await renderAdminTab(role)
+      expect(
+        await screen.findByText(new RegExp(ASKING_LEAVES_OTHER_APPS_WORDS))
+      ).toBeInTheDocument()
+      // It starts by asking for some uses: Needs approval may be chosen, for every use.
+      fireEvent.click(screen.getByRole('button', { name: /^send.invite: Needs approval/i }))
+      fireEvent.click(screen.getByRole('menuitemradio', { name: /^Needs approval/ }))
+      await waitFor(() =>
+        expect(requestBody(fetchMock, PUT)).toEqual({
+          policy: { tools: { send_invite: { approval: 'ask' } } },
+        })
+      )
+      for (const row of screen.getAllByRole('button', { expanded: false })) fireEvent.click(row)
+      expect(await screen.findByText('It only reads.')).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /only reads|change things/i })).toBeNull()
+      expect(screen.queryByRole('button', { name: /Check for new tools/ })).toBeNull()
+    })
+
+    it('shows a tool’s own warning, under the kit’s words, before an admin chooses Always allow', async () => {
+      const role = manager()
+      if (!role) return
+      const fetchMock = stub({
+        '/api/integrations': {
+          items: [
+            item({
+              declaredTools: {
+                ...item().declaredTools,
+                tools: [
+                  // One that only reads is asked about too, for its warning.
+                  tool('read_mail', { approval: 'ask', warning: 'Mail can carry a trick.' }),
+                  tool('send_mail', {
+                    approval: 'ask',
+                    warning: 'It writes to anybody.',
+                    readOnlyHint: false,
+                    effectiveSideEffects: 'write',
+                  }),
+                ],
+              },
+            }),
+          ],
+        },
+        [PUT]: installation('calendar'),
+      })
+      await renderAdminTab(role)
+      const choose = async (name: RegExp) => {
+        fireEvent.click(await screen.findByRole('button', { name }))
+        fireEvent.click(screen.getByRole('menuitemradio', { name: /^Always allow/ }))
+        return within(await screen.findByRole('dialog'))
+      }
+      const send = await choose(/^send.mail: Needs approval/i)
+      expect(send.getByText('It writes to anybody.')).toBeInTheDocument()
+      expect(
+        send.getByText(allowWritesWords('Calendar', 'send_mail').message, { exact: false })
+      ).toBeInTheDocument()
+      fireEvent.click(send.getByRole('button', { name: 'Cancel' }))
+      const read = await choose(/^read.mail: Needs approval/i)
+      expect(read.getByText('Mail can carry a trick.')).toBeInTheDocument()
+      expect(requestBody(fetchMock, PUT)).toBeUndefined()
+      fireEvent.click(read.getByRole('button', { name: 'Always allow' }))
+      await waitFor(() =>
+        expect(requestBody(fetchMock, PUT)).toEqual({
+          policy: { tools: { read_mail: { approval: 'allow' } } },
+        })
+      )
+    })
+
+    it('shares the organisation’s account only after saying what that opens, and stops in one click', async () => {
+      const role = manager()
+      if (!role) return
+      let shared = false
+      const fetchMock = stub({
+        '/api/integrations': () => ({
+          items: [
+            item({
+              installation: installation('calendar', {
+                policy: {
+                  allowUserConnections: true,
+                  extraScopes: [],
+                  shareOrganisationAccount: shared,
+                },
+              }),
+            }),
+          ],
+        }),
+        [PUT]: (init: RequestInit | undefined) => {
+          shared = JSON.parse(String(init?.body)).policy.shareOrganisationAccount
+          return installation('calendar')
+        },
+      })
+      await renderAdminTab(role)
+      const toggle = () => screen.findByRole('checkbox', { name: SHARE_ACCOUNT_LABEL })
+      fireEvent.click(screen.getByRole('tab', { name: 'Configuration' }))
+      expect(await toggle()).not.toBeChecked()
+      fireEvent.click(await toggle())
+      const words = shareAccountWarning('Calendar')
+      const dialog = await screen.findByRole('dialog')
+      expect(within(dialog).getByText(words.message)).toBeInTheDocument()
+      expect(requestBody(fetchMock, PUT)).toBeUndefined()
+      fireEvent.click(within(dialog).getByRole('button', { name: words.confirm }))
+      await waitFor(async () => expect(await toggle()).toBeChecked())
+      expect(requestBody(fetchMock, PUT)).toEqual({ policy: { shareOrganisationAccount: true } })
+      fireEvent.click(await toggle())
+      await waitFor(async () => expect(await toggle()).not.toBeChecked())
+      expect(words.message).not.toMatch(JARGON)
+    })
+
+    it('has nothing to share where only people or only the organisation connect', async () => {
+      const role = manager()
+      if (!role) return
+      stub({ '/api/integrations': { items: [overview.items[3]] } })
+      await renderAdminTab(role, 'notes')
+      expect(screen.queryByRole('checkbox', { name: SHARE_ACCOUNT_LABEL })).toBeNull()
+    })
+  })
+
   describe('an integration with several products', () => {
     const PUT = 'PUT /api/integrations/notes/installation'
     const tool = (name: string) => ({
@@ -437,6 +603,89 @@ describe('Settings → Integrations', () => {
       await waitFor(() =>
         expect(requestBody(fetchMock, PUT)).toEqual({ policy: { servers: { files: true } } })
       )
+    })
+
+    describe('while AI tool connections are off for the organisation', () => {
+      const POLICY = 'PUT /api/integrations/mcp/policy'
+      const what = /Nobody can use Notes’s tools yet/
+      const withPolicy = (policy: string, enabled = true) =>
+        item(
+          { declaredTools: { ...item().declaredTools, policy } },
+          installation('notes', { enabled })
+        )
+
+      it('says over every tab that nobody can use the tools, and turns them on', async () => {
+        const role = manager()
+        if (!role) return
+        const items = [withPolicy('off')]
+        const fetchMock = stub({
+          '/api/integrations': () => ({ items }),
+          [POLICY]: () => {
+            items[0] = withPolicy('any')
+            return { mcpServers: 'any', updatedAt: null, updatedByUserId: null }
+          },
+        })
+        await renderAdminTab(role, 'notes')
+        const notice = await screen.findByRole('group', { name: what })
+        expect(screen.getByRole('tab', { name: 'Products', selected: true })).toBeInTheDocument()
+        expect(notice.textContent).not.toMatch(JARGON)
+        fireEvent.click(screen.getByRole('tab', { name: 'Tools' }))
+        expect(screen.getByRole('group', { name: what })).toBeInTheDocument()
+        // Said once.
+        expect(screen.queryByText(/so agents use none of these tools/)).toBeNull()
+        fireEvent.click(within(notice).getByRole('button', { name: 'Turn on AI tool connections' }))
+        await waitFor(() => expect(requestBody(fetchMock, POLICY)).toEqual({ mcpServers: 'any' }))
+        await waitFor(() => expect(screen.queryByRole('group', { name: what })).toBeNull())
+      })
+
+      it('says whom to ask, with no button, to whoever may not change that setting', async () => {
+        const role = manager()
+        if (!role) return
+        stub({ '/api/integrations': { items: [withPolicy('off')] } })
+        const session = sessionFor(role)
+        renderWithProviders(<IntegrationCards scope="org" returnTo="/settings" only="notes" />, {
+          session: {
+            ...session,
+            permissions: [
+              ...(session.permissions ?? []),
+              ['update', 'Integration', { integrationId: 'mcp' }, 1],
+            ] as never,
+          },
+        })
+        const notice = await screen.findByRole('group', { name: what })
+        expect(notice).toHaveTextContent('Ask someone who manages AI tool connections')
+        expect(within(notice).queryByRole('button')).toBeNull()
+      })
+
+      it('says nothing while they are on, asking first or not, nor to a person on My connections', async () => {
+        const role = manager()
+        if (!role) return
+        // The last is an integration that is itself off: its own button comes first.
+        for (const shown of [
+          withPolicy('any'),
+          withPolicy('trusted_only'),
+          withPolicy('off', false),
+        ]) {
+          stub({ '/api/integrations': { items: [shown] } })
+          const view = await renderAdminTab(role, 'notes')
+          expect(screen.queryByRole('group', { name: what })).toBeNull()
+          view.unmount()
+        }
+        const mine = {
+          ...withPolicy('off'),
+          myConnections: [connection(9, 'notes', { ownerType: 'user', ownerUserId: ID(1) })],
+        }
+        stub({ '/api/integrations': { items: [mine] } })
+        renderWithProviders(
+          <IntegrationCards scope="mine" returnTo="/connections" only="notes" />,
+          {
+            session: sessionFor(role),
+          }
+        )
+        fireEvent.click(await screen.findByRole('tab', { name: 'Tools' }))
+        expect(screen.getByText(/Ask an admin to turn them on/)).toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: 'Turn on AI tool connections' })).toBeNull()
+      })
     })
 
     it('opens on its products, keeps the rest in tabs, and shows one product’s tools at a time', async () => {
@@ -679,6 +928,8 @@ describe('Settings → Integrations', () => {
         shared: { id: 'rocketcrm' },
         settingsTabs: () => [
           { id: 'crm-settings', label: 'CRM options', content: <p>Pipeline stages</p> },
+          // Kept only so its old address leads to the integration's page.
+          { id: 'crm-old', label: 'Old CRM page', content: null },
         ],
       },
       {
@@ -697,6 +948,8 @@ describe('Settings → Integrations', () => {
     expect(card.compareDocumentPosition(own) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(screen.getByRole('tab', { name: 'RocketCRM' })).toBeInTheDocument()
     expect(screen.queryByRole('tab', { name: /CRM options/ })).toBeNull()
+    expect(screen.getByRole('region', { name: 'CRM options' })).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Old CRM page' })).toBeNull()
     // A unit with no integration keeps its own item.
     expect(screen.getByRole('tab', { name: 'Search' })).toBeInTheDocument()
   })
@@ -1144,6 +1397,7 @@ describe('My connections', () => {
       effectiveSideEffects: 'write',
       agentName: 'notes_create_page',
       problem: null,
+      warning: 'Everybody can read its pages.',
     }
     let mine: string | null = null
     const PUT = 'PUT /api/integrations/notes/my-tools'
@@ -1169,9 +1423,9 @@ describe('My connections', () => {
     renderWithProviders(<MyConnections />, { route: '/my-connections', session: sessionFor(role) })
     fireEvent.click(await screen.findByRole('button', { name: /^create.page: Needs approval/i }))
     fireEvent.click(screen.getByRole('menuitemradio', { name: /^Always allow/ }))
-    fireEvent.click(
-      within(await screen.findByRole('dialog')).getByRole('button', { name: /allow/i })
-    )
+    const dialog = within(await screen.findByRole('dialog'))
+    expect(dialog.getByText('Everybody can read its pages.')).toBeInTheDocument()
+    fireEvent.click(dialog.getByRole('button', { name: /allow/i }))
     await screen.findByRole('button', { name: /^create.page: Always allow/i })
     expect(requestBody(fetchMock, PUT)).toEqual({
       tools: [{ name: 'create_page', approval: 'allow' }],

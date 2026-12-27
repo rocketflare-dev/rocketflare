@@ -40,6 +40,11 @@ connection, else the organisation's where the integration allows it, never a per
 PKCE, client credentials, admin consent through the provider's `completeConsent`, which may ask for one further signed step: `stepConnectAs`, single use, nothing bound until the proof); `management.ts` starts it
 from the screen (the vendor's URL for a sign-in, a direct connect for client credentials) and the vendor's
 redirect returns to `callback.ts`, which answers only a redirect to Settings with a code from a fixed list.
+**Where a credential may go** is `placement.ts`, for a vendor with several `environments` or a key that follows a
+setting: the connection's row names its place (`environment`, `key_setting`, written with its credential), and
+`placedDefinition` is the integration as that connection sees it, one place's hosts and endpoints. Calls, refreshes and
+revocation all read it, and `client/still-placed.ts` asks the row again after a credential is read. A changed setting or
+address deletes the credentials given for the old one (`hold.ts`).
 **A context's client** (`client/context.ts`) is `ctx.integrations.client({ integration })` on the SDK's tool,
 agent, event and job contexts: the actor, requester, run and `actAs` come from the context, never an
 argument, and a use inside an audited tool call is noted on that call's row. **A health check** is
@@ -106,12 +111,14 @@ it advertised (`revoke.ts`).
 **A declared MCP integration** (`defineIntegration({ kind: 'mcp' })`) is an ordinary integration whose MCP half is
 `client/mcp-declared.ts`: the session over the connection's own client, the tool list cached on the installation
 (`mcp_tools`), the health (a named tool the server dropped is a problem) and the model's tools, which `client/tools.ts`
-wraps like any declared tool. `mcp-servers.ts` is the several servers one may have: which are on, what an account
+wraps like any declared tool. **How a declared tool may be used** is `tool-rules.ts` (the admin's and the person's choices as they are now) for both
+kinds: over an ordinary tool `native-tools.ts` lays them on what its code says, before it is offered and before each
+call. `mcp-servers.ts` is the several servers, or `products`, one may have: which are on, what an account
 permits and which accounts are allowed, asked by `client/acting.ts` at every call. **Code calling a tool itself** is `ctx.integrations.mcp(target)`
 (`client/mcp-direct.ts`, loaded on first use by `client/context.ts`): either kind, no approval, the policy, switch,
 who acts and the record checked at every call.
 
-**Operations** (`health.ts`, `notices.ts`): every call adds to its day's counters
+**Operations** (`health.ts`, `notices.ts`): every call, but a failure its caller said is not the connection's, adds to its day's counters
 (`integration_daily_counters`); the hourly task (`unit.ts`, on the agents' `16 * * * *` tick) settles each
 connection's state from them (`degraded` at half of five or more calls failing, `healthy` again under a tenth,
 a refusal such as `needs_reconnect` never cleared by traffic), probes only connections with no traffic in the
@@ -147,6 +154,7 @@ admins once. Admins switch, read the log and Replay through `outbound.ts`; there
 - **How a context reaches an integration:** `client/context.ts`, handed by the SDK's contexts, never built by a plugin
 - **A way to call a vendor or to refresh a token:** `client/`, never an integration's own `fetch`. A host is
   allowed only by `hosts`; a message that carries a URL's query, a header or a vendor's body is a leak
+- **Something that decides which host a credential reaches:** `placement.ts`, and written on the connection
 - **A table:** `tables/`, re-exported from `schema.ts`, with `tenantIsolation`
 - **A background job:** a cron on `unit.ts`, its body in its own module
 - **Who may do what:** the role matrix's `Integration` and `IntegrationConnection` cells, which an app

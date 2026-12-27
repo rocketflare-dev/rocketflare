@@ -131,6 +131,16 @@ export {
   createFakeWorkflowStep,
   type FakeWorkflowStepOptions,
 } from '@rocketflare/kit-platform-cloudflare/testing/internal/cloudflare-workers'
+/**
+ * One tool asked for in chat, and its approval answered as the kit's card does: `callToolInChat({ env,
+ * headers, tool, input })`, then `asked.card` and `answer('resolved')`. Use it for any test of an approval:
+ * one that names no card is a 409 whatever the tool would have done.
+ */
+export {
+  type CallToolInChatOptions,
+  callToolInChat,
+  type ToolCalledInChat,
+} from './fixtures/chat-tool'
 export { type CronScope, runCron, SCHEDULED_TASKS } from './fixtures/entry-points'
 /**
  * Run one agent to its end in-process (claim → execute, the Workflow's own steps) and return the

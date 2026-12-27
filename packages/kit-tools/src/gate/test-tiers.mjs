@@ -157,6 +157,33 @@ export function takeKitFlag(argv) {
   return { argv: rest, kit }
 }
 
+/**
+ * What `--kit <ids>` asks for in this checkout. A name that is no package is an error. Only plugin
+ * folders: their tests and nothing else (`only`), since a plugin's run with the web projects of any run,
+ * and one with none is an error. `kit` is what `KIT_TESTS_ENV` takes: the app's own plugins are collected
+ * without it.
+ * @param {string} root
+ * @param {string} value
+ * @param {Pick<TestTiers, 'packages' | 'own'>} tiers
+ * @returns {{ kit: string | null, only: string[] } | { error: string }}
+ */
+export function kitRequest(root, value, { packages, own }) {
+  let ids
+  try {
+    ids = sealedOverride(value, [...packages, ...own], KIT_TESTS_FLAG)
+  } catch (error) {
+    return { error: error.message }
+  }
+  const all = value.split(',').some(id => id.trim() === 'all')
+  const kit = ids.filter(id => !own.includes(id)).join(',') || null
+  if (all || ids.length === 0 || ids.some(id => packageKindOf(id) === 'kit'))
+    return { kit, only: [] }
+  const only = ids.map(id => `packages/${id}/tests`)
+  const none = only.filter(dir => !existsSync(path.join(root, dir)))
+  if (none.length > 0) return { error: `${none.join(' and ')} does not exist: no tests to run` }
+  return { kit, only }
+}
+
 const MANIFEST_FILE = '.rocketflare.json'
 
 /**

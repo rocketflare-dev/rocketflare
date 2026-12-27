@@ -18,6 +18,7 @@ import {
   mcpToolProfile,
   mcpUnavailableReason,
   mcpWithoutApproval,
+  realTool,
 } from '@rocketflare/kit-ai/tool-loop/internal/surfaces'
 import type { McpSettings, McpToolListing } from '@rocketflare/kit-contracts/mcp'
 import { and, count, eq, gte } from 'drizzle-orm'
@@ -97,6 +98,7 @@ export async function listMcpTools(
   // A remote MCP server's tool is not this server's to offer: it is not listed at all.
   return tools
     .filter(tool => !isRemoteMcpTool(tool))
+    .map(realTool)
     .map(tool =>
       toToolListing(tool, settings, owners.get(tool.name) ?? 'core', counts.get(tool.name) ?? 0)
     )

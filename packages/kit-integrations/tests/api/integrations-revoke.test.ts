@@ -76,8 +76,34 @@ const plain = defineIntegration({
   ownership: 'both',
 })
 
+/** A vendor that ends a sign-in only when the app itself asks, as GitHub does. */
+const seenApps: unknown[] = []
+const asApp = defineIntegration({
+  id: 'asapp',
+  title: 'As app',
+  description: 'Revoked by the app, with its own id and secret.',
+  hosts: ['login.rev.example.com', 'api.rev.example.com'],
+  auth: [
+    oauthAuth({ revocationUrl: undefined }),
+    apiKeyAuth({ fields: [{ name: 'token', label: 'Token', secret: true }], place: 'bearer' }),
+  ],
+  ownership: 'both',
+  revoke: async ({ app, fetch, accessToken, signal }) => {
+    seenApps.push(app)
+    if (!app) return
+    const res = await fetch(`https://api.rev.example.com/applications/${app.clientId}/grant`, {
+      method: 'DELETE',
+      headers: { authorization: `Basic ${btoa(`${app.clientId}:${app.clientSecret}`)}` },
+      body: JSON.stringify({ access_token: accessToken }),
+      signal,
+    })
+    if (!res.ok) throw new Error(`refused for ${app.clientSecret}`)
+    await fetch('https://evil.example.net/')
+  },
+})
+
 const units = [
-  { id: 'fixture-revoke', kind: 'plugin', integrations: [rev, custom, plain] },
+  { id: 'fixture-revoke', kind: 'plugin', integrations: [rev, custom, plain, asApp] },
 ] as unknown as readonly IntegrationUnit[]
 
 function logs() {
@@ -160,6 +186,81 @@ describe('revoking at the vendor', () => {
     expect(hooked).toEqual(['KEY-SECRET'])
     expect(vendor.calls.map(c => c.url.href)).toEqual(['https://api.custom.example.com/revoke'])
     expect(vendor.calls[0]?.headers.get('authorization')).toBe('Bearer KEY-SECRET')
+  })
+
+  it('a vendor that takes it from the app itself is told with the app’s id and secret, on the declared hosts alone', async () => {
+    const w = await world(db)
+    seenApps.length = 0
+    const { lines, logger } = logs()
+    const vendor = fakeVendor(() => new Response(null, { status: 204 }))
+    const { admin, id } = await connected(w, 'asapp', tokenCreds, {
+      client: { fetch: vendor.fetch },
+      logger,
+    })
+    const result = await disconnectConnectionAs(admin, id)
+    // The hook's second call, to a host that is not declared, went nowhere and was noted.
+    expect(result).toMatchObject({ state: 'disconnected', lastProblem: { code: 'revoke_failed' } })
+    expect(vendor.calls.map(c => [c.method, c.url.href])).toEqual([
+      ['DELETE', 'https://api.rev.example.com/applications/zed-client/grant'],
+    ])
+    expect(vendor.calls[0]?.headers.get('authorization')).toBe(
+      `Basic ${btoa('zed-client:zed-secret')}`
+    )
+    expect(JSON.stringify([lines, result])).not.toMatch(/zed-secret|ACCESS-SECRET|REFRESH-SECRET/)
+  })
+
+  it('and a connection made with a key gets no app, nor is the secret logged when the vendor refuses', async () => {
+    const w = await world(db)
+    seenApps.length = 0
+    const { lines, logger } = logs()
+    const vendor = fakeVendor(() => new Response(null, { status: 401 }))
+    const extra = { client: { fetch: vendor.fetch }, logger }
+    const keyed = await connected(w, 'asapp', [{ name: 'token', value: 'KEY-SECRET' }], extra)
+    const kept = await disconnectConnectionAs(keyed.admin, keyed.id)
+    expect(kept.lastProblem).toBeNull()
+    expect(seenApps).toEqual([null])
+    expect(vendor.calls).toHaveLength(0)
+
+    const other = await world(db)
+    const signed = await connected(other, 'asapp', tokenCreds, extra)
+    const refused = await disconnectConnectionAs(signed.admin, signed.id)
+    expect(refused.lastProblem?.code).toBe('revoke_failed')
+    expect(JSON.stringify([lines, refused])).not.toMatch(/zed-secret|ACCESS-SECRET/)
+  })
+
+  it('uses the organisation’s own app, never another organisation’s, and says so when none is set up any more', async () => {
+    const own = async (clientId: string) => {
+      const w = await world(db)
+      const vendor = fakeVendor(() => new Response(null, { status: 204 }))
+      const made = await connected(w, 'asapp', tokenCreds, { client: { fetch: vendor.fetch } })
+      await updateInstallationAs(made.admin, 'asapp', {
+        appMode: 'own_app',
+        ownApp: { clientId, clientSecret: `${clientId}-secret` },
+      })
+      for (const c of tokenCreds) {
+        await putCredential(db as never, cfgZ, { tenantId: w.tenant.id, connectionId: made.id }, c)
+      }
+      return made
+    }
+    seenApps.length = 0
+    const [one, two] = [await own('one'), await own('two')]
+    await disconnectConnectionAs(two.admin, two.id)
+    await disconnectConnectionAs(one.admin, one.id)
+    expect(seenApps).toEqual([
+      { clientId: 'two', clientSecret: 'two-secret' },
+      { clientId: 'one', clientSecret: 'one-secret' },
+    ])
+
+    seenApps.length = 0
+    const w = await world(db)
+    const vendor = fakeVendor(() => new Response(null, { status: 204 }))
+    const { admin, id } = await connected(w, 'asapp', tokenCreds, {
+      client: { fetch: vendor.fetch },
+      cfg: { ...cfgZ, ZED_CLIENT_ID: undefined } as never,
+    })
+    expect((await disconnectConnectionAs(admin, id)).lastProblem?.code).toBe('revoke_failed')
+    expect(seenApps).toEqual([])
+    expect(vendor.calls).toHaveLength(0)
   })
 
   it('R2 a vendor 500 still disconnects, notes it in plain words on the connection and logs no secret', async () => {

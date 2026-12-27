@@ -13,6 +13,8 @@
  *   refreshes once more and retries once (a body that cannot be replayed is not retried);
  * - waits out a `429`'s `Retry-After` when it is within `maxRetryAfterMs`, up to
  *   `maxRateLimitRetries` times, else fails `rate_limited` carrying the delay;
+ * - counts towards the connection's health, unless the caller says its failure speaks for one product
+ *   only (`countsForHealth: false`); a refused sign-in always does;
  * - has a timeout and a response-size cap, counted while streaming;
  * - is a span (`integration.fetch <id>`) carrying whom it ran as (`rocketflare.tenant_id`,
  *   `user.id`, `rocketflare.run_id`, `rocketflare.integration.*`), never the URL's query or any
@@ -35,12 +37,19 @@ import type { Actor } from '@rocketflare/kit-core/permissions/internal/actor'
 import { and, eq, isNull, lt, or } from 'drizzle-orm'
 import type { ConnectionRow } from '../connections'
 import { recordCall } from '../counters'
-import type { ApiKeyAuth, IntegrationClient, IntegrationSdkHooks } from '../define'
+import type {
+  ApiKeyAuth,
+  IntegrationClient,
+  IntegrationRequestInit,
+  IntegrationSdkHooks,
+} from '../define'
 import { readCredentials } from '../internal/credentials'
+import { effectiveSettings, environmentAddress, placedDefinition } from '../placement'
 import type { RegisteredIntegration } from '../registry'
-import { integrationConnections } from '../schema'
+import { integrationConnections, integrationInstallations } from '../schema'
 import { type ClientEnv, DEFAULT_CLIENT_LIMITS, sleepFor } from './env'
 import { IntegrationError } from './errors'
+import { stillPlaced } from './still-placed'
 import { accessTokenFor, declaresAppOnlyFlow } from './tokens'
 import { hostAllowed, isPublicHostname, pinnableBaseUrl } from './url-guard'
 
@@ -53,6 +62,8 @@ export interface ActingParty {
   /** `person`, `system:<unit>` or `act_as:<userId>`. */
   readonly actingAs: string
   readonly runId?: string | null
+  /** A model's tool makes the call: the organisation's account acts for a person only where it is shared. */
+  readonly modelCall?: true
 }
 
 const REDIRECTS = new Set([301, 302, 303, 307, 308])
@@ -135,15 +146,21 @@ export function createIntegrationClient(
   }
 ): IntegrationClient {
   const { registered, row, acting } = target
-  const { definition } = registered
+  // What the connection was made for decides the hosts and where its key goes (`../placement.ts`);
+  // one that says nothing, where the integration has several places, calls nowhere.
+  const placed = placedDefinition(registered.definition, row)
+  const definition = placed ?? registered.definition
+  const environment = environmentAddress(registered.definition, row)
   // The installation's own host joins the declared ones; with none entered a declaration that asks
   // for one calls nowhere.
   const address =
-    target.pin === 'declared'
+    environment ??
+    (target.pin === 'declared'
       ? null
-      : pinnableBaseUrl(definition.baseUrl !== undefined, target.baseUrl)
-  const pinnedHosts =
-    target.pin === 'address'
+      : pinnableBaseUrl(definition.baseUrl !== undefined, target.baseUrl))
+  const pinnedHosts = !placed
+    ? []
+    : target.pin === 'address'
       ? address
         ? [address.hostname]
         : []
@@ -175,7 +192,12 @@ export function createIntegrationClient(
 
   /** Which kind of credential this connection holds: a stored `access` token means OAuth. */
   async function stored() {
-    return readCredentials(env.db, env.cfg, { tenantId: row.tenantId, connectionId: row.id })
+    const opened = await readCredentials(env.db, env.cfg, {
+      tenantId: row.tenantId,
+      connectionId: row.id,
+    })
+    await stillPlaced(env, registered.definition, row)
+    return opened
   }
 
   async function oauthToken(opts?: { force: boolean; stale?: string }): Promise<string> {
@@ -365,7 +387,21 @@ export function createIntegrationClient(
     }
   }
 
-  async function doFetch(input: string | URL, init: RequestInit = {}): Promise<Response> {
+  async function doFetch(
+    input: string | URL,
+    {
+      countsForHealth = true,
+      ...init
+    }: Omit<IntegrationRequestInit, 'countsForHealth'> & {
+      countsForHealth?: boolean
+    } = {}
+  ): Promise<Response> {
+    // A refused sign-in is always counted: no caller can hide that the connection stopped working.
+    const count = async (failed: boolean, refused = false) => {
+      if (countsForHealth || refused) await recordCall(env.db, row, { failed }, now())
+    }
+    // Says why, and that it must be connected again, before the pin refuses every host.
+    if (!placed) await stillPlaced(env, registered.definition, row)
     const url = toUrl(input)
     const canReplay = replayable(init.body)
     return traced(
@@ -382,7 +418,7 @@ export function createIntegrationClient(
         for (;;) {
           const response = await send(url, init, credential).catch(async error => {
             // A call that never got an answer (timeout, refused redirect) is a failed call.
-            await recordCall(env.db, row, { failed: true }, now())
+            await count(true)
             throw error
           })
           if (response.status === 401 && credential.kind === 'oauth' && !refreshed && canReplay) {
@@ -403,7 +439,7 @@ export function createIntegrationClient(
               rateRetries >= limits.maxRateLimitRetries
             ) {
               span?.setAttributes({ 'http.response.status_code': 429 })
-              await recordCall(env.db, row, { failed: true }, now())
+              await count(true)
               throw new IntegrationError(
                 'rate_limited',
                 `${definition.title} is rate limiting us`,
@@ -421,13 +457,9 @@ export function createIntegrationClient(
             'http.response.status_code': response.status,
             [ATTR.errorType]: response.status >= 500 ? String(response.status) : undefined,
           })
-          await touch()
-          await recordCall(
-            env.db,
-            row,
-            { failed: response.status >= 500 || response.status === 401 },
-            now()
-          )
+          // An uncounted failure is no use of the connection either, so an idle one is still checked.
+          if (countsForHealth || response.status < 500) await touch()
+          await count(response.status >= 500 || response.status === 401, response.status === 401)
           return capped(response, limits.maxResponseBytes)
         }
       }
@@ -475,5 +507,18 @@ export function createIntegrationClient(
     connection: { id: row.id, ownerType: row.ownerType, ownerUserId: row.ownerUserId },
     actingAs: acting.actingAs,
     baseUrl: address ? normalisePublicUrl(address) : null,
+    environment: row.environment,
+    async settings() {
+      const [installation] = await env.db
+        .select({ settings: integrationInstallations.settings })
+        .from(integrationInstallations)
+        .where(
+          and(
+            eq(integrationInstallations.tenantId, row.tenantId),
+            eq(integrationInstallations.id, row.installationId)
+          )
+        )
+      return effectiveSettings(registered.definition, installation?.settings)
+    },
   }
 }

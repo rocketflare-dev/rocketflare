@@ -9,6 +9,7 @@ import {
   INTEGRATION_STATE_LABELS,
   type IntegrationConnection,
   type IntegrationConnectionState,
+  type IntegrationDescriptor,
   type IntegrationOverviewItem,
 } from '@rocketflare/kit-contracts/integrations'
 import { timeAgo } from './format'
@@ -68,6 +69,28 @@ export const ACTION_LABELS: Record<CardAction, string> = {
   test: 'Test connection',
 }
 
+/** A way to connect: signing in, a key, or nothing to prove. */
+export type ConnectMethod = IntegrationDescriptor['auth'][number]
+
+/**
+ * The ways a person may connect it now, the sign-in first. More than one: they choose. A sign-in
+ * nobody set up is left out, and so is a key where only some accounts are allowed, since a key does
+ * not say whose it is.
+ */
+export function connectMethods(
+  integration: Pick<IntegrationDescriptor, 'auth' | 'signInUnavailable'>,
+  allowedDomains: readonly string[] = []
+): ConnectMethod[] {
+  const usable = (['oauth2', 'api_key', 'none'] as const).filter(
+    method =>
+      integration.auth.includes(method) &&
+      !(method === 'oauth2' && integration.signInUnavailable) &&
+      !(method === 'api_key' && allowedDomains.length > 0)
+  )
+  const proven = usable.filter(method => method !== 'none')
+  return proven.length > 0 ? proven : usable
+}
+
 export const TURN_OFF_LABEL = 'Turn off'
 
 /** The test button while the answer is on its way. */
@@ -109,9 +132,16 @@ export function connectionToAct(
  * What happened and what to do, for a connection that is not working. Never the vendor's own text
  * (that is in the card's Technical details): the same plain sentence for every vendor, with its name filled in.
  */
-export function problemSentence(title: string, state: IntegrationConnectionState): string | null {
+export function problemSentence(
+  title: string,
+  state: IntegrationConnectionState,
+  problemCode?: string
+): string | null {
   switch (state) {
     case 'needs_reconnect':
+      if (problemCode === 'setting_changed') {
+        return `${title} is set up differently since it was connected. Reconnect to use it as it is now.`
+      }
       return `${title} stopped accepting our sign-in. Reconnect to keep everything up to date.`
     case 'degraded':
       return `${title} is not answering as it should. Test the connection to check again. If it keeps failing, reconnect.`
@@ -172,7 +202,7 @@ export const CALLBACK_ERROR_WORDS: Readonly<Record<string, ErrorWords>> = {
     action: 'connect',
   },
   consent_refused: {
-    text: 'The service did not receive the approval it needs. Ask the person who runs your account there to approve, then connect again.',
+    text: 'The service has not given this app the permissions it needs. Check that the app is registered there with all of them, ask the person who runs your account there to approve, then connect again.',
     action: 'connect',
   },
   vendor_unavailable: {
@@ -222,4 +252,22 @@ export function takesPersonalAccount(item: IntegrationOverviewItem): boolean {
 /** The card list, ready to show: a pure view of the overview (who may connect is the caller's `can`). */
 export function ownerOf(item: IntegrationOverviewItem, scope: 'org' | 'mine') {
   return scope === 'org' ? item.organisationConnections : item.myConnections
+}
+
+/** The switch that lends the organisation's account, and what it does. */
+export const SHARE_ACCOUNT_LABEL = 'Share the organisation’s account with everyone'
+export const SHARE_ACCOUNT_HELP =
+  'When this is off, agents ask each person to connect their own account. When it is on, they use the organisation’s account for anyone who has not.'
+
+/** Said before the organisation's account is shared. */
+export function shareAccountWarning(title: string): {
+  title: string
+  message: string
+  confirm: string
+} {
+  return {
+    title: `Share the organisation’s ${title} account?`,
+    message: `Anyone who can use ${title} here can then ask an agent to read and change whatever the organisation’s account can, even things they could not open in ${title} themselves.`,
+    confirm: 'Share it',
+  }
 }

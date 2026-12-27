@@ -10,10 +10,14 @@
  *   connection, the organisation's, or none, which answers `{ error: 'not_connected', hint }`
  *   without running the handler. The `client` the provider's builder was handed delegates to the
  *   connection resolved for the running call.
+ * - **A person with no account to use is offered Connect**, not the tool's approval
+ *   (`./connect-first.ts`).
  * - **Egress** defaults to accepted: a tool that sends data out and said nothing more gets
  *   `egressAccepted: 'the organisation connected <title>'`.
  * - **A write is gated**: a `sideEffects` tool is `requiresApproval` unless the provider decided
  *   either way (`requiresApproval`, `requiresApprovalWhen`).
+ * - **What an admin and the person chose** for each tool (`../native-tools.ts`) replaces that gate, and
+ *   is read again before every call.
  * - **The record is one thread.** Inside a run the existing `tool.called` row is enriched with
  *   `integration`, `connectionId`, `connectionOwner` and `actingAs` (and the run's `tool.end`
  *   event with the same). Where nothing records the call (chat, MCP) the same `tool.called` row
@@ -26,69 +30,60 @@
  * same record and the organisation's own policy and each tool's choice.
  */
 
-import { AsyncLocalStorage } from 'node:async_hooks'
 import { recordToolCall } from '@rocketflare/kit-agents/governance/audit'
 import { activeToolAudit } from '@rocketflare/kit-agents/governance/internal/tool-notes'
 import { openUnits, ownTool } from '@rocketflare/kit-ai/knowledge/tools'
 import type { Tool } from '@rocketflare/kit-ai/tool-loop/agent-loop'
 import type { AgentToolContext } from '@rocketflare/kit-ai/tool-loop/internal/context'
 import { ToolAsks } from '@rocketflare/kit-ai/tool-loop/internal/question'
-import { INTEGRATION_CONNECT_CARD } from '@rocketflare/kit-contracts/integrations'
+import {
+  INTEGRATION_CONNECT_CARD,
+  type IntegrationMcpServerPolicy,
+} from '@rocketflare/kit-contracts/integrations'
 import { tenantFeatures } from '@rocketflare/kit-core/features/internal/features'
 import { loggerFor } from '@rocketflare/kit-core/observability/logger'
 import { KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
-import { and, eq } from 'drizzle-orm'
 import { requesterMayUse } from '../access'
 import { INTEGRATIONS_FEATURE } from '../connections'
-import type { IntegrationClient } from '../define'
-import { ownDeclaredChoices } from '../mcp-personal'
-import { permits, serversOn } from '../mcp-servers'
-import { type IntegrationUnit, registeredIntegrations } from '../registry'
-import { integrationInstallations } from '../schema'
-import { resolveConnection } from './acting'
-import { createIntegrationClient } from './client'
-import type { ClientEnv } from './env'
-import { IntegrationError, NotConnectedError } from './errors'
+import { warningOf } from '../declared-tools'
+import type { IntegrationDefinition } from '../define'
+import { credentialRefused } from '../mcp'
+import { type DeclaredListing, permits, serversOn } from '../mcp-servers'
 import {
+  buildNativeTools,
+  hasNativeTools,
+  type NativeTool,
+  nativeChoice,
+  nativeToolName,
+  stillAllowed,
+  underChoice,
+} from '../native-tools'
+import { type IntegrationUnit, registeredIntegrations } from '../registry'
+import { type ToolRules, toolRules } from '../tool-rules'
+import {
+  type ActingRequest,
+  type ActingRows,
+  connectionsActingFor,
+  resolveConnection,
+  resolveFrom,
+} from './acting'
+import { createIntegrationClient } from './client'
+import { type Account, connectFirst, notRun } from './connect-first'
+import type { ClientEnv } from './env'
+import { NotConnectedError } from './errors'
+import {
+  cachedDeclaredListings,
   cachedDeclaredMcpTools,
   type DeclaredModelTool,
   declaredMcpModelTools,
   declaredMcpToolsFresh,
   isDeclaredMcp,
   listDeclaredMcpTools,
+  type McpDefinition,
 } from './mcp-declared'
 import { instructionsTool, type LongInstructions, MCP_INSTRUCTIONS_TOOL } from './mcp-instructions'
-import { policyOf, remoteMcpTools } from './mcp-tools'
-
-/** The connection a running tool call resolved: what the provider's `client` delegates to. */
-const running = new AsyncLocalStorage<{ client: IntegrationClient }>()
-
-function delegating(integrationId: string): IntegrationClient {
-  const current = () => {
-    const store = running.getStore()
-    if (!store) {
-      throw new IntegrationError(
-        'not_connected',
-        `The ${integrationId} client is only usable while one of its tools runs`
-      )
-    }
-    return store.client
-  }
-  return {
-    fetch: (input, init) => current().fetch(input, init),
-    credentials: () => current().credentials(),
-    sdk: factory => current().sdk(factory),
-    get connection() {
-      return current().connection
-    },
-    get actingAs() {
-      return current().actingAs
-    },
-    get baseUrl() {
-      return current().baseUrl
-    },
-  }
-}
+import { policyOf, remoteMcpTools, spokenName } from './mcp-tools'
+import { delegating, running } from './running'
 
 /** What a call answers when its requester may no longer use the integration. */
 const UNAVAILABLE_HINT = 'This integration is not available to you. Ask an admin for access.'
@@ -110,18 +105,26 @@ export async function integrationTools(
   if (!features.includes(INTEGRATIONS_FEATURE)) return []
   const db = ctx.db as unknown as ClientEnv['db']
   const env: ClientEnv = { ...clientEnv, db, cfg: ctx.cfg as unknown as ClientEnv['cfg'], units }
-  // Both start together, so their first reads share a round trip; a remote tool named like a
-  // declared one is left out afterwards, never renamed.
+  // One read of the organisation's setting for the whole list.
+  let reading: Promise<IntegrationMcpServerPolicy> | undefined
+  const policy = () => {
+    reading ??= policyOf(env, tenantId)
+    return reading
+  }
   const long: LongInstructions = new Map()
   const longRemote: LongInstructions = new Map()
+  // Both start together, so their first reads share a round trip; a remote tool named like a
+  // declared one is left out afterwards, never renamed.
   const [declared, remoteAll] = await Promise.all([
-    declaredIntegrationTools(ctx, env, long),
-    remoteMcpTools(ctx, env, new Set([MCP_INSTRUCTIONS_TOOL]), longRemote).catch((err: unknown) => {
-      // One organisation's servers must not take the declared tools down with them. The tool
-      // checks build with no database at all, and see no remote tool (there is none to see).
-      loggerFor(ctx.cfg, {}).warn({ err }, 'remote MCP tools failed; left out')
-      return [] as Tool[]
-    }),
+    declaredIntegrationTools(ctx, env, long, policy),
+    remoteMcpTools(ctx, env, new Set([MCP_INSTRUCTIONS_TOOL]), longRemote, policy).catch(
+      (err: unknown) => {
+        // One organisation's servers must not take the declared tools down with them. The tool
+        // checks build with no database at all, and see no remote tool (there is none to see).
+        loggerFor(ctx.cfg, {}).warn({ err }, 'remote MCP tools failed; left out')
+        return [] as Tool[]
+      }
+    ),
   ])
   const taken = new Set(declared.map(t => t.name))
   const remote = remoteAll.filter(tool => {
@@ -143,134 +146,235 @@ export async function integrationTools(
 async function declaredIntegrationTools(
   ctx: AgentToolContext,
   env: ClientEnv,
-  long: LongInstructions
+  long: LongInstructions,
+  policy: () => Promise<IntegrationMcpServerPolicy>
 ): Promise<Tool[]> {
   const { db, units } = env
   const tenantId = ctx.scope.tenantId
   const open = new Set(openUnits(ctx).map(u => u.id))
   const declared = registeredIntegrations(units).filter(
-    r => open.has(r.unit) && (r.definition.tools || isDeclaredMcp(r.definition))
+    r => open.has(r.unit) && (hasNativeTools(r.definition) || isDeclaredMcp(r.definition))
   )
   if (declared.length === 0) return []
-  const on = new Set(
-    (
-      await db
-        .select({ id: integrationInstallations.integrationId })
-        .from(integrationInstallations)
-        .where(
-          and(
-            eq(integrationInstallations.tenantId, tenantId),
-            eq(integrationInstallations.enabled, true)
-          )
-        )
-    ).map(r => r.id)
+  const person = ctx.actAs?.userId ?? ctx.requester?.userId ?? null
+  const on = await toolRules(
+    db,
+    tenantId,
+    person,
+    declared.map(r => r.definition.id)
   )
+  // Read once for every integration that is on, so a turn's reads do not grow with them.
+  const mcp = declared.map(r => r.definition).filter(isDeclaredMcp)
+  const [connections, listings] = await Promise.all([
+    connectionsActingFor(db, tenantId, person, [...on.keys()]),
+    cachedDeclaredListings(
+      env,
+      tenantId,
+      mcp.filter(d => on.has(d.id))
+    ),
+  ])
   const log = loggerFor(ctx.cfg, {})
   const out: Tool[] = []
   for (const registered of declared) {
     const { definition } = registered
-    if (!on.has(definition.id)) continue
+    const rules = on.get(definition.id)
+    if (!rules) continue
     // The requester's ability on this integration, as the screens ask it.
     if (!requesterMayUse(ctx, definition.id)) continue
-    let built: readonly { readonly tool: Tool; readonly server: string | null }[]
-    try {
-      built = isDeclaredMcp(definition)
-        ? await declaredMcpTools(ctx, env, registered, long)
-        : ((await definition.tools?.(ctx, delegating(definition.id))) ?? []).map(tool => ({
-            tool,
-            server: null,
-          }))
-    } catch (err) {
-      log.warn({ err, integration: definition.id }, 'integration tools failed; left out')
-      continue
-    }
-    for (const { tool, server } of built) {
-      out.push(ownTool(wrap(tool, registered, ctx, env, server), registered.unit))
-    }
-  }
-  return out
-}
-
-/**
- * A declared MCP integration's model tools (`./mcp-declared.ts`), under the organisation's MCP
- * policy: none while it is `off`. The server's list comes from the installation's cache; a stale or
- * missing one is listed again over the connection whoever asks would use, and a failure falls back
- * to what the cache held.
- */
-async function declaredMcpTools(
-  ctx: AgentToolContext,
-  env: ClientEnv,
-  registered: ReturnType<typeof registeredIntegrations>[number],
-  long: LongInstructions
-): Promise<DeclaredModelTool[]> {
-  const { definition } = registered
-  if (!isDeclaredMcp(definition)) return []
-  const tenantId = ctx.scope.tenantId
-  const rulesNow = async () => {
-    const [policy, [row], mine] = await Promise.all([
-      policyOf(env, tenantId),
-      env.db
-        .select({ policy: integrationInstallations.policy })
-        .from(integrationInstallations)
-        .where(
-          and(
-            eq(integrationInstallations.tenantId, tenantId),
-            eq(integrationInstallations.integrationId, definition.id)
-          )
-        ),
-      ownDeclaredChoices(
-        env.db,
-        tenantId,
-        ctx.actAs?.userId ?? ctx.requester?.userId ?? null,
-        definition.id
-      ),
-    ])
-    return { policy, choices: row?.policy.tools, servers: row?.policy.servers, mine }
-  }
-  const rules = await rulesNow()
-  if (rules.policy === 'off') return []
-  const now = (env.now ?? (() => new Date()))()
-  let listing = await cachedDeclaredMcpTools(env, tenantId, definition)
-  const stale = serversOn(definition, rules).filter(
-    s => !declaredMcpToolsFresh(listing.of(s.key), now)
-  )
-  if (stale.length > 0) {
-    const resolution = await resolveConnection(env, {
+    const rulesNow = async (): Promise<ToolRules> =>
+      (await toolRules(db, tenantId, person, [definition.id])).get(definition.id) ?? {
+        choices: undefined,
+        mine: null,
+      }
+    const request: ActingRequest = {
       tenantId,
       integrationId: definition.id,
       requesterUserId: ctx.requester?.userId ?? null,
       ...(ctx.actAs && { actAs: ctx.actAs }),
       actor: ctx.actor,
       runId: activeToolAudit()?.runId ?? null,
-    })
-    if (resolution.ok) {
-      const client = createIntegrationClient(env, resolution)
-      const { row } = resolution
-      await Promise.all(
-        stale
-          .filter(s => permits(row, s))
-          .map(s =>
-            listDeclaredMcpTools(env, definition, client, row, s.key).catch((err: unknown) => {
-              loggerFor(ctx.cfg, {}).warn(
-                { err, integration: definition.id, server: s.key },
-                'declared MCP tools could not be listed; the cached list stands'
-              )
-            })
-          )
-      )
-      listing = await cachedDeclaredMcpTools(env, tenantId, definition)
+      modelCall: true,
+    }
+    const acting: ActingRows = {
+      installation: rules.installation,
+      rows: connections.filter(c => c.integrationId === definition.id),
+    }
+    let built: BuiltTools
+    try {
+      built = isDeclaredMcp(definition)
+        ? await declaredMcpTools(ctx, env, definition, request, rules, rulesNow, long, {
+            policy: await policy(),
+            listing: listings.get(definition.id) as DeclaredListing,
+            acting,
+          })
+        : {
+            tools: (await buildNativeTools(definition, ctx, rules)).flatMap(native => {
+              const tool = nativeModelTool(native, definition, rules, rulesNow)
+              return tool ? [{ tool, server: native.product }] : []
+            }),
+            acting,
+          }
+    } catch (err) {
+      log.warn({ err, integration: definition.id }, 'integration tools failed; left out')
+      continue
+    }
+    const accounts = new Map<string | null, Account>()
+    for (const { tool, server } of built.tools) {
+      const account = accounts.get(server) ?? (await accountOf(env, request, built, server))
+      accounts.set(server, account)
+      const real = wrap(tool, registered, ctx, env, server, 'usable')
+      const { handler } = wrap(tool, registered, ctx, env, server, account)
+      const offered = account === 'usable' || !handler ? real : connectFirst(real, handler)
+      out.push(ownTool(offered, registered.unit))
     }
   }
-  return declaredMcpModelTools(
+  return out
+}
+
+/** An integration's tools before they are wrapped, and what says whose account would run each. */
+interface BuiltTools {
+  readonly tools: readonly DeclaredModelTool[]
+  readonly acting: ActingRows
+  /** The products whose vendor refused the sign-in just now. */
+  readonly refused?: ReadonlySet<string | null>
+}
+
+/**
+ * Does the person asking have an account to run a product's tools with (`./connect-first.ts`)? It is what
+ * {@link wrap} resolves again at the call. With nobody asking, nobody could connect one.
+ */
+async function accountOf(
+  env: ClientEnv,
+  request: ActingRequest,
+  { acting, refused }: BuiltTools,
+  server: string | null
+): Promise<Account> {
+  if (request.requesterUserId === null || request.actAs) return 'usable'
+  const found = await resolveFrom(env, { ...request, ...(server && { server }) }, acting)
+  if (!found.ok) return 'none'
+  return refused?.has(server) ? 'refused' : 'usable'
+}
+
+/**
+ * A declared MCP integration's model tools (`./mcp-declared.ts`), under the organisation's MCP
+ * policy: none while it is `off`. `listing` is what the installation's cache holds; a stale or missing
+ * list is asked for again over the connection whoever asks would use, and a failure falls back to what
+ * the cache held.
+ */
+async function declaredMcpTools(
+  ctx: AgentToolContext,
+  env: ClientEnv,
+  definition: McpDefinition,
+  request: ActingRequest,
+  rules: ToolRules,
+  rulesNow: () => Promise<ToolRules>,
+  long: LongInstructions,
+  read: {
+    readonly policy: IntegrationMcpServerPolicy
+    readonly listing: DeclaredListing
+    readonly acting: ActingRows
+  }
+): Promise<BuiltTools> {
+  const { tenantId } = request
+  const { policy } = read
+  let { listing, acting } = read
+  if (policy === 'off') return { tools: [], acting }
+  const now = (env.now ?? (() => new Date()))()
+  const stale = serversOn(definition, rules).filter(
+    s => !declaredMcpToolsFresh(listing.of(s.key), now)
+  )
+  const refused = new Set<string | null>()
+  const account = stale.length > 0 ? await resolveFrom(env, request, acting) : null
+  if (account?.ok) {
+    const client = createIntegrationClient(env, account)
+    const { row } = account
+    let failed = false
+    await Promise.all(
+      stale
+        .filter(s => permits(row, s))
+        .map(s =>
+          listDeclaredMcpTools(env, definition, client, row, s.key).catch((err: unknown) => {
+            failed = true
+            if (credentialRefused(err)) refused.add(s.key)
+            loggerFor(ctx.cfg, {}).warn(
+              { err, integration: definition.id, server: s.key },
+              'declared MCP tools could not be listed; the cached list stands'
+            )
+          })
+        )
+    )
+    listing = await cachedDeclaredMcpTools(env, tenantId, definition)
+    // The vendor may have refused the sign-in, and then there is no account to use.
+    if (failed) {
+      const person = request.actAs?.userId ?? request.requesterUserId
+      const rows = await connectionsActingFor(env.db, tenantId, person, [definition.id])
+      acting = { ...acting, rows }
+    }
+  }
+  const tools = declaredMcpModelTools(
     ctx,
     env,
     definition,
     delegating(definition.id),
     listing,
-    rules,
-    rulesNow,
+    { ...rules, policy },
+    async () => {
+      const [policyNow, current] = await Promise.all([policyOf(env, tenantId), rulesNow()])
+      return { ...current, policy: policyNow }
+    },
     long
   )
+  return { tools, acting, refused }
+}
+
+/**
+ * An ordinary tool as somebody's choice leaves it (`../native-tools.ts`), or null when it is Off. The
+ * choice is read again at each call, once the connection is known: a tool turned off since refuses, and
+ * so does one a person is now asked about, when nobody was asked about this call.
+ */
+function nativeModelTool(
+  { tool: coded, key }: NativeTool,
+  definition: IntegrationDefinition,
+  rules: ToolRules,
+  rulesNow: () => Promise<ToolRules>
+): Tool | null {
+  const choice = nativeChoice(key, rules)
+  const tool = underChoice(coded, choice)
+  if (!tool) return null
+  const built: Tool = {
+    ...tool,
+    ...(choice === 'ask' &&
+      !tool.approvalMessage && {
+        approvalMessage: `Call ${spokenName({ name: coded.name, title: coded.mcp?.title ?? null })} on ${definition.title}?`,
+      }),
+    ...(rules.mine && {
+      ownChoice: {
+        integrationId: definition.id,
+        mcpServerId: null,
+        toolName: key,
+        ...warningOf(coded),
+      },
+    }),
+  }
+  const handler = coded.handler
+  if (!handler) return built
+  return {
+    ...built,
+    async handler(input, call) {
+      const current = await rulesNow()
+      const own = running.getStore()?.client.connection.ownerType === 'user'
+      const now = underChoice(coded, nativeChoice(key, own ? current : { ...current, mine: null }))
+      const verdict = stillAllowed(built, now, input, call?.surface)
+      if (verdict === 'ok') return handler.call(coded, input, call)
+      return JSON.stringify({
+        error: 'integration_tool_unavailable',
+        hint:
+          verdict === 'off'
+            ? `This tool of ${definition.title} is turned off. Do not try it again.`
+            : `A person is now asked before this use of ${definition.title}. Ask again to use it as it is now.`,
+      })
+    },
+  }
 }
 
 function isNotConnected(result: string): boolean {
@@ -287,24 +391,18 @@ function wrap(
   registered: ReturnType<typeof registeredIntegrations>[number],
   ctx: AgentToolContext,
   env: ClientEnv,
-  server: string | null
+  server: string | null,
+  account: Account
 ): Tool {
   const { definition } = registered
   const handler = tool.handler
-  const name = tool.name.startsWith(`${definition.id}_`)
-    ? tool.name
-    : `${definition.id}_${tool.name}`
-  const gated =
-    tool.sideEffects === true &&
-    tool.requiresApproval === undefined &&
-    tool.requiresApprovalWhen === undefined
+  const name = nativeToolName(definition.id, tool.name)
   const base: Tool = {
     ...tool,
     name,
     ...(tool.egress && !tool.egressAccepted && !tool.egressGuard
       ? { egressAccepted: `the organisation connected ${definition.title}` }
       : {}),
-    ...(gated ? { requiresApproval: true } : {}),
     // The provider's own cards stay; a `not_connected` answer adds the Connect card.
     cards(result, input) {
       const own = tool.cards?.(result, input) ?? []
@@ -336,11 +434,16 @@ function wrap(
         ...(ctx.actAs && { actAs: ctx.actAs }),
         actor: ctx.actor,
         runId: outer?.runId ?? null,
+        modelCall: true,
         ...(server && { server }),
       })
       if (!resolution.ok) {
         outer?.note({ integration: definition.id, connectionId: null, actingAs: null })
         return JSON.stringify({ error: resolution.error, hint: resolution.hint })
+      }
+      if (account !== 'usable') {
+        outer?.note({ integration: definition.id, connectionId: null, actingAs: null })
+        return notRun(account, definition.title)
       }
       const { row, acting } = resolution
       const notes = {

@@ -13,6 +13,7 @@
  *   call (`requiresApproval`), in chat (a card with Approve and Cancel) and in agent runs alike;
  * - **allow**: runs without asking, its egress the organisation's choice (`egressAccepted`, naming
  *   the server). A write set to allow is an admin's confirmed choice;
+ * - to a person with no account to use, each asks them to connect instead (`connect-first.ts`);
  * - **never the app's own `/mcp`**: every tool carries `remoteMcp`, which `offeredOn` and the MCP
  *   server's list refuse, and names no `mcp` surface.
  *
@@ -53,18 +54,21 @@ import {
   approvalOf,
   credentialRefused,
   type McpServerRow,
+  mcpConnectionFrom,
   mcpInstance,
   mcpSessionFor,
   resolveMcpConnection,
   withFreshMcpTools,
 } from '../mcp'
-import { ownChoiceFor, personalChoicesOf } from '../mcp-personal'
+import { ownChoiceFor, personalChoicesOf, personalChoicesOfAll } from '../mcp-personal'
 import {
   integrationMcpServers,
   integrationMcpToolExposures,
   integrationOrgSettings,
 } from '../schema'
+import { connectionsActingFor } from './acting'
 import type { ActingParty } from './client'
+import { type Account, connectFirst, notRun, signInRefused } from './connect-first'
 import type { ClientEnv } from './env'
 import { IntegrationError } from './errors'
 import { type LongInstructions, sentDescription } from './mcp-instructions'
@@ -105,13 +109,14 @@ export async function remoteMcpTools(
   ctx: AgentToolContext,
   env: ClientEnv,
   taken: ReadonlySet<string> = new Set(),
-  long: LongInstructions = new Map()
+  long: LongInstructions = new Map(),
+  policyNow: () => Promise<IntegrationMcpServerPolicy> = () => policyOf(env, ctx.scope.tenantId)
 ): Promise<Tool[]> {
   const tenantId = ctx.scope.tenantId
   // The requester may read the organisation's MCP servers, or nothing is offered; a scope naming a
   // person who is no longer the requester uses none.
   if (!requesterMayUse(ctx, MCP_INTEGRATION_ID)) return []
-  const policy = await policyOf(env, tenantId)
+  const policy = await policyNow()
   if (policy === 'off') return []
   const servers = await env.db
     .select()
@@ -119,16 +124,28 @@ export async function remoteMcpTools(
     .where(eq(integrationMcpServers.tenantId, tenantId))
     .orderBy(integrationMcpServers.slug)
   if (servers.length === 0) return []
-  const exposures = await decisionsIn(env, tenantId)
+  const requesterUserId = ctx.requester?.userId ?? null
+  // Read once for every server there is, so a turn's reads do not grow with them.
+  const [exposures, connections] = await Promise.all([
+    decisionsIn(env, tenantId),
+    connectionsActingFor(env.db, tenantId, requesterUserId, [MCP_INTEGRATION_ID]),
+  ])
+  const choices = await personalChoicesOfAll(
+    env.db,
+    tenantId,
+    connections.filter(c => c.ownerType === 'user').map(c => c.id)
+  )
   const log = loggerFor(ctx.cfg, {})
   const out: Tool[] = []
-  const requesterUserId = ctx.requester?.userId ?? null
   const listing: ActingParty = requesterUserId
-    ? { actor: ctx.actor, userId: requesterUserId, actingAs: 'person' }
+    ? { actor: ctx.actor, userId: requesterUserId, actingAs: 'person', modelCall: true }
     : { actor: ctx.actor, userId: null, actingAs: `system:${UNIT}` }
   for (const cached of servers) {
     // The list as fresh as the server's own caching hints ask (`withFreshMcpTools`).
-    const server = await withFreshMcpTools(env, cached, listing)
+    let refused = false
+    const server = await withFreshMcpTools(env, cached, listing, () => {
+      refused = true
+    })
     const decided = new Map(
       exposures.filter(e => e.serverId === server.id).map(e => [e.toolName, e] as const)
     )
@@ -136,8 +153,17 @@ export async function remoteMcpTools(
     const shapes = mcpToolShapes(server.slug, server.tools)
     // The person's own choices count only for a call made with their own connection: the one that
     // would act, resolved here and again before each call.
-    const acts = await resolveMcpConnection(env, server, listing)
-    const mine = acts ? await personalChoicesOf(env.db, tenantId, acts.id) : new Map()
+    const acts = mcpConnectionFrom(connections, server, listing)
+    const mine = (acts && choices.get(acts.id)) ?? new Map()
+    // Nobody is asked to connect for work nobody asked for.
+    const account: Account =
+      requesterUserId === null
+        ? 'usable'
+        : !acts || acts.state === 'needs_reconnect'
+          ? 'none'
+          : refused
+            ? 'refused'
+            : 'usable'
     for (const listed of server.tools) {
       const row = decided.get(listed.name)
       const own = ownChoiceFor(acts, requesterUserId, mine, listed.name)
@@ -156,7 +182,14 @@ export async function remoteMcpTools(
         approval,
         sideEffects: mcpToolSideEffects(listed, row?.sideEffects ?? null),
       }
-      const tool = remoteTool(ctx, env, server, listed, built, shape.agentName, shape.schema, long)
+      const made = (as: Account) =>
+        remoteTool(ctx, env, server, listed, built, shape.agentName, shape.schema, long, as)
+      const real = made('usable')
+      if (account !== 'usable') {
+        out.push(connectFirst(real, made(account).handler as NonNullable<Tool['handler']>))
+        continue
+      }
+      const tool = real
       const theirs = acts?.ownerType === 'user' && acts.ownerUserId === requesterUserId
       out.push(
         theirs
@@ -219,7 +252,13 @@ function connectTool(
     async handler() {
       if (!requesterMayUse(ctx, MCP_INTEGRATION_ID)) return answer(...unavailable(server))
       const acting: ActingParty = requesterUserId
-        ? { actor: ctx.actor, userId: requesterUserId, actingAs: 'person', runId: null }
+        ? {
+            actor: ctx.actor,
+            userId: requesterUserId,
+            actingAs: 'person',
+            runId: null,
+            modelCall: true,
+          }
         : { actor: ctx.actor, userId: null, actingAs: `system:${UNIT}`, runId: null }
       const row = await resolveMcpConnection(env, server, acting)
       if (!row || row.state === 'needs_reconnect') {
@@ -246,7 +285,8 @@ function remoteTool(
   built: Decision,
   name: string,
   schema: Tool['schema'],
-  long: LongInstructions
+  long: LongInstructions,
+  account: Account
 ): Tool {
   const allowed = built.approval === 'allow'
   const writes = built.sideEffects === 'write'
@@ -300,6 +340,7 @@ function remoteTool(
             userId: requesterUserId,
             actingAs: 'person',
             runId: outer?.runId ?? null,
+            modelCall: true,
           }
         : {
             actor: ctx.actor,
@@ -316,6 +357,10 @@ function remoteTool(
       if (!row || row.state === 'needs_reconnect') {
         outer?.note({ integration: MCP_INTEGRATION_ID, mcpServer: server.slug, connectionId: null })
         return answer('not_connected', connectHint(current.server, row, requesterUserId))
+      }
+      if (account !== 'usable') {
+        outer?.note({ integration: MCP_INTEGRATION_ID, mcpServer: server.slug, connectionId: null })
+        return notRun(account, current.server.title)
       }
       const notes = {
         integration: MCP_INTEGRATION_ID,
@@ -368,10 +413,7 @@ function remoteTool(
         const outcome = err instanceof ToolAsks ? 'interrupted' : 'error'
         await record?.settle(outcome, undefined, Date.now() - startedAt).catch(() => {})
         if (credentialRefused(err)) {
-          return answer(
-            'not_connected',
-            `${current.server.title} no longer accepts this sign-in. Reconnect it to carry on.`
-          )
+          return signInRefused(current.server.title)
         }
         if (err instanceof McpClientError || err instanceof IntegrationError) {
           return failedAnswer(err, name, current.server.title)

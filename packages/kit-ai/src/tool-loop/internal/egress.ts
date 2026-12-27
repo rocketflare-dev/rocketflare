@@ -31,6 +31,7 @@ import { EMPTY_PLATFORM } from '@rocketflare/kit-core/platform/types'
 import type { Tool } from '../agent-loop'
 import type { AgentToolContext } from './context'
 import { answersTrifecta } from './egress-guard'
+import { realTool } from './surfaces'
 
 /** Something that contributes tools: the kit's own list, a plugin, or any later kind of unit. */
 export interface ToolUnit {
@@ -142,7 +143,7 @@ export async function buildUnitTools(
   const out: BuiltUnitTools[] = []
   for (const unit of units) {
     try {
-      out.push({ unit, tools: (await unit.tools(ctx)) ?? [], error: null })
+      out.push({ unit, tools: ((await unit.tools(ctx)) ?? []).map(realTool), error: null })
     } catch (err) {
       out.push({ unit, tools: null, error: err instanceof Error ? err.message : String(err) })
     }

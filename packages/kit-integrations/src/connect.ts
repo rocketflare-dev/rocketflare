@@ -52,9 +52,11 @@ import { IntegrationError, OAuthGrantError } from './client/errors'
 import { discoverDeclaredOAuth } from './client/mcp-declared-oauth'
 import { authorizationResponseIssuerOk } from './client/mcp-oauth'
 import {
+  appOnlyScope,
   authorizationUrl,
   declaredEndpoints,
   fillTenant,
+  pinnedFetch,
   pkcePair,
   requestToken,
   type TokenGrant,
@@ -67,6 +69,7 @@ import {
   createConnectionAs,
   type IntegrationsScope,
   loadConnectionFor,
+  placeNewConnection,
   recordConnectionActivity,
   tenantOf,
   toConnection,
@@ -75,6 +78,7 @@ import type { IntegrationAccount, IntegrationDefinition } from './define'
 import { deleteCredentials, putCredential } from './internal/credentials'
 import { MCP_GRANT_ISSUER_FIELD, NEEDS_PUBLIC_ADDRESS } from './mcp'
 import { accountAllowed, declaredServers, scopesOf, serversOn } from './mcp-servers'
+import type { Placement } from './placement'
 import type { RegisteredIntegration } from './registry'
 import { integrationConnections, integrationInstallations, integrationNotices } from './schema'
 import { ensureEndpoint, reconcileSubscription } from './webhook-subscriptions'
@@ -107,6 +111,8 @@ const connectStateSchema = z.object({
   issReq: z.literal(true).optional(),
   /** The products (`servers`) whose permissions this sign-in asked for. */
   srv: z.array(z.string().max(24)).optional(),
+  /** The vendor's environment it was started in: the code is exchanged there and nowhere else. */
+  env: z.string().max(32).optional(),
   /** A consent's second step: its single-use id, the nonce and what the hook asked to have back. */
   cont: z
     .object({
@@ -171,30 +177,6 @@ export async function peekConnectState(
   }
 }
 
-/** `fetch` that refuses any host the integration did not declare, and any redirect. */
-function pinnedFetch(fetchImpl: typeof fetch, hosts: readonly string[]): typeof fetch {
-  return (input, init) => {
-    const raw = typeof input === 'string' || input instanceof URL ? input : input.url
-    let url: URL | null = null
-    try {
-      url = new URL(raw)
-    } catch {
-      // refused below
-    }
-    if (!url || !hostAllowed(url, hosts)) {
-      throw new IntegrationError('host_not_allowed', "The URL is not on this integration's hosts")
-    }
-    // 'manual', never 'error' (workerd refuses it): a 3xx comes back as a refusal, never followed.
-    return fetchImpl(input, { ...init, redirect: 'manual' }).then(response => {
-      if (response.status >= 300 && response.status < 400) {
-        void response.body?.cancel().catch(() => {})
-        throw new IntegrationError('host_not_allowed', 'The vendor answered with a redirect')
-      }
-      return response
-    })
-  }
-}
-
 /**
  * Spend a one-time marker for this organisation: true for the first caller, false for any other.
  * The marker is a row of `integration_notices` (unique per subject), pruned by the retention job.
@@ -232,7 +214,7 @@ async function reconnectTarget(
  * The owner's connection that has ended (disconnected, or refused by the vendor), for an integration
  * that allows one: its row stays and holds the only slot, so a fresh connect renews it.
  */
-async function endedConnection(
+export async function endedConnection(
   scope: IntegrationsScope,
   registered: RegisteredIntegration,
   owner: 'org' | 'user'
@@ -255,11 +237,11 @@ async function endedConnection(
   return reconnectTarget(scope, definition.id, owner, row?.id)
 }
 
-function oauthRegistered(registered: RegisteredIntegration, flow: IntegrationOAuthFlow) {
-  const oauth = oauthOf(registered)
+function oauthFor(definition: IntegrationDefinition, flow: IntegrationOAuthFlow) {
+  const oauth = oauthOf({ definition })
   if (!oauth.flows.includes(flow)) {
     throw new BadRequestError(
-      `${registered.definition.title} cannot be connected this way`,
+      `${definition.title} cannot be connected this way`,
       'flow_not_allowed'
     )
   }
@@ -289,7 +271,8 @@ export async function startConnectAs(
     input.owner
   )
   await reconnectTarget(scope, input.integrationId, input.owner, input.reconnectId)
-  const oauth = oauthRegistered(registered, input.flow)
+  const { definition, placement } = placeNewConnection(scope, registered, installation)
+  const oauth = oauthFor(definition, input.flow)
   if (input.flow === 'admin_consent' && input.owner !== 'org') {
     throw new BadRequestError('Admin consent connects the organisation', 'flow_not_allowed')
   }
@@ -323,6 +306,7 @@ export async function startConnectAs(
       ...(input.label ? { label: input.label } : {}),
       ...(input.reconnectId ? { reconnectId: input.reconnectId } : {}),
       ...(input.returnTo ? { returnTo: input.returnTo } : {}),
+      ...(placement.environment ? { env: placement.environment } : {}),
       ...(products.length > 0 ? { srv: products.map(s => s.key as string) } : {}),
       ...(found
         ? {
@@ -357,6 +341,7 @@ export async function startConnectAs(
         ...scopesOf(products),
         ...installation.policy.extraScopes,
       ],
+      scopeSeparator: oauth.scopeSeparator,
     })
   )
   // RFC 8707: the grant is for this server.
@@ -436,8 +421,14 @@ interface NewConnectionParts {
   /** The account the vendor's `id_token` named (`account`); null when nothing did. */
   account?: IntegrationAccount | null
   reconnect: ConnectionRow | null
-  store: (ids: { tenantId: string; connectionId: string }) => Promise<void>
+  /** Seals the credential, through the database it is handed (a renewal's transaction). */
+  store: (
+    ids: { tenantId: string; connectionId: string },
+    db: IntegrationsScope['db']
+  ) => Promise<void>
   credentialExpiresAt?: Date | null
+  /** Where the credential was given (`placeNewConnection`). */
+  placement: Placement
 }
 
 /**
@@ -453,21 +444,33 @@ async function finishConnect(
   const { db, auth } = scope
   const tenantId = tenantOf(auth)
   const { definition } = registered
-  const logger = scope.logger ?? loggerFor(scope.cfg as never, {})
   let row: ConnectionRow
   const renew = parts.reconnect ?? (await endedConnection(scope, registered, parts.owner))
   if (renew) {
     const target = await loadConnectionFor(scope, renew.id, 'update')
-    await deleteCredentials(db, { tenantId, connectionId: target.id })
-    await parts.store({ tenantId, connectionId: target.id })
-    ;[row] = await db
-      .update(integrationConnections)
-      .set({ state: 'healthy', lastProblem: null, scopes: [...parts.scopes] })
-      .where(
-        and(eq(integrationConnections.tenantId, tenantId), eq(integrationConnections.id, target.id))
-      )
-      .returning()
-    recordConnectionActivity(scope, 'integration.connected', row as ConnectionRow)
+    // One transaction, the row first: its new credential is never read beside its old place.
+    ;[row] = await db.transaction(async tx => {
+      const renewed = await tx
+        .update(integrationConnections)
+        .set({
+          state: 'healthy',
+          lastProblem: null,
+          scopes: [...parts.scopes],
+          environment: parts.placement.environment,
+          keySetting: parts.placement.keySetting,
+        })
+        .where(
+          and(
+            eq(integrationConnections.tenantId, tenantId),
+            eq(integrationConnections.id, target.id)
+          )
+        )
+        .returning()
+      await deleteCredentials(tx, { tenantId, connectionId: target.id })
+      await parts.store({ tenantId, connectionId: target.id }, tx)
+      return renewed as [ConnectionRow]
+    })
+    recordConnectionActivity(scope, 'integration.connected', row)
   } else {
     const made = await createConnectionAs(scope, {
       integrationId: definition.id,
@@ -475,9 +478,10 @@ async function finishConnect(
       label: parts.label,
       scopes: parts.scopes,
       credentialExpiresAt: parts.credentialExpiresAt,
+      placement: parts.placement,
     })
     row = await loadConnectionFor(scope, made.id, 'read')
-    await parts.store({ tenantId, connectionId: row.id })
+    await parts.store({ tenantId, connectionId: row.id }, db)
   }
   if (definition.account) {
     const { account } = parts
@@ -495,6 +499,24 @@ async function finishConnect(
       .returning()
     if (named) row = named
   }
+  return finishConnected(scope, registered, row)
+}
+
+/**
+ * What follows any new or renewed connection, however its credential was given: the vendor names the
+ * account (`identify`), its webhook endpoint is made, and `onConnected` is deferred. A failure here
+ * never undoes the connection.
+ */
+export async function finishConnected(
+  scope: ConnectScope,
+  registered: RegisteredIntegration,
+  made: ConnectionRow
+): Promise<IntegrationConnection> {
+  const { db, auth } = scope
+  const tenantId = tenantOf(auth)
+  const { definition } = registered
+  const logger = scope.logger ?? loggerFor(scope.cfg as never, {})
+  let row = made
   if (definition.identify) {
     try {
       const client = createIntegrationClient(envOf(scope), {
@@ -671,7 +693,8 @@ export async function stepConnectAs(
     state.owner,
     state.reconnectId
   )
-  const oauth = oauthRegistered(registered, state.flow)
+  const { definition, placement } = placeNewConnection(scope, registered, installation, state.env)
+  const oauth = oauthFor(definition, state.flow)
   const title = registered.definition.title
   const env = envOf(scope)
   const fetchImpl = env.fetch ?? fetch
@@ -722,7 +745,7 @@ export async function stepConnectAs(
         found
           ? found.discovery.tokenEndpoint
           : fillTenant(declaredEndpoints(oauth).tokenUrl, installation.externalTenantId),
-        found ? [new URL(found.discovery.tokenEndpoint).hostname] : registered.definition.hosts,
+        found ? [new URL(found.discovery.tokenEndpoint).hostname] : definition.hosts,
         withSecret({
           grant_type: 'authorization_code',
           code,
@@ -755,11 +778,12 @@ export async function stepConnectAs(
         scopes: grant.scopes.length > 0 ? grant.scopes : scopesOf(asked),
         account,
         reconnect,
-        store: async ids => {
-          await storeGrant(scope, ids, grant, 'auth_code')
+        placement,
+        store: async (ids, db) => {
+          await storeGrant({ ...scope, db }, ids, grant, 'auth_code')
           // The grant belongs to the issuer that gave it: a refresh never takes it elsewhere.
           if (found) {
-            await putCredential(scope.db, cfg, ids, {
+            await putCredential(db, cfg, ids, {
               name: MCP_GRANT_ISSUER_FIELD,
               value: found.discovery.issuer,
             })
@@ -772,7 +796,7 @@ export async function stepConnectAs(
   // admin_consent: the provider proves the consent (in one step or two), the kit binds the tenant it names.
   const hook = registered.definition.completeConsent
   if (!hook) throw new BadRequestError(`${title} cannot be connected this way`, 'flow_not_allowed')
-  const hosts = registered.definition.hosts
+  const { hosts } = definition
   const exchange = async (tenant: string) => {
     const granted = await requestToken(
       fetchImpl,
@@ -781,7 +805,7 @@ export async function stepConnectAs(
       withSecret({
         grant_type: 'client_credentials',
         client_id: app.clientId,
-        scope: oauth.clientCredentialsScope ?? oauth.scopes.join(' '),
+        scope: appOnlyScope(oauth),
       }),
       env.now?.()
     )
@@ -847,11 +871,11 @@ export async function stepConnectAs(
     grant = await requestToken(
       fetchImpl,
       fillTenant(declaredEndpoints(oauth).tokenUrl, consent.externalTenantId),
-      registered.definition.hosts,
+      hosts,
       withSecret({
         grant_type: 'client_credentials',
         client_id: app.clientId,
-        scope: oauth.clientCredentialsScope ?? oauth.scopes.join(' '),
+        scope: appOnlyScope(oauth),
       }),
       env.now?.()
     )
@@ -883,7 +907,8 @@ export async function stepConnectAs(
       label: consent.label ?? label,
       scopes: grant.scopes,
       reconnect,
-      store: ids => storeGrant(scope, ids, grant, 'client_credentials'),
+      placement,
+      store: (ids, db) => storeGrant({ ...scope, db }, ids, grant, 'client_credentials'),
     }),
   }
 }
@@ -895,7 +920,8 @@ export async function connectClientCredentialsAs(
 ): Promise<IntegrationConnection> {
   const { installation, registered } = await assertMayConnect(scope, input.integrationId, 'org')
   const reconnect = await reconnectTarget(scope, input.integrationId, 'org', input.reconnectId)
-  const oauth = oauthRegistered(registered, 'client_credentials')
+  const { definition, placement } = placeNewConnection(scope, registered, installation)
+  const oauth = oauthFor(definition, 'client_credentials')
   const env = envOf(scope)
   const title = registered.definition.title
   const app = await appCredentials(scope.cfg as never, installation, oauth).catch(() => {
@@ -906,12 +932,12 @@ export async function connectClientCredentialsAs(
     grant = await requestToken(
       env.fetch ?? fetch,
       fillTenant(declaredEndpoints(oauth).tokenUrl, installation.externalTenantId),
-      registered.definition.hosts,
+      definition.hosts,
       {
         grant_type: 'client_credentials',
         client_id: app.clientId,
         ...(app.clientSecret ? { client_secret: app.clientSecret } : {}),
-        scope: oauth.clientCredentialsScope ?? oauth.scopes.join(' '),
+        scope: appOnlyScope(oauth),
       },
       env.now?.()
     )
@@ -923,7 +949,8 @@ export async function connectClientCredentialsAs(
     label: input.label || title,
     scopes: grant.scopes,
     reconnect,
-    store: ids => storeGrant(scope, ids, grant, 'client_credentials'),
+    placement,
+    store: (ids, db) => storeGrant({ ...scope, db }, ids, grant, 'client_credentials'),
   })
 }
 
@@ -939,7 +966,12 @@ export async function connectApiKeyAs(
     credentialExpiresAt?: Date | null
   }
 ): Promise<IntegrationConnection> {
-  const { registered } = await assertMayConnect(scope, input.integrationId, input.owner)
+  const { installation, registered } = await assertMayConnect(
+    scope,
+    input.integrationId,
+    input.owner
+  )
+  const { placement } = placeNewConnection(scope, registered, installation)
   const reconnect = await reconnectTarget(
     scope,
     input.integrationId,
@@ -969,9 +1001,10 @@ export async function connectApiKeyAs(
     scopes: [],
     reconnect,
     credentialExpiresAt: input.credentialExpiresAt,
-    store: async ids => {
+    placement,
+    store: async (ids, db) => {
       for (const field of auth.fields) {
-        await putCredential(scope.db, scope.cfg, ids, {
+        await putCredential(db, scope.cfg, ids, {
           name: field.name,
           value: (input.fields[field.name] as string).trim(),
         })

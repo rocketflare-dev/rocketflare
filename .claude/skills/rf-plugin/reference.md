@@ -120,7 +120,7 @@ example is `packages/plugin-example-feature/plugin.json`. Namespacing by id:
 |---|---|
 | `kit` | a semver range of kit releases (`">=1.0.0 <2"`), written by hand. Outside it warns, never refuses. `export` converts an old `minKit` |
 | `uses` | derived by `pnpm plugin export`. A name this kit lacks fails `check` |
-| `repo`, `subdir` | `repo` is required: without it nothing can be upgraded |
+| `repo`, `subdir` | `repo` is required: without it nothing can be upgraded. `"."` for a plugin that lives in the app, its git URL once published |
 | `scaffold` | `files` and `tests` laid into the app; `assembly { server, ui, cli }`, the files the barrels import. An app of the plugin's own (a phone or desktop app) goes at `scaffold/apps/<id>/`, with its own `package.json` |
 | `dependencies` | the libraries the scaffold imports, installed into the app's packages. The package's own are in its `package.json` |
 | `requires` | `surfaces` and `plugins` (with `minVersion`) |
@@ -202,7 +202,8 @@ under `multi`, a host bound by id; without them the site stays anonymous.
 - Rows for `/rf-preflight` go in the scaffold's `preflight.md`.
 - A release tag is `<id>-vX.Y.Z`; a bare `X.Y.Z` tag holds every plugin in the repository at that version.
 - `plugin check` also warns, under `<id>:shape:…`, about fat routes and pages, role names, kit bindings read off env
-  and files it cannot sort into engine or scaffold. Excuse a misread once in `shapeExceptions`, with a reason.
+  and files it cannot sort into engine or scaffold. Excuse a misread once in `shapeExceptions`, with a reason. Under
+  `<id>:…` it also holds a plugin that connects a service to `.claude/rules/kit/integrations.md`, "Five rules".
 - `remove` leaves the tables, the toml blocks and the seeded host files.
 
 ## Dependencies

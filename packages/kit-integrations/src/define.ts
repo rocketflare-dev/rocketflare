@@ -28,6 +28,7 @@ import type {
   IntegrationCredentialField,
   IntegrationOAuthFlow,
   IntegrationOwnership,
+  IntegrationSettingField,
   IntegrationWebhookMode,
 } from '@rocketflare/kit-contracts/integrations'
 import {
@@ -40,6 +41,7 @@ import {
 } from '@rocketflare/kit-contracts/integrations'
 import type { JobInput } from '@rocketflare/kit-contracts/registry/jobs'
 import type { z } from 'zod'
+import { placementProblems } from './placement'
 
 /** Where an API key goes on a request. */
 export type ApiKeyPlacement = 'bearer' | 'header' | 'query'
@@ -54,6 +56,25 @@ export interface ApiKeyAuth {
   readonly name?: string
   /** The field holding the key; default: the first `secret` field. */
   readonly keyField?: string
+  /**
+   * One key, for whichever provider the admin picked: `setting` is a choice on `settingsForm`, and
+   * each of its options says where that provider's key goes. A key belongs to the option it was
+   * given for: it is sent to that option's hosts alone, and choosing another deletes it and asks
+   * for a new one. The integration's only `auth`; `hosts` is then usually empty.
+   */
+  readonly follows?: {
+    readonly setting: string
+    readonly values: Readonly<Record<string, ApiKeyTarget>>
+  }
+}
+
+/** Where the key of one option goes (`ApiKeyAuth.follows`). */
+export interface ApiKeyTarget {
+  /** Every host this provider is called on, as `hosts` is written. */
+  readonly hosts: readonly string[]
+  /** Where its key goes, with `name`, when that differs from the `apiKeyAuth`'s own. */
+  readonly place?: ApiKeyPlacement
+  readonly name?: string
 }
 
 /** An OAuth 2 credential. Client id and secret come from the operator's secrets or the organisation's own app. */
@@ -75,11 +96,17 @@ export interface OAuth2Auth {
   readonly discover?: true
   /**
    * RFC 7009 revocation endpoint, called on disconnect and remove with the refresh token (else the
-   * access token) and the client authentication the token endpoint uses. An https URL on `hosts`.
+   * access token) and the client authentication the token endpoint uses: the id and secret in the body.
+   * An https URL on `hosts`. A vendor that wants them as HTTP Basic: the integration's `revoke`, no URL here.
    */
   readonly revocationUrl?: string
   /** The scopes the integration needs; the installation's policy may add, never remove. */
   readonly scopes: readonly string[]
+  /**
+   * What the vendor wants between scopes, where it is not a space (RFC 6749). One scope an entry in
+   * `scopes` still, so a product's and an installation's own scopes are joined the same way.
+   */
+  readonly scopeSeparator?: ','
   /** Always on: a code flow without PKCE is refused. */
   readonly pkce: true
   readonly flows: readonly IntegrationOAuthFlow[]
@@ -95,6 +122,28 @@ export interface OAuth2Auth {
    * the integration's `shared` contract). Absent: only an organisation's own app can connect.
    */
   readonly operatorApp?: { readonly clientIdKey: string; readonly clientSecretKey: string }
+}
+
+/** One environment of a vendor whose sandbox and production are different addresses. */
+export interface IntegrationEnvironment {
+  /** Its API's address: `client.baseUrl`, so `client.fetch('/v2/company')` reaches the right one. */
+  readonly baseUrl: string
+  /** Every host of it, as `hosts` is written. No host may be in two environments. */
+  readonly hosts: readonly string[]
+  /** Its sign-in, over what `oauth2Auth` declares. */
+  readonly oauth?: Partial<
+    Pick<
+      OAuth2Auth,
+      'authorizeUrl' | 'tokenUrl' | 'revocationUrl' | 'adminConsentUrl' | 'operatorApp'
+    >
+  >
+}
+
+/** The environments of a vendor, by name, and the config key whose value names one. */
+export interface IntegrationEnvironments {
+  /** In the integration's `shared` contract. With no value, or one not named here, nothing connects. */
+  readonly configKey: string
+  readonly options: Readonly<Record<string, IntegrationEnvironment>>
 }
 
 export interface NoAuth {
@@ -141,6 +190,16 @@ export interface IntegrationSdkHooks {
   accessToken(): Promise<string>
 }
 
+/** A request to the vendor: what `fetch` takes, and whether its failure speaks for the connection. */
+export interface IntegrationRequestInit extends RequestInit {
+  /**
+   * `false`: a 5xx, a timeout or a rate limit here says nothing about the connection, so it does not
+   * mark it as failing. For a call to one product of several behind a sign-in (its file search), where
+   * the rest still works; the tool's answer says what failed. A refused sign-in always counts.
+   */
+  countsForHealth?: false
+}
+
 /**
  * What an integration's code is handed to call the vendor, implemented by the client
  * (`client.ts`). Every call is pinned to `hosts` and carries the credential; `credentials()` is
@@ -148,7 +207,7 @@ export interface IntegrationSdkHooks {
  */
 export interface IntegrationClient {
   /** `fetch`, with the credential attached and the host pinned. */
-  fetch(input: string | URL, init?: RequestInit): Promise<Response>
+  fetch(input: string | URL, init?: IntegrationRequestInit): Promise<Response>
   /**
    * The raw credential fields (a fresh access token, an API key). The escape hatch. A refresh
    * token is never among them.
@@ -171,9 +230,13 @@ export interface IntegrationClient {
    * host as well as to `hosts`. One rule: `fetch(client.baseUrl, ...)` posts to the URL exactly as
    * entered, and `fetch('/rest/api/2/myself')` appends a path to the entered path (its query is not
    * carried). `health` and tools build their URLs from it, never from a literal. Never log it: a
-   * query or path may hold a token.
+   * query or path may hold a token. With `environments`, the address of the connection's own.
    */
   readonly baseUrl: string | null
+  /** The environment the connection was made in (`environments`); null for a vendor with one. */
+  readonly environment: string | null
+  /** The installation's settings as they are now, read through the integration's schema. */
+  settings(): Promise<Readonly<Record<string, unknown>>>
 }
 
 /** What a vendor tells the kit about the account a connection was made for. */
@@ -217,7 +280,16 @@ export interface IntegrationRevokeContext {
   readonly refreshToken: string | null
   /** The stored access token (or API key), when there is one. */
   readonly accessToken: string | null
-  /** Aborts at the revocation timeout; pass it to `client.fetch`. */
+  /**
+   * The OAuth app a sign-in was made with, the operator's or the organisation's own, for a vendor that
+   * takes a revocation from the app itself (Basic auth over `fetch`). Never log it. Null for a
+   * connection made with a key, and for a sign-in with no app of its own (`discover`). Reading it throws
+   * when the app is no longer set up: let it, and the connection says the vendor could not be told.
+   */
+  readonly app: { readonly clientId: string; readonly clientSecret?: string } | null
+  /** `fetch` pinned to the integration's `hosts`, with no credential attached. */
+  readonly fetch: typeof fetch
+  /** Aborts at the revocation timeout; pass it to `client.fetch` or `fetch`. */
   readonly signal: AbortSignal
 }
 
@@ -502,6 +574,33 @@ export function on(
   return { on: event, title, handler, ...options }
 }
 
+/**
+ * An integration's ordinary tools, for whoever asks. `client` works only while a tool's `handler` runs. A
+ * tool's `approvalCard` runs before anybody approved, so it asks for its own:
+ * `await toolCtx(ctx).integrations.client({ integration: '<id>' })`, to read with and nothing else.
+ */
+export type IntegrationToolBuilder = (
+  ctx: AgentToolContext,
+  client: IntegrationClient
+) => readonly Tool[] | Promise<readonly Tool[]>
+
+/** One product of an integration with ordinary tools (`IntegrationDefinition.products`). */
+export interface IntegrationProduct {
+  /** Its name under the integration's: "Calendar" of "Microsoft 365". */
+  readonly title: string
+  /**
+   * The scopes it needs, beside `oauth2Auth`'s own: asked for only while it is on. The vendor must name
+   * them in its answer exactly as here, or the product counts as not permitted; one it grants and never
+   * names (`offline_access`) belongs to `oauth2Auth`.
+   */
+  readonly scopes?: readonly string[]
+  /** What it may do, as plain sentences. */
+  readonly permissions?: readonly string[]
+  readonly tools: IntegrationToolBuilder
+  /** On until an admin says otherwise; `false` starts it off. */
+  readonly startsOn?: boolean
+}
+
 /** The integration, as a unit declares it. */
 export interface IntegrationDefinition<Settings extends z.ZodType = z.ZodType> {
   /** Lower case, `-` or `_` inside; the namespace of the integration's tools and events. */
@@ -531,8 +630,20 @@ export interface IntegrationDefinition<Settings extends z.ZodType = z.ZodType> {
   readonly ownership: IntegrationOwnership
   /** Several connections per owner (two workspaces), or one. */
   readonly many?: boolean
+  /**
+   * The vendor's named environments (a sandbox and production on different hosts). A config key
+   * picks the one new connections are made in; a connection keeps its own for good, refreshes
+   * included, whatever the config says later. Hosts and sign-in addresses go in each; `hosts` is
+   * for what they share, usually nothing.
+   */
+  readonly environments?: IntegrationEnvironments
   /** Validates an installation's `settings` on write. Absent: no settings. */
   readonly settings?: Settings
+  /**
+   * The settings an admin sees on the integration's page, in this order, each a key of `settings`.
+   * Code reads them with `client.settings()`. Absent: no form.
+   */
+  readonly settingsForm?: readonly IntegrationSettingField[]
   /**
    * Names the account a connection was just made for (its label, the vendor's id for it), called
    * with the new connection's client. Absent or failing: the label is the integration's title.
@@ -572,7 +683,9 @@ export interface IntegrationDefinition<Settings extends z.ZodType = z.ZodType> {
    * A vendor-specific revocation, for a vendor with no RFC 7009 endpoint (or one that needs more).
    * Called before a connection's credentials are deleted (disconnect, remove), best effort and
    * under a short timeout: a throw or a timeout is logged, noted on the connection and never
-   * blocks the disconnect. `client` is pinned to `hosts`. After `revocationUrl`, when both are set.
+   * blocks the disconnect. `client` is pinned to `hosts` and carries the connection's credential;
+   * `app` with `fetch` is for a vendor that has the app itself ask. After `revocationUrl`, when both
+   * are set.
    */
   readonly revoke?: (ctx: IntegrationRevokeContext) => Promise<void>
   /**
@@ -600,11 +713,19 @@ export interface IntegrationDefinition<Settings extends z.ZodType = z.ZodType> {
    * with `on(event, title, handler)`.
    */
   readonly outbound?: Readonly<Record<string, IntegrationOutboundWebhook>>
-  /** Ordinary tools, built per request; their names get the integration id as a namespace. */
-  readonly tools?: (
-    ctx: AgentToolContext,
-    client: IntegrationClient
-  ) => readonly Tool[] | Promise<readonly Tool[]>
+  /**
+   * Ordinary tools, built per request; their names get the integration id as a namespace. An admin
+   * chooses Always allow, Needs approval or Off for each, and a person for their own account; until
+   * then each works as it is written here. Settings reads the list too, with a client that calls
+   * nothing: only read while building it, and never call the vendor.
+   */
+  readonly tools?: IntegrationToolBuilder
+  /**
+   * In place of `tools`, for a vendor whose products an admin turns on one by one (Calendar, Mail)
+   * under one sign-in, by a short key (`calendar`): the sign-in asks for the scopes of those that are
+   * on, and one that is off offers no tool. Its tools are named `<id>_<key>_<tool>`.
+   */
+  readonly products?: Readonly<Record<string, IntegrationProduct>>
   /**
    * Set by `defineIntegration({ kind: 'mcp', ... })`, never by hand: the integration is a vendor's
    * MCP server. Its health is the kit's (a session opens and every declared tool is still listed),
@@ -638,6 +759,8 @@ export interface McpIntegrationTool {
    * never trusted: a call goes by what the server lists.
    */
   readonly reads?: true
+  /** As a tool's own (`Tool.alwaysAllowWarning`): what to read before choosing Always allow for it. */
+  readonly alwaysAllowWarning?: string
   /** Where the model is offered it; absent: chat and agent runs (never the app's own `/mcp`). */
   readonly surfaces?: readonly ToolSurface[]
 }
@@ -677,7 +800,7 @@ export interface McpIntegrationServer {
  * with `ctx.integrations.mcp(id)`. `auth` is `noAuth`, `apiKeyAuth` or `oauth2Auth`.
  */
 export interface McpIntegrationDeclaration<Settings extends z.ZodType = z.ZodType>
-  extends Omit<IntegrationDefinition<Settings>, 'tools' | 'health' | 'kind' | 'mcp'> {
+  extends Omit<IntegrationDefinition<Settings>, 'tools' | 'products' | 'health' | 'kind' | 'mcp'> {
   readonly kind: 'mcp'
   /** The server's address (https, its host on `hosts`); or `baseUrl` with `path`. */
   readonly url?: string
@@ -719,6 +842,11 @@ function hostOf(url: string): string | null {
 
 /** Every problem with a declaration; empty when it is sound. */
 export function integrationProblems(def: IntegrationDefinition): string[] {
+  return placementProblems(def, declarationProblems)
+}
+
+/** The problems of a declaration with one place: an ordinary one, or one of its places. */
+function declarationProblems(def: IntegrationDefinition): string[] {
   const problems: string[] = []
   if (!INTEGRATION_ID_PATTERN.test(def.id)) problems.push(`id "${def.id}" is not a valid id`)
   if (def.id === MCP_INTEGRATION_ID) {
@@ -810,6 +938,7 @@ export function integrationProblems(def: IntegrationDefinition): string[] {
   }
   if (def.webhooks) problems.push(...webhookProblems(def.webhooks, def))
   if (def.outbound) problems.push(...outboundProblems(def.outbound, def))
+  problems.push(...nativeProductProblems(def))
   if (def.kind === 'mcp' || def.mcp) problems.push(...mcpProblems(def))
   return problems
 }
@@ -941,9 +1070,9 @@ function mcpProblems(def: IntegrationDefinition): string[] {
   const problems: string[] = []
   const spec = def.mcp
   if (def.kind !== 'mcp' || !spec) return ['an MCP integration is declared with kind: "mcp"']
-  if (def.tools || def.health) {
+  if (def.tools || def.products || def.health) {
     problems.push(
-      'an MCP integration takes its tools and health from the server: no tools() or health'
+      'an MCP integration takes its tools and health from the server: no tools(), products or health'
     )
   }
   if (spec.servers) problems.push(...mcpServersProblems(def, spec))
@@ -972,27 +1101,57 @@ function mcpProblems(def: IntegrationDefinition): string[] {
 
 const MCP_SERVER_KEY = /^[a-z][a-z0-9]{0,23}$/
 
+/** Scopes a vendor grants and never names in its answer, so a product could never see them granted. */
+const NEVER_RETURNED_SCOPES: ReadonlySet<string> = new Set(['offline_access'])
+
+/** What a set of products or servers is checked for alike. */
+function productProblems(
+  def: IntegrationDefinition,
+  what: 'server' | 'product',
+  entries: Readonly<Record<string, { title: string; scopes?: readonly string[] }>>
+): string[] {
+  const problems: string[] = []
+  if (Object.keys(entries).length === 0) problems.push(`${what}s is empty`)
+  const oauth = def.auth.some(a => a.kind === 'oauth2')
+  for (const [key, entry] of Object.entries(entries)) {
+    if (!MCP_SERVER_KEY.test(key)) problems.push(`${what} "${key}" is not a key (a-z, 0-9)`)
+    if (!entry.title.trim()) problems.push(`${what} "${key}" has no title`)
+    if (entry.scopes?.length && !oauth)
+      problems.push(`${what} "${key}" has scopes but no oauth2Auth`)
+  }
+  return problems
+}
+
+function nativeProductProblems(def: IntegrationDefinition): string[] {
+  if (!def.products) return []
+  const problems = productProblems(def, 'product', def.products)
+  if (def.tools) problems.push('an integration takes products, or tools, not both')
+  for (const [key, { scopes = [] }] of Object.entries(def.products)) {
+    for (const scope of scopes.filter(s => NEVER_RETURNED_SCOPES.has(s))) {
+      problems.push(
+        `product "${key}" asks for ${scope}, which no vendor names in its answer: put it on oauth2Auth`
+      )
+    }
+  }
+  return problems
+}
+
 function mcpServersProblems(def: IntegrationDefinition, spec: McpIntegrationSpec): string[] {
   const problems: string[] = []
   const servers = Object.entries(spec.servers ?? {})
   if (spec.url || spec.path !== undefined || def.baseUrl) {
     problems.push('an MCP integration takes servers, or its one address, not both')
   }
-  if (servers.length === 0) problems.push('servers is empty')
+  problems.push(...productProblems(def, 'server', spec.servers ?? {}))
   if (def.auth.some(a => a.kind === 'oauth2' && a.discover)) {
     problems.push('servers share one declared sign-in: discover is for one server')
   }
-  const oauth = def.auth.some(a => a.kind === 'oauth2')
   for (const [key, server] of servers) {
-    if (!MCP_SERVER_KEY.test(key)) problems.push(`server "${key}" is not a key (a-z, 0-9)`)
-    if (!server.title.trim()) problems.push(`server "${key}" has no title`)
     const host = hostOf(server.url)
     if (!host) problems.push(`server "${key}" url is not an https URL`)
     else if (!def.hosts.includes(host)) {
       problems.push(`server "${key}" url host "${host}" is not in hosts`)
     }
-    if (server.scopes?.length && !oauth)
-      problems.push(`server "${key}" has scopes but no oauth2Auth`)
     if (!spec.tools.some(t => t.name.startsWith(`${key}.`))) {
       problems.push(`server "${key}" names no tools`)
     }

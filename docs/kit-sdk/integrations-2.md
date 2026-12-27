@@ -6,6 +6,113 @@ Integrations (`kit:integrations`).
 
 The contents are in [`@rocketflare/kit-sdk/integrations`](integrations.md).
 
+## IntegrationWebhookHandshake
+
+type. Declared in `packages/kit-integrations/src/define.ts`.
+
+A vendor's URL validation, answered before the signature is verified.
+
+```ts
+type IntegrationWebhookHandshake = ( request: IntegrationWebhookRequest, rawBody: string, secrets: readonly string[] ) => IntegrationWebhookHandshakeAnswer | null | Promise<IntegrationWebhookHandshakeAnswer | null>
+```
+
+## IntegrationWebhookHandshakeAnswer
+
+interface. Declared in `packages/kit-integrations/src/define.ts`.
+
+What a handshake answers the vendor, as the vendor asked.
+
+```ts
+interface IntegrationWebhookHandshakeAnswer
+```
+
+- `readonly status?: number` — Default 200.
+- `readonly contentType: 'text/plain' | 'application/json'`
+- `readonly body: string`
+
+## IntegrationWebhookRequest
+
+interface. Declared in `packages/kit-integrations/src/define.ts`.
+
+A vendor's request as the webhook hooks see it.
+
+```ts
+interface IntegrationWebhookRequest
+```
+
+- `readonly method: string`
+- `readonly url: URL`
+- `readonly headers: Headers`
+
+## integrationWebhookRouter
+
+function. Declared in `packages/kit-integrations/src/webhooks-router.ts`.
+
+A router answering `POST` at its mount's own path for one target, every other method the same 404.
+
+```ts
+function integrationWebhookRouter(target: WebhookTarget)
+```
+
+## IntegrationWebhooks
+
+interface. Declared in `packages/kit-integrations/src/define.ts`.
+
+Inbound webhooks.
+
+```ts
+interface IntegrationWebhooks<Events extends IntegrationEvents = IntegrationEvents>
+```
+
+- `readonly mode: IntegrationWebhookMode` — `endpoint`.
+- `readonly appSecretKey?: string` — `app` mode only.
+- `readonly verify?: IntegrationWebhookVerifier` — Absent.
+- `readonly handshake?: IntegrationWebhookHandshake`
+- `readonly deliveryId?: (request: IntegrationWebhookRequest, payload: unknown) => string | null` — The vendor's id for a delivery, the same on every retry.
+- `readonly toEvents: ( payload: unknown, ctx: IntegrationWebhookContext ) => | readonly IntegrationWebhookEvent<Events>[] | Promise<readonly IntegrationWebhookEvent<Events>[]>` — The events a verified delivery becomes, each a name in `events` with a payload its contract accepts; none is fine.
+- `readonly resolveInstallation?: (payload: unknown) => string | null` — `app` mode only, and required there.
+- `readonly subscribe?: ( ctx: IntegrationWebhookSubscribeContext ) => Promise<IntegrationWebhookSubscription>` — `endpoint` mode, for a vendor whose subscriptions are made by API and expire (Graph).
+- `readonly renew?: ( ctx: IntegrationWebhookSubscribeContext & { readonly subscriptionId: string } ) => Promise<IntegrationWebhookSubscription>` — Extend a subscription before it expires; the hourly cron calls it well ahead.
+- `readonly unsubscribe?: (ctx: { readonly client: IntegrationClient readonly subscriptionId: string }) => Promise<void>` — End a subscription at the vendor, best effort, when its endpoint or connection goes.
+
+## IntegrationWebhookSubscribeContext
+
+interface. Declared in `packages/kit-integrations/src/define.ts`.
+
+What `subscribe` and `renew` are handed.
+
+```ts
+interface IntegrationWebhookSubscribeContext
+```
+
+- `readonly client: IntegrationClient` — The connection's client, pinned to `hosts`.
+- `readonly connection: IntegrationConnection`
+- `readonly url: string` — The endpoint's public URL, to register with the vendor.
+- `readonly secret: string` — The endpoint's current secret, for a vendor that echoes one back (Graph's `clientState`).
+
+## IntegrationWebhookSubscription
+
+interface. Declared in `packages/kit-integrations/src/define.ts`.
+
+What the vendor answered a subscribe or a renew.
+
+```ts
+interface IntegrationWebhookSubscription
+```
+
+- `readonly subscriptionId: string`
+- `readonly expiresAt: Date | null` — Null.
+
+## IntegrationWebhookVerdict
+
+type. Declared in `packages/kit-integrations/src/define.ts`.
+
+A verifier's answer.
+
+```ts
+type IntegrationWebhookVerdict = | { readonly ok: true } | { readonly ok: false; readonly reason: string }
+```
+
 ## IntegrationWebhookVerifier
 
 type. Declared in `packages/kit-integrations/src/define.ts`.
@@ -23,7 +130,7 @@ interface. Declared in `packages/kit-integrations/src/define.ts`.
 A vendor's MCP server, declared in code.
 
 ```ts
-interface McpIntegrationDeclaration<Settings extends z.ZodType = z.ZodType> extends Omit<IntegrationDefinition<Settings>, 'tools' | 'health' | 'kind' | 'mcp'>
+interface McpIntegrationDeclaration<Settings extends z.ZodType = z.ZodType> extends Omit<IntegrationDefinition<Settings>, 'tools' | 'products' | 'health' | 'kind' | 'mcp'>
 ```
 
 - `readonly kind: 'mcp'`
@@ -63,6 +170,7 @@ interface McpIntegrationTool
 - `readonly approval?: McpToolApproval` — `ask`.
 - `readonly approvalInRuns?: 'ask'` — With `approval: 'never'`.
 - `readonly reads?: true` — It only reads, so Settings can say so before anyone has connected and the server been asked.
+- `readonly alwaysAllowWarning?: string` — As a tool's own (`Tool.alwaysAllowWarning`).
 - `readonly surfaces?: readonly ToolSurface[]` — Where the model is offered it; absent.
 
 ## McpToolApproval
@@ -133,6 +241,7 @@ interface OAuth2Auth
 - `readonly discover?: true` — Only on `defineIntegration({ kind: 'mcp' })`, and only the code flow.
 - `readonly revocationUrl?: string` — RFC 7009 revocation endpoint, called on disconnect and remove with the refresh token (else the access token) and the client authentication the token endpoint uses.
 - `readonly scopes: readonly string[]` — The scopes the integration needs; the installation's policy may add, never remove.
+- `readonly scopeSeparator?: ','` — What the vendor wants between scopes, where it is not a space (RFC 6749).
 - `readonly pkce: true` — Always on.
 - `readonly flows: readonly IntegrationOAuthFlow[]`
 - `readonly adminConsentUrl?: string` — Where an admin grants the app to their whole vendor tenant (`admin_consent`).

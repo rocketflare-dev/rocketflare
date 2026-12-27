@@ -586,7 +586,13 @@ export interface ToolProblem {
   fix: string
 }
 export function toolProblems(
-  declarations: readonly { pluginId: string; file: string; tools: readonly DeclaredTool[] }[]
+  declarations: readonly {
+    pluginId: string
+    file: string
+    tools: readonly DeclaredTool[]
+    /** An integration's tools: the kit names each `<integration id>_<tool>`. */
+    integration?: boolean
+  }[]
 ): ToolProblem[]
 export interface DeclaredToolEgress {
   name: string | null

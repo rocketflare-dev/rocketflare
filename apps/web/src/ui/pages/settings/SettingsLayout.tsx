@@ -147,11 +147,14 @@ export default function SettingsLayout({
         ) : undefined,
         content: (
           <IntegrationPage integrationId={id}>
-            {own.map(t => (
-              <section key={t.id} aria-label={t.label}>
-                {t.content}
-              </section>
-            ))}
+            {/* A tab with no content is there only so its old address still leads here. */}
+            {own
+              .filter(t => t.content != null)
+              .map(t => (
+                <section key={t.id} aria-label={t.label}>
+                  {t.content}
+                </section>
+              ))}
           </IntegrationPage>
         ),
         group: 'Integrations',

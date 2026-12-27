@@ -27,10 +27,12 @@ import { useSearchParams } from 'react-router'
 import {
   ACTION_LABELS,
   type CardStatus,
+  type ConnectMethod,
   callbackErrorWords,
   cardStatus,
   checkedSentence,
   connectionToAct,
+  connectMethods,
   type ErrorWords,
   mainAction,
   ownerOf,
@@ -77,15 +79,18 @@ import {
   ROWS_CLASS,
   TechnicalDetails,
 } from './CardSection'
+import { ConnectMethodChoice } from './ConnectMethodChoice'
 import {
   addressFieldId,
   IntegrationOutbound,
   IntegrationOutboundFacts,
 } from './IntegrationOutbound'
 import { IntegrationProducts, IntegrationProductTools } from './IntegrationProducts'
+import { IntegrationSettingsForm } from './IntegrationSettingsForm'
 import { IntegrationUpdates, IntegrationUpdatesFacts } from './IntegrationUpdates'
-import { McpToolPicker } from './McpToolPicker'
+import { McpToolPicker, ToolsTurnedOff } from './McpToolPicker'
 import { OwnAppSection } from './OwnAppSection'
+import { ShareOrganisationAccount } from './ShareOrganisationAccount'
 
 export interface IntegrationCardsProps {
   /** `org`: the organisation's accounts. `mine`: the reader's own. */
@@ -167,13 +172,16 @@ export interface TestResult {
 function Sentence({
   item,
   status,
+  problemCode,
   showProblem,
 }: {
   item: Item
   status: CardStatus
+  problemCode?: string
   showProblem: boolean
 }) {
-  const problem = status === 'none' ? null : problemSentence(item.integration.title, status)
+  const problem =
+    status === 'none' ? null : problemSentence(item.integration.title, status, problemCode)
   const broken = status === 'needs_reconnect' || status === 'degraded' || status === 'error'
   const showing = showProblem && problem && status !== 'disconnected'
   return (
@@ -325,6 +333,7 @@ export function ConnectionFacts({
             <span className="break-all">{connection.externalAccountId}</span>
           </Fact>
         )}
+        {connection.environment && <Fact name="Environment">{connection.environment}</Fact>}
         {connection.scopes.length > 0 && (
           <Fact name="Granted">
             <ShowMore items={connection.scopes} noun="granted permissions">
@@ -350,6 +359,7 @@ function Card({ item, scope, returnTo }: { item: Item; scope: 'org' | 'mine'; re
   const turnOff = useTurnOffIntegrationConnection()
   const update = useUpdateIntegrationInstallation()
   const [keyFormFor, setKeyFormFor] = useState<{ connectionId?: string } | null>(null)
+  const [choosingFor, setChoosingFor] = useState<{ connectionId?: string } | null>(null)
   const [confirming, setConfirming] = useState<IntegrationConnection | null>(null)
   const [confirmingOff, setConfirmingOff] = useState(false)
   const [result, setResult] = useState<TestResult | null>(null)
@@ -391,10 +401,11 @@ function Card({ item, scope, returnTo }: { item: Item; scope: 'org' | 'mine'; re
   const testingId = test.isPending ? test.variables : null
   const action = owed ? 'reconnect' : mainAction(status)
   const target = owed ?? connectionToAct(connections, status)
-  const usesKey = !integration.auth.includes('oauth2') && integration.auth.includes('api_key')
+  const methods = connectMethods(integration, installation?.policy.allowedDomains)
   // An integration that lives at the organisation's own address cannot connect before it is entered.
   const needsAddress = integration.baseUrl !== null && !installation?.baseUrl
-  const ready = integration.available && allowedHere && mayManage
+  const ready =
+    integration.available && !item.needsSetting && methods.length > 0 && allowedHere && mayManage
   // Its sign-in needs an app only this organisation can supply, and whoever is reading may.
   const needsApp = integration.needsOwnApp === true && !integration.available && mayConfigure
   // One connection is the common case: its actions live on the card, once. Several get a row each.
@@ -424,13 +435,16 @@ function Card({ item, scope, returnTo }: { item: Item; scope: 'org' | 'mine'; re
     }
   }
 
-  async function start(connectionId?: string) {
+  async function start(connectionId?: string, chosen?: ConnectMethod) {
     setResult(null)
-    if (usesKey) return setKeyFormFor({ connectionId })
+    if (!chosen && methods.length > 1) return setChoosingFor({ connectionId })
+    const method = chosen ?? methods[0]
+    if (method === 'api_key') return setKeyFormFor({ connectionId })
     await ensureOn()
-    const body = integration.auth.includes('oauth2')
-      ? ({ method: 'oauth2', owner, connectionId, returnTo } as const)
-      : ({ method: 'none', owner } as const)
+    const body =
+      method === 'oauth2'
+        ? ({ method: 'oauth2', owner, connectionId, returnTo } as const)
+        : ({ method: 'none', owner } as const)
     const answer = await connect.mutateAsync({ integrationId: integration.id, body })
     if (answer.kind === 'redirect') {
       const url = safeVendorUrl(answer.url)
@@ -464,7 +478,19 @@ function Card({ item, scope, returnTo }: { item: Item; scope: 'org' | 'mine'; re
   const mainLabel = action === 'test' && test.isPending ? TESTING_LABEL : ACTION_LABELS[action]
   const canMain = action === 'test' ? mayManage || scope === 'mine' : ready
   // With several connections each row has its own buttons; the card keeps only "Connect".
-  const showMain = canMain && (!several || action === 'connect')
+  // A key for the provider chosen in the settings is given there, with the choice, and not twice.
+  const keyWithSettings =
+    scope === 'org' &&
+    mayConfigure &&
+    mayManage &&
+    allowedHere &&
+    integration.available &&
+    !several &&
+    item.settingsForm?.keyFollows !== undefined &&
+    methods.length === 1 &&
+    methods[0] === 'api_key'
+  const showMain =
+    canMain && (!several || action === 'connect') && !(keyWithSettings && action !== 'test')
   const reason =
     needsApp || peopleOnly
       ? null
@@ -478,7 +504,11 @@ function Card({ item, scope, returnTo }: { item: Item; scope: 'org' | 'mine'; re
             ? scope === 'org' && mayConfigure
               ? 'Enter the address first'
               : 'Your administrator has not entered the address yet.'
-            : null
+            : item.needsSetting
+              ? scope === 'org' && mayConfigure
+                ? `Choose “${item.needsSetting}” first`
+                : 'Your administrator has not finished setting this one up yet.'
+              : null
 
   const turnOffAccount = !several && active.length > 0 && mayManage && !reason && (
     <button
@@ -528,7 +558,9 @@ function Card({ item, scope, returnTo }: { item: Item; scope: 'org' | 'mine'; re
       ? 'The person who runs this app has not set this one up yet.'
       : !on
         ? allowedHere
-          ? 'Nobody can use it. Connecting an account turns it on.'
+          ? keyWithSettings
+            ? 'Nobody can use it. Adding a key under Configuration turns it on.'
+            : 'Nobody can use it. Connecting an account turns it on.'
           : 'Nobody can use it until it is turned on.'
         : peopleOnly
           ? installation?.policy.allowUserConnections === false
@@ -576,6 +608,12 @@ function Card({ item, scope, returnTo }: { item: Item; scope: 'org' | 'mine'; re
     />
   )
 
+  // A choice or key still owed is under Configuration, so the page opens there, and stays once saved.
+  const [openedOn] = useState(() =>
+    scope === 'org' && (item.needsSetting || (keyWithSettings && action !== 'test'))
+      ? 'configuration'
+      : undefined
+  )
   // Its tools are a long list of their own, so a card that has them is in tabs; any other is short.
   const configurable = mayConfigure && installation ? item.declaredTools : undefined
   const tabs: TabConfig[] = []
@@ -585,7 +623,13 @@ function Card({ item, scope, returnTo }: { item: Item; scope: 'org' | 'mine'; re
       {
         id: 'products',
         label: 'Products',
-        content: <IntegrationProducts {...shared} products={item.products} />,
+        content: (
+          <IntegrationProducts
+            {...shared}
+            products={item.products}
+            signsIn={integration.auth.includes('oauth2')}
+          />
+        ),
       },
       {
         id: 'tools',
@@ -646,35 +690,81 @@ function Card({ item, scope, returnTo }: { item: Item; scope: 'org' | 'mine'; re
 
   const configuration = (
     <div className="space-y-4">
+      {scope === 'org' && item.settingsForm && (
+        <IntegrationSettingsForm
+          title={integration.title}
+          form={item.settingsForm}
+          stored={installation?.settings ?? {}}
+          busy={busy}
+          keyFields={keyWithSettings ? integration.credentialFields : []}
+          hasKey={action === 'test'}
+          onSave={async (settings, key) => {
+            setResult(null)
+            if (settings) {
+              await update.mutateAsync({
+                integrationId: integration.id,
+                body: { settings, ...(key && { enabled: true }) },
+              })
+            } else await ensureOn()
+            if (!key) return
+            await connect.mutateAsync({
+              integrationId: integration.id,
+              body: {
+                method: 'api_key',
+                owner: 'org',
+                fields: key,
+                connectionId: active[0]?.id,
+              },
+            })
+          }}
+        />
+      )}
       {mayConfigure && integration.ownership !== 'org' && installation && (
         <CardSection title="Who can connect">
-          <SettingToggle
-            id={`integration-${integration.id}-people-connect`}
-            label="Let people connect their own account"
-            description="Each person connects theirs under My connections."
-            checked={installation.policy.allowUserConnections}
-            disabled={busy}
-            onChange={checked => {
-              setResult(null)
-              update.mutate({
-                integrationId: integration.id,
-                body: { policy: { allowUserConnections: checked } },
-              })
-            }}
-          />
-          {integration.limitsAccounts && (
-            <AllowedDomainsField
-              title={integration.title}
-              domains={installation.policy.allowedDomains ?? []}
-              busy={busy}
-              onSave={allowedDomains =>
-                update.mutateAsync({
+          {/* One child: each row brings its own padding, and the section would space them apart again. */}
+          <div>
+            <SettingToggle
+              id={`integration-${integration.id}-people-connect`}
+              label="Let people connect their own account"
+              description="Each person connects theirs under My connections."
+              checked={installation.policy.allowUserConnections}
+              disabled={busy}
+              onChange={checked => {
+                setResult(null)
+                update.mutate({
                   integrationId: integration.id,
-                  body: { policy: { allowedDomains } },
+                  body: { policy: { allowUserConnections: checked } },
                 })
-              }
+              }}
             />
-          )}
+            {integration.ownership === 'both' && (
+              <ShareOrganisationAccount
+                id={`integration-${integration.id}-share`}
+                title={integration.title}
+                shared={installation.policy.shareOrganisationAccount === true}
+                busy={busy}
+                onSave={shareOrganisationAccount =>
+                  update.mutateAsync({
+                    integrationId: integration.id,
+                    body: { policy: { shareOrganisationAccount } },
+                  })
+                }
+              />
+            )}
+            {integration.limitsAccounts && (
+              <AllowedDomainsField
+                title={integration.title}
+                domains={installation.policy.allowedDomains ?? []}
+                busy={busy}
+                onSave={allowedDomains =>
+                  update.mutateAsync({
+                    integrationId: integration.id,
+                    body: { policy: { allowedDomains } },
+                  })
+                }
+              />
+            )}
+          </div>
         </CardSection>
       )}
 
@@ -750,7 +840,12 @@ function Card({ item, scope, returnTo }: { item: Item; scope: 'org' | 'mine'; re
         }
         sentence={
           <>
-            <Sentence item={item} status={status} showProblem={!(failed && !several)} />
+            <Sentence
+              item={item}
+              status={status}
+              problemCode={connectionToAct(connections, status)?.lastProblem?.code}
+              showProblem={!(failed && !several)}
+            />
             {owed && !several && <Owed words={why(owed)} />}
             {reason && <p className="text-sm text-muted">{reason}</p>}
           </>
@@ -811,10 +906,15 @@ function Card({ item, scope, returnTo }: { item: Item; scope: 'org' | 'mine'; re
 
       {/* Nothing else can be used before it: it comes first, and joins Configuration once saved. */}
       {needsApp && ownApp}
+      {/* Over every tab: the page may say On, and open on Products, while no tool reaches anybody. */}
+      {installation?.enabled && configurable?.policy === 'off' && (
+        <ToolsTurnedOff title={integration.title} />
+      )}
       {tabs.length > 0 ? (
         // Kept mounted: a half-typed domain or App ID outlives a look at another tab.
         <URLTabs
           param="view"
+          defaultTab={openedOn}
           keepMounted
           tabs={[
             ...tabs,
@@ -829,28 +929,40 @@ function Card({ item, scope, returnTo }: { item: Item; scope: 'org' | 'mine'; re
         configuration
       )}
 
-      <ApiKeyForm
-        open={keyFormFor !== null}
-        integration={integration}
-        pending={connect.isPending}
-        onClose={() => setKeyFormFor(null)}
-        onSubmit={async (fields, label) => {
-          await ensureOn()
-          connect.mutate(
-            {
-              integrationId: integration.id,
-              body: {
-                method: 'api_key',
-                owner,
-                fields,
-                label,
-                connectionId: keyFormFor?.connectionId,
-              },
-            },
-            { onSuccess: () => setKeyFormFor(null) }
-          )
+      <ConnectMethodChoice
+        open={choosingFor !== null}
+        title={integration.title}
+        methods={methods}
+        onClose={() => setChoosingFor(null)}
+        onChoose={method => {
+          setChoosingFor(null)
+          void start(choosingFor?.connectionId, method)
         }}
       />
+      {!keyWithSettings && (
+        <ApiKeyForm
+          open={keyFormFor !== null}
+          integration={integration}
+          pending={connect.isPending}
+          onClose={() => setKeyFormFor(null)}
+          onSubmit={async (fields, label) => {
+            await ensureOn()
+            connect.mutate(
+              {
+                integrationId: integration.id,
+                body: {
+                  method: 'api_key',
+                  owner,
+                  fields,
+                  label,
+                  connectionId: keyFormFor?.connectionId,
+                },
+              },
+              { onSuccess: () => setKeyFormFor(null) }
+            )
+          }}
+        />
+      )}
       <ConfirmModal
         isOpen={confirmingOff}
         title={`Turn off ${integration.title}?`}

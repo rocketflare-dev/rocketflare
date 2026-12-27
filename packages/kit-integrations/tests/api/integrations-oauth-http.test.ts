@@ -65,8 +65,29 @@ const oz = defineIntegration({
   },
 })
 
+/** A vendor that wants commas between scopes. */
+const comma = defineIntegration({
+  id: 'oz-comma',
+  title: 'Oz with commas',
+  description: 'Things in Oz.',
+  hosts: oz.hosts,
+  auth: [
+    oauth2Auth({
+      authorizeUrl: 'https://login.oz.example.com/authorize',
+      tokenUrl: 'https://login.oz.example.com/token',
+      scopes: ['data:read', 'data:delete'],
+      scopeSeparator: ',',
+      pkce: true,
+      flows: ['auth_code', 'client_credentials'],
+      operatorApp: { clientIdKey: 'OZ_CLIENT_ID', clientSecretKey: 'OZ_CLIENT_SECRET' },
+    }),
+  ],
+  ownership: 'org',
+  health: async () => ({ ok: true }),
+})
+
 const db = setupTestDatabase()
-withServerPlugins([{ shared: { id: 'integrations-oauth-fixture' }, integrations: [oz] }])
+withServerPlugins([{ shared: { id: 'integrations-oauth-fixture' }, integrations: [oz, comma] }])
 const env = createTestEnv({ FEATURES_ENABLED: 'integrations', OAUTH_ENCRYPTION_KEY: KEY })
 const ACCESS = 'oz-access-token-secret'
 const REFRESH = 'oz-refresh-token-secret'
@@ -309,6 +330,29 @@ describe('R1 the OAuth round trip, start to active connection, over HTTP', () =>
     const refused = await callback(d.admin, { state: second.state, admin_consent: 'False' })
     expect(location(refused).searchParams.get('integration_error')).toBe('consent_refused')
     expect(await rowsOf(d.tenant.id)).toHaveLength(0)
+  })
+
+  it('R1 parts scopes as the vendor wants them, an organisation’s own included', async () => {
+    vendorUp()
+    const o = await org()
+    const on = await api(o.admin, 'PUT', '/oz-comma/installation', {
+      enabled: true,
+      appMode: 'own_app',
+      ownApp: { clientId: 'oz-client', clientSecret: CLIENT_SECRET },
+      policy: { extraScopes: ['project:delete'] },
+    })
+    expect(on.status).toBe(200)
+    const connect = async (flow: string) => {
+      const body = { method: 'oauth2', owner: 'org', flow }
+      const res = await api(o.admin, 'POST', '/oz-comma/connections', body)
+      expect(res.status).toBe(200)
+      return (await res.json()) as { url: string }
+    }
+    const { url } = await connect('auth_code')
+    expect(new URL(url).searchParams.get('scope')).toBe('data:read,data:delete,project:delete')
+    await connect('client_credentials')
+    const token = vendor.calls.find(c => c.url.pathname === '/token')
+    expect(new URLSearchParams(token?.body ?? '').get('scope')).toBe('data:read,data:delete')
   })
 
   it('R1 Test runs the integration’s own health through the client: healthy, then an error that names no vendor text', async () => {

@@ -14,7 +14,8 @@
  * `--kit <id>[,<id>…]|all` adds kit packages' own tests to the run (in an app none are collected,
  * an edited one included: CONCEPTS §13.6); it sets `TEST_KIT_PACKAGES`, the same switch. With it a
  * failing step does not stop the run, so the named packages' tests run even when the app's fail;
- * the run still exits 1, naming every step that failed. The `apps/web` `test:*` scripts
+ * the run still exits 1, naming every step that failed. Given only plugin folders and no suite or
+ * file, it runs those plugins' tests and nothing else. The `apps/web` `test:*` scripts
  * are one-line aliases for these, so no `package.json` names a vitest project.
  *
  * `--changed=<base>` (what `pnpm gate --changed` runs) narrows the run to the tests the change
@@ -81,6 +82,7 @@ import {
   driverSeam,
   KIT_TESTS_ENV,
   kitChecksInputs,
+  kitRequest,
   takeKitFlag,
   testTiers,
   tiersLine,
@@ -244,9 +246,13 @@ const SEAM = driverSeam(ROOT, process.env)
 // as `TEST_KIT_PACKAGES`, which it sets, so the vitest configs and the record read one answer.
 const taken = takeKitFlag(process.argv.slice(2))
 if ('error' in taken) fail(taken.error)
-if (taken.kit) {
+const asked = taken.kit
+  ? kitRequest(ROOT, taken.kit, testTiers(ROOT, { env: {}, edits: false }))
+  : { kit: null, only: [] }
+if ('error' in asked) fail(asked.error)
+if (asked.kit) {
   const before = process.env[KIT_TESTS_ENV]
-  process.env[KIT_TESTS_ENV] = before ? `${before},${taken.kit}` : taken.kit
+  process.env[KIT_TESTS_ENV] = before ? `${before},${asked.kit}` : asked.kit
 }
 const argv = taken.argv
 const changedArg = argv.find(a => a.startsWith('--changed='))
@@ -274,6 +280,8 @@ const positional = argv.filter(a => !a.startsWith('--changed') && !OWN_FLAGS.has
 if (failedMode && (positional.length || changedArg)) {
   fail('--failed takes no suite, file or --changed: it re-runs what the last run recorded')
 }
+if (positional.length === 0 && !failedMode && !changedArg)
+  positional.push(...asked.only.map(dir => path.join(ROOT, dir)))
 const RECORD_PATH = path.join(ROOT, RECORD_FILE)
 
 /** `pnpm test --failed`: the plan from the record, or an exit when there is nothing to run. */

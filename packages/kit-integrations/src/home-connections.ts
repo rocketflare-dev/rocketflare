@@ -76,7 +76,7 @@ function usedByAgents(
   definition: IntegrationDefinition,
   units: readonly IntegrationUnit[]
 ): boolean {
-  if (definition.tools || definition.mcp) return true
+  if (definition.tools || definition.products || definition.mcp) return true
   try {
     const prefix = `${definition.id}.`
     return agentDefinitions(agentDirectoryOf(units)).some(agent =>

@@ -22,6 +22,40 @@ import { fakeVendor, json, tokens } from './integrations-vendor'
 import { cfgZ, scopeIn, type World, world } from './integrations-world'
 
 const db = setupTestDatabase()
+
+describe('a vendor that sends the person back with nothing', () => {
+  const said = (code: string) => `${code}: words of the vendor’s own. Trace ID: 0`
+  it.each([
+    ['consent_required', undefined, 'consent_refused'],
+    ['access_denied', said('AADSTS90094'), 'consent_refused'],
+    ['access_denied', said('AADSTS90095'), 'consent_refused'],
+    ['interaction_required', said('AADSTS65001'), 'consent_refused'],
+    ['invalid_client', said('AADSTS65001'), 'consent_refused'],
+    // A person who said no.
+    ['access_denied', said('AADSTS65004'), 'access_denied'],
+    ['consent_required', said('AADSTS65004'), 'access_denied'],
+    ['access_denied', undefined, 'access_denied'],
+    // Another step was needed (a second factor), or a longer code that only starts the same.
+    ['interaction_required', said('AADSTS50076'), 'access_denied'],
+    ['access_denied', said('AADSTS650011'), 'access_denied'],
+    ['server_error', undefined, 'access_denied'],
+  ])('%s, %s: %s', async (error, error_description, expected) => {
+    const w = await world(db)
+    const scope = scopeIn(w, 'admin')
+    await updateInstallationAs(scope, 'zed', { enabled: true })
+    const { url } = await startConnectAs(scope, {
+      integrationId: 'zed',
+      owner: 'org',
+      flow: 'auth_code',
+      redirectUri: REDIRECT,
+    })
+    const state = new URL(url).searchParams.get('state') as string
+    const query = { state, error, ...(error_description && { error_description }) }
+    expect(await finishCallback(scope as never, query, cfgZ as never)).toBe(
+      `/settings/integrations?integration_error=${expected}`
+    )
+  })
+})
 const REDIRECT = 'https://app.example.com/api/integrations/callback'
 const ADMIN_ROLE = '62e90394-69f5-4237-9190-012177145e10'
 

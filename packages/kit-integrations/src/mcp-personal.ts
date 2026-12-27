@@ -12,6 +12,7 @@
  */
 import type { Tool } from '@rocketflare/kit-ai/tool-loop/agent-loop'
 import {
+  type IntegrationDeclaredTools,
   type IntegrationMcpMyToolsResponse,
   type IntegrationMcpPersonalApproval,
   type IntegrationMcpServerPolicy,
@@ -40,6 +41,7 @@ import { declaredTools } from './declared-tools'
 import type { IntegrationsDatabase } from './internal/database'
 import { approvalOf, type McpServerRow, toMcpServer } from './mcp'
 import { declaredListing } from './mcp-servers'
+import { hasNativeTools, nativeDeclaredTools } from './native-tools'
 import { registeredIntegration } from './registry'
 import {
   integrationConnections,
@@ -85,16 +87,31 @@ export async function personalChoicesOf(
   tenantId: string,
   connectionId: string
 ): Promise<Map<string, IntegrationMcpPersonalApproval>> {
+  return (await personalChoicesOfAll(db, tenantId, [connectionId])).get(connectionId) ?? new Map()
+}
+
+/** {@link personalChoicesOf} of several connections, by connection, in one query. */
+export async function personalChoicesOfAll(
+  db: Pick<IntegrationsDatabase, 'select'>,
+  tenantId: string,
+  connectionIds: readonly string[]
+): Promise<Map<string, Map<string, IntegrationMcpPersonalApproval>>> {
+  const out = new Map<string, Map<string, IntegrationMcpPersonalApproval>>()
+  if (connectionIds.length === 0) return out
   const rows = await db
     .select()
     .from(integrationMcpConnectionToolChoices)
     .where(
       and(
         eq(integrationMcpConnectionToolChoices.tenantId, tenantId),
-        eq(integrationMcpConnectionToolChoices.connectionId, connectionId)
+        inArray(integrationMcpConnectionToolChoices.connectionId, [...connectionIds])
       )
     )
-  return new Map(rows.map(r => [r.toolName, r.approval] as const))
+  for (const { connectionId, toolName, approval } of rows) {
+    const of = out.get(connectionId) ?? new Map()
+    out.set(connectionId, of.set(toolName, approval))
+  }
+  return out
 }
 
 /**
@@ -327,6 +344,18 @@ export async function ownDeclaredChoices(
 }
 
 /**
+ * Is a person's `own` choice for a tool one of their own, and not the organisation's again? The same
+ * choice still is one where the tool's start only asks sometimes: chosen, it asks every time.
+ */
+export function ownChoiceCounts(
+  tool: Pick<IntegrationDeclaredTools['tools'][number], 'approval' | 'asksSometimes'>,
+  own: IntegrationMcpToolApproval
+): boolean {
+  if (!mcpPersonalChoiceAllowed(tool.approval, own)) return false
+  return own !== tool.approval || tool.asksSometimes === true
+}
+
+/**
  * `PUT /api/integrations/:integrationId/my-tools`: each named tool as the caller chooses for their own
  * account, or `null` back to the organisation's choice. 404 with no account of theirs there, 400 for a
  * tool the integration does not have or one the admin turned off, and then nothing is saved.
@@ -340,11 +369,12 @@ export async function updateMyDeclaredToolsAs(
   admitIntegrations(auth)
   const tenantId = tenantOf(auth)
   const definition = registeredIntegration(units, integrationId)?.definition
-  const accounts = definition?.mcp
-    ? (await liveOwn(db, tenantId, auth.user.id, [integrationId])).filter(row =>
-        auth.ability.can('read', connectionInstance(row, tenantId))
-      )
-    : []
+  const accounts =
+    definition && (definition.mcp || hasNativeTools(definition))
+      ? (await liveOwn(db, tenantId, auth.user.id, [integrationId])).filter(row =>
+          auth.ability.can('read', connectionInstance(row, tenantId))
+        )
+      : []
   if (!definition || accounts.length === 0) throw new NotFoundError('Not found: connection')
   for (const row of accounts) {
     assertCanOn(auth.ability, 'update', connectionInstance(row, tenantId))
@@ -358,14 +388,16 @@ export async function updateMyDeclaredToolsAs(
         eq(integrationInstallations.integrationId, integrationId)
       )
     )
-  const listed = new Map(
-    declaredTools(
-      definition,
-      declaredListing(definition, installation?.mcpTools ?? null),
-      installation?.policy.tools,
-      'any'
-    )?.tools.map(t => [t.name, t.approval] as const)
-  )
+  const choices = installation?.policy.tools
+  const declared = definition.mcp
+    ? declaredTools(
+        definition,
+        declaredListing(definition, installation?.mcpTools ?? null),
+        choices,
+        'any'
+      )
+    : await nativeDeclaredTools(scope, definition, choices)
+  const listed = new Map(declared?.tools.map(t => [t.name, t] as const))
   const unknown = request.tools.filter(t => !listed.has(t.name)).map(t => t.name)
   if (unknown.length > 0) {
     throw new BadRequestError(`${definition.title} has no tool of that name`, 'unknown_tool', {
@@ -373,13 +405,13 @@ export async function updateMyDeclaredToolsAs(
     })
   }
   const off = request.tools.filter(
-    t => t.approval && !mcpPersonalChoiceAllowed(listed.get(t.name) ?? 'off', t.approval)
+    t => t.approval && !mcpPersonalChoiceAllowed(listed.get(t.name)?.approval ?? 'off', t.approval)
   )
   if (off.length > 0) throw turnedOff(off.map(t => t.name))
   for (const { name, approval } of request.tools) {
-    for (const row of accounts) {
-      await keepChoice(db, row, name, approval === listed.get(name) ? null : approval)
-    }
+    const tool = listed.get(name)
+    const keep = approval && tool && ownChoiceCounts(tool, approval) ? approval : null
+    for (const row of accounts) await keepChoice(db, row, name, keep)
   }
 }
 

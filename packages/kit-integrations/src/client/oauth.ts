@@ -46,6 +46,19 @@ export function fillTenant(template: string, externalTenantId: string | null): s
   return template.replaceAll('{tenant}', tenant)
 }
 
+/** Scopes as one text, parted as the vendor wants them (`OAuth2Auth.scopeSeparator`). */
+function scopeText(
+  scopes: readonly string[],
+  oauth: { readonly scopeSeparator?: string } = {}
+): string {
+  return scopes.join(oauth.scopeSeparator ?? ' ')
+}
+
+/** The `scope` of a `client_credentials` grant. */
+export const appOnlyScope = (
+  oauth: Pick<OAuth2Auth, 'clientCredentialsScope' | 'scopes' | 'scopeSeparator'>
+): string => oauth.clientCredentialsScope ?? scopeText(oauth.scopes, oauth)
+
 /** The URL a person is sent to: code flow with PKCE S256, or an admin-consent grant. */
 export function authorizationUrl(input: {
   readonly base: string
@@ -55,6 +68,7 @@ export function authorizationUrl(input: {
   /** Absent for an admin-consent URL, which has no code to protect. */
   readonly challenge?: string
   readonly scopes?: readonly string[]
+  readonly scopeSeparator?: string
 }): string {
   const url = new URL(input.base)
   url.searchParams.set('client_id', input.clientId)
@@ -64,7 +78,7 @@ export function authorizationUrl(input: {
     url.searchParams.set('response_type', 'code')
     url.searchParams.set('code_challenge', input.challenge)
     url.searchParams.set('code_challenge_method', 'S256')
-    if (input.scopes?.length) url.searchParams.set('scope', input.scopes.join(' '))
+    if (input.scopes?.length) url.searchParams.set('scope', scopeText(input.scopes, input))
   }
   return url.toString()
 }
@@ -77,6 +91,11 @@ export interface TokenGrant {
   readonly scopes: readonly string[]
   /** The `id_token` of an OpenID sign-in, to name the account with (`account`); never stored. */
   readonly idToken: string | null
+}
+
+/** The vendor's `error` when it has a code's shape; anything else could be more of the body. */
+function refusalCode(error: unknown): string {
+  return typeof error === 'string' && /^[A-Za-z0-9_.-]{1,64}$/.test(error) ? error : 'token_error'
 }
 
 type FetchLike = (input: string | URL, init?: RequestInit) => Promise<Response>
@@ -119,8 +138,11 @@ export async function requestToken(
   } catch {
     // not JSON: handled below by status
   }
-  if (!response.ok) {
-    const error = typeof json.error === 'string' ? json.error.slice(0, 64) : 'token_error'
+  const accessToken = json.access_token
+  const granted = typeof accessToken === 'string' && accessToken !== ''
+  // GitHub refuses a grant with a 200 and an `error`, so a refusal is read from the body too.
+  if (!response.ok || (json.error && !granted)) {
+    const error = refusalCode(json.error)
     // A 5xx is the vendor failing, not our grant being refused.
     if (response.status >= 500) {
       throw new IntegrationError('token_unavailable', 'The token endpoint is unavailable', {
@@ -129,8 +151,7 @@ export async function requestToken(
     }
     throw new OAuthGrantError(error, response.status)
   }
-  const accessToken = json.access_token
-  if (typeof accessToken !== 'string' || !accessToken) {
+  if (!granted) {
     throw new IntegrationError('token_unavailable', 'The token endpoint sent no access token')
   }
   const expiresIn = Number(json.expires_in)
@@ -144,6 +165,30 @@ export async function requestToken(
         : null,
     scopes: typeof json.scope === 'string' ? json.scope.split(/[\s,]+/).filter(Boolean) : [],
     idToken: typeof json.id_token === 'string' && json.id_token ? json.id_token : null,
+  }
+}
+
+/** `fetch` with no credential, that refuses any host the integration did not declare, and any redirect. */
+export function pinnedFetch(fetchImpl: typeof fetch, hosts: readonly string[]): typeof fetch {
+  return (input, init) => {
+    const raw = typeof input === 'string' || input instanceof URL ? input : input.url
+    let url: URL | null = null
+    try {
+      url = new URL(raw)
+    } catch {
+      // refused below
+    }
+    if (!url || !hostAllowed(url, hosts)) {
+      throw new IntegrationError('host_not_allowed', "The URL is not on this integration's hosts")
+    }
+    // 'manual', never 'error' (workerd refuses it): a 3xx comes back as a refusal, never followed.
+    return fetchImpl(input, { ...init, redirect: 'manual' }).then(response => {
+      if (response.status >= 300 && response.status < 400) {
+        void response.body?.cancel().catch(() => {})
+        throw new IntegrationError('host_not_allowed', 'The vendor answered with a redirect')
+      }
+      return response
+    })
   }
 }
 

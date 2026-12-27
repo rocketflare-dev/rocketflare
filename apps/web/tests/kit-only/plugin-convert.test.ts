@@ -9,15 +9,17 @@
  * `packages/kit-tools/tests/config/plugin-convert.test.ts`; there is no tree plugin left here to
  * convert end to end.
  */
-import { spawnSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import {
   cpSync,
   existsSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
+  realpathSync,
   renameSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -84,6 +86,38 @@ describe('the example plugin, converted to a package', () => {
     expect(check.status, all).toBe(0)
     expect(all).toContain(`✔ ${ID} checks out`)
     expect(all).toContain(`(scoped to ${ID}; every plugin was read for collisions.`)
+  })
+
+  /**
+   * The command over a copy of the tracked files: the rules on a plugin that keeps a service's key itself
+   * (`packages/kit-tools/src/plugins/integration-rules.mjs`) read the package and its scaffold in the app.
+   */
+  it('fails once its package or its scaffold seals an API key', { timeout: 120_000 }, () => {
+    const root = realpathSync(mkdtempSync(path.join(tmpdir(), 'rf-check-')))
+    scratch.push(root)
+    const tracked = execFileSync('git', ['ls-files', '-z'], { cwd: REPO, encoding: 'utf8' })
+    for (const file of tracked.split('\0').filter(f => f && existsSync(path.join(REPO, f))))
+      cpSync(path.join(REPO, file), path.join(root, file))
+    for (const at of ['node_modules', 'packages/kit-tools/node_modules'])
+      symlinkSync(path.join(REPO, at), path.join(root, at))
+    for (const args of [
+      ['init', '-q'],
+      ['add', '-A'],
+    ])
+      execFileSync('git', args, { cwd: root })
+    const sealing = [`${PKG}/src/services/key.ts`, `apps/web/src/plugins/${ID}/api/key.ts`]
+    for (const file of sealing)
+      writeFileSync(path.join(root, file), 'export const k = await sealSecret(cfg, body.apiKey)\n')
+    const check = spawnSync(process.execPath, [BIN, 'check', ID, '--no-typecheck', '--json'], {
+      cwd: root,
+      encoding: 'utf8',
+    })
+    expect(check.stdout, check.stderr).not.toBe('')
+    const { failures } = JSON.parse(check.stdout) as { failures: { id: string }[] }
+    expect(failures.map(f => f.id).filter(id => id.includes('vendor-credential'))).toEqual(
+      sealing.map(file => `${ID}:vendor-credential:${file}`)
+    )
+    expect(check.status).toBe(1)
   })
 
   /**

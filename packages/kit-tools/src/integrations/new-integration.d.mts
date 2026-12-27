@@ -18,21 +18,43 @@ export interface IntegrationPlan {
   unit: string
   dir: string
   files: PlannedFile[]
-  /** Lines to add to an app-owned list, once (a new domain's two). */
+  /** Lines to add to a file that is there, once: a new domain's two lists, or the unit's own files. */
   edits: { path: string; marker: string; update: (source: string) => string }[]
   devVars: { path: string; append: string; marker: string } | null
   notes: string[]
 }
 
 export function devVarsBlock(id: string, title?: string): string
-export function unitDirOf(unit: string, exists: (rel: string) => boolean): string
+export interface UnitPlaces {
+  kind: 'domain' | 'plugin'
+  dir: string
+  server: string
+  contracts: string
+  contractsImport: (file: string) => string
+  tests: string
+  testkit: { vendor: string; app: string }
+  fromTest: { integration: (id: string) => string; contracts: (file: string) => string }
+}
+export function placesOf(
+  unit: string,
+  exists: (rel: string) => boolean,
+  options?: { create?: boolean }
+): UnitPlaces
+export function addProperty(
+  source: string | null,
+  step: { importLine: string; anchor: RegExp; property: string }
+): string | null
 export function planIntegration(input: {
   id: string
   auth?: string
   unit: string
   exists: (rel: string) => boolean
+  /** A file's text, null when it is not there: what the unit declares already, and where a line fits. */
+  read?: (rel: string) => string | null
   /** Create the domain `unit` when it does not exist. */
   newDomain?: boolean
+  /** Create the plugin `unit`, a package of the app's own, when it does not exist. */
+  newPlugin?: boolean
   title?: string
   host?: string
   loginHost?: string

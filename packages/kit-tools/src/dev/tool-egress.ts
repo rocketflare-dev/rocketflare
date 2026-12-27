@@ -30,11 +30,12 @@ import {
   governanceProblems,
   unitToolDeclarations,
 } from '../plugins/internal/plugin-lib.mjs'
+import { type IntegrationFactsUnit, integrationFacts } from './integration-facts'
 import { jobPayloadFindings } from './job-payloads'
 
 /** What the report reads from the app: its units, its contracts, its config loader and its agents. */
 export interface ToolEgressApp {
-  readonly units: readonly (ToolSourceUnit & InventorySourceUnit)[]
+  readonly units: readonly (ToolSourceUnit & InventorySourceUnit & IntegrationFactsUnit)[]
   readonly contracts: KitContracts
   /** The app's config loader (`kit.config`): it validates the stub context's env. */
   readonly config: ConfigLoader
@@ -43,10 +44,8 @@ export interface ToolEgressApp {
 
 /** The one JSON document the script prints: the egress report and the governance findings. */
 export async function toolEgressReport(app: ToolEgressApp) {
-  const built = await buildUnitTools(
-    installedToolUnits(app.units),
-    stubToolContext(app, app.config)
-  )
+  const ctx = stubToolContext(app, app.config)
+  const built = await buildUnitTools(installedToolUnits(app.units), ctx)
   const report = egressReportOf(built)
   // The trifecta and each agent's `maxAutonomy`, over the same values (`inventory.ts`).
   const governance = governanceFindings(
@@ -65,7 +64,12 @@ export async function toolEgressReport(app: ToolEgressApp) {
     new Set([...CORE_TOOL_NAMES, ...report.tools.map(t => t.tool)])
   )
   const untied = untiedContextTools(app.units, built)
-  return { ...report, governance: [...governance, ...contexts, ...untied], jobPayloads }
+  return {
+    ...report,
+    governance: [...governance, ...contexts, ...untied],
+    jobPayloads,
+    integrations: await integrationFacts(app.units, ctx),
+  }
 }
 
 const unitKindOf = (kind: ToolSourceUnit['kind']) => (kind === 'kit' ? ('core' as const) : kind)

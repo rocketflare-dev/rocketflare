@@ -349,11 +349,13 @@ export function fakeMcpServer(options: FakeMcpOptions = {}) {
 
     if (url.href === MCP_URL && method === 'POST') {
       if (opts.hang) {
+        // As `fetch` does: a signal already aborted rejects at once. On a busy machine a short
+        // deadline passes before this line, and its event never comes again.
         return new Promise<Response>((_, reject) => {
           const signal = init?.signal
-          signal?.addEventListener('abort', () =>
-            reject(new DOMException('The operation was aborted', 'AbortError'))
-          )
+          const abort = () => reject(new DOMException('The operation was aborted', 'AbortError'))
+          if (signal?.aborted) abort()
+          else signal?.addEventListener('abort', abort, { once: true })
         })
       }
       return mcp(call, parsed ?? {})

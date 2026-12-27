@@ -31,16 +31,14 @@ import { ToolAsks } from '@rocketflare/kit-ai/tool-loop/internal/question'
 import {
   type IntegrationMcpServerPolicy,
   type IntegrationMcpTool,
-  type IntegrationMcpToolApproval,
-  type IntegrationPolicy,
   integrationMcpToolSchema,
   mcpEffectiveApproval,
 } from '@rocketflare/kit-contracts/integrations'
 import { loggerFor } from '@rocketflare/kit-core/observability/logger'
-import { and, eq, sql } from 'drizzle-orm'
+import { and, eq, inArray, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import type { ConnectionRow } from '../connections'
-import { declaredToolChoice, type ToolChoices } from '../declared-tools'
+import { declaredToolChoice, warningOf } from '../declared-tools'
 import type { IntegrationClient, IntegrationDefinition, IntegrationHealth } from '../define'
 import { credentialRefused } from '../mcp'
 import {
@@ -56,6 +54,8 @@ import {
 import type { RegisteredIntegration } from '../registry'
 import { integrationInstallations } from '../schema'
 import type { DeclaredMcpToolsCache } from '../table-types'
+import type { ToolRules } from '../tool-rules'
+import { signInRefused } from './connect-first'
 import type { ClientEnv } from './env'
 import { IntegrationError } from './errors'
 import { type LongInstructions, sentDescription } from './mcp-instructions'
@@ -70,7 +70,7 @@ export const DECLARED_MCP_TOOLS_DEFAULT_FRESH_MS = 60 * 60 * 1000
 /** Never fresh for less than this: a `ttlMs` of 0 would list on every chat step. */
 export const DECLARED_MCP_TOOLS_MIN_FRESH_MS = 60_000
 
-type McpDefinition = IntegrationDefinition & {
+export type McpDefinition = IntegrationDefinition & {
   readonly mcp: NonNullable<IntegrationDefinition['mcp']>
 }
 
@@ -109,7 +109,8 @@ export function declaredMcpSession(
   key: string | null = null
 ): McpSession {
   return createMcpSession(
-    (input, init) => client.fetch(input, init),
+    // One product's server failing says nothing of the others behind the sign-in; the check names it.
+    (input, init) => client.fetch(input, key === null ? init : { ...init, countsForHealth: false }),
     declaredMcpUrl(definition, client.baseUrl, key),
     env.mcpLimits,
     { ...(env.now && { now: env.now }), clientName: env.cfg.APP_NAME }
@@ -122,16 +123,37 @@ export async function cachedDeclaredMcpTools(
   tenantId: string,
   definition: McpDefinition
 ): Promise<DeclaredListing> {
-  const [row] = await env.db
-    .select({ mcpTools: integrationInstallations.mcpTools })
-    .from(integrationInstallations)
-    .where(
-      and(
-        eq(integrationInstallations.tenantId, tenantId),
-        eq(integrationInstallations.integrationId, definition.id)
-      )
-    )
-  return declaredListing(definition, row?.mcpTools ?? null)
+  return (await cachedDeclaredListings(env, tenantId, [definition])).get(
+    definition.id
+  ) as DeclaredListing
+}
+
+/** {@link cachedDeclaredMcpTools} of several integrations, by id, in one query. */
+export async function cachedDeclaredListings(
+  env: Pick<ClientEnv, 'db'>,
+  tenantId: string,
+  definitions: readonly McpDefinition[]
+): Promise<Map<string, DeclaredListing>> {
+  const rows =
+    definitions.length === 0
+      ? []
+      : await env.db
+          .select({
+            id: integrationInstallations.integrationId,
+            mcpTools: integrationInstallations.mcpTools,
+          })
+          .from(integrationInstallations)
+          .where(
+            and(
+              eq(integrationInstallations.tenantId, tenantId),
+              inArray(
+                integrationInstallations.integrationId,
+                definitions.map(d => d.id)
+              )
+            )
+          )
+  const kept = new Map(rows.map(r => [r.id, r.mcpTools]))
+  return new Map(definitions.map(d => [d.id, declaredListing(d, kept.get(d.id) ?? null)]))
 }
 
 /** Is `cache` still fresh at `now`? */
@@ -262,15 +284,9 @@ export async function probeDeclaredMcp(
 /** Where a declared tool is offered when it names nowhere: chat and runs, never the app's `/mcp`. */
 const DEFAULT_SURFACES: readonly ToolSurface[] = ['chat', 'agents']
 
-/** What decides how each declared tool is offered. */
-export interface DeclaredToolRules {
+/** What decides how each declared tool is offered: the organisation's MCP policy, and every integration's rules. */
+export interface DeclaredToolRules extends ToolRules {
   readonly policy: IntegrationMcpServerPolicy
-  /** The admin's choice per tool (the installation's `policy.tools`). */
-  readonly choices: ToolChoices | undefined
-  /** The products an admin turned on or off (`policy.servers`). */
-  readonly servers?: IntegrationPolicy['servers']
-  /** The requester's own choices, when an account of theirs acts (`ownDeclaredChoices`); else null. */
-  readonly mine?: ReadonlyMap<string, IntegrationMcpToolApproval> | null
 }
 
 /** One of the model's tools, and the product it is of (null: the integration's one server). */
@@ -351,13 +367,20 @@ export function declaredMcpModelTools(
           }
         : {}),
       ...(rules.mine && {
-        ownChoice: { integrationId: definition.id, mcpServerId: null, toolName: declared.name },
+        ownChoice: {
+          integrationId: definition.id,
+          mcpServerId: null,
+          toolName: declared.name,
+          ...warningOf(declared),
+        },
       }),
       surfaces: declared.surfaces ?? DEFAULT_SURFACES,
       isFailure: isFailedAnswer(title),
       mcp: { annotations: { openWorldHint: true } },
       async handler(input, call) {
-        const current = await rulesNow()
+        const read = await rulesNow()
+        // A person's choice is for their own account: it never reaches a call the organisation's makes.
+        const current = client.connection.ownerType === 'user' ? read : { ...read, mine: null }
         const { approval: now, asksInRuns: runsAskNow } = choiceUnder(current)
         if (current.policy === 'off') {
           return answer(
@@ -389,10 +412,7 @@ export function declaredMcpModelTools(
           return resultText(result, name, title)
         } catch (error) {
           if (credentialRefused(error)) {
-            return answer(
-              'not_connected',
-              `${title} no longer accepts this sign-in. Reconnect it to carry on.`
-            )
+            return signInRefused(title)
           }
           if (error instanceof McpClientError || error instanceof IntegrationError) {
             if (error instanceof IntegrationError && error.code === 'not_connected') throw error

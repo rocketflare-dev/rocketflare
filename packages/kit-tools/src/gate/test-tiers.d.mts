@@ -115,6 +115,12 @@ export function sealedOverride(
   packages: string[],
   name?: string
 ): string[]
+/** What `--kit <ids>` asks for: `kit` for `KIT_TESTS_ENV`, `only` the plugins' test folders to run alone. */
+export function kitRequest(
+  root: string,
+  value: string,
+  tiers: Pick<TestTiers, 'packages' | 'own'>
+): { kit: string | null; only: string[] } | { error: string }
 export function readManifestFile(root: string): unknown
 export function testTiers(
   root: string,

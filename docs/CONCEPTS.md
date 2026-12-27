@@ -433,9 +433,16 @@ MCP prompts, upload targets, events, agents, sign-in, inbound email, hooks, cron
 A vendor an organisation connects is an **integration**: a `defineIntegration` in a unit's `integrations` slot
 (`kit:integrations`, flag `integrations`). The kit holds the installation, the connections (the organisation's or a
 person's) with sealed, rotated credentials, the sign-in flows, the host-pinned client, whose credential acts, tools
-for chat, runs and MCP, health notices and the audit record, and shows them in Settings → Integrations, My
+for chat, runs and MCP with one choice each (Always allow, Needs approval or Off, an admin's and then a person's for their
+own account), products an admin turns on or off, health notices and the audit record, and shows them in Settings → Integrations, My
 connections and Admin. Access, a model's tools included, is the `Integration` and `IntegrationConnection` cells of the role
-matrix; a person's own connection is reconnected only by them. It is not login (§2). The `connectors` and `m365` plugins (5.0.0) run on it; `freeagent` still runs its own stack.
+matrix; a person's own connection is reconnected only by them. Where an integration takes either kind of account, agents use
+the organisation's for a person without their own only while an admin shares it. It is not login (§2). A plugin that connects a vendor is one too, and `pnpm plugin check` fails one that keeps the credential itself.
+
+Where a credential may go can depend on the connection: a vendor's named `environments` (a sandbox and a production,
+picked by a config key and kept by each connection), or a key that follows an admin's choice of provider
+(`apiKeyAuth({ follows })`, `settingsForm`), which is deleted when the choice changes. An integration that takes both
+a sign-in and a key lets the person choose.
 
 An MCP server is used three ways, all under the organisation's MCP policy (`off` until an admin sets it, or `createIntegrationsConfig` in the app's
 `src/config.ts` starts it elsewhere) and an
@@ -461,6 +468,10 @@ operating it, `SETUP.md` and `docs/DEPLOY.md`.
   step-up on a 403 (the person reconnects), no pre-registered client (the app's metadata document, else a
   registration), and a client secret goes in the token request's body, never HTTP Basic
 - A remote MCP server is an "AI tool connection" (Settings, and My connections where it takes a personal account); the CLI cannot add one. An admin edits its name, address and sign-in; a new address or sign-in signs everyone out and its tools are chosen again, and an address must answer before it is kept. Each tool has one choice, Always allow, Needs approval or Off (new: read-only Always allow, else Needs approval); the organisation's setting (Off, every tool asks first, On) is laid over it. The admin's choice is where a tool starts: in My connections a person sets any of the three for their own connection, looser or stricter, except that what the admin turned Off stays off and "every tool asks first" still asks. The same holds for the tools of an integration the code declares. The organisation's own connection ignores a person's choice. The tools reach agent runs and chat, never `/mcp`. Its logo is fetched by the server, a small PNG, ICO, WebP, JPEG or SVG (an SVG only with nothing in it that could load or run, and shown only as an image). A run that acts as a person (`actAs`) uses the organisation's connection to a server, never the person's
+- Tool choices and sharing: what a tool does is the code's word and an admin cannot correct it (they can for a remote
+  server's tool), and "every tool asks first" governs MCP servers' tools only. Work nobody asked for (an event, a schedule)
+  uses the organisation's account whether it is shared or not. With sharing off and personal accounts not allowed, nobody's
+  agent can use an integration that takes either
 - Revocation at the vendor is best effort and not retried. A member whose membership ends by removal, leaving, an identity provider's sync or event, or a `support` row ending has their own connections revoked first, before the operation's transaction; a block deletes them without a call, and deleting an organisation (a cascade over every member) revokes none. The kit has no account deletion
 - A declared MCP integration signs in with an API key, none, `oauth2Auth` with its endpoints, or `oauth2Auth({ discover: true })`,
   which finds the sign-in from the server as an AI tool connection does (RFC 9728, then 8414, the app's client metadata document,
@@ -471,9 +482,11 @@ operating it, `SETUP.md` and `docs/DEPLOY.md`.
   (or that need reconnecting), for declared integrations and AI tool connections alike, and the account menu's My connections
   carries their count once it is opened. It reads only the reader's own connections; an integration only a trigger acting as
   people uses is found by its event's `<id>.` prefix, and an account that takes an API key is finished on My connections
+- An organisation cannot pick an environment: the operator's config does, one for new connections at a time. A key that follows a
+  setting is that integration's only way to connect, and a settings form has choices and short texts only
 - The vendor's redirect must return in the browser that started it (the session and the signed state name one person)
 - Switching an installation back to the operator's app is tested at the service level, not in a browser
-- No Google Workspace provider is published
+- The `google` plugin connects each person's own Google account; nothing published connects a whole Workspace with one admin's consent
 
 ## 18. Security testing
 

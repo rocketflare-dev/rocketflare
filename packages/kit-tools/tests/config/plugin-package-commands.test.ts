@@ -197,7 +197,7 @@ describe('plugin add (a package)', () => {
     expect(text).toContain('git checkout -- . && git clean -fd')
     expect(text).toContain('git does not undo node_modules')
     expect(text).toContain('not signed')
-    expect(text).toContain('pnpm db:generate --name plugin-orders')
+    expect(text).toContain('pnpm db:generate --name plugin-orders-1.0.0`')
 
     const r = apply(t, plan)
     expect(r.exitCode).toBe(0)
@@ -482,6 +482,54 @@ describe('plugin add (a package)', () => {
     // Installed twice.
     plan = unchanged(t, () => planAdd(t, '1.0.0', { installedIds: [ID] }))
     expect(plan.refusals[0].code).toBe('installed')
+  })
+
+  it('refuses, writing nothing, an id the app already uses for a plugin of its own, recorded or not', () => {
+    const SERVER = 'apps/web/src/plugins/server.ts'
+    const refused = (t: SealedTree, extra = {}) => {
+      const plan = unchanged(t, () => planAdd(t, '1.0.0', extra))
+      expect(plan.refusals[0]?.code).toBe('installed')
+      expect(exitOf(plan)).toBe(7)
+      expect(plan.writes).toEqual([])
+      // `plugin upgrade` reads a release of the installed plugin, and the app's own has none.
+      expect(renderPackagePlan(plan).join('\n')).not.toContain('plugin upgrade')
+      return plan.refusals[0]
+    }
+    for (const [spec, name] of [
+      ['./orders', 'ordersServer'],
+      ['./orders/server', 'mine'],
+      ['../orders', 'mine'],
+      ['@/plugins/orders/server', 'mine'],
+      ['@mine/plugin-orders/server', 'mine'],
+      ['./elsewhere', 'ordersServer'],
+    ]) {
+      const t = app()
+      const before = read(t, SERVER)
+      const wired = before.replace(
+        /^export const SERVER_PLUGINS = \[/m,
+        `import { ${name} } from '${spec}'\n$&${name}`
+      )
+      expect(wired).not.toBe(before)
+      t.write(SERVER, wired)
+      commit(t, 'my own orders plugin, by hand')
+      const why = refused(t)
+      expect(why.reason, spec).toContain('wired in by hand')
+      expect(why.details.join('\n'), spec).toContain(SERVER)
+      expect(why.ways.join('\n')).toContain('another id')
+    }
+    const own = refused(app(), { installedIds: [ID], ownIds: [ID] })
+    expect(own.reason).toContain("the app's own")
+    // Another plugin wired by hand, whose name only starts or ends like it, is no clash.
+    const t = app()
+    t.write(
+      SERVER,
+      read(t, SERVER).replace(
+        /^export const SERVER_PLUGINS = \[/m,
+        "import { reordersServer } from './orders-archive'\nimport { x } from '@mine/plugin-reorders/orders'\n$&reordersServer"
+      )
+    )
+    commit(t, 'two others')
+    expect(planAdd(t).status).toBe('plan')
   })
 
   it('checks release notes the release lists, and excuses only unlisted ones', () => {
@@ -933,7 +981,13 @@ describe('plugin upgrade (a package) merges what the app edited', () => {
     expect(first.package.conflicts).toMatchObject([
       { path: SERVER_FILE, kind: 'conflict', base: '1.0.0' },
     ])
-    expect(apply(t, first).exitCode).toBe(0)
+    // What parses the sources waits for the markers to go; the rest runs.
+    const reads = { id: 'unit-doors', cmd: 'node', args: ['doors.mjs'], readsSources: true }
+    const applied = apply(t, { ...first, commands: [...first.commands, reads] })
+    expect(applied.exitCode).toBe(0)
+    expect(applied.deferred).toContain('node doors.mjs')
+    expect(applied.commands).not.toContain('node doors.mjs')
+    expect(applied.commands).toContain('pnpm install --no-frozen-lockfile')
     const marked = read(t, SERVER_FILE)
     expect(marked).toContain('<<<<<<< this app\nexport const total = 3\n')
     expect(marked).toContain('export const total = 10\n>>>>>>> release 1.0.1\n')
@@ -949,7 +1003,9 @@ describe('plugin upgrade (a package) merges what the app edited', () => {
     const second = unchanged(t, () => planUp(t, '1.0.2', own))
     expect(second.package.conflicts).toEqual([])
     expect(second.package.merged).toEqual([{ path: SERVER_FILE, base: '1.0.1' }])
-    expect(apply(t, second).exitCode).toBe(0)
+    const clean = apply(t, { ...second, commands: [...second.commands, reads] })
+    expect(clean).toMatchObject({ exitCode: 0, deferred: [] })
+    expect(clean.commands).toContain('node doors.mjs')
     const text = read(t, SERVER_FILE)
     for (const line of ['total = 3\n', 'f6 = 60\n', 'f8 = 80\n']) expect(text).toContain(line)
   })
@@ -1214,6 +1270,36 @@ describe('plugin add of an installed app-owned package: the barrels re-wired (F5
     expect(read(t, SCHEMA_BARREL)).toBe(right)
     commit(t, 'normalised')
     expect(unchanged(t, () => planOwn(t, files, [ID])).writes).toEqual([])
+  })
+
+  it('lays in a skill declared since, never over one the app has, and check names one that is missing', () => {
+    const { t, files } = gainedAssembly()
+    expect(apply(t, planOwn(t, files, [ID])).exitCode).toBe(0)
+    const manifest = JSON.parse(read(t, `${PKG}/plugin.json`))
+    manifest.skills = ['orders-help']
+    t.write(`${PKG}/plugin.json`, `${JSON.stringify(manifest, null, 2)}\n`)
+    const missing = () =>
+      packageFindings(t.root, ID, { appOwned: true }).filter(f => f.key === `${ID}:package-skill`)
+    expect(missing()).toHaveLength(1)
+    t.write(`${PKG}/skills/orders-help/SKILL.md`, '---\nname: orders-help\n---\nHelp.\n')
+    t.write(`${PKG}/skills/orders-help/more.md`, 'More.\n')
+    commit(t, 'a skill')
+    expect(missing()).toHaveLength(1)
+
+    const at = '.claude/skills/orders-help'
+    const all = [...files, 'skills/orders-help/SKILL.md', 'skills/orders-help/more.md']
+    const plan = unchanged(t, () => planOwn(t, all, [ID]))
+    expect(plan.writes.map((w: any) => w.path).sort()).toEqual(
+      [`${at}/SKILL.md`, `${at}/more.md`, '.rocketflare.json'].sort()
+    )
+    expect(apply(t, plan).exitCode).toBe(0)
+    expect(missing()).toEqual([])
+    const surface = JSON.parse(read(t, '.rocketflare.json')).surfaces.find((s: any) => s.id === ID)
+    expect(surface.paths).toContain(`${at}/**`)
+
+    t.write(`${at}/SKILL.md`, 'the app’s words\n')
+    commit(t, 'edited')
+    expect(planOwn(t, all, [ID]).writes).toEqual([])
   })
 
   it('refuses when the assembly file is not in the app', () => {

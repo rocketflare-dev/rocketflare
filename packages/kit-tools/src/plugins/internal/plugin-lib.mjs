@@ -3295,13 +3295,15 @@ const KIT_NAME_IN_TEXT = new RegExp(['rocket', 'flare'].join(''), 'i')
  * What is wrong with the tools every installed plugin declares, across all of them at once:
  * a name outside {@link TOOL_NAME_RE} or one of {@link CORE_TOOL_NAMES} or another plugin's
  * (`fail`), and the product's own name in a title or description (`warn` — a client shows that
- * text under the DEPLOYMENT's name, never the kit's).
+ * text under the DEPLOYMENT's name, never the kit's). A declaration of an integration's tools
+ * (`integration`) clashes with nobody: the kit puts the integration's id before each name.
  */
 export function toolProblems(declarations) {
   const out = []
   const owners = new Map(CORE_TOOL_NAMES.map(n => [n, 'core']))
-  for (const { pluginId, file, tools } of declarations) {
+  for (const { pluginId, file, tools, integration = false } of declarations) {
     for (const t of tools) {
+      const named = t.name !== null && !integration
       if (t.name !== null && !TOOL_NAME_RE.test(t.name)) {
         out.push({
           severity: 'fail',
@@ -3312,7 +3314,7 @@ export function toolProblems(declarations) {
           problem: `declares the tool "${t.name}", whose name is not 1–64 of A–Z a–z 0–9 _ -`,
           fix: `rename it snake_case, prefixed with the plugin's namespace (e.g. "${pluginId.split('-')[0]}_${t.name.replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 40)}") — chat models and MCP clients both refuse other names`,
         })
-      } else if (t.name !== null && owners.has(t.name) && owners.get(t.name) !== pluginId) {
+      } else if (named && owners.has(t.name) && owners.get(t.name) !== pluginId) {
         const owner = owners.get(t.name)
         out.push({
           severity: 'fail',
@@ -3324,7 +3326,7 @@ export function toolProblems(declarations) {
           problem: `declares the tool "${t.name}", which ${owner === 'core' ? 'is a core tool' : `'${owner}' also declares`}`,
           fix: `rename it with the plugin's namespace ("${pluginId.split('-')[0]}_…") — the tool builder keeps the first and leaves this one out`,
         })
-      } else if (t.name !== null && !owners.has(t.name)) {
+      } else if (named && !owners.has(t.name)) {
         owners.set(t.name, pluginId)
       }
       for (const [field, value] of [

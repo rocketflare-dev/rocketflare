@@ -40,7 +40,7 @@ export function routePath<C extends AnyRouteContract>(route: C, call: RouteCall<
 }
 
 /**
- * Send `route` and parse its JSON answer with the contract's response schema. `schema` replaces
+ * Send `route` and parse its JSON answer with the contract's response schema (a 204's is not read). `schema` replaces
  * it only with a view DERIVED from it (`.partial()`, where a caller reads a few fields and wants a
  * server that omits the rest still to work).
  */
@@ -52,7 +52,9 @@ export function callRoute<C extends AnyRouteContract, T = RouteResponse<C>>(
 ): Promise<ApiResponse<T>> {
   const schema =
     options.schema ??
-    (responseSchemaOf(route, ...([call.contracts] as ContractsArg<C>)) as z.ZodType<T>)
+    (route.response === null
+      ? undefined
+      : (responseSchemaOf(route, ...([call.contracts] as ContractsArg<C>)) as z.ZodType<T>))
   return client.request(route.method, routePath(route, call), {
     schema,
     query: call.query as Record<string, QueryValue> | undefined,

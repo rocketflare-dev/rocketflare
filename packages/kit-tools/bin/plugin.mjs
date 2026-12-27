@@ -38,6 +38,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { runBiome as runBiomeIn } from '../src/gate/biome-run.mjs'
 import { pluginSourceDirs } from '../src/plugins/convert/places.mjs'
+import { integrationFindings, pluginModules } from '../src/plugins/integration-rules.mjs'
 import {
   deprecatedKitNames,
   deprecatedLine,
@@ -122,7 +123,7 @@ import {
   writeDiffs,
 } from '../src/plugins/package/plugin-package.mjs'
 import { pluginDevProblems, pluginDevWarnings } from '../src/plugins/plugin-dev.mjs'
-import { shapeExceptionsOf, shapeProblems } from '../src/plugins/plugin-shape.mjs'
+import { ownSourceDirs, shapeExceptionsOf, shapeProblems } from '../src/plugins/plugin-shape.mjs'
 import { mountClaims } from '../src/plugins/plugin-sort.mjs'
 import { readAllowedSecretNames } from '../src/provision/app-secrets.mjs'
 import {
@@ -141,6 +142,7 @@ import {
   pluginSurfaces,
   readManifest,
 } from '../src/repository/internal/manifest.mjs'
+import { checkSeverity } from '../src/repository/kit-repository.mjs'
 import { deriveNames } from '../src/setup/internal/rename-lib.mjs'
 import { kitPackageIds } from '../src/upgrade/release-manifest.mjs'
 import { TreeLockBusy, takeTreeLock } from '../src/upgrade/tree-lock.mjs'
@@ -1007,7 +1009,9 @@ function cmdCheck(args, host) {
     const constants = stringConstants([sharedText, ...sources.map(x => x.text)].join('\n'))
     for (const { file, text } of sources) {
       const tools = declaredTools(text, constants)
-      if (tools.length > 0) toolDeclarations.push({ pluginId: manifest.id, file, tools })
+      const integration = /\/integrations\//.test(file) || /\bdefineIntegration\s*\(/.test(text)
+      if (tools.length > 0)
+        toolDeclarations.push({ pluginId: manifest.id, file, tools, integration })
       const egress = declaredToolEgress(text, constants)
       if (egress.length > 0)
         egressDeclarations.push({ pluginId: manifest.id, kind: 'plugin', file, tools: egress })
@@ -1072,6 +1076,9 @@ function cmdCheck(args, host) {
     for (const p of jobPayloadProblems(report, anchors)) {
       add(p.severity, p.id, { file: p.file, problem: p.problem, fix: p.fix })
     }
+    // **A plugin that connects a service**: whose code keeps the credential, which tools start with
+    // nobody asked, and what the screens have to show. Without the values only the source is read.
+    for (const entry of anchors) checkIntegrations(entry, report, add, notes)
   }
   // **Two plugins declaring one table name.** The prefix convention is what keeps them apart and
   // nothing enforces it, because nothing derives a table name from an id — so the collision is the
@@ -1371,7 +1378,7 @@ function finishPackagePlan(args, host, plan, { work, source }) {
     if (!args.json) out('', 'Plan only: nothing written. Re-run with --apply to carry it out.')
     return 0
   }
-  const { exitCode } = applyPackagePlan({
+  const { exitCode, deferred } = applyPackagePlan({
     root: REPO_ROOT,
     plan,
     run: runCommand,
@@ -1381,6 +1388,8 @@ function finishPackagePlan(args, host, plan, { work, source }) {
     work,
   })
   if (exitCode !== 0) return exitCode
+  // The check parses the sources too: it was named among what to run once the markers are gone.
+  if (deferred.length > 0) return 0
   return auditAfterApply(args, plan.id)
 }
 
@@ -1555,6 +1564,7 @@ function cmdAddPackage(args, host, source) {
     today: today(),
     recordsFile: path.relative(REPO_ROOT, host.manifestPath),
     installedIds: host.plugins.map(p => p.id),
+    ownIds: host.plugins.filter(p => p.appOwned || appOwnedReason(host, p)).map(p => p.id),
   })
   return finishPackagePlan(args, host, plan, {
     work,
@@ -1734,21 +1744,8 @@ function syncSurfaceVersion(dir, pluginJson) {
  * file's into a note.
  */
 function roleNameFindings(id, surface) {
-  const dirs = [`${packageDirOf(id)}/src`, ...(surface.paths ?? []).filter(p => !p.includes('*'))]
-  const files = [
-    ...new Set(
-      dirs
-        .filter(d => existsSync(abs(d)) && statSync(abs(d)).isDirectory())
-        .flatMap(d => walk(abs(d)).map(f => `${d}/${f}`))
-    ),
-  ].filter(f => /\.[cm]?[jt]sx?$/.test(f) && !/(^|\/)tests?\/|\.(test|spec)\.[cm]?[jt]sx?$/.test(f))
-  const sources = files.map(file => ({ file, text: readFileSync(abs(file), 'utf8') }))
-  let anchor = {}
-  try {
-    anchor = JSON.parse(readFileSync(abs(surface.anchor), 'utf8'))
-  } catch {}
-  const exceptions = shapeExceptionsOf(anchor)
-  return shapeProblems(id, sources)
+  const exceptions = shapeExceptionsOf(manifestOf(surface))
+  return shapeProblems(id, ownSources(id, surface))
     .filter(p => p.rule === 'role-name')
     .filter(p => !exceptions.some(e => e.rule === p.rule && e.file === p.file))
     .map(p => ({
@@ -1758,6 +1755,48 @@ function roleNameFindings(id, surface) {
       problem: p.problem,
       fix: p.fix,
     }))
+}
+
+/** A plugin's manifest as the app holds it, `{}` where it does not parse (reported elsewhere). */
+function manifestOf(surface) {
+  try {
+    return JSON.parse(readFileSync(abs(surface.anchor), 'utf8'))
+  } catch {
+    return {}
+  }
+}
+
+/** The package's `src/` and the scaffold it laid into this app, tests excluded: `{ file, text }`. */
+function ownSources(id, surface) {
+  const dirs = ownSourceDirs(packageDirOf(id), surface.paths)
+  const files = [
+    ...new Set(
+      dirs
+        .filter(d => existsSync(abs(d)) && statSync(abs(d)).isDirectory())
+        .flatMap(d => walk(abs(d)).map(f => `${d}/${f}`))
+    ),
+  ].filter(f => /\.[cm]?[jt]sx?$/.test(f) && !/(^|\/)tests?\/|\.(test|spec)\.[cm]?[jt]sx?$/.test(f))
+  return files.map(file => ({ file, text: readFileSync(abs(file), 'utf8') }))
+}
+
+/** The integration rules (`../src/plugins/integration-rules.mjs`) over one plugin and its values. */
+function checkIntegrations({ surface, manifest }, report, add, notes) {
+  const { id } = surface
+  const packageDir = packageDirOf(id)
+  let packageJson = {}
+  try {
+    packageJson = JSON.parse(readFileSync(abs(`${packageDir}/package.json`), 'utf8'))
+  } catch {}
+  const { findings, notes: said } = integrationFindings({
+    id,
+    manifest,
+    modules: pluginModules(ownSources(id, surface), { packageDir, packageJson }),
+    facts: report?.integrations?.filter(i => i.unit === id) ?? null,
+    opinion: checkSeverity('kit-choice', REPO_ROOT),
+    anchor: surface.anchor,
+  })
+  notes.push(...said)
+  for (const { severity, key, ...finding } of findings) add(severity, key, finding)
 }
 
 /** `plugin check` for one installed plugin package: findings through `add`, as the tree checks report. */

@@ -36,7 +36,7 @@ import { autonomyLimits } from '../../schema'
 import type { Tool } from '../agent-loop'
 import { judgeEgressCall } from './egress-guard'
 import { acts, approvedAlways, refusingTool } from './governance'
-import { hasApprovalGate } from './surfaces'
+import { hasApprovalGate, realTool } from './surfaces'
 
 /** The surfaces a unit's limit is applied to here (an agent run applies its own). */
 export type LimitedSurface = 'chat' | 'mcp'
@@ -113,11 +113,12 @@ export function limitSurfaceTools(
   surface: LimitedSurface
 ): Tool[] {
   if (limits.size === 0) return [...tools]
-  return tools.map(tool => {
-    const unit = ownerOf(tool)
+  return tools.map(offered => {
+    const unit = ownerOf(offered)
     const limit = limits.get(unit)
-    if (!limit || !tool.handler || !mayBeLimited(tool)) return tool
-    if (surface === 'chat' && limit === 'approve' && approvedAlways(tool)) return tool
+    const tool = realTool(offered)
+    if (!limit || !tool.handler || !mayBeLimited(tool)) return offered
+    if (surface === 'chat' && limit === 'approve' && approvedAlways(tool)) return offered
     const message = autonomyLimitedMessage(tool.name, unit, limit, surface, approvedAlways(tool))
     const details = { tool: tool.name, unit, maxAutonomy: limit }
     return refusingTool(tool, async () => {
@@ -141,8 +142,9 @@ export function limitSurfaceTools(
  * 403 `egress_refused` tool error (`isError`) — saying why — its handler never run.
  */
 export function guardMcpEgress(tools: readonly Tool[]): Tool[] {
-  return tools.map(tool => {
-    if (!tool.egressGuard || !tool.handler) return tool
+  return tools.map(offered => {
+    const tool = realTool(offered)
+    if (!tool.egressGuard || !tool.handler) return offered
     return {
       ...tool,
       handler: async input => {

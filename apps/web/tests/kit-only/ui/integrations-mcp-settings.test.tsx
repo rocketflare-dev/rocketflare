@@ -14,6 +14,7 @@ import { packRules } from '@casl/ability/extra'
 import type { AnyUiPlugin } from '@rocketflare/kit-sdk/plugin-types'
 import { roleThatCan, roleThatCannot, roleWhere } from '@rocketflare/kit-testkit/fixtures/roles'
 import { instanceOf } from '@rocketflare/kit-ui/components/permissions/AbilityContext'
+import { SHARE_ACCOUNT_LABEL, shareAccountWarning } from '@rocketflare/kit-ui/display/integrations'
 import {
   ASKS_ANYWAY_WORDS,
   addressProblemWords,
@@ -307,6 +308,33 @@ describe('Settings → AI tool connections', () => {
     const notes = await screen.findByRole('listitem', { name: 'Team notes' })
     expect(within(notes).getByText('Reconnect needed')).toBeInTheDocument()
     expect(screen.queryByRole('listitem', { name: 'Acme tracker' })).toBeNull()
+  })
+
+  it('R2: one that takes either kind of account is shared from its details, after a warning; another has no switch', async ({
+    skip,
+  }) => {
+    const role = admin()
+    if (!role) return skip('no role of this app manages integrations')
+    const w = world({ servers: [server(1, { ownership: 'both' })] })
+    const fetchMock = stub(w)
+    const view = await renderServerTab(role)
+    fireEvent.click(await screen.findByRole('tab', { name: 'Details' }))
+    fireEvent.click(await screen.findByRole('checkbox', { name: SHARE_ACCOUNT_LABEL }))
+    const words = shareAccountWarning('Acme tracker')
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByText(words.message)).toBeInTheDocument()
+    fireEvent.click(within(dialog).getByRole('button', { name: words.confirm }))
+    await waitFor(() =>
+      expect(screen.getByRole('checkbox', { name: SHARE_ACCOUNT_LABEL })).toBeChecked()
+    )
+    expect(requestBody(fetchMock, `PATCH /api/integrations/mcp/servers/${ID(1)}`)).toEqual({
+      shareOrganisationAccount: true,
+    })
+    view.unmount()
+    stub(world())
+    await renderServerTab(role)
+    fireEvent.click(await screen.findByRole('tab', { name: 'Details' }))
+    expect(screen.queryByRole('checkbox', { name: SHARE_ACCOUNT_LABEL })).toBeNull()
   })
 
   it('R2: adding one asks for the address, a short name and how it signs in, says each mistake plainly, then opens it', async ({
