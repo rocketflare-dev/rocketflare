@@ -46,22 +46,25 @@ export function IntegrationProducts({
       title="Products"
       description={`Choose what people may use with their ${title} account. Someone already connected is asked to reconnect for a product you turn on. One you turn off stops at once.`}
     >
-      {products.map(product => (
-        <SettingToggle
-          key={product.key}
-          id={`integration-${integrationId}-${product.key}`}
-          label={product.title}
-          description={product.permissions.join('. ')}
-          checked={product.on}
-          disabled={update.isPending}
-          onChange={on =>
-            update.mutate({
-              integrationId,
-              body: { policy: { servers: { [product.key]: on } } },
-            })
-          }
-        />
-      ))}
+      {/* One child: each row brings its own padding, and the section would space them apart again. */}
+      <div>
+        {products.map(product => (
+          <SettingToggle
+            key={product.key}
+            id={`integration-${integrationId}-${product.key}`}
+            label={product.title}
+            description={product.permissions.join('. ')}
+            checked={product.on}
+            disabled={update.isPending}
+            onChange={on =>
+              update.mutate({
+                integrationId,
+                body: { policy: { servers: { [product.key]: on } } },
+              })
+            }
+          />
+        ))}
+      </div>
     </CardSection>
   )
 }
