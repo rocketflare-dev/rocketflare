@@ -23,7 +23,8 @@ import {
   mcpToolSideEffects,
   type UpdateIntegrationMcpMyToolsRequest,
 } from '@rocketflare/kit-contracts/integrations'
-import { BadRequestError, NotFoundError } from '@rocketflare/kit-core/http/errors'
+import { BadRequestError, ForbiddenError, NotFoundError } from '@rocketflare/kit-core/http/errors'
+import type { Actor } from '@rocketflare/kit-core/permissions/internal/actor'
 import { assertCanOn, requireUuid } from '@rocketflare/kit-core/permissions/internal/assert-can'
 import { and, eq, inArray, ne } from 'drizzle-orm'
 import { mcpToolShapes } from './client/mcp-tool-shape'
@@ -385,18 +386,31 @@ export async function updateMyDeclaredToolsAs(
 /** Which tool a call of it is, for a person to choose of (`Tool.ownChoice`). */
 export type OwnChoice = NonNullable<Tool['ownChoice']>
 
+/** Who answered: a request's own context (`requestCtx(c)`) is one. */
+export interface OwnToolChooser {
+  readonly db: IntegrationsDatabase
+  readonly tenantId: string
+  readonly userId: string
+  readonly actor: Actor
+  /** Their ability's answer. It is asked of the connection itself, which `requestCtx`'s type leaves out. */
+  can(action: 'update', subject: 'IntegrationConnection'): boolean
+}
+
 /**
- * `userId` always allows this tool of the account they connected: what the answer "Always allow" to its
- * approval stores, and My connections then shows. Nothing where no account of theirs is left.
+ * The person always allows this tool of the account they connected: what the answer "Always allow" to
+ * its approval stores, and My connections then shows. 403 where their role may not change that
+ * connection, as there. Nothing where no account of theirs is left.
  */
 export async function alwaysAllowOwnTool(
-  db: IntegrationsDatabase,
-  tenantId: string,
-  userId: string,
+  person: OwnToolChooser,
   { integrationId, mcpServerId, toolName }: OwnChoice
 ): Promise<void> {
+  const { db, tenantId, userId } = person
   const accounts = (await liveOwn(db, tenantId, userId, [integrationId])).filter(
     row => row.mcpServerId === mcpServerId
   )
+  if (accounts.some(row => !person.can('update', connectionInstance(row, tenantId) as never))) {
+    throw new ForbiddenError('You may not change this connection')
+  }
   for (const row of accounts) await keepChoice(db, row, toolName, 'allow')
 }

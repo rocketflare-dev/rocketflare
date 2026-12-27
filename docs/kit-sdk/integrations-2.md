@@ -159,6 +159,22 @@ Which tool a call of it is, for a person to choose of (`Tool.ownChoice`).
 type OwnChoice = NonNullable<Tool['ownChoice']>
 ```
 
+## OwnToolChooser
+
+interface. Declared in `packages/kit-integrations/src/mcp-personal.ts`.
+
+Who answered.
+
+```ts
+interface OwnToolChooser
+```
+
+- `readonly db: IntegrationsDatabase`
+- `readonly tenantId: string`
+- `readonly userId: string`
+- `readonly actor: Actor`
+- `can(action: 'update', subject: 'IntegrationConnection'): boolean` — Their ability's answer.
+
 ## signStandardWebhook
 
 function. Declared in `packages/kit-core/src/identity/idp/internal/standard-webhooks.ts`.

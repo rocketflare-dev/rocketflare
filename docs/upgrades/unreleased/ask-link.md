@@ -5,6 +5,9 @@ areas: [api, shared, ui]
 touches_surfaces: []
 requires_surfaces: []
 manual: false
+exports:
+  - row: kit-contracts/./registry/agents#AgentMeta
+    change: compatible
 ---
 
 ## What changed

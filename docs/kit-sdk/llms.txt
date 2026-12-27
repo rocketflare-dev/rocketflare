@@ -256,7 +256,7 @@ provisionFor identity:195-204 function — The cookie-free half.
 RegisterExternalInput identity:205-219 interface — `identityFor(c, id).register(…)`.
 resolveOwnerTenant identity:220-230 function — The tenant that owns a public surface.
 SsoRequirement identity:231-245 interface — What a plugin's `ssoPolicy` answers for an email whose domain one of its connections claims.
-alwaysAllowOwnTool integrations:17-26 function — `userId` always allows this tool of the account they connected.
+alwaysAllowOwnTool integrations:17-26 function — The person always allows this tool of the account they connected.
 apiKeyAuth integrations:27-36 function — `apiKeyAuth({ fields, place })`.
 ApiKeyAuth integrations:37-52 interface — An API-key credential.
 ApiKeyPlacement integrations:53-62 type — Where an API key goes on a request.
@@ -306,9 +306,10 @@ oauth2Auth integrations-2:110-119 function — `oauth2Auth({ authorizeUrl, token
 OAuth2Auth integrations-2:120-141 interface — An OAuth 2 credential.
 on integrations-2:142-151 function — `outbound: { order_placed: on('shop.order_placed', 'When an order is placed', handler) }`.
 OwnChoice integrations-2:152-161 type — Which tool a call of it is, for a person to choose of (`Tool.ownChoice`).
-signStandardWebhook integrations-2:162-171 function — A Promise of the `webhook-*` headers (async: the HMAC is Web Crypto's) that sign `body` with `secret` (`whsec_` and the base64 of the key), as a sender writes them.
-standardWebhooks integrations-2:172-181 const — For an outbound handler whose target expects Standard Webhooks.
-WebhookTarget integrations-2:182-193 interface — Which route a delivery came to, and the id in its path.
+OwnToolChooser integrations-2:162-177 interface — Who answered.
+signStandardWebhook integrations-2:178-187 function — A Promise of the `webhook-*` headers (async: the HMAC is Web Crypto's) that sign `body` with `secret` (`whsec_` and the base64 of the key), as a sender writes them.
+standardWebhooks integrations-2:188-197 const — For an outbound handler whose target expects Standard Webhooks.
+WebhookTarget integrations-2:198-209 interface — Which route a delivery came to, and the id in its path.
 backgroundMethods jobs:13-22 function — Shared by `JobCtx`, `CronCtx`, `EmailCtx` and the public-mount context (`./public`).
 BackgroundMethods jobs:23-42 interface — What every background context can do, tenant supplied per call.
 cronCtx jobs:43-52 function — Adapt the core `TaskContext`.

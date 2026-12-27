@@ -7,7 +7,7 @@ import { auditEvents, integrationConnections, integrationInstallations } from '@
 import { kit } from '@kit-app/kit'
 import type { Tool } from '@rocketflare/kit-ai/tool-loop/agent-loop'
 import type { AgentToolContext } from '@rocketflare/kit-ai/tool-loop/internal/context'
-import { personActor } from '@rocketflare/kit-core/permissions/internal/actor'
+import { type PersonActor, personActor } from '@rocketflare/kit-core/permissions/internal/actor'
 import { linkUserToTenant } from '@rocketflare/kit-testkit/fixtures/auth'
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { and, eq } from 'drizzle-orm'
@@ -22,7 +22,7 @@ import { homeConnections } from '../../src/home-connections'
 import { integrationOverviewAs, updateInstallationAs } from '../../src/installations'
 import { testConnectionAs } from '../../src/management'
 import { updateMcpPolicyAs } from '../../src/mcp'
-import { updateMyDeclaredToolsAs } from '../../src/mcp-personal'
+import { alwaysAllowOwnTool, updateMyDeclaredToolsAs } from '../../src/mcp-personal'
 import type { IntegrationUnit } from '../../src/registry'
 import { type FakeTool, fakeMcpServer, MCP_URL } from './integrations-mcp-fake'
 import { json, toolUnits } from './integrations-vendor'
@@ -297,6 +297,34 @@ describe('one sign-in for several MCP servers', () => {
     expect(await create()).toBe(true)
     await setUp(w, { tools: { 'calendar.create': { approval: 'off' } } })
     expect(await create()).toBe('not offered')
+  })
+
+  it('keeps Always allow from an approval as that person’s choice, where their role lets them change it', async () => {
+    const w = await world(db)
+    const fake = fakeSuite()
+    await setUp(w, { tools: { 'calendar.create': { approval: 'ask' } } })
+    await connect(w, fake)
+    const own = { integrationId: 'suite', mcpServerId: null, toolName: 'calendar.create' }
+    const { auth } = as(w, 'member')
+    const person = {
+      db: as(w, 'member').db,
+      tenantId: w.tenant.id,
+      userId: auth.user.id,
+      actor: auth.actor as PersonActor,
+    }
+    const choice = async () =>
+      (await item(w, 'member')).declaredTools?.tools.find(t => t.name === 'calendar.create')?.mine
+    await expect(alwaysAllowOwnTool({ ...person, can: () => false }, own)).rejects.toMatchObject({
+      statusCode: 403,
+    })
+    expect(await choice()).toBeNull()
+    // Asked of the connection itself: a colleague's ability, which may change only their own, says no.
+    const { ability } = as(w, 'member2').auth
+    await expect(
+      alwaysAllowOwnTool({ ...person, can: (a, s) => ability.can(a, s) }, own)
+    ).rejects.toMatchObject({ statusCode: 403 })
+    await alwaysAllowOwnTool({ ...person, can: (a, s) => auth.ability.can(a, s) }, own)
+    expect(await choice()).toBe('allow')
   })
 
   it('shows what the code says a tool does until the server is asked, then the server’s word', async () => {

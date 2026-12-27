@@ -6,6 +6,43 @@ areas: [api, db, shared, ui]
 touches_surfaces: []
 requires_surfaces: []
 manual: false
+exports:
+  - row: kit-ai/./tool-loop/agent-loop#Tool
+    change: compatible
+  - row: kit-contracts/./integrations#integrationDeclaredToolsSchema
+    change: compatible
+  - row: kit-contracts/./integrations#integrationMcpMyToolSchema
+    change: compatible
+  - row: kit-contracts/./integrations#integrationMcpMyToolsResponseSchema
+    change: compatible
+  - row: kit-contracts/./integrations#integrationMcpPersonalApprovalSchema
+    change: compatible
+  - row: kit-contracts/./integrations#updateIntegrationMcpMyToolsRequestSchema
+    change: compatible
+  - row: kit-contracts/./routes/integrations#listIntegrationMcpMyToolsRoute
+    change: compatible
+  - row: kit-contracts/./routes/integrations#resetIntegrationMcpMyToolsRoute
+    change: compatible
+  - row: kit-contracts/./routes/integrations#updateIntegrationMcpMyToolsRoute
+    change: compatible
+  - row: kit-integrations/./schema#integrationMcpToolExposures
+    change: compatible
+  - row: kit-sdk/./ai#Tool
+    change: compatible
+  - row: kit-ui/./display/mcp#MY_TOOLS_HELP
+    change: compatible
+  - row: kit-ui/./hooks/useMcpServers#useMcpServerTools
+    change: compatible
+  - row: kit-ui/./hooks/useMcpServers#useMyMcpTools
+    change: compatible
+  - row: kit-ui/./hooks/useMcpServers#useRefreshMcpTools
+    change: compatible
+  - row: kit-ui/./hooks/useMcpServers#useResetMyMcpTools
+    change: compatible
+  - row: kit-ui/./hooks/useMcpServers#useUpdateMcpTools
+    change: compatible
+  - row: kit-ui/./hooks/useMcpServers#useUpdateMyMcpTools
+    change: compatible
 ---
 
 ## What changed

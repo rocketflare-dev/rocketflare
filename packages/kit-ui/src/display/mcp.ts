@@ -295,3 +295,12 @@ export function offeredSentence(on: number, total: number, fetched: boolean): st
 export function notAllowedSentence(): string {
   return 'AI tool connections are turned off, so agents cannot use this one. Change the setting under AI tool connections.'
 }
+
+/** @deprecated No replacement: a person may choose Always allow whatever the admin chose, short of Off. */
+export const GROUP_ALLOW_NOT_YOURS_WORDS =
+  'Your organisation decides which tools may run without asking.'
+
+/** @deprecated No replacement: a person may choose Always allow whatever the admin chose, short of Off. */
+export function looserThanOrganisationWords(floor: IntegrationMcpToolApproval): string {
+  return `Your organisation chose ${approvalLabel(floor)}. You can make it stricter for your own account, not looser.`
+}
