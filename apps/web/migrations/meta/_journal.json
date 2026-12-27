@@ -589,6 +589,13 @@
       "when": 1798357051190,
       "tag": "0083_mcp-own-choices",
       "breakpoints": true
+    },
+    {
+      "idx": 84,
+      "version": "7",
+      "when": 1798366102381,
+      "tag": "0084_integration_connection_place",
+      "breakpoints": true
     }
   ]
 }
