@@ -132,9 +132,16 @@ export function connectionToAct(
  * What happened and what to do, for a connection that is not working. Never the vendor's own text
  * (that is in the card's Technical details): the same plain sentence for every vendor, with its name filled in.
  */
-export function problemSentence(title: string, state: IntegrationConnectionState): string | null {
+export function problemSentence(
+  title: string,
+  state: IntegrationConnectionState,
+  problemCode?: string
+): string | null {
   switch (state) {
     case 'needs_reconnect':
+      if (problemCode === 'setting_changed') {
+        return `${title} is set up differently since it was connected. Reconnect to use it as it is now.`
+      }
       return `${title} stopped accepting our sign-in. Reconnect to keep everything up to date.`
     case 'degraded':
       return `${title} is not answering as it should. Test the connection to check again. If it keeps failing, reconnect.`

@@ -250,6 +250,7 @@ function ConnectDeclared({
   const methods = connectMethods(integration, domains)
   const mayConnect =
     integration.available &&
+    !found.needsSetting &&
     methods.length > 0 &&
     integration.ownership !== 'org' &&
     installation?.policy.allowUserConnections !== false &&
@@ -297,7 +298,7 @@ function ConnectDeclared({
       <p className="text-sm text-muted">
         {again
           ? (reconnectReason(integration.title, again, domains) ??
-            problemSentence(integration.title, again.state))
+            problemSentence(integration.title, again.state, again.lastProblem?.code))
           : `You have not connected ${integration.title} yet.`}
       </p>
       <button

@@ -86,6 +86,7 @@ import {
   IntegrationOutboundFacts,
 } from './IntegrationOutbound'
 import { IntegrationProducts, IntegrationProductTools } from './IntegrationProducts'
+import { IntegrationSettingsForm } from './IntegrationSettingsForm'
 import { IntegrationUpdates, IntegrationUpdatesFacts } from './IntegrationUpdates'
 import { McpToolPicker } from './McpToolPicker'
 import { OwnAppSection } from './OwnAppSection'
@@ -170,13 +171,16 @@ export interface TestResult {
 function Sentence({
   item,
   status,
+  problemCode,
   showProblem,
 }: {
   item: Item
   status: CardStatus
+  problemCode?: string
   showProblem: boolean
 }) {
-  const problem = status === 'none' ? null : problemSentence(item.integration.title, status)
+  const problem =
+    status === 'none' ? null : problemSentence(item.integration.title, status, problemCode)
   const broken = status === 'needs_reconnect' || status === 'degraded' || status === 'error'
   const showing = showProblem && problem && status !== 'disconnected'
   return (
@@ -328,6 +332,7 @@ export function ConnectionFacts({
             <span className="break-all">{connection.externalAccountId}</span>
           </Fact>
         )}
+        {connection.environment && <Fact name="Environment">{connection.environment}</Fact>}
         {connection.scopes.length > 0 && (
           <Fact name="Granted">
             <ShowMore items={connection.scopes} noun="granted permissions">
@@ -398,7 +403,8 @@ function Card({ item, scope, returnTo }: { item: Item; scope: 'org' | 'mine'; re
   const methods = connectMethods(integration, installation?.policy.allowedDomains)
   // An integration that lives at the organisation's own address cannot connect before it is entered.
   const needsAddress = integration.baseUrl !== null && !installation?.baseUrl
-  const ready = integration.available && methods.length > 0 && allowedHere && mayManage
+  const ready =
+    integration.available && !item.needsSetting && methods.length > 0 && allowedHere && mayManage
   // Its sign-in needs an app only this organisation can supply, and whoever is reading may.
   const needsApp = integration.needsOwnApp === true && !integration.available && mayConfigure
   // One connection is the common case: its actions live on the card, once. Several get a row each.
@@ -485,7 +491,11 @@ function Card({ item, scope, returnTo }: { item: Item; scope: 'org' | 'mine'; re
             ? scope === 'org' && mayConfigure
               ? 'Enter the address first'
               : 'Your administrator has not entered the address yet.'
-            : null
+            : item.needsSetting
+              ? scope === 'org' && mayConfigure
+                ? `Choose “${item.needsSetting}” first`
+                : 'Your administrator has not finished setting this one up yet.'
+              : null
 
   const turnOffAccount = !several && active.length > 0 && mayManage && !reason && (
     <button
@@ -757,7 +767,12 @@ function Card({ item, scope, returnTo }: { item: Item; scope: 'org' | 'mine'; re
         }
         sentence={
           <>
-            <Sentence item={item} status={status} showProblem={!(failed && !several)} />
+            <Sentence
+              item={item}
+              status={status}
+              problemCode={connectionToAct(connections, status)?.lastProblem?.code}
+              showProblem={!(failed && !several)}
+            />
             {owed && !several && <Owed words={why(owed)} />}
             {reason && <p className="text-sm text-muted">{reason}</p>}
           </>
@@ -788,6 +803,18 @@ function Card({ item, scope, returnTo }: { item: Item; scope: 'org' | 'mine'; re
               }
             />
           </div>
+        )}
+        {scope === 'org' && item.settingsForm && (
+          <IntegrationSettingsForm
+            title={integration.title}
+            form={item.settingsForm}
+            stored={installation?.settings ?? {}}
+            busy={busy}
+            onSave={settings => {
+              setResult(null)
+              return update.mutateAsync({ integrationId: integration.id, body: { settings } })
+            }}
+          />
         )}
         {several && (
           <CardBlock title="Connected accounts">

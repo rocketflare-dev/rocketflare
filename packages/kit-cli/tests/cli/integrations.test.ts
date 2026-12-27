@@ -8,6 +8,7 @@ import {
   runIntegrationsConnect,
   runIntegrationsEndpoints,
   runIntegrationsList,
+  runIntegrationsSettings,
   runIntegrationsStatus,
   runIntegrationsTest,
 } from '../../src/commands/integrations'
@@ -366,5 +367,104 @@ describe('integrations connect', () => {
     expect(text).not.toContain('plain')
     const missing = await captureError(runIntegrationsEndpoints(ctx, 'plain'))
     expect(missing.message).toContain('plain does not receive updates')
+  })
+})
+
+describe('integrations settings', () => {
+  const item = (over: Record<string, unknown> = {}) => ({
+    integration: {
+      id: 'finder',
+      unit: 'finder',
+      title: 'Finder',
+      description: 'Search.',
+      iconUrl: null,
+      auth: ['api_key'],
+      oauthFlows: [],
+      ownership: 'org',
+      many: false,
+      credentialFields: [{ name: 'apiKey', label: 'Key', secret: true }],
+      permissions: [],
+      available: true,
+      baseUrl: null,
+    },
+    installation: null,
+    organisationConnections: [],
+    myConnections: [],
+    settingsForm: {
+      fields: [
+        {
+          kind: 'choice',
+          name: 'provider',
+          label: 'Provider',
+          options: [
+            { value: 'tav', label: 'Tav' },
+            { value: 'bra', label: 'Bra' },
+          ],
+        },
+        { kind: 'text', name: 'region', label: 'Region', optional: true },
+      ],
+      values: { provider: 'tav' },
+      keyFollows: 'provider',
+    },
+    ...over,
+  })
+  async function run(changes: string[], over: Record<string, unknown> = {}) {
+    const store = await loggedIn()
+    const api = mockFetch({
+      '/api/integrations': () => jsonResponse({ items: [item(over)] }),
+      '/api/integrations/finder/installation': () =>
+        jsonResponse({
+          id: INSTALL,
+          integrationId: 'finder',
+          enabled: true,
+          appMode: 'operator',
+          hasOwnAppSecret: false,
+          ownAppClientId: null,
+          ownAppSecretExpiresAt: null,
+          externalTenantId: null,
+          baseUrl: null,
+          policy: { allowUserConnections: true, extraScopes: [] },
+          settings: {},
+          createdAt: '2026-12-01T00:00:00Z',
+          updatedAt: '2026-12-01T00:00:00Z',
+          updatedByUserId: null,
+        }),
+    })
+    const { ctx, out } = await testContext({ store, fetch: api.fetch })
+    return { ctx, out, api, go: () => runIntegrationsSettings(ctx, 'finder', changes) }
+  }
+
+  it('shows each setting, its value and its choices', async () => {
+    const { out, go, api } = await run([])
+    await go()
+    expect(out.content()).toMatch(/provider\s+Provider\s+tav\s+tav, bra/)
+    expect(out.content()).toMatch(/region\s+Region\s+Not set/)
+    expect(api.calls).toHaveLength(1)
+  })
+
+  it('changes those named, and says when the keys were removed', async () => {
+    const { out, go, api } = await run(['provider=bra', 'region=eu'])
+    await go()
+    expect(JSON.parse(String(api.calls[1]?.init?.body))).toEqual({
+      settings: { provider: 'bra', region: 'eu' },
+    })
+    expect(out.content()).toMatch(/removed/)
+  })
+
+  it('refuses an unknown setting or choice before writing anything', async () => {
+    for (const change of ['colour=red', 'provider=nobody', 'provider']) {
+      const { go, api } = await run([change])
+      expect(exitCodeFor(await captureError(go()))).not.toBe(0)
+      expect(api.calls).toHaveLength(1)
+    }
+  })
+
+  it('connect stops while a setting is still to be chosen', async () => {
+    const { ctx, api } = await run([], { needsSetting: 'Provider' })
+    const error = await captureError(
+      runIntegrationsConnect(ctx, 'finder', { enable: true, readStdin: async () => 'k' })
+    )
+    expect(String(error)).toContain('Provider')
+    expect(api.calls).toHaveLength(1)
   })
 })
