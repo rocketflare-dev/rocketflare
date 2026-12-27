@@ -34,6 +34,7 @@ import { openUnits, ownTool } from '@rocketflare/kit-ai/knowledge/tools'
 import type { Tool } from '@rocketflare/kit-ai/tool-loop/agent-loop'
 import type { AgentToolContext } from '@rocketflare/kit-ai/tool-loop/internal/context'
 import { ToolAsks } from '@rocketflare/kit-ai/tool-loop/internal/question'
+import { standingFor } from '@rocketflare/kit-ai/tool-loop/internal/surfaces'
 import { INTEGRATION_CONNECT_CARD } from '@rocketflare/kit-contracts/integrations'
 import { tenantFeatures } from '@rocketflare/kit-core/features/internal/features'
 import { loggerFor } from '@rocketflare/kit-core/observability/logger'
@@ -41,6 +42,7 @@ import { KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
 import { requesterMayUse } from '../access'
 import { INTEGRATIONS_FEATURE } from '../connections'
 import type { IntegrationDefinition } from '../define'
+import { credentialRefused } from '../mcp'
 import { permits, serversOn } from '../mcp-servers'
 import {
   buildNativeTools,
@@ -64,6 +66,7 @@ import {
   declaredMcpToolsFresh,
   isDeclaredMcp,
   listDeclaredMcpTools,
+  type ProductAccount,
 } from './mcp-declared'
 import { instructionsTool, type LongInstructions, MCP_INSTRUCTIONS_TOOL } from './mcp-instructions'
 import { policyOf, remoteMcpTools, spokenName } from './mcp-tools'
@@ -151,7 +154,7 @@ async function declaredIntegrationTools(
         choices: undefined,
         mine: null,
       }
-    let built: readonly { readonly tool: Tool; readonly server: string | null }[]
+    let built: readonly DeclaredModelTool[]
     try {
       built = isDeclaredMcp(definition)
         ? await declaredMcpTools(ctx, env, registered, rules, rulesNow, long)
@@ -163,8 +166,9 @@ async function declaredIntegrationTools(
       log.warn({ err, integration: definition.id }, 'integration tools failed; left out')
       continue
     }
-    for (const { tool, server } of built) {
-      out.push(ownTool(wrap(tool, registered, ctx, env, server), registered.unit))
+    for (const { tool, server, real } of built) {
+      const wrapped = ownTool(wrap(tool, registered, ctx, env, server), registered.unit)
+      out.push(real ? standingFor(wrapped, wrap(real, registered, ctx, env, server)) : wrapped)
     }
   }
   return out
@@ -174,7 +178,8 @@ async function declaredIntegrationTools(
  * A declared MCP integration's model tools (`./mcp-declared.ts`), under the organisation's MCP
  * policy: none while it is `off`. The server's list comes from the installation's cache; a stale or
  * missing one is listed again over the connection whoever asks would use, and a failure falls back
- * to what the cache held.
+ * to what the cache held. A tool that would ask first is offered as Connect to whoever has no account
+ * to run it.
  */
 async function declaredMcpTools(
   ctx: AgentToolContext,
@@ -190,12 +195,8 @@ async function declaredMcpTools(
   const policy = await policyOf(env, tenantId)
   if (policy === 'off') return []
   const now = (env.now ?? (() => new Date()))()
-  let listing = await cachedDeclaredMcpTools(env, tenantId, definition)
-  const stale = serversOn(definition, rules).filter(
-    s => !declaredMcpToolsFresh(listing.of(s.key), now)
-  )
-  if (stale.length > 0) {
-    const resolution = await resolveConnection(env, {
+  const accountFor = (server: string | null) =>
+    resolveConnection(env, {
       tenantId,
       integrationId: definition.id,
       requesterUserId: ctx.requester?.userId ?? null,
@@ -203,24 +204,49 @@ async function declaredMcpTools(
       actor: ctx.actor,
       runId: activeToolAudit()?.runId ?? null,
       modelCall: true,
+      ...(server && { server }),
     })
-    if (resolution.ok) {
-      const client = createIntegrationClient(env, resolution)
-      const { row } = resolution
-      await Promise.all(
-        stale
-          .filter(s => permits(row, s))
-          .map(s =>
-            listDeclaredMcpTools(env, definition, client, row, s.key).catch((err: unknown) => {
-              loggerFor(ctx.cfg, {}).warn(
-                { err, integration: definition.id, server: s.key },
-                'declared MCP tools could not be listed; the cached list stands'
-              )
-            })
-          )
-      )
-      listing = await cachedDeclaredMcpTools(env, tenantId, definition)
-    }
+  let [listing, account] = await Promise.all([
+    cachedDeclaredMcpTools(env, tenantId, definition),
+    accountFor(null),
+  ])
+  const on = serversOn(definition, rules)
+  const stale = on.filter(s => !declaredMcpToolsFresh(listing.of(s.key), now))
+  const refused = new Set<string | null>()
+  let failed = false
+  if (stale.length > 0 && account.ok) {
+    const client = createIntegrationClient(env, account)
+    const { row } = account
+    await Promise.all(
+      stale
+        .filter(s => permits(row, s))
+        .map(s =>
+          listDeclaredMcpTools(env, definition, client, row, s.key).catch((err: unknown) => {
+            failed = true
+            if (credentialRefused(err)) refused.add(s.key)
+            loggerFor(ctx.cfg, {}).warn(
+              { err, integration: definition.id, server: s.key },
+              'declared MCP tools could not be listed; the cached list stands'
+            )
+          })
+        )
+    )
+    ;[listing, account] = await Promise.all([
+      cachedDeclaredMcpTools(env, tenantId, definition),
+      // The vendor may have refused the sign-in, and then there is no account to use.
+      failed ? accountFor(null) : account,
+    ])
+  }
+  const accounts = new Map<string | null, ProductAccount>()
+  if (account.ok) {
+    const { row } = account
+    await Promise.all(
+      on.map(async s => {
+        // Another account of theirs may permit the product this one does not.
+        if (!permits(row, s) && !(await accountFor(s.key)).ok) return
+        accounts.set(s.key, refused.has(s.key) ? 'refused' : 'usable')
+      })
+    )
   }
   return declaredMcpModelTools(
     ctx,
@@ -233,7 +259,8 @@ async function declaredMcpTools(
       const [policyNow, now] = await Promise.all([policyOf(env, tenantId), rulesNow()])
       return { ...now, policy: policyNow }
     },
-    long
+    long,
+    server => accounts.get(server) ?? 'none'
   )
 }
 

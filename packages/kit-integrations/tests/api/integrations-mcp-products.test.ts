@@ -7,6 +7,7 @@ import { auditEvents, integrationConnections, integrationInstallations } from '@
 import { kit } from '@kit-app/kit'
 import type { Tool } from '@rocketflare/kit-ai/tool-loop/agent-loop'
 import type { AgentToolContext } from '@rocketflare/kit-ai/tool-loop/internal/context'
+import { readToolEgress } from '@rocketflare/kit-ai/tool-loop/internal/egress'
 import { type PersonActor, personActor } from '@rocketflare/kit-core/permissions/internal/actor'
 import { linkUserToTenant } from '@rocketflare/kit-testkit/fixtures/auth'
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
@@ -275,6 +276,7 @@ describe('one sign-in for several MCP servers', () => {
     expect(await create()).toBe(false)
     expect(await call(tools, 'suite_calendar_create')).toContain('"q":"x"')
     // For nobody else.
+    await connect(w, fake, 'admin')
     expect(await create('admin')).toBe(true)
     // Read again at each call: one built to run no longer does once they choose otherwise.
     await choose([{ name: 'calendar.create', approval: 'off' }])
@@ -460,6 +462,127 @@ describe('one sign-in for several MCP servers', () => {
         code: 'mcp_not_allowed',
       })
     }
+  })
+})
+
+describe('whoever has no account to use is asked to connect, not to approve', () => {
+  const ASKING = { servers: { files: true }, tools: { 'calendar.create': { approval: 'ask' } } }
+  const byName = (tools: Tool[], name: string) => tools.find(t => t.name === name) as Tool
+  /** How many calls of a tool reached either product. */
+  const ran = (fake: Suite) =>
+    [...fake.calendar.calls, ...fake.files.calls].filter(c => c.rpc === 'tools/call').length
+
+  it('for a read the code marks, one it does not, and a change, before anyone has connected', async () => {
+    const w = await world(db)
+    const fake = fakeSuite()
+    await setUp(w, ASKING)
+    const tools = await offered(w, fake)
+    expect(names(tools)).toEqual([
+      'suite_calendar_list',
+      'suite_calendar_create',
+      'suite_files_list',
+    ])
+    for (const tool of tools) {
+      expect(tool.requiresApproval, tool.name).toBe(false)
+      const answer = await call(tools, tool.name)
+      expect(JSON.parse(answer), tool.name).toMatchObject({ error: 'not_connected' })
+      expect(tool.cards?.(answer, {}), tool.name).toHaveLength(1)
+    }
+  })
+
+  it('and one that turns out to change things never runs unasked, the first call after connecting included', async () => {
+    const w = await world(db)
+    const fake = fakeSuite({ listReads: false })
+    await setUp(w, ASKING)
+    const before = await offered(w, fake)
+    await connect(w, fake)
+    // Offered while there was no account: nobody was asked, so nothing is sent, listed since or not.
+    for (const name of ['suite_calendar_list', 'suite_calendar_create', 'suite_files_list']) {
+      expect(await call(before, name), name).toContain('nothing was done')
+    }
+    const after = await offered(w, fake)
+    for (const name of ['suite_calendar_list', 'suite_calendar_create', 'suite_files_list']) {
+      expect(await call(before, name), name).toContain('nothing was done')
+    }
+    expect(ran(fake)).toBe(0)
+    expect(byName(after, 'suite_calendar_list').requiresApproval).toBe(true)
+    expect(byName(after, 'suite_calendar_create').requiresApproval).toBe(true)
+    expect(byName(after, 'suite_files_list').requiresApproval).toBe(false)
+  })
+
+  it('asks first while a server that has just been connected cannot say what its tools do', async () => {
+    const w = await world(db)
+    const fake = fakeSuite()
+    await setUp(w)
+    await connect(w, fake)
+    fake.state.down = 'calendar'
+    expect(byName(await offered(w, fake), 'suite_calendar_list').requiresApproval).toBe(true)
+  })
+
+  it('for a colleague and another organisation, whatever somebody else connected and listed', async () => {
+    const w = await world(db)
+    const other = await world(db)
+    const fake = fakeSuite()
+    await setUp(w, ASKING)
+    await setUp(other, ASKING)
+    await connect(w, fake)
+    expect(byName(await offered(w, fake), 'suite_calendar_create').requiresApproval).toBe(true)
+    for (const [where, who] of [
+      [w, 'member2'],
+      [w, 'admin'],
+      [other, 'member'],
+    ] as const) {
+      const tools = await offered(where, fake, who)
+      expect(byName(tools, 'suite_calendar_create').requiresApproval).toBe(false)
+      expect(JSON.parse(await call(tools, 'suite_calendar_create')).error).toBe('not_connected')
+    }
+    expect(ran(fake)).toBe(0)
+  })
+
+  it('for a product the account did not permit, and once the vendor refuses the sign-in', async () => {
+    const w = await world(db)
+    const fake = fakeSuite()
+    await setUp(w, { ...ASKING, servers: { files: false } })
+    fake.state.scope = 'openid calendar.all'
+    await connect(w, fake)
+    await updateInstallationAs(as(w, 'admin'), 'suite', {
+      policy: { servers: { files: true }, tools: { 'files.list': { approval: 'ask' } } },
+    })
+    const some = await offered(w, fake)
+    expect(byName(some, 'suite_calendar_create').requiresApproval).toBe(true)
+    expect(byName(some, 'suite_files_list').requiresApproval).toBe(false)
+    expect(JSON.parse(await call(some, 'suite_files_list')).hint).toContain('Suite Files')
+
+    await db
+      .update(integrationConnections)
+      .set({ state: 'needs_reconnect' })
+      .where(eq(integrationConnections.id, (await mine(w))?.id as string))
+    const refused = await offered(w, fake)
+    expect(byName(refused, 'suite_calendar_create').requiresApproval).toBe(false)
+    expect(JSON.parse(await call(refused, 'suite_calendar_create')).error).toBe('not_connected')
+  })
+
+  it('at once when the vendor refuses the sign-in as its tools are listed', async () => {
+    const w = await world(db)
+    const fake = fakeSuite()
+    await setUp(w, ASKING)
+    await connect(w, fake)
+    fake.state.refuses = ['calendar', 'files']
+    const tools = await offered(w, fake)
+    expect(byName(tools, 'suite_calendar_create').requiresApproval).toBe(false)
+    expect(JSON.parse(await call(tools, 'suite_calendar_create')).error).toBe('not_connected')
+  })
+
+  it('and the inventory still says what the tool does, and no other app is offered it', async () => {
+    const w = await world(db)
+    await setUp(w, ASKING)
+    const tools = async () => await offered(w, fakeSuite())
+    expect(byName(await tools(), 'suite_calendar_create').surfaces).not.toContain('mcp')
+    const report = await readToolEgress([{ kind: 'core', id: 'core', tools }], ctx(w, 'member'))
+    expect(report.tools.find(t => t.tool === 'suite_calendar_create')).toMatchObject({
+      egress: true,
+      requiresApproval: true,
+    })
   })
 })
 

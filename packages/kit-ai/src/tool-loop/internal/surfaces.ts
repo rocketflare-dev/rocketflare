@@ -12,6 +12,23 @@ import {
   type ToolSurface,
 } from '../agent-loop'
 
+const standsFor = new WeakMap<Tool, Tool>()
+
+/**
+ * `tool`, offered to one person in place of `real`, which they cannot use yet (an integration with no
+ * account of theirs). Whoever offers tools runs `tool`; a check that says what the app's tools may do
+ * (the inventory) reads `real`.
+ */
+export function standingFor(tool: Tool, real: Tool): Tool {
+  standsFor.set(tool, real)
+  return tool
+}
+
+/** The tool one stands in for ({@link standingFor}), or itself. */
+export function realTool(tool: Tool): Tool {
+  return standsFor.get(tool) ?? tool
+}
+
 /** The surfaces a tool declares, or all of them. */
 export function toolSurfaces(tool: Pick<Tool, 'surfaces'>): readonly ToolSurface[] {
   return tool.surfaces ?? TOOL_SURFACES

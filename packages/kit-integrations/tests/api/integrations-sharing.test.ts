@@ -234,7 +234,12 @@ describe('an integration that takes either kind of account', () => {
     expect(JSON.parse(await run(tool))).toMatchObject({ error: 'not_connected' })
     expect(fake.calls).toHaveLength(0)
     await share(w, true, 'tracker')
-    expect(await run(tool)).toContain('Data returned by tracker_search')
+    // What it does is not known until the account that may now be used lists it.
+    expect(await run(tool)).toContain('nothing was done')
+    expect(fake.calls).toHaveLength(0)
+    expect(await run(await offered(w, 'member', 'tracker_search', fake))).toContain(
+      'Data returned by tracker_search'
+    )
   })
 })
 
