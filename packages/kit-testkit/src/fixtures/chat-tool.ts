@@ -12,8 +12,8 @@ import {
   conversationSchema,
 } from '@rocketflare/kit-contracts/ai/chat'
 import type { TestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
-import { aguiFrames, customEvents, type PlatformChatCall, scriptPlatformChat } from '../fixtures/ai'
-import { json, request } from '../fixtures/request'
+import { aguiFrames, customEvents, type PlatformChatCall, scriptPlatformChat } from './ai'
+import { json, request } from './request'
 
 export interface CallToolInChatOptions {
   readonly env: TestEnv

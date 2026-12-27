@@ -257,7 +257,7 @@ interface TestVisitor
 
 ## ToolCalledInChat
 
-interface. Declared in `packages/kit-testkit/src/internal/chat-tool.ts`.
+interface. Declared in `packages/kit-testkit/src/fixtures/chat-tool.ts`.
 
 ```ts
 interface ToolCalledInChat

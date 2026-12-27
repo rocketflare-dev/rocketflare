@@ -64,7 +64,7 @@ async function callMcpTool( db: McpDatabase, toolName: string, options: { as: st
 
 ## callToolInChat
 
-function. Declared in `packages/kit-testkit/src/internal/chat-tool.ts`.
+function. Declared in `packages/kit-testkit/src/fixtures/chat-tool.ts`.
 
 Say one thing in a new conversation to a model that calls `tool` once with `input`.
 
@@ -74,7 +74,7 @@ async function callToolInChat(options: CallToolInChatOptions): Promise<ToolCalle
 
 ## CallToolInChatOptions
 
-interface. Declared in `packages/kit-testkit/src/internal/chat-tool.ts`.
+interface. Declared in `packages/kit-testkit/src/fixtures/chat-tool.ts`.
 
 ```ts
 interface CallToolInChatOptions

@@ -1656,7 +1656,7 @@
     "kit-testkit": {
       "name": "@rocketflare/kit-testkit",
       "version": "1.23.0",
-      "digest": "46f48b3467e2f07c4b731fbbd64af8158ddbd2b67d358d3880d232fb0a1d1872",
+      "digest": "f7cb191f1aafe18c394ff7fa39c28d6c85e51f893df4ec1f5384946d53fa8d2a",
       "dependencies": {
         "@iarna/toml": "2.2.5",
         "@modelcontextprotocol/client": "2.4.0",
@@ -1961,6 +1961,7 @@
         "src/fixtures/ai.ts": "04f80958a1bf246aa9a53469f11107aa5f09df2064c73f5b642c5c564c2f7446",
         "src/fixtures/auth.ts": "e766a33eb0c17e659beb69c3782f20769d1577645ef8f1b9e05e3dda94fb12e8",
         "src/fixtures/bindings.ts": "578cf289b7e708277795b2b4d38d3fd596fa9d0dc297b6314c8f29ed4a48e3b3",
+        "src/fixtures/chat-tool.ts": "64562417def3f790f23c41f02d8554fefc997da20f5d1e1ba3261fc90eadfa35",
         "src/fixtures/cli.ts": "c9fde2bd2e15ad7c092d33ce782a059fd7e0836635ffc431e61ee8175dcf0ea0",
         "src/fixtures/composition.ts": "a2b241e392b8ff36be1f4c1ad7dabf7ddd320de0f546676e84a9257558ecaac5",
         "src/fixtures/db.ts": "94abcdbd90fc02128a99f7374af7e667f8e8f0a4b7f6bd3069c983fdecda2724",
@@ -1987,12 +1988,11 @@
         "src/fixtures/units.ts": "3e4e68c758fac7e9eeaf397b7f1ebbe2281cb113e57c93af31300b7226173133",
         "src/fixtures/upload-routes.ts": "066579c67dc3be20b3b396d0194243c5d33bc5bde3d4b5ee0597184819d251f3",
         "src/fixtures/visitors.ts": "22c0df4b541848cf7a951d0758c533ff1c5af0731ca0b42b77066b5cc977f7f9",
-        "src/integration.ts": "9a6c985c95bc6b5425ff286ec54efbc563e01b1fe481bfe20380def71130ddf0",
+        "src/integration.ts": "01816836b73604a790ba53a3a6cd589c1f89dde57aded32dc033270344ce4c22",
         "src/integrations.ts": "f2ad6dcc4528ecf669a56811295621897397dbe1e710c25b78b996bf8fea299a",
         "src/internal/agent-directory.ts": "f37fd3a2dd461d16a0d2dc5516882cc17f946d29ee9442a6539dbf053d8f838a",
         "src/internal/agent-keys.ts": "623c669d8509aa6bd5fb229f4e91e0ce58e487255bc34503c44ce01121fb0f6f",
         "src/internal/agent-runs.ts": "dd39e51817c7d97ab2cb87ff76d84aa35c292701e2a49258af284e007701f51d",
-        "src/internal/chat-tool.ts": "fb31165aa932b7c5bc38e5ca1cfc2a76525cef05aa8b63e7970f5d4eededd88f",
         "src/internal/db-safety.ts": "680e9744cb6dfd0a66e21b638a87da75162c4b023a01adc0f631b8a8ca6820cd",
         "src/internal/events.ts": "bf4d900feec8ba19fbbb80c8e0a579d7f74713922cbaf4118aee2c7e5f30b3c1",
         "src/internal/fixture-events.ts": "02fa9a81b2bc20a8c6ebfda8599c918cfdc09d89487b60d112bee758e2834759",
@@ -2051,7 +2051,7 @@
     "kit-tools": {
       "name": "@rocketflare/kit-tools",
       "version": "1.23.0",
-      "digest": "88db56579eb4c9bea4a455cb03e4de816638b0815642748495c5ca4daa34ce50",
+      "digest": "f5eea70dee28767f113cde36d384f66428f08f9953fcfb483352819a856b3d55",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "oxc-parser": "0.160.0",
@@ -2446,7 +2446,7 @@
         "tests/config/lite-parsers.test.ts": "f45994ddc389a9f7b0d0b501b8f42bd2f5098be2e6ccc3355544d4364bbf54ac",
         "tests/config/manifest-lib.test.ts": "699fc856540204accc86ecd767bf7b2f580dd90ce7f1badd5da3f6cd95544c95",
         "tests/config/map-hook.test.ts": "c5911161bf31c6f9f9cb290d374d0db27cfec6f2f3b38cdd1af9e46f12ff4053",
-        "tests/config/map-lib.test.ts": "07f1275afbbc7dd34a7e9cb28d97e8ee51694679e54a66bfe3d04bf880d38ff6",
+        "tests/config/map-lib.test.ts": "c10e5da207e74c702b819b0b3eead8ba7a41ab1ce38cbe803351d1672cc147c7",
         "tests/config/mcp-plugin-seam.test.ts": "44209f16ef0dbdcfe4ab43b0265c6a9b45cadb4e9b10d88abcc467ad0044b26b",
         "tests/config/migration-check.test.ts": "185d9754c2fb5255fada5a57ae25c724b25b75439c7ff3b57461a43822ccb8e2",
         "tests/config/node-apis.test.ts": "4955bbde4c4cd6148c580b88cceb35f8db961af22feeb0c29e68e1b0f76f94fd",
