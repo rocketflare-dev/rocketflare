@@ -138,6 +138,16 @@ export { type CronScope, runCron, SCHEDULED_TASKS } from './fixtures/entry-point
  */
 export { type RunAgentOptions, runAgent } from './internal/agent-runs'
 /**
+ * One tool asked for in chat, and its approval answered as the kit's card does: `callToolInChat({ env,
+ * headers, tool, input })`, then `asked.card` and `answer('resolved')`. Use it for any test of an approval:
+ * one that names no card is a 409 whatever the tool would have done.
+ */
+export {
+  type CallToolInChatOptions,
+  callToolInChat,
+  type ToolCalledInChat,
+} from './internal/chat-tool'
+/**
  * Run the `event.deliver` jobs an emit queued through the real consumer — each subscriber's
  * own delivery — and report `{ subscriber, eventId, outcome }` for each. Other jobs stay queued.
  * `runQueuedJobs(env, db, type)` runs the queued jobs of any one type the same way (a webhook's

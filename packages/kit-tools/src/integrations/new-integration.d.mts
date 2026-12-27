@@ -32,7 +32,7 @@ export interface UnitPlaces {
   contracts: string
   contractsImport: (file: string) => string
   tests: string
-  testkit: string
+  testkit: { vendor: string; app: string }
   fromTest: { integration: (id: string) => string; contracts: (file: string) => string }
 }
 export function placesOf(
@@ -53,6 +53,8 @@ export function planIntegration(input: {
   read?: (rel: string) => string | null
   /** Create the domain `unit` when it does not exist. */
   newDomain?: boolean
+  /** Create the plugin `unit`, a package of the app's own, when it does not exist. */
+  newPlugin?: boolean
   title?: string
   host?: string
   loginHost?: string

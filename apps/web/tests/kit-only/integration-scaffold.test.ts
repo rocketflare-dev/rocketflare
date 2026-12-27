@@ -31,6 +31,8 @@ const UNIT = 'zz-scaffold-check'
 const NEW_UNIT = 'zz-scaffold-new'
 /** A plugin's package. */
 const PLUGIN = 'zz-scaffold-plugin'
+/** A plugin that does not exist yet (`--new-plugin`). */
+const NEW_PLUGIN = 'zz-scaffold-made'
 const inMemory = (present: string[]) => (rel: string) => present.includes(rel)
 
 describe('the plan', () => {
@@ -43,6 +45,7 @@ describe('the plan', () => {
     expect(plan.files.map((f: { path: string }) => f.path)).toEqual([
       'apps/web/src/billing/integrations/acme.ts',
       'apps/web/tests/billing/config/acme-integration.test.ts',
+      'apps/web/tests/billing/api/acme-approval.test.ts',
       'packages/shared/src/billing/acme-access.ts',
     ])
     expect(plan.devVars).toBeNull()
@@ -92,6 +95,7 @@ describe('the plan', () => {
     expect(plan.files.map((f: { path: string }) => f.path).sort()).toEqual([
       'apps/web/src/crm-link/index.ts',
       'apps/web/src/crm-link/integrations/crm-link.ts',
+      'apps/web/tests/crm-link/api/crm-link-approval.test.ts',
       'apps/web/tests/crm-link/config/crm-link-integration.test.ts',
       'packages/shared/src/crm-link/index.ts',
     ])
@@ -180,6 +184,7 @@ export const billingEngine = {
     expect(paths).toEqual([
       at('src/integrations/acme.ts'),
       at('tests/config/acme-integration.test.ts'),
+      at('tests/api/acme-approval.test.ts'),
       at('src/contracts/acme-access.ts'),
       at('src/contracts/acme-config.ts'),
     ])
@@ -205,7 +210,7 @@ export const billingShared = {
       'src/contracts/index.ts': contract,
       'src/server.ts': SERVER.replace('\n}', '\n  integrations: [other],\n}'),
     })
-    expect(paths).toHaveLength(2)
+    expect(paths).toHaveLength(3)
     expect(plan.files[0].content).toContain("ctx.can?.('read', BILLING_SUBJECT)")
     expect(edited[at('src/server.ts')]).toContain('integrations: [other, acmeIntegration],')
     expect(edited[at('src/server.ts')]).not.toContain('grants')
@@ -218,6 +223,40 @@ export const billingShared = {
     const computed = '  shared: billingShared,\n  integrations: all(),\n'
     const step = { importLine: '', anchor: /^ {2}shared: \w+,$/m, property: 'integrations: [x],' }
     expect(addProperty(computed, step)).toBeNull()
+  })
+
+  it('a new plugin is a whole package of the app’s own, and nothing there is written over', () => {
+    const versions = { dependencies: { zod: '^4.6.7' }, devDependencies: { vitest: '^5.0.5' } }
+    const files: Record<string, string> = {
+      '.rocketflare.json': '{ "kit": { "version": "2.3.4" } }',
+      'apps/web/package.json': JSON.stringify(versions),
+    }
+    const plan = (over: object = {}, there: string[] = []) =>
+      planIntegration({
+        id: 'acme',
+        unit: 'acme',
+        auth: 'oauth2',
+        newPlugin: true,
+        exists: rel => rel in files || there.includes(rel),
+        read: rel => files[rel] ?? null,
+        ...over,
+      })
+    const made = Object.fromEntries(plan().files.map(f => [f.path, f.content]))
+    const manifest = JSON.parse(made['packages/plugin-acme/plugin.json'] as string)
+    expect(manifest).toMatchObject({ id: 'acme', repo: '.', kit: '>=2.3.4 <3' })
+    expect(manifest.vars.map((v: { key: string }) => v.key)).toEqual([
+      'ACME_CLIENT_ID',
+      'ACME_CLIENT_SECRET',
+    ])
+    expect(JSON.parse(made['packages/plugin-acme/package.json'] as string)).toMatchObject({
+      peerDependencies: { zod: '^4.6.7' },
+      devDependencies: { vitest: '^5.0.5' },
+    })
+    expect(made).toHaveProperty(['packages/plugin-acme/src/integrations/acme.ts'])
+    // One that is there keeps its own files, and an id is one kind of unit.
+    const kept = plan({}, ['packages/plugin-acme']).files.map(f => f.path)
+    expect(kept).not.toContain('packages/plugin-acme/plugin.json')
+    expect(() => plan({}, ['apps/web/src/acme'])).toThrow(/domain this app has/)
   })
 
   it('refuses a bad id, an unknown auth or unit, and never overwrites a file', () => {
@@ -333,6 +372,7 @@ export const pluginEngine = {
     const listed = [
       [`./${UNIT}/index`, 'checkShared'],
       [`../../plugin-${PLUGIN}/src/contracts/index`, 'pluginShared'],
+      [`../../plugin-${NEW_PLUGIN}/src/contracts/index`, 'zzScaffoldMadeShared'],
     ].reduce(
       (text, [from, entry]) =>
         addToList(text, {
@@ -348,9 +388,18 @@ export const pluginEngine = {
       ['scaffold-oauth', 'oauth2', UNIT, false],
       ['scaffold-fresh', 'oauth2', NEW_UNIT, true],
       ['scaffold-packed', 'oauth2', PLUGIN, false],
+      [NEW_PLUGIN, 'apikey', NEW_PLUGIN, false],
     ] as const) {
       const written = writePlan(
-        planIntegration({ id, auth, unit, newDomain, exists: scratchExists, read: scratchRead }),
+        planIntegration({
+          id,
+          auth,
+          unit,
+          newDomain,
+          newPlugin: unit === NEW_PLUGIN,
+          exists: scratchExists,
+          read: scratchRead,
+        }),
         SCRATCH,
         fs
       )
@@ -398,8 +447,9 @@ export const pluginEngine = {
             ],
           },
         },
-        // `exclude: []`: the scratch root sits in node_modules, which the app's tsconfig skips.
-        exclude: [],
+        // The scratch root sits in node_modules, which the app's tsconfig skips. A package's own type
+        // registrations stand in for an app's, and this is one.
+        exclude: ['**/registry.test-d.ts'],
         include: [
           `${SCRATCH}/apps/**/*.ts`,
           `${SCRATCH}/packages/**/*.ts`,
@@ -494,9 +544,12 @@ import { pluginEngine } from '../../src/server'
 
 it('the plugin lists the integration and grants the permission its tools ask for', () => {
   expect(pluginEngine.integrations.map(i => i.id)).toEqual(['scaffold-packed'])
-  const granted: unknown[] = []
+  const granted: unknown[][] = []
   pluginEngine.grants.member((...rule: unknown[]) => granted.push(rule))
-  expect(granted).toEqual([['read', ...pluginEngine.shared.subjects]])
+  // What its two tools ask for, and nothing for support staff until somebody decides.
+  expect(granted.map(([action]) => action)).toEqual(['read', 'create'])
+  expect(new Set(granted.map(([, subject]) => subject))).toEqual(new Set(pluginEngine.shared.subjects))
+  expect(pluginEngine.grants).not.toHaveProperty('support')
 })
 `
     )
@@ -517,7 +570,7 @@ it('the plugin lists the integration and grants the permission its tools ask for
       const e = error as { stdout?: string; stderr?: string }
       throw new Error(`the scaffold's test does not pass:\n${e.stdout}\n${e.stderr}`)
     }
-    expect(out).toMatch(/Tests\s+26 passed/)
+    expect(out).toMatch(/Tests\s+32 passed/)
     const source = fs.readFileSync(
       path.join(SCRATCH, `apps/web/tests/${UNIT}/config/scaffold-key-integration.test.ts`),
       'utf8'

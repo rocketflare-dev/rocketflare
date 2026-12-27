@@ -317,6 +317,13 @@ export async function connectAs(
   }
 }
 
+/**
+ * Bindings of a deployment that ships integrations and MCP, holding the key `connectAs` sealed with: what a
+ * request through the whole app needs to use a connection it made (`callToolInChat`, `callMcpTool`).
+ */
+export const integrationTestEnv = async () =>
+  (await import('./fixtures/mcp')).mcpTestEnv({ OAUTH_ENCRYPTION_KEY: TEST_KEY })
+
 // ---- deliverWebhook ------------------------------------------------------------------------------
 
 /** Where a delivery goes: an endpoint (`endpoint` mode) or an integration (`app` mode). */
@@ -488,11 +495,6 @@ export interface McpCasesSetup {
  * - a colleague who has not connected is told to connect (`not_connected`) and the vendor sees nothing;
  * - the write tool needs approval, so it is not offered over MCP at all.
  */
-/** A deployment that ships MCP and integrations, as the cases need it. */
-const ON = async () =>
-  (await import('./fixtures/mcp')).mcpTestEnv({
-    OAUTH_ENCRYPTION_KEY: TEST_KEY,
-  })
 const callMcpTool: typeof import('./fixtures/mcp').callMcpTool = async (...args) =>
   (await import('./fixtures/mcp')).callMcpTool(...args)
 
@@ -505,7 +507,7 @@ export function overMcpCases(setup: () => McpCasesSetup | Promise<McpCasesSetup>
       const result = await callMcpTool(s.db as never, `${s.integration.id}_${s.readTool}`, {
         as: s.user.id,
         tenant: s.tenant.id,
-        env: await ON(),
+        env: await integrationTestEnv(),
       })
       expect(result.listed).toBe(true)
       expect(result.isError, String(result.text)).toBe(false)
@@ -520,7 +522,7 @@ export function overMcpCases(setup: () => McpCasesSetup | Promise<McpCasesSetup>
       const result = await callMcpTool(s.db as never, `${s.integration.id}_${s.readTool}`, {
         as: s.other.id,
         tenant: s.tenant.id,
-        env: await ON(),
+        env: await integrationTestEnv(),
       })
       expect(JSON.stringify(result.json ?? result.text)).toContain('not_connected')
       expect(s.vendor.calls).toHaveLength(0)
@@ -532,7 +534,7 @@ export function overMcpCases(setup: () => McpCasesSetup | Promise<McpCasesSetup>
       const result = await callMcpTool(s.db as never, `${s.integration.id}_${s.writeTool}`, {
         as: s.user.id,
         tenant: s.tenant.id,
-        env: await ON(),
+        env: await integrationTestEnv(),
       })
       expect(result.listed).toBe(false)
     })
