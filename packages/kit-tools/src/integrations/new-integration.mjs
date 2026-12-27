@@ -729,7 +729,7 @@ export function planIntegration({
       `"${unit}" cannot be a new plugin and ${newDomain ? 'a new domain' : 'the domain this app has'}: one id is one or the other.`
     )
   const packaged =
-    newPlugin && UNIT_PATTERN.test(unit) && !onDisk(pluginDir)
+    newPlugin && UNIT_PATTERN.test(unit) && !onDisk(`${pluginDir}/package.json`)
       ? pluginParts({ unit, title, secrets, read: readDisk })
       : []
   // From here a package about to be written is as one that is there.
@@ -872,7 +872,7 @@ export function planIntegration({
   }
   if (packaged.length > 0)
     notes.push(
-      `Created the plugin "${unit}" in ${pluginDir}, this app's own. \`pnpm plugin export ${pluginDir}\`, commit, then \`pnpm plugin add ${pluginDir} --apply\` wires it into the app; the test in tests/api passes from then on.`
+      `Created the plugin "${unit}" in ${pluginDir}, this app's own. Commit it, then \`pnpm plugin add ${pluginDir} --apply\` wires it into the app; the test in tests/api passes from then on.`
     )
   if (at.kind === 'plugin')
     notes.push(

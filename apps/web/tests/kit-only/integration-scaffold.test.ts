@@ -254,7 +254,9 @@ export const billingShared = {
     })
     expect(made).toHaveProperty(['packages/plugin-acme/src/integrations/acme.ts'])
     // One that is there keeps its own files, and an id is one kind of unit.
-    const kept = plan({}, ['packages/plugin-acme']).files.map(f => f.path)
+    const kept = plan({}, ['packages/plugin-acme', 'packages/plugin-acme/package.json']).files.map(
+      f => f.path
+    )
     expect(kept).not.toContain('packages/plugin-acme/plugin.json')
     expect(() => plan({}, ['apps/web/src/acme'])).toThrow(/domain this app has/)
   })
