@@ -6,9 +6,8 @@ paths:
 ---
 # Integrations: a vendor an organisation connects
 
-`pnpm integration new <id> [--auth apikey|oauth2] [--in <domain|plugin>] [--title <name>] [--host <api host>]`
-writes the declaration, its permission and its test into a domain or a plugin's package, and prints what is left to do.
-For a vendor that needs a domain of its own add `--new-domain`. `pnpm cli integrations connect <id>` connects an API-key integration
+`pnpm integration new <id>` (`--help`) writes the declaration, its permission and its tests into a domain or a plugin's
+package, one it creates included, and prints what is left to do. `pnpm cli integrations connect <id>` connects an API-key integration
 (`--enable` turns it on first; the key on stdin or `--key-file`, never an argument); `integrations settings <id> [name=value]` shows or changes its settings. What the kit holds and its gaps: `docs/CONCEPTS.md` §17.
 
 ## Five rules
@@ -20,8 +19,8 @@ For a vendor that needs a domain of its own add `--new-domain`. `pnpm cli integr
    "who can use it" setting
 3. **Every tool is on Always allow, Needs approval or Off**, an admin's choice and then a person's for their own account.
    Never lock one, nor build a switch of your own
-4. **The organisation's account is not lent.** With `ownership: 'both'` an agent uses only the person's own, or asks them to
-   connect it; the app's own code may use the organisation's
+4. **The organisation's account is lent only once an admin shares it**, which starts off. With `ownership: 'both'` an agent
+   uses the person's own, or asks them to connect it
 5. **One vendor is two integrations when the organisation's connection is another kind of access** (an administrator's
    consent to read everybody's directory), not merely another owner
 
@@ -49,7 +48,7 @@ key the app itself gives out, is recorded with its reason in `shapeExceptions` i
   made without its `v1.<key id>.` label: with it the value is bound to the row it came from, and does not open in its new one
 - **Disconnect and remove revoke at the vendor, best effort**: declare `revocationUrl` in `oauth2Auth` (RFC 7009,
   on `hosts`) or `revoke(ctx)` on the integration; a failure is noted on the connection, never blocks. A vendor that
-  wants the app's id and secret for it takes `ctx.app` (null for a key) and sends with `ctx.fetch`; never log either
+  wants the app's id and secret in a Basic header takes the hook: `ctx.app` (null for a key), `ctx.fetch`; never log either
 - A vendor conversation the kit cannot do (m365's consent proof) is `completeConsent`, which hands back what
   it proved; it never stores a token itself. When the redirect is only a claim, answer
   `{ continue: { url, state } }` (one extra signed step to a declared host, then the hook is called again with
@@ -193,7 +192,7 @@ All three sit under the organisation's MCP policy (`off` refuses everything) and
 - **Code decides: `ctx.integrations.mcp(target).callTool(name, args)`**, `target` a declared MCP integration's id
   or an admin-added server's slug (a job passes `{ tenantId }`). No approval, and the admin's per-tool choices on an
   added server do not apply: they govern what the MODEL is offered, never reviewed code. Who acts, the switch and the
-  tool being listed still do. The result is the server's word: hand it to a model only as untrusted data
+  tool being listed still do. The result is the server's word: it reaches a model only as a tool's result
 - **The app ships the vendor: `defineIntegration({ kind: 'mcp', url, auth, ownership, tools: [{ name, approval }] })`**
   (`baseUrl` + `path` for a per-organisation address). An ordinary integration (card, switch, connections, health);
   its named tools reach the model as `<id>_<tool>`, egress accepted, `readsContent`. Leave `approval` out unless you
@@ -239,8 +238,8 @@ All three sit under the organisation's MCP policy (`off` refuses everything) and
 ## Testing
 
 - Import `@testkit/integrations`: `fakeVendor` (it refuses a host off the list and records who each call ran
-  as), `connectAs` (connects without a sign-in), `deliverWebhook`, `tenantIsolationCases`, `overMcpCases`. Copy the scaffold's
-  test; it passes as written
+  as), `connectAs` (connects without a sign-in), `deliverWebhook`, `tenantIsolationCases`, `overMcpCases`; for an approval,
+  `callToolInChat` (`@testkit/integration`). Copy the scaffold's tests
 - Prove another organisation cannot read the connection, and that a member cannot use another member's. Row-level security
   hides a missing tenant filter: run the query on a handle it does not narrow, or the test passes without the filter
 - Never call the real vendor in a test, and never put a real key in one

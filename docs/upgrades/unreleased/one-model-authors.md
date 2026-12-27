@@ -22,11 +22,18 @@ exports:
 - `pnpm integration new` writes a placeholder logo, permission sentences, one tool that reads and one that changes something, each offered on a permission, and a test for each. It works in `packages/plugin-<id>/`, and adds its lines to the unit's files where it can
 - A key a service refused is answered in the integration's own words, from its `health`, where they were always "The service refused that key"
 - A settings tab with `content: null`, kept so an old address still works, no longer leaves an empty section on the integration's page
+- `pnpm integration new --new-plugin` creates the package of a plugin of the app's own. The write tool it writes has an approval card, a second test asks for it in chat and approves it, members are granted both tools, and support is left for the author to decide. `--help` prints the usage
+- `oauth2Auth({ scopeSeparator: ',' })` for a service that wants commas between scopes, an organisation's extra ones included
+- The test kit has `callToolInChat` (`@testkit/integration`), which asks for a tool in chat and answers its approval, and `integrationTestEnv` (`@testkit/integrations`)
+- `pnpm plugin add packages/plugin-<id>` lays in a skill the app's own plugin declared since it was added, and `pnpm plugin check` **fails** while one is missing
+- `pnpm test --kit plugin-<id>` runs that plugin's tests alone, where it refused the app's own and ran everything for another. A name that is no package is refused
+- `pnpm map`'s briefs say what to read when a ticket connects an outside service or changes a plugin
 
 ## How to apply
 
 - Run `pnpm plugin check` and upgrade each plugin it says seals a key or token, or connects a service in its own settings tab: `pnpm plugin upgrade <id>`. Where no release does yet, the plugin keeps working and the check keeps failing. <!-- applies: grep packages/plugin-*/src/**/*.ts sealSecret -->
 - In an integration of the app's own, write a refused key's `health` message as something a person can act on (which service, what to do): they now read it. Never put the vendor's own answer in it. <!-- applies: grep apps/**/*.ts apiKeyAuth -->
+- Where `pnpm plugin check` says a skill of the app's own plugin is missing: commit, then `pnpm plugin add packages/plugin-<id> --apply`. <!-- applies: grep packages/plugin-*/plugin.json "skills" -->
 
 ## Conflicts to expect
 

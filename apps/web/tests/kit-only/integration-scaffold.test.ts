@@ -259,6 +259,12 @@ export const billingShared = {
     expect(() => plan({}, ['apps/web/src/acme'])).toThrow(/domain this app has/)
   })
 
+  it('says how it is used when asked, and does nothing', () => {
+    const bin = path.join(REPO, 'packages/kit-tools/bin/integration.mjs')
+    for (const args of [['--help'], ['new', '--help'], ['new', 'acme', '-h']])
+      expect(execFileSync('node', [bin, ...args], { encoding: 'utf8' })).toMatch(/^usage:/)
+  })
+
   it('refuses a bad id, an unknown auth or unit, and never overwrites a file', () => {
     const exists1 = inMemory(['apps/web/src/billing'])
     expect(() => planIntegration({ id: 'Bad Id', unit: 'billing', exists: exists1 })).toThrow(

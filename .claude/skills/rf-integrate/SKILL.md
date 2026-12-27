@@ -30,7 +30,8 @@ Recommend from evidence in the vendor's own documentation, read now, never from 
 3. **The API and the SDK the same way**: each action, its scopes, its rate limits, and whether the SDK runs
    on Workers (no Node-only module; a fetch it can be handed). An SDK that does not run there is used for its
    types only.
-4. **Write the comparison down** in `docs/features/<vendor>-integration.md`: the list, one row per need with
+4. **Write the comparison down** in `docs/features/<vendor>-integration.md` (a plugin's in
+   its own `packages/plugin-<id>/docs/`): the list, one row per need with
    what MCP, the API and the SDK offer, and a recommendation:
 
    | Recommendation | When |
@@ -94,7 +95,7 @@ pnpm integration new <id> --auth apikey|oauth2 --in <domain|plugin> --title "<Ve
 pnpm integration new <id> --new-domain --auth oauth2 --login-host <sign-in host> --host <api host>
 ```
 
-The second form gives the vendor a domain of its own, and signs in on another host than the API. A declared MCP integration edits the result to `kind: 'mcp'`. Then fill in, from the
+The second form gives the vendor a domain of its own (`--new-plugin`: a plugin of the app's own), and signs in on another host than the API. A declared MCP integration edits the result to `kind: 'mcp'`. Then fill in, from the
 vendor's documentation:
 
 - **The logo and the words**: the vendor's own mark for the placeholder, `permissions` as a person reads them before
@@ -110,7 +111,8 @@ vendor's documentation:
 
 ## 4. Tests
 
-Copy the scaffold's test; it passes as written. From `@testkit/integrations`: `fakeVendor` for every vendor
+Copy the scaffold's two tests. The second asks for the write in chat and approves its card with `callToolInChat`
+(`@testkit/integration`); a plugin's passes once `pnpm plugin add` has wired it. From `@testkit/integrations`: `fakeVendor` for every vendor
 call (never the real vendor, never a real key), `connectAs` instead of a sign-in, `deliverWebhook` for a
 signed delivery (and a badly signed one), `runQueuedJobs` to follow a delivery to its events,
 `tenantIsolationCases` to show another organisation cannot read the connection, and `overMcpCases` for tools
@@ -133,7 +135,8 @@ card in Settings shows the address to give the vendor (`pnpm cli integrations en
 Read each rule in `.claude/rules/kit/integrations.md` against the diff, run `pnpm plugin check <id>` for a plugin, and fix
 what fails before `pnpm gate`: no proxy and no bare `fetch` (only the integration's client), an SDK through `client.sdk` that
 runs on workerd and loads inside the handler, who acts decided by the context, approval on every write the
-person did not exempt, and the vendor's answers handed to a model only as untrusted content. The operator's
+person did not exempt, and the vendor's answers reaching a model only as a tool's result (never in a prompt or a
+description, and never from a tool that says `readsContent: false`). The operator's
 secrets go through `/rf-provision`, which the person runs.
 
 End with the report `pnpm map next` prints, and `AskUserQuestion`: connect another vendor, try this one

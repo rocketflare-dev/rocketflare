@@ -605,7 +605,20 @@ export function renderReport(report) {
     }
     if (own.some(d => ['edited', 'removed', 'added'].includes(d.kind))) edited.push(pkg.id)
   }
-  if (report.status === 'differences' && report.mode === 'kit') {
+  // In the kit repository a plugin of one's own is checked against the manifest it was exported with.
+  const pluginOf = id => counted.find(p => p.id === id && p.kind === 'plugin')?.plugin?.id
+  const authored = edited.filter(pluginOf)
+  if (report.mode === 'kit' && authored.length > 0)
+    lines.push(
+      '',
+      'A plugin you are writing here: rewrite its release.json and commit it with the change.',
+      ...authored.map(id => `  pnpm plugin export ${pluginOf(id)} --in-place`)
+    )
+  if (
+    report.status === 'differences' &&
+    report.mode === 'kit' &&
+    counted.some(p => !authored.includes(p.id))
+  ) {
     lines.push(
       '',
       'This is the kit repository: release.json must describe this tree. Regenerate it with the',

@@ -456,6 +456,19 @@ describe('the brief', () => {
   })
 })
 
+describe('what a brief says to read', () => {
+  it('is a file that exists', () => {
+    const repo = path.resolve(import.meta.dirname, '../../../..')
+    const named = Object.values(KINDS).flatMap(kind =>
+      kind.read.flatMap(line =>
+        [...line.matchAll(/`([^`*<]+\/[^`*<]*)`/g)].map(m => m[1] as string)
+      )
+    )
+    expect(named).toContain('.claude/skills/rf-integrate/SKILL.md')
+    expect(named.filter(file => !existsSync(path.join(repo, file)))).toEqual([])
+  })
+})
+
 describe('the sentence walk', () => {
   it('splits paragraphs, list items and sentences, joining wrapped lines', () => {
     const text =

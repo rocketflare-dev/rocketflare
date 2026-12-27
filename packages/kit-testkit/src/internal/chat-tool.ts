@@ -52,7 +52,7 @@ export async function callToolInChat(options: CallToolInChatOptions): Promise<To
   const made = await ok(await post('/api/chat/conversations', {}))
   const conversationId = conversationSchema.parse(await json(made)).id
   const at = `/api/chat/conversations/${conversationId}`
-  const modelCalls = scriptPlatformChat(env, [
+  const modelCalls = scriptPlatformChat(env as { AI?: unknown }, [
     { toolCalls: [{ id: `call_${conversationId}`, name: tool, input }] },
     { text: 'Done.' },
   ])

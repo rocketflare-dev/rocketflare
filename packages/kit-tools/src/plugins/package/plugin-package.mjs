@@ -1103,7 +1103,7 @@ export function planPackageAdd(input) {
         : 'That is a bug in the plugin. Nothing has been written.',
     ])
   if ((input.installedIds ?? []).includes(id) && appOwned)
-    return planAppOwnedRewire(plan, { root, id, pluginJson, packageJson, format })
+    return planAppOwnedRewire(plan, { ...input, id, pluginJson, packageJson })
   if ((input.ownIds ?? []).includes(id))
     return refuse(
       plan,
@@ -1274,14 +1274,16 @@ export function planPackageAdd(input) {
 /**
  * `plugin add` of the app's own package when it is already installed: its barrel lines re-written
  * from its manifest as it is now (`barrelTarget`), so a package that gained (or dropped) a scaffold
- * assembly file is wired to it. Nothing else is written — no scaffold, records, hooks or
+ * assembly file is wired to it. Nothing else is written — no scaffold, hooks or
  * dependencies — and a line already right is left alone. A barrel whose bytes are not what the
  * barrel writer would write (`normaliseBarrel`: a stray blank line, lines out of order) is
- * re-written as the writer's, and a note says what moved. A released plugin never comes here: it
+ * re-written as the writer's, and a note says what moved. A skill declared since is laid in as `add`
+ * would have, and recorded; a skill file the app has is never written over. A released plugin never comes here: it
  * moves by `plugin upgrade`. Each assembly file must be in the app (the scaffold's copy), or the
  * line would import nothing.
  */
-function planAppOwnedRewire(plan, { root, id, pluginJson, packageJson, format }) {
+function planAppOwnedRewire(plan, input) {
+  const { root, id, release, pluginJson, packageJson, names, format } = input
   plan.command = 'rewire'
   const view = packageBarrelView(pluginJson, packageJson)
   const missing = assemblyOf(view)
@@ -1326,8 +1328,30 @@ function planAppOwnedRewire(plan, { root, id, pluginJson, packageJson, format })
         .filter(l => before.includes(l) && !text.includes(l)),
     })
   }
-  if (texts.size === 0) plan.notes.push(`${id} is wired as its manifest says: nothing to write`)
-  finishWrites(plan, { root, format, texts, records: new Map(), sidecar: null })
+  const records = new Map()
+  const skills = [...scaffoldSources(release.files, pluginJson)].filter(([app]) =>
+    app.startsWith(SKILLS_ROOT)
+  )
+  const lacking = skills.filter(([app]) => !readEntry(root, app))
+  if (lacking.length > 0) {
+    const from = file => readEntry(release.dir, `${packageDirOf(id)}/${file}`).bytes
+    const entries = new Map(lacking.map(([app, file]) => [app, from(file)]))
+    for (const [rel, bytes] of renderScaffold(entries, { names, format, label: 'skills' })) {
+      put(plan, rel, { kind: 'file', bytes }, 'scaffold')
+      plan.scaffold.added.push({ path: rel })
+    }
+    const recordsFile = input.recordsFile ?? KIT_MANIFEST
+    const surface = tryJson(path.join(root, recordsFile))?.surfaces?.find(s => s.id === id)
+    const roots = pluginSkillDirs(pluginJson).map(dir => `${skillTarget(dir)}**`)
+    const paths = [...new Set([...(surface?.paths ?? []), ...roots])]
+    if (surface) {
+      texts.set(recordsFile, recordsText(root, recordsFile, id, { ...surface, paths }))
+      plan.records.push({ path: recordsFile, what: `surface '${id}'` })
+    }
+  }
+  if (texts.size === 0 && plan.writes.length === 0)
+    plan.notes.push(`${id} is wired as its manifest says: nothing to write`)
+  finishWrites(plan, { root, format, texts, records, sidecar: null })
   return plan
 }
 
@@ -2467,7 +2491,8 @@ export function ownSubpathImports(root, id, packageName) {
  * The package rules `plugin check` holds a plugin package to (Part 1.2), as findings `{ severity,
  * key, file, problem, fix }`: `plugin.json` against `package.json`; exports only the subpaths the
  * kit wires or the plugin's own files import, each to a file under `src/` that exists; a README and a `CLAUDE.md` that is
- * `@README.md`; no `internal/` tier; and, for an installed one, a readable `release.json` of the
+ * `@README.md`; no `internal/` tier; for the app's own, each declared skill where agents find it (an app
+ * may have deleted a published one's); and, for an installed one, a readable `release.json` of the
  * package's own `package.json` version.
  */
 export function packageFindings(root, id, { appOwned = false } = {}) {
@@ -2632,7 +2657,28 @@ export function packageFindings(root, id, { appOwned = false } = {}) {
       'exists: a plugin package has no kit-internal tier',
       'move it out; what is not exported is private already'
     )
-  if (appOwned) return out
+  if (appOwned) {
+    for (const dir of pluginSkillDirs(pluginJson)) {
+      const at = `skills/${dir}/SKILL.md`
+      if (!existsSync(path.join(root, into, at)))
+        f(
+          'fail',
+          'skill',
+          `${into}/plugin.json`,
+          `declares the skill ${dir}, and ${into}/${at} does not exist`,
+          'write it, or drop it from "skills"'
+        )
+      else if (!existsSync(path.join(root, skillTarget(dir), 'SKILL.md')))
+        f(
+          'fail',
+          'skill',
+          `${into}/plugin.json`,
+          `declares the skill ${dir}, which is not in ${skillTarget(dir)}, so no agent finds it`,
+          `commit, then \`pnpm plugin add ${into} --apply\` lays it in`
+        )
+    }
+    return out
+  }
   // Sealed means it has its own release manifest, or a surface that records it installed from a
   // release (`classifyPluginFolders`). With neither, it is a package nobody installed: the
   // author's own checkout after `plugin convert`, or the app's own plugin.

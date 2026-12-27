@@ -486,7 +486,7 @@ operating it, `SETUP.md` and `docs/DEPLOY.md`.
   setting is that integration's only way to connect, and a settings form has choices and short texts only
 - The vendor's redirect must return in the browser that started it (the session and the signed state name one person)
 - Switching an installation back to the operator's app is tested at the service level, not in a browser
-- No Google Workspace provider is published
+- The `google` plugin connects each person's own Google account; nothing published connects a whole Workspace with one admin's consent
 
 ## 18. Security testing
 

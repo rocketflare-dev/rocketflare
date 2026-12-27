@@ -872,11 +872,11 @@ export function planIntegration({
   }
   if (packaged.length > 0)
     notes.push(
-      `Created the plugin "${unit}" in ${pluginDir}, this app's own. Commit it, then \`pnpm plugin add ${pluginDir} --apply\` wires it into the app; the test in tests/api passes from then on.`
+      `Created the plugin "${unit}" in ${pluginDir}, this app's own. \`pnpm plugin export ${pluginDir}\`, commit, then \`pnpm plugin add ${pluginDir} --apply\` wires it into the app; the test in tests/api passes from then on.`
     )
   if (at.kind === 'plugin')
     notes.push(
-      `After an edit: \`pnpm plugin export ${pluginDir} --in-place\`, then \`pnpm plugin check ${unit}\`.`
+      `After an edit: \`pnpm plugin export ${unit} --in-place\`, then \`pnpm plugin check ${unit}\`.`
     )
   const taken = files.filter(f => onDisk(f.path)).map(f => f.path)
   if (taken.length > 0) {
@@ -917,7 +917,7 @@ export function writePlan(plan, root, fs) {
       written.push(plan.devVars.path)
     }
   }
-  return written
+  return [...new Set(written)]
 }
 
 /**

@@ -1264,6 +1264,36 @@ describe('plugin add of an installed app-owned package: the barrels re-wired (F5
     expect(unchanged(t, () => planOwn(t, files, [ID])).writes).toEqual([])
   })
 
+  it('lays in a skill declared since, never over one the app has, and check names one that is missing', () => {
+    const { t, files } = gainedAssembly()
+    expect(apply(t, planOwn(t, files, [ID])).exitCode).toBe(0)
+    const manifest = JSON.parse(read(t, `${PKG}/plugin.json`))
+    manifest.skills = ['orders-help']
+    t.write(`${PKG}/plugin.json`, `${JSON.stringify(manifest, null, 2)}\n`)
+    const missing = () =>
+      packageFindings(t.root, ID, { appOwned: true }).filter(f => f.key === `${ID}:package-skill`)
+    expect(missing()).toHaveLength(1)
+    t.write(`${PKG}/skills/orders-help/SKILL.md`, '---\nname: orders-help\n---\nHelp.\n')
+    t.write(`${PKG}/skills/orders-help/more.md`, 'More.\n')
+    commit(t, 'a skill')
+    expect(missing()).toHaveLength(1)
+
+    const at = '.claude/skills/orders-help'
+    const all = [...files, 'skills/orders-help/SKILL.md', 'skills/orders-help/more.md']
+    const plan = unchanged(t, () => planOwn(t, all, [ID]))
+    expect(plan.writes.map((w: any) => w.path).sort()).toEqual(
+      [`${at}/SKILL.md`, `${at}/more.md`, '.rocketflare.json'].sort()
+    )
+    expect(apply(t, plan).exitCode).toBe(0)
+    expect(missing()).toEqual([])
+    const surface = JSON.parse(read(t, '.rocketflare.json')).surfaces.find((s: any) => s.id === ID)
+    expect(surface.paths).toContain(`${at}/**`)
+
+    t.write(`${at}/SKILL.md`, 'the app’s words\n')
+    commit(t, 'edited')
+    expect(planOwn(t, all, [ID]).writes).toEqual([])
+  })
+
   it('refuses when the assembly file is not in the app', () => {
     const { t, files } = gainedAssembly()
     rmSync(path.join(t.root, UI))

@@ -6,6 +6,12 @@
  * Tests: `packages/kit-tools/tests/config/map-lib.test.ts`.
  */
 
+/** A ticket does not say whether it is one of these, so its brief says when to read more. */
+const WHEN = [
+  'only to connect an outside service: `.claude/skills/rf-integrate/SKILL.md`',
+  'only for code in `packages/plugin-*`: `.claude/skills/rf-plugin/SKILL.md`',
+]
+
 /**
  * Each kind: the phase whose work it is, the model that runs it (`null`: the main session's own
  * work, never a subagent's), and what its brief says to read and do.
@@ -30,7 +36,7 @@ export const KINDS = Object.freeze({
   contract: {
     phase: 'contracts',
     model: null,
-    read: ['`.claude/rules/kit/domains.md`', '`.claude/rules/kit/database.md`'],
+    read: ['`.claude/rules/kit/domains.md`', '`.claude/rules/kit/database.md`', ...WHEN],
     work: 'Yours, not a subagent’s: the zod schemas in `packages/shared/src/<feature>/`, the tables and the migration (`pnpm db:generate`).',
   },
   server: {
@@ -41,6 +47,7 @@ export const KINDS = Object.freeze({
       '`.claude/rules/kit/testing-api.md`',
       '`.claude/rules/kit/domains.md`, "One example file per need", then only the example file it names',
       '`docs/kit-sdk/llms.txt` for a name’s signature',
+      ...WHEN,
     ],
   },
   ui: {
@@ -61,6 +68,7 @@ export const KINDS = Object.freeze({
       '`.claude/rules/kit/tools.md`',
       '`.claude/rules/kit/domains.md`, "One example file per need", then only the example file it names',
       '`docs/kit-sdk/llms.txt` for a name’s signature',
+      ...WHEN,
     ],
   },
   import: {
@@ -71,6 +79,7 @@ export const KINDS = Object.freeze({
       '`.claude/rules/kit/testing-api.md`',
       '`.claude/rules/kit/domains.md`, "One example file per need", then only the example file it names',
       '`docs/kit-sdk/llms.txt` for a name’s signature',
+      ...WHEN,
     ],
   },
   brand: {
@@ -85,6 +94,7 @@ export const KINDS = Object.freeze({
     read: [
       'the rule in `.claude/rules/kit/` for each path you touch',
       '`.claude/rules/kit/testing.md`',
+      ...WHEN,
     ],
     work: 'First a test that fails and shows the problem, then the fix.',
   },
