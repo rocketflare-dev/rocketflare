@@ -1009,7 +1009,9 @@ function cmdCheck(args, host) {
     const constants = stringConstants([sharedText, ...sources.map(x => x.text)].join('\n'))
     for (const { file, text } of sources) {
       const tools = declaredTools(text, constants)
-      if (tools.length > 0) toolDeclarations.push({ pluginId: manifest.id, file, tools })
+      const integration = /\/integrations\//.test(file) || /\bdefineIntegration\s*\(/.test(text)
+      if (tools.length > 0)
+        toolDeclarations.push({ pluginId: manifest.id, file, tools, integration })
       const egress = declaredToolEgress(text, constants)
       if (egress.length > 0)
         egressDeclarations.push({ pluginId: manifest.id, kind: 'plugin', file, tools: egress })

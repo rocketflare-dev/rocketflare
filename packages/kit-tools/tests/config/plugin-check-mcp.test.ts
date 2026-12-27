@@ -58,6 +58,18 @@ describe('plugin check — tools', () => {
     ).toEqual([])
   })
 
+  it('lets two integrations have a tool of one name, which the kit prefixes, and no two plugins', () => {
+    const tools = declaredTools(`defineTool({ name: 'list_items' })`)
+    const of = (pluginId: string, integration: boolean) => ({
+      pluginId,
+      file: 'f.ts',
+      tools,
+      integration,
+    })
+    expect(toolProblems([of('a', true), of('b', true), of('c', false)])).toEqual([])
+    expect(toolProblems([of('a', false), of('b', false)]).map(p => p.kind)).toEqual(['clash'])
+  })
+
   // The kit's name built from parts, as the check builds it: the rename leaves both alone.
   const KIT_NAME = ['Rocket', 'flare'].join('')
 

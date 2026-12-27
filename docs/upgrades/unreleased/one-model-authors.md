@@ -30,6 +30,7 @@ exports:
 - `oauth2Auth({ scopeSeparator: ',' })` for a service that wants commas between scopes, an organisation's extra ones included
 - The test kit has `callToolInChat` (`@testkit/integration`), which asks for a tool in chat and answers its approval, and `integrationTestEnv` (`@testkit/integrations`)
 - `pnpm plugin add packages/plugin-<id>` lays in a skill the app's own plugin declared since it was added, and `pnpm plugin check` **fails** while one is missing
+- `pnpm plugin check` no longer fails two integrations whose tools share a name: the kit puts the integration's id before each
 - `pnpm test --kit plugin-<id>` runs that plugin's tests alone, where it refused the app's own and ran everything for another. A name that is no package is refused
 - `pnpm map`'s briefs say what to read when a ticket connects an outside service or changes a plugin
 
