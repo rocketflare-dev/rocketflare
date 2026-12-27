@@ -39,6 +39,8 @@ exports:
     change: compatible
   - row: kit-integrations/./define#IntegrationDefinition
     change: compatible
+  - row: kit-integrations/./define#IntegrationRevokeContext
+    change: compatible
   - row: kit-integrations/./schema#integrationConnections
     change: compatible
   - row: kit-sdk/./integrations#ApiKeyAuth
@@ -80,6 +82,8 @@ An integration may also have settings an admin fills in, and a vendor whose sand
 - A token answer with an `error` and no access token is a refusal whatever its status, and `bad_refresh_token` means the sign-in is dead: the connection becomes "Reconnect needed" instead of failing with "did not answer". Only an `error` shaped like a code is kept.
 - Where an integration declares both `oauth2Auth` and `apiKeyAuth`, Connect and Reconnect ask how, in Settings, My connections and the chat card. With no app set up for the sign-in the key is still offered: the descriptor stays `available` and says `signInUnavailable`. Reconnecting with a key deletes the sign-in's tokens, and the reverse.
 - A key given in Settings, chat or the CLI now does what a sign-in does once the vendor accepts it: `identify` names the account, a declared webhook endpoint is made and `onConnected` runs. Before, a first sync never started.
+- **A key given to a declared MCP integration is now tried before it is kept**, as one with a `health` check always was. A key the vendor refuses is refused; while the vendor cannot be reached the key is kept, and the card shows the problem.
+- A `revoke` hook is given `app` (the id and secret the sign-in was made with, null for a key) and `fetch` (pinned to the integration's hosts, no credential attached), for a vendor whose revocation is signed by the app.
 - A key is refused where the organisation limits which accounts connect (`policy.allowedDomains`), because a key does not say whose it is.
 - Connecting with a key renews a connection that was turned off, as a sign-in does, instead of answering `already_connected`.
 - `oauth2Auth` with no `operatorApp` now says `needsOwnApp` and is not `available` until the organisation saves its app: before, Connect was offered and failed.
@@ -92,6 +96,7 @@ An integration may also have settings an admin fills in, and a vendor whose sand
 
 - An integration that starts to declare `environments`, or a key that follows a setting: its existing connections call nowhere and ask to be reconnected until a migration fills `environment` or `key_setting`. <!-- applies: info -->
 - A hand-written `IntegrationClient` in a test needs `environment` and `settings()`; `fakeVendor` has both. <!-- applies: info -->
+- A test that calls a `revoke` hook with a context written by hand needs `app` and `fetch`. <!-- applies: info -->
 - Settings and My connections ask whether to sign in or use a key, for an integration that declares both. <!-- applies: info -->
 - A connection whose vendor refuses with a 200 now asks to be reconnected. <!-- applies: info -->
 

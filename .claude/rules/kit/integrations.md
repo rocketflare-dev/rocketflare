@@ -32,7 +32,8 @@ its config into the unit's shared `config`. `pnpm cli integrations connect <id>`
 - **A migration that moves connections in fills `environment` and `key_setting`** on `integration_connections` where the
   integration declares them; left null, the connection calls nowhere and asks to be reconnected
 - **Disconnect and remove revoke at the vendor, best effort**: declare `revocationUrl` in `oauth2Auth` (RFC 7009,
-  on `hosts`) or `revoke(ctx)` on the integration; a failure is noted on the connection, never blocks
+  on `hosts`) or `revoke(ctx)` on the integration; a failure is noted on the connection, never blocks. A vendor that
+  wants the app's id and secret for it takes `ctx.app` (null for a key) and sends with `ctx.fetch`; never log either
 - A vendor conversation the kit cannot do (m365's consent proof) is `completeConsent`, which hands back what
   it proved; it never stores a token itself. When the redirect is only a claim, answer
   `{ continue: { url, state } }` (one extra signed step to a declared host, then the hook is called again with
@@ -185,7 +186,7 @@ All three sit under the organisation's MCP policy (`off` refuses everything) and
   mean it: absent, only a tool the server marks read-only runs without asking. `'never'` is a reviewed choice per
   tool, and the card's Technical details lists it. A server that asks the person itself before most changes, but not all:
   `approval: 'never', approvalInRuns: 'ask'`, so chat shows its question alone and an agent run never changes anything unseen,
-  until an admin chooses Always allow for the tool. `reads: true` on a tool that only reads lets Settings say so before anyone has connected; calls go by the server's word. A named tool the server drops is a health problem; never a `tools()` or
+  until an admin chooses Always allow for the tool. `reads: true` on a tool that only reads lets Settings say so before anyone has connected; calls go by the server's word. Whoever has no account to use is asked to connect, never to approve. A named tool the server drops is a health problem; never a `tools()` or
   `health` of your own. A server that takes OAuth declares `oauth2Auth({ discover: true, scopes: [], pkce: true, flows: ['auth_code'] })`:
   no endpoint, no app of your own, the app's metadata document is its client id
 - **A vendor with one server per product: `servers: { calendar: { title, url, scopes, permissions, tools, startsOn } }`**

@@ -21,6 +21,8 @@
  *   `never` chosen per tool; absent, only a tool the server marks read-only runs without asking.
  *   An admin's own choice per tool (`declared-tools.ts`) stands over it, and the organisation's
  *   "every tool asks first" (`trusted_only`) makes every one ask, `never` too.
+ *   For whoever has no account to use, a tool that would ask is one that asks them to connect
+ *   (`connectFirst`): it runs nothing, so nothing is approved and nothing runs unasked.
  *   `client/tools.ts` wraps them as it wraps every declared tool: who acts, the one `tool.called`
  *   row, the Connect card.
  */

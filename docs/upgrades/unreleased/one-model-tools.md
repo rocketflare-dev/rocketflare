@@ -82,6 +82,8 @@ exports:
     change: compatible
   - row: kit-testkit/./integrations#ConnectOptions
     change: compatible
+  - row: kit-ui/./display/mcp#policyOverrideNote
+    change: compatible
   - row: kit-ui/./hooks/useIntegrations#useIntegrationOverview
     change: compatible
   - row: kit-ui/./hooks/useIntegrations#useUpdateIntegrationInstallation
@@ -114,6 +116,8 @@ Admins choose Always allow, Needs approval or Off for every integration's tools,
 - A tool set to Needs approval is not offered on the app's own `/mcp`, where nobody can be asked
 - `defineIntegration({ products })` gives an ordinary integration products behind one sign-in, as `servers` does for MCP: `packages/kit-integrations/README.md`
 - **Access**: an integration, or an AI tool connection, that takes either kind of account no longer lends the organisation's to a person who has not connected theirs. An admin shares it with a switch, off for a new one. Existing ones are marked shared by the migration, so nothing stops working
+- A person with no account to use for a declared MCP integration is asked to connect at once, for a read or a change. Before, a tool whose server had not yet been listed asked for approval first and failed after it. A tool used right after connecting, before it was listed, is refused once and never run unasked
+- An integration's page in Settings says when AI tool connections are off for the organisation, which leaves everyone without its tools, and has the button that turns them on for whoever may
 - `ctx.integrations.client` and `ctx.integrations.mcp`, called by the app's own code, are unchanged, as is work nobody asked for (an event, a schedule)
 - A person's looser choice no longer counts while their account needs reconnecting
 - `pnpm cli integrations tools | products | share`

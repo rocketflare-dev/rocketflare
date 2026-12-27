@@ -753,6 +753,8 @@
     "kit-ai/./tool-loop/internal/surfaces#mcpWithoutApproval": { "kind": "function", "tier": "kit-internal", "hash": "762a2ad17005", "refs": ["Tool"] },
     "kit-ai/./tool-loop/internal/surfaces#mcpWithoutApprovalProblem": { "kind": "function", "tier": "kit-internal", "hash": "e12c4af8cdb4", "refs": ["Tool"] },
     "kit-ai/./tool-loop/internal/surfaces#offeredOn": { "kind": "function", "tier": "kit-internal", "hash": "32e5a32f8272", "refs": ["Tool","ToolSurface"] },
+    "kit-ai/./tool-loop/internal/surfaces#realTool": { "kind": "function", "tier": "kit-internal", "hash": "39cd260570a6", "refs": ["Tool"] },
+    "kit-ai/./tool-loop/internal/surfaces#standingFor": { "kind": "function", "tier": "kit-internal", "hash": "d04efe78d973", "refs": ["Tool"] },
     "kit-ai/./tool-loop/internal/surfaces#toolSurfaces": { "kind": "function", "tier": "kit-internal", "hash": "7120cf3e56cd", "refs": ["Tool","ToolSurface"] },
     "kit-ai/./tool-loop/internal/tool-person#ReadOnlyConnectionError": { "kind": "class", "tier": "kit-internal", "hash": "84447c455827", "refs": ["ForbiddenError"] },
     "kit-ai/./tool-loop/internal/tool-person#ToolPerson": { "kind": "interface", "tier": "kit-internal", "hash": "4aab008c8342", "refs": ["AuthContext","Defer","Logger","Platform","Tracer"] },

@@ -1249,6 +1249,8 @@ export const LAYOUT = Object.freeze({
         'which accounts people may connect to an integration, by domain',
       'components/integrations/ShareOrganisationAccount.tsx':
         'the switch that lends the organisation’s account to people with none of their own',
+      'components/integrations/ToolsTurnedOff.tsx':
+        'says that AI tool connections are off for the organisation, and turns them on',
       'components/integrations/IntegrationProducts.tsx':
         'the products of an integration that has several: a switch and the tools of each',
       'components/integrations/IntegrationCards.tsx':

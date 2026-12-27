@@ -101,7 +101,7 @@
     "kit-integrations/./define#IntegrationOutboundEvent": { "kind": "interface", "tier": "public", "hash": "254399989ea9", "refs": [] },
     "kit-integrations/./define#IntegrationOutboundWebhook": { "kind": "interface", "tier": "public", "hash": "8059fa2587d0", "refs": ["IntegrationOutboundContext","IntegrationOutboundEvent","IntegrationOutboundTarget"] },
     "kit-integrations/./define#IntegrationProduct": { "kind": "interface", "tier": "public", "hash": "4aef24f31b1f", "refs": ["IntegrationToolBuilder"] },
-    "kit-integrations/./define#IntegrationRevokeContext": { "kind": "interface", "tier": "public", "hash": "aa2e93dbc3d8", "refs": ["IntegrationClient"] },
+    "kit-integrations/./define#IntegrationRevokeContext": { "kind": "interface", "tier": "public", "hash": "c0a48b1d5ef6", "refs": ["IntegrationClient"] },
     "kit-integrations/./define#IntegrationSdkHooks": { "kind": "interface", "tier": "public", "hash": "01b6a94f7ec0", "refs": [] },
     "kit-integrations/./define#IntegrationToolBuilder": { "kind": "type", "tier": "public", "hash": "f740afac05f7", "refs": ["AgentToolContext","IntegrationClient","Tool"] },
     "kit-integrations/./define#IntegrationWebhookContext": { "kind": "interface", "tier": "public", "hash": "1ceda2ff6c51", "refs": ["IntegrationClient","IntegrationConnection"] },
