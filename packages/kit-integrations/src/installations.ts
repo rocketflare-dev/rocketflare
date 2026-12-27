@@ -218,7 +218,11 @@ export async function integrationOverviewAs(
         installation?.mcpTools ?? null
       )
       return {
-        integration: describeIntegration(entry, cfg as unknown as Record<string, unknown>),
+        integration: describeIntegration(
+          entry,
+          cfg as unknown as Record<string, unknown>,
+          installation ?? null
+        ),
         installation: installation ? toInstallation(installation, canManage) : null,
         organisationConnections: connections
           .filter(c => c.integrationId === entry.definition.id && c.ownerType === 'org')

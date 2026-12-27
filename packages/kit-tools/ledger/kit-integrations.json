@@ -235,7 +235,7 @@
     "kit-integrations/./registry#IntegrationUnit": { "kind": "interface", "tier": "public", "hash": "db699fe5f7d6", "refs": ["CoreUnit","IntegrationDefinition"] },
     "kit-integrations/./registry#RegisteredIntegration": { "kind": "interface", "tier": "public", "hash": "d1228deff43a", "refs": ["IntegrationDefinition"] },
     "kit-integrations/./registry#composeIntegrations": { "kind": "function", "tier": "public", "hash": "ca7ef0e2bd4e", "refs": ["IntegrationUnit","RegisteredIntegration"] },
-    "kit-integrations/./registry#describeIntegration": { "kind": "function", "tier": "public", "hash": "f911ce7df328", "refs": ["IntegrationDescriptor","RegisteredIntegration"] },
+    "kit-integrations/./registry#describeIntegration": { "kind": "function", "tier": "public", "hash": "4108c792ce97", "refs": ["IntegrationDescriptor","RegisteredIntegration"] },
     "kit-integrations/./registry#hasHealthCheck": { "kind": "function", "tier": "public", "hash": "87b5f9b565df", "refs": ["IntegrationUnit"] },
     "kit-integrations/./registry#integrationTitle": { "kind": "function", "tier": "public", "hash": "345e67b35f60", "refs": ["IntegrationUnit"] },
     "kit-integrations/./registry#registeredIntegration": { "kind": "function", "tier": "public", "hash": "61181ef0203d", "refs": ["IntegrationUnit","RegisteredIntegration"] },

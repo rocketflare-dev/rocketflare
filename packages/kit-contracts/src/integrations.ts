@@ -261,7 +261,7 @@ export const integrationDescriptorSchema = z.object({
   credentialFields: z.array(integrationCredentialFieldSchema),
   /** What the connection may do, as plain sentences ("Can read calendars"). */
   permissions: z.array(z.string()),
-  /** False when the operator's app secrets this integration needs are not configured. */
+  /** False when it needs an app to sign in with, and neither the operator nor the organisation has set one up. */
   available: z.boolean(),
   /**
    * Set when an admin enters the vendor's address for their organisation (a self-hosted server, a

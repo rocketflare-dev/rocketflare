@@ -162,11 +162,13 @@ export async function mayDeliver(
   if (entry.definition.ownership === 'user') return false
   if (!(await env.features(tenantId)).includes(INTEGRATIONS_FEATURE)) return false
   if (await isUnitOff(db as never, tenantId, entry.unit)) return false
-  if (!describeIntegration(entry, env.cfg as unknown as Record<string, unknown>).available) {
-    return false
-  }
   const [installation] = await db
-    .select({ enabled: integrationInstallations.enabled })
+    .select({
+      enabled: integrationInstallations.enabled,
+      appMode: integrationInstallations.appMode,
+      ownAppClientId: integrationInstallations.ownAppClientId,
+      ownAppSecretEnc: integrationInstallations.ownAppSecretEnc,
+    })
     .from(integrationInstallations)
     .where(
       and(
@@ -175,6 +177,8 @@ export async function mayDeliver(
       )
     )
   if (installation?.enabled !== true) return false
+  const cfg = env.cfg as unknown as Record<string, unknown>
+  if (!describeIntegration(entry, cfg, installation).available) return false
   const [state] = await db
     .select({ enabled: integrationOutboundState.enabled })
     .from(integrationOutboundState)
