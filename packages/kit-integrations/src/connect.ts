@@ -55,6 +55,7 @@ import {
   authorizationUrl,
   declaredEndpoints,
   fillTenant,
+  pinnedFetch,
   pkcePair,
   requestToken,
   type TokenGrant,
@@ -172,30 +173,6 @@ export async function peekConnectState(
     ...(state.mcpServerId ? { mcpServerId: state.mcpServerId } : {}),
     ...(state.iss ? { iss: state.iss } : {}),
     ...(state.issReq ? { issReq: state.issReq } : {}),
-  }
-}
-
-/** `fetch` that refuses any host the integration did not declare, and any redirect. */
-function pinnedFetch(fetchImpl: typeof fetch, hosts: readonly string[]): typeof fetch {
-  return (input, init) => {
-    const raw = typeof input === 'string' || input instanceof URL ? input : input.url
-    let url: URL | null = null
-    try {
-      url = new URL(raw)
-    } catch {
-      // refused below
-    }
-    if (!url || !hostAllowed(url, hosts)) {
-      throw new IntegrationError('host_not_allowed', "The URL is not on this integration's hosts")
-    }
-    // 'manual', never 'error' (workerd refuses it): a 3xx comes back as a refusal, never followed.
-    return fetchImpl(input, { ...init, redirect: 'manual' }).then(response => {
-      if (response.status >= 300 && response.status < 400) {
-        void response.body?.cancel().catch(() => {})
-        throw new IntegrationError('host_not_allowed', 'The vendor answered with a redirect')
-      }
-      return response
-    })
   }
 }
 

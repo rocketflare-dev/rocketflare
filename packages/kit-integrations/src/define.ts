@@ -264,7 +264,16 @@ export interface IntegrationRevokeContext {
   readonly refreshToken: string | null
   /** The stored access token (or API key), when there is one. */
   readonly accessToken: string | null
-  /** Aborts at the revocation timeout; pass it to `client.fetch`. */
+  /**
+   * The OAuth app a sign-in was made with, the operator's or the organisation's own, for a vendor that
+   * takes a revocation from the app itself (Basic auth over `fetch`). Never log it. Null for a
+   * connection made with a key, and for a sign-in with no app of its own (`discover`). Reading it throws
+   * when the app is no longer set up: let it, and the connection says the vendor could not be told.
+   */
+  readonly app: { readonly clientId: string; readonly clientSecret?: string } | null
+  /** `fetch` pinned to the integration's `hosts`, with no credential attached. */
+  readonly fetch: typeof fetch
+  /** Aborts at the revocation timeout; pass it to `client.fetch` or `fetch`. */
   readonly signal: AbortSignal
 }
 
@@ -654,7 +663,9 @@ export interface IntegrationDefinition<Settings extends z.ZodType = z.ZodType> {
    * A vendor-specific revocation, for a vendor with no RFC 7009 endpoint (or one that needs more).
    * Called before a connection's credentials are deleted (disconnect, remove), best effort and
    * under a short timeout: a throw or a timeout is logged, noted on the connection and never
-   * blocks the disconnect. `client` is pinned to `hosts`. After `revocationUrl`, when both are set.
+   * blocks the disconnect. `client` is pinned to `hosts` and carries the connection's credential;
+   * `app` with `fetch` is for a vendor that has the app itself ask. After `revocationUrl`, when both
+   * are set.
    */
   readonly revoke?: (ctx: IntegrationRevokeContext) => Promise<void>
   /**
