@@ -62,7 +62,7 @@ const suite = defineIntegration({
       permissions: ['Read and change calendars'],
       tools: [
         { name: 'list', reads: true },
-        { name: 'create', approval: 'never' },
+        { name: 'create', approval: 'never', surfaces: ['chat', 'agents', 'mcp'] },
       ],
     },
     files: {
@@ -599,7 +599,7 @@ describe('whoever has no account to use is asked to connect, not to approve', ()
     const w = await world(db)
     await setUp(w, ASKING)
     const tools = async () => await offered(w, fakeSuite())
-    expect(byName(await tools(), 'suite_calendar_create').surfaces).not.toContain('mcp')
+    expect(byName(await tools(), 'suite_calendar_create').surfaces).toEqual(['chat', 'agents'])
     const report = await readToolEgress([{ kind: 'core', id: 'core', tools }], ctx(w, 'member'))
     expect(report.tools.find(t => t.tool === 'suite_calendar_create')).toMatchObject({
       egress: true,

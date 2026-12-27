@@ -1055,10 +1055,9 @@ function specifierNames(spec, id) {
 }
 
 /** What a person may do when their app's own plugin has the id of the one they asked for. */
-const keepBothWays = id => [
+const KEEP_BOTH_WAYS = [
   `to have both, give yours another id (its folder, its \`id\`, its lines in the plugin barrels and its record), commit, and run the command again`,
   `to have this one instead, take yours out first (its lines, its folder, its record); its tables and their data stay, and are yours to move or drop`,
-  `nothing moves '${id}' forward for you: it is your code`,
 ]
 
 /**
@@ -1111,7 +1110,7 @@ export function planPackageAdd(input) {
       'installed',
       `this app already has a plugin '${id}', and it is the app's own: a release of another plugin never takes its place`,
       [],
-      keepBothWays(id)
+      KEEP_BOTH_WAYS
     )
   const byHand = appOwned ? [] : wiredByHand(root, id, input.installedIds ?? [])
   if (byHand.length > 0)
@@ -1120,7 +1119,7 @@ export function planPackageAdd(input) {
       'installed',
       `this app already has a plugin '${id}' of its own, wired in by hand and not recorded in .rocketflare.json`,
       byHand,
-      keepBothWays(id)
+      KEEP_BOTH_WAYS
     )
   if ((input.installedIds ?? []).includes(id))
     return refuse(

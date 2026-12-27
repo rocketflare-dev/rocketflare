@@ -1262,7 +1262,7 @@
     "kit-integrations": {
       "name": "@rocketflare/kit-integrations",
       "version": "1.23.0",
-      "digest": "3e1eea2cca48135222694e60625dac3d280aab5852fc1fc6d521a5a558a0a5c6",
+      "digest": "04282ca1195a4db4e952d8bc77a267465f64f05fdba4935c0c6a97238b8e3855",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "hono": "4.13.16",
@@ -1372,7 +1372,7 @@
         "tests/api/integrations-mcp-fake.ts": "b92da2d6a556ba4b55433ed10fe07d990787274416287d66544c2b8051d7afaa",
         "tests/api/integrations-mcp-key.test.ts": "67257a859a4cf847dcac2ce51e1aabecc7fe1e526dc41d39e967e7250d966ebd",
         "tests/api/integrations-mcp-personal.test.ts": "e1bb2cb63fe229baf77f128540ce69924582a138eb7c1d5bfb36905a89e43b64",
-        "tests/api/integrations-mcp-products.test.ts": "d5059899692e45d87a728ead5b99185e827f9e184dbe184089e6d593d9e31c9e",
+        "tests/api/integrations-mcp-products.test.ts": "cb7e407b1631c8cd3b2aaa9b90f3c86fe14623a82d288bec809878823870b6db",
         "tests/api/integrations-mcp-servers.test.ts": "eb99c643a95ea1564f9537ed513e4b1e6fafd4c8bc6cb0200d2f86f902abe42b",
         "tests/api/integrations-mcp-tables.test.ts": "4bf9a9677d60073dc91f845b84252bddc122f1dc0322083f73e0b810e1f6e67f",
         "tests/api/integrations-mcp-tools.test.ts": "7ef56da36e02425a02de47ec68f8adc1beb7899f449b023dac9271c12b886d65",
@@ -2047,7 +2047,7 @@
     "kit-tools": {
       "name": "@rocketflare/kit-tools",
       "version": "1.23.0",
-      "digest": "3a9c7084e5e50b6bfe0ba44ab175e9f39b52a681a1f48a35be86febd3f273aad",
+      "digest": "7189829a3750a9871af7987711fd7e31770fa69c5bd5b5a803c24fa33796a820",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "oxc-parser": "0.160.0",
@@ -2249,7 +2249,7 @@
         "src/plugins/internal/units.d.mts": "3403ad0b3a57952a2f2df494369143d1a67544088196faeeb66616d95b3a6bc6",
         "src/plugins/internal/units.mjs": "9c2fdc6d2ea44ef885b631a068bac8b978a92147ed885c4a16e2e01b9d7a97a9",
         "src/plugins/package/plugin-package.d.mts": "8c14744167657099021ba02c6d036463a4c74926aab798b7b37a0ec0afd9b48f",
-        "src/plugins/package/plugin-package.mjs": "971a3f4b342f623df1c63f3b1106f5ee111505369941c9880a58cd8fe176630a",
+        "src/plugins/package/plugin-package.mjs": "148bbd40651ff7f3a3c90d54c8cd8638b2e3d2adad1f9664166c8d0c6e5fd870",
         "src/plugins/plugin-dev.d.mts": "760ed2b44440ac193de4fa998bcebdda34a51a244abfc1eee2c7f69e73c33ad4",
         "src/plugins/plugin-dev.mjs": "3a0c7348b8576e519012b49d29cbed8eabde963121a313ccf0591c520de6c254",
         "src/plugins/plugin-shape.d.mts": "b177bed5c87b6427e35d45b4847f61080ad4efad1859a808767bfa5390d39a65",
