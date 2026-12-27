@@ -478,7 +478,19 @@ function Card({ item, scope, returnTo }: { item: Item; scope: 'org' | 'mine'; re
   const mainLabel = action === 'test' && test.isPending ? TESTING_LABEL : ACTION_LABELS[action]
   const canMain = action === 'test' ? mayManage || scope === 'mine' : ready
   // With several connections each row has its own buttons; the card keeps only "Connect".
-  const showMain = canMain && (!several || action === 'connect')
+  // A key for the provider chosen in the settings is given there, with the choice, and not twice.
+  const keyWithSettings =
+    scope === 'org' &&
+    mayConfigure &&
+    mayManage &&
+    allowedHere &&
+    integration.available &&
+    !several &&
+    item.settingsForm?.keyFollows !== undefined &&
+    methods.length === 1 &&
+    methods[0] === 'api_key'
+  const showMain =
+    canMain && (!several || action === 'connect') && !(keyWithSettings && action !== 'test')
   const reason =
     needsApp || peopleOnly
       ? null
@@ -546,7 +558,9 @@ function Card({ item, scope, returnTo }: { item: Item; scope: 'org' | 'mine'; re
       ? 'The person who runs this app has not set this one up yet.'
       : !on
         ? allowedHere
-          ? 'Nobody can use it. Connecting an account turns it on.'
+          ? keyWithSettings
+            ? 'Nobody can use it. Adding a key below turns it on.'
+            : 'Nobody can use it. Connecting an account turns it on.'
           : 'Nobody can use it until it is turned on.'
         : peopleOnly
           ? installation?.policy.allowUserConnections === false
@@ -834,13 +848,27 @@ function Card({ item, scope, returnTo }: { item: Item; scope: 'org' | 'mine'; re
             form={item.settingsForm}
             stored={installation?.settings ?? {}}
             busy={busy}
-            onSave={settings => {
+            keyFields={keyWithSettings ? integration.credentialFields : []}
+            hasKey={action === 'test'}
+            onSave={async (settings, key) => {
               setResult(null)
-              return update.mutateAsync({ integrationId: integration.id, body: { settings } })
+              if (settings) {
+                await update.mutateAsync({
+                  integrationId: integration.id,
+                  body: { settings, ...(key && { enabled: true }) },
+                })
+              } else await ensureOn()
+              if (!key) return
+              await connect.mutateAsync({
+                integrationId: integration.id,
+                body: {
+                  method: 'api_key',
+                  owner: 'org',
+                  fields: key,
+                  connectionId: active[0]?.id,
+                },
+              })
             }}
-            onAddKey={
-              showMain && !reason && action === 'connect' ? () => void runMain() : undefined
-            }
           />
         )}
         {several && (
@@ -904,28 +932,30 @@ function Card({ item, scope, returnTo }: { item: Item; scope: 'org' | 'mine'; re
           void start(choosingFor?.connectionId, method)
         }}
       />
-      <ApiKeyForm
-        open={keyFormFor !== null}
-        integration={integration}
-        pending={connect.isPending}
-        onClose={() => setKeyFormFor(null)}
-        onSubmit={async (fields, label) => {
-          await ensureOn()
-          connect.mutate(
-            {
-              integrationId: integration.id,
-              body: {
-                method: 'api_key',
-                owner,
-                fields,
-                label,
-                connectionId: keyFormFor?.connectionId,
+      {!keyWithSettings && (
+        <ApiKeyForm
+          open={keyFormFor !== null}
+          integration={integration}
+          pending={connect.isPending}
+          onClose={() => setKeyFormFor(null)}
+          onSubmit={async (fields, label) => {
+            await ensureOn()
+            connect.mutate(
+              {
+                integrationId: integration.id,
+                body: {
+                  method: 'api_key',
+                  owner,
+                  fields,
+                  label,
+                  connectionId: keyFormFor?.connectionId,
+                },
               },
-            },
-            { onSuccess: () => setKeyFormFor(null) }
-          )
-        }}
-      />
+              { onSuccess: () => setKeyFormFor(null) }
+            )
+          }}
+        />
+      )}
       <ConfirmModal
         isOpen={confirmingOff}
         title={`Turn off ${integration.title}?`}

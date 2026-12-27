@@ -3,9 +3,48 @@
  * write-only: it is sent once, held only while the form is open, cleared on close, and never shown
  * again (no response carries it). Secret fields are masked and kept out of autofill.
  */
-import type { IntegrationDescriptor } from '@rocketflare/kit-contracts/integrations'
+import type {
+  IntegrationCredentialField,
+  IntegrationDescriptor,
+} from '@rocketflare/kit-contracts/integrations'
 import { useState } from 'react'
 import { Modal } from '../shared'
+
+/** The declared fields of a key, masked where secret and kept out of autofill. */
+export function KeyFields({
+  fields,
+  idPrefix,
+  values,
+  focusFirst = false,
+  onChange,
+}: {
+  fields: readonly IntegrationCredentialField[]
+  idPrefix: string
+  values: Readonly<Record<string, string>>
+  /** Only in a box that has just opened. */
+  focusFirst?: boolean
+  onChange: (name: string, value: string) => void
+}) {
+  return fields.map((f, i) => (
+    <div key={f.name} className="flex flex-col gap-1">
+      <label htmlFor={`${idPrefix}-${f.name}`} className="text-sm font-medium">
+        {f.label}
+      </label>
+      <input
+        id={`${idPrefix}-${f.name}`}
+        className="input input-bordered w-full"
+        type={f.secret ? 'password' : 'text'}
+        autoComplete={f.secret ? 'new-password' : 'off'}
+        spellCheck={false}
+        // biome-ignore lint/a11y/noAutofocus: the form just opened, and its first field is the point
+        autoFocus={focusFirst && i === 0}
+        value={values[f.name] ?? ''}
+        onChange={e => onChange(f.name, e.target.value)}
+      />
+      {f.help && <p className="text-sm text-muted">{f.help}</p>}
+    </div>
+  ))
+}
 
 export function ApiKeyForm({
   open,
@@ -60,25 +99,13 @@ export function ApiKeyForm({
           if (complete) void onSubmit(values, label.trim() || undefined)
         }}
       >
-        {integration.credentialFields.map((f, i) => (
-          <div key={f.name} className="flex flex-col gap-1">
-            <label htmlFor={`${formId}-${f.name}`} className="text-sm font-medium">
-              {f.label}
-            </label>
-            <input
-              id={`${formId}-${f.name}`}
-              className="input input-bordered w-full"
-              type={f.secret ? 'password' : 'text'}
-              autoComplete={f.secret ? 'new-password' : 'off'}
-              spellCheck={false}
-              // biome-ignore lint/a11y/noAutofocus: the form just opened, and its first field is the point
-              autoFocus={i === 0}
-              value={values[f.name] ?? ''}
-              onChange={e => setValues(v => ({ ...v, [f.name]: e.target.value }))}
-            />
-            {f.help && <p className="text-sm text-muted">{f.help}</p>}
-          </div>
-        ))}
+        <KeyFields
+          fields={integration.credentialFields}
+          idPrefix={formId}
+          values={values}
+          focusFirst
+          onChange={(name, value) => setValues(v => ({ ...v, [name]: value }))}
+        />
         <div className="flex flex-col gap-1">
           <label htmlFor={`${formId}-label`} className="text-sm font-medium">
             Name (optional)

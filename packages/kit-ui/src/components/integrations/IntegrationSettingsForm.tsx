@@ -2,15 +2,17 @@
  * An integration's own settings on its admin card, drawn from the fields it declares
  * (`settingsForm` on `defineIntegration`): a choice from a list or a short text each, one Save. The
  * server checks what is saved with the integration's own schema. Where its key is for the provider
- * chosen here, a change says before it is saved that the keys already given are removed, and a saved
- * choice with no key yet offers to add one.
+ * chosen here, the key is asked for as soon as one is picked and saved with it, and a change says before it
+ * is saved that the keys already given are removed.
  */
 import type {
+  IntegrationCredentialField,
   IntegrationSettingField,
   IntegrationSettingsForm as SettingsForm,
 } from '@rocketflare/kit-contracts/integrations'
 import { useId, useState } from 'react'
 import { FieldError } from '../shared'
+import { KeyFields } from './ApiKeyForm'
 import { CardBlock } from './CardSection'
 
 const missing = (field: IntegrationSettingField, value: string) =>
@@ -21,17 +23,24 @@ export function IntegrationSettingsForm({
   form,
   stored,
   busy,
+  keyFields = [],
+  hasKey = false,
   onSave,
-  onAddKey,
 }: {
   title: string
   form: SettingsForm
   /** Everything saved, so a setting this form does not show is kept. */
   stored: Readonly<Record<string, unknown>>
   busy: boolean
-  onSave: (settings: Record<string, unknown>) => Promise<unknown>
-  /** Opens the box for the key; absent while there is one, or none can be given. */
-  onAddKey?: () => void
+  /** The key to ask for here; none when it is given elsewhere, or not by whoever is reading. */
+  keyFields?: readonly IntegrationCredentialField[]
+  /** A key that works is kept for the saved choice. */
+  hasKey?: boolean
+  /** Either is null when there is nothing of it to save. */
+  onSave: (
+    settings: Record<string, unknown> | null,
+    key: Record<string, string> | null
+  ) => Promise<unknown>
 }) {
   const id = useId()
   const [edits, setEdits] = useState<Readonly<Record<string, string>>>({})
@@ -42,15 +51,18 @@ export function IntegrationSettingsForm({
     form.keyFollows !== undefined &&
     form.values[form.keyFollows] !== undefined &&
     shown(form.keyFollows) !== form.values[form.keyFollows]
-  const keyChoice = form.fields.find(f => f.name === form.keyFollows)
-  const keyFor =
-    keyChoice?.kind === 'choice'
-      ? keyChoice.options.find(o => o.value === form.values[keyChoice.name])?.label
-      : undefined
+  const [key, setKey] = useState<Readonly<Record<string, string>>>({})
+  const asksKey =
+    keyFields.length > 0 &&
+    form.keyFollows !== undefined &&
+    shown(form.keyFollows) !== '' &&
+    (!hasKey || removesKeys)
+  const typed = asksKey && keyFields.some(f => (key[f.name] ?? '').trim() !== '')
+  const keyMissing = typed && keyFields.some(f => (key[f.name] ?? '').trim() === '')
 
   function save() {
     setTouched(true)
-    if (form.fields.some(f => missing(f, shown(f.name)))) return
+    if (keyMissing || form.fields.some(f => missing(f, shown(f.name)))) return
     const settings: Record<string, unknown> = { ...stored }
     for (const { name } of form.fields) {
       const value = shown(name).trim()
@@ -58,9 +70,10 @@ export function IntegrationSettingsForm({
       else delete settings[name]
     }
     // A refusal is said by the request itself; what was typed stays.
-    void onSave(settings).then(
+    void onSave(changed ? settings : null, typed ? { ...key } : null).then(
       () => {
         setEdits({})
+        setKey({})
         setTouched(false)
       },
       () => {}
@@ -133,29 +146,31 @@ export function IntegrationSettingsForm({
             </div>
           )
         })}
+        {asksKey && (
+          <div className="max-w-sm space-y-3">
+            <KeyFields
+              fields={keyFields}
+              idPrefix={`${id}-key`}
+              values={key}
+              onChange={(name, value) => setKey(before => ({ ...before, [name]: value }))}
+            />
+            {touched && keyMissing && <FieldError message="Fill in every part of the key." />}
+            <p className="text-sm text-muted">We keep the key safe and never show it again.</p>
+          </div>
+        )}
         {removesKeys && (
           <p role="status" className="text-sm text-secondary">
-            Saving removes every key already given for {title}. Connect it again with a new one.
+            Saving removes every key already given for {title}, so add a new one.
           </p>
         )}
         <button
           type="submit"
           className="btn btn-sm btn-primary pointer-coarse:min-h-11"
-          disabled={busy || !changed}
+          disabled={busy || !(changed || typed)}
         >
-          Save settings
+          Save
         </button>
       </form>
-      {onAddKey && keyFor && !changed && (
-        <button
-          type="button"
-          className="btn btn-sm btn-primary mt-3 pointer-coarse:min-h-11"
-          disabled={busy}
-          onClick={onAddKey}
-        >
-          Add your {keyFor} key
-        </button>
-      )}
     </CardBlock>
   )
 }
