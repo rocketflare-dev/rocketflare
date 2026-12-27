@@ -197,7 +197,7 @@ describe('plugin add (a package)', () => {
     expect(text).toContain('git checkout -- . && git clean -fd')
     expect(text).toContain('git does not undo node_modules')
     expect(text).toContain('not signed')
-    expect(text).toContain('pnpm db:generate --name plugin-orders')
+    expect(text).toContain('pnpm db:generate --name plugin-orders-1.0.0`')
 
     const r = apply(t, plan)
     expect(r.exitCode).toBe(0)
@@ -981,7 +981,13 @@ describe('plugin upgrade (a package) merges what the app edited', () => {
     expect(first.package.conflicts).toMatchObject([
       { path: SERVER_FILE, kind: 'conflict', base: '1.0.0' },
     ])
-    expect(apply(t, first).exitCode).toBe(0)
+    // What parses the sources waits for the markers to go; the rest runs.
+    const reads = { id: 'unit-doors', cmd: 'node', args: ['doors.mjs'], readsSources: true }
+    const applied = apply(t, { ...first, commands: [...first.commands, reads] })
+    expect(applied.exitCode).toBe(0)
+    expect(applied.deferred).toContain('node doors.mjs')
+    expect(applied.commands).not.toContain('node doors.mjs')
+    expect(applied.commands).toContain('pnpm install --no-frozen-lockfile')
     const marked = read(t, SERVER_FILE)
     expect(marked).toContain('<<<<<<< this app\nexport const total = 3\n')
     expect(marked).toContain('export const total = 10\n>>>>>>> release 1.0.1\n')
@@ -997,7 +1003,9 @@ describe('plugin upgrade (a package) merges what the app edited', () => {
     const second = unchanged(t, () => planUp(t, '1.0.2', own))
     expect(second.package.conflicts).toEqual([])
     expect(second.package.merged).toEqual([{ path: SERVER_FILE, base: '1.0.1' }])
-    expect(apply(t, second).exitCode).toBe(0)
+    const clean = apply(t, { ...second, commands: [...second.commands, reads] })
+    expect(clean).toMatchObject({ exitCode: 0, deferred: [] })
+    expect(clean.commands).toContain('node doors.mjs')
     const text = read(t, SERVER_FILE)
     for (const line of ['total = 3\n', 'f6 = 60\n', 'f8 = 80\n']) expect(text).toContain(line)
   })

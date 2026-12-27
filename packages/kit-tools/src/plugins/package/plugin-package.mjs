@@ -981,7 +981,10 @@ function finishWrites(plan, { root, format, texts, records, sidecar }) {
   return plan
 }
 
-/** The commands an applied plan runs, in order. */
+/**
+ * The commands an applied plan runs, in order. One marked `readsSources` parses the packages'
+ * TypeScript, so `applyPackagePlan` leaves it to the person while a source file holds conflict markers.
+ */
 function commandsFor(root, pluginJson, { declarations }) {
   const bindings = (pluginJson?.bindings ?? []).length > 0
   const node = process.execPath
@@ -1009,7 +1012,8 @@ function commandsFor(root, pluginJson, { declarations }) {
     ['unit-doors', 'packages/kit-tools/bin/unit-doors.mjs'],
     ['plugin-api-doc', 'packages/kit-tools/bin/plugin-api-doc.mjs'],
   ]) {
-    if (existsSync(path.join(root, bin))) cmds.push({ id, cmd: node, args: [bin] })
+    if (existsSync(path.join(root, bin)))
+      cmds.push({ id, cmd: node, args: [bin], readsSources: true })
   }
   // A binding changes `Cloudflare.Env`: the generated types follow the tomls.
   if (declarations && bindings && rootScripts(root).types)
@@ -2216,7 +2220,7 @@ export function renderPackagePlan(plan, { label = 'this app', source = null } = 
       '',
       plan.command === 'remove'
         ? `Tables left in the database: ${plan.tables.join(', ')} — \`pnpm db:generate --name plugin-${plan.id}-remove\` writes the DROP; read it before \`pnpm db:migrate\`.`
-        : `Tables: ${plan.tables.join(', ')} — after --apply: \`pnpm db:generate --name plugin-${plan.id}\`, read the SQL, then \`pnpm db:migrate\`.`
+        : `Tables: ${plan.tables.join(', ')} — after --apply: \`pnpm db:generate --name plugin-${plan.id}${plan.to ? `-${plan.to}` : ''}\`, read the SQL, then \`pnpm db:migrate\`.`
     )
   }
   lines.push('', `Undo after --apply: ${UNDO}. ${NOT_UNDONE}.`)
@@ -2225,11 +2229,16 @@ export function renderPackagePlan(plan, { label = 'this app', source = null } = 
 
 // ------------------------------------------------------------------ apply
 
+/** A file the generators and the plugin check parse. */
+const SOURCE_FILE = /\.(?:[cm]?ts|tsx|[cm]?js|jsx)$/
+
 /**
  * Carry out a plan: the tree is checked once more (clean, unless `allowDirty`), every write in the
  * plan's order (deletes first, records last; a kill between two is undone by git alone), the
  * plan's diffs under `work`, then the commands through `run`, stopping at the first failure.
- * `{ exitCode }`: 0, or 1 when the tree changed or a command failed.
+ * A command that reads the sources waits while one was written with conflict markers: it is named in
+ * the log and in `deferred`, and is no failure.
+ * `{ exitCode, deferred }`: 0, or 1 when the tree changed or a command failed.
  */
 export function applyPackagePlan({
   root,
@@ -2250,7 +2259,7 @@ export function applyPackagePlan({
       warn(
         `plugin ${plan.command}: refused: the git tree is not clean (or changed while planning). Nothing was written.`
       )
-      return { exitCode: 1 }
+      return { exitCode: 1, deferred: [] }
     }
   }
   if (work) writeDiffs(work, plan)
@@ -2266,19 +2275,34 @@ export function applyPackagePlan({
       rmSync(dir, { recursive: true, force: true })
   }
   log(`✔ ${plan.writes.length} file(s) written or deleted`)
+  const line = c => `${c.cmd === process.execPath ? 'node' : c.cmd} ${c.args.join(' ')}`
+  const marked = plan.package.conflicts
+    .filter(c => c.kind === 'conflict' && SOURCE_FILE.test(c.path))
+    .map(c => c.path)
+  const deferred = []
   for (const c of plan.commands) {
-    log(`▸ ${c.cmd === process.execPath ? 'node' : c.cmd} ${c.args.join(' ')}`)
+    if (c.readsSources && marked.length > 0) {
+      deferred.push(line(c))
+      continue
+    }
+    log(`▸ ${line(c)}`)
     const r = run(c.cmd, c.args)
     if (r.status !== 0) {
       warn(
         `plugin ${plan.command}: \`${c.cmd} ${c.args.join(' ')}\` failed (exit ${r.status}). Every file was written; fix it, then run the rest of the list by hand.`
       )
       warn(`To undo: ${UNDO}. ${NOT_UNDONE}.`)
-      return { exitCode: 1 }
+      return { exitCode: 1, deferred }
     }
   }
+  if (deferred.length > 0) {
+    log(`${marked.length} source file(s) hold conflict markers:`)
+    for (const file of marked) log(`  ${file}`)
+    log('Once every marker is resolved, run:')
+    for (const command of [...deferred, `pnpm plugin check ${plan.id}`]) log(`  ${command}`)
+  }
   log(`To undo: ${UNDO}. ${NOT_UNDONE}.`)
-  return { exitCode: 0 }
+  return { exitCode: 0, deferred }
 }
 
 /** The plan's diffs, written under `work` (the release's work folder, ignored by git). */

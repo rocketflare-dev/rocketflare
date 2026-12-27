@@ -1378,7 +1378,7 @@ function finishPackagePlan(args, host, plan, { work, source }) {
     if (!args.json) out('', 'Plan only: nothing written. Re-run with --apply to carry it out.')
     return 0
   }
-  const { exitCode } = applyPackagePlan({
+  const { exitCode, deferred } = applyPackagePlan({
     root: REPO_ROOT,
     plan,
     run: runCommand,
@@ -1388,6 +1388,8 @@ function finishPackagePlan(args, host, plan, { work, source }) {
     work,
   })
   if (exitCode !== 0) return exitCode
+  // The check parses the sources too: it was named among what to run once the markers are gone.
+  if (deferred.length > 0) return 0
   return auditAfterApply(args, plan.id)
 }
 
