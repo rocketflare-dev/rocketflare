@@ -1555,6 +1555,7 @@ function cmdAddPackage(args, host, source) {
     today: today(),
     recordsFile: path.relative(REPO_ROOT, host.manifestPath),
     installedIds: host.plugins.map(p => p.id),
+    ownIds: host.plugins.filter(p => p.appOwned || appOwnedReason(host, p)).map(p => p.id),
   })
   return finishPackagePlan(args, host, plan, {
     work,

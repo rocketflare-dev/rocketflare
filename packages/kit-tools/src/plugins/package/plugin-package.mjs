@@ -99,6 +99,7 @@ import {
   addBarrelLine,
   BARREL_KINDS,
   BARRELS,
+  barrelExportName,
   barrelLines,
   CLAUDE_SETTINGS_FILE,
   claudeHookProblems,
@@ -125,6 +126,7 @@ import {
   setClaudeHooks,
   skillDirProblem,
   skillTarget,
+  tupleEntries,
   undeclaredManifestRoles,
   unregisteredRoles,
 } from '../internal/plugin-lib.mjs'
@@ -1021,13 +1023,52 @@ const rootScripts = root => tryJson(path.join(root, 'package.json'))?.scripts ??
 const declaresToml = m => ['bindings', 'crons', 'vars'].some(k => (m?.[k] ?? []).length > 0)
 
 /**
+ * The lines of the plugin barrels that already name plugin `id`, as `<file>:<line>: <text>`: an import
+ * from a folder or a package called by the id, or a list entry with the name its line would have. None
+ * for a recorded plugin, whose lines are the plugin command's own.
+ */
+function wiredByHand(root, id, installedIds) {
+  if (installedIds.includes(id)) return []
+  const out = []
+  for (const kind of BARREL_KINDS) {
+    const { file, constName } = BARRELS[kind]
+    if (!existsSync(path.join(root, file))) continue
+    const text = readFileSync(path.join(root, file), 'utf8')
+    const lines = text.split('\n')
+    const name = barrelExportName(kind, id)
+    const entry = constName && tupleEntries(text, constName).includes(name)
+    lines.forEach((line, i) => {
+      const spec = /^(?:import|export) (?!type\b).*from ['"]([^'"]+)['"]/.exec(line)?.[1]
+      const named = spec !== undefined && specifierNames(spec, id)
+      const listed = entry && line.startsWith(`export const ${constName} =`)
+      if (named || listed) out.push(`${file}:${i + 1}: ${line.trim()}`)
+    })
+  }
+  return out
+}
+
+/** Is `spec` a folder of the app called `id` (`./id/ui`, `@/plugins/id`), or a package `plugin-<id>`? */
+function specifierNames(spec, id) {
+  const parts = spec.replace(/\.[cm]?[jt]sx?$/, '').split('/')
+  if (/^@[^/]/.test(spec)) return parts[1] === pluginPackageId(id)
+  return parts.find(p => !['.', '..', '@', 'plugins'].includes(p)) === id
+}
+
+/** What a person may do when their app's own plugin has the id of the one they asked for. */
+const keepBothWays = id => [
+  `to have both, give yours another id (its folder, its \`id\`, its lines in the plugin barrels and its record), commit, and run the command again`,
+  `to have this one instead, take yours out first (its lines, its folder, its record); its tables and their data stay, and are yours to move or drop`,
+  `nothing moves '${id}' forward for you: it is your code`,
+]
+
+/**
  * The plan for installing a package plugin. `release` is `readPackageRelease`'s (checked), or, for
  * an app-owned plugin, `{ appOwned: true, id, dir: root, pluginJson, packageJson, files }`.
  *
  * @param {{ root: string, release: any, names: any, format: Function, api?: {
  *   warn: string[], note: string[] }, source: { repo: string|null, subdir: string, version: string|null,
  *   commit: string|null }, today: string, recordsFile?: string, sidecar?: string|null,
- *   installedIds?: string[] }} input
+ *   installedIds?: string[], ownIds?: string[] }} input  `ownIds`: the installed ones the app wrote.
  */
 export function planPackageAdd(input) {
   const { root, release, names, format, today } = input
@@ -1064,6 +1105,23 @@ export function planPackageAdd(input) {
     ])
   if ((input.installedIds ?? []).includes(id) && appOwned)
     return planAppOwnedRewire(plan, { root, id, pluginJson, packageJson, format })
+  if ((input.ownIds ?? []).includes(id))
+    return refuse(
+      plan,
+      'installed',
+      `this app already has a plugin '${id}', and it is the app's own: a release of another plugin never takes its place`,
+      [],
+      keepBothWays(id)
+    )
+  const byHand = appOwned ? [] : wiredByHand(root, id, input.installedIds ?? [])
+  if (byHand.length > 0)
+    return refuse(
+      plan,
+      'installed',
+      `this app already has a plugin '${id}' of its own, wired in by hand and not recorded in .rocketflare.json`,
+      byHand,
+      keepBothWays(id)
+    )
   if ((input.installedIds ?? []).includes(id))
     return refuse(
       plan,

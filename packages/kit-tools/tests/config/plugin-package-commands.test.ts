@@ -484,6 +484,54 @@ describe('plugin add (a package)', () => {
     expect(plan.refusals[0].code).toBe('installed')
   })
 
+  it('refuses, writing nothing, an id the app already uses for a plugin of its own, recorded or not', () => {
+    const SERVER = 'apps/web/src/plugins/server.ts'
+    const refused = (t: SealedTree, extra = {}) => {
+      const plan = unchanged(t, () => planAdd(t, '1.0.0', extra))
+      expect(plan.refusals[0]?.code).toBe('installed')
+      expect(exitOf(plan)).toBe(7)
+      expect(plan.writes).toEqual([])
+      // `plugin upgrade` reads a release of the installed plugin, and the app's own has none.
+      expect(renderPackagePlan(plan).join('\n')).not.toContain('plugin upgrade')
+      return plan.refusals[0]
+    }
+    for (const [spec, name] of [
+      ['./orders', 'ordersServer'],
+      ['./orders/server', 'mine'],
+      ['../orders', 'mine'],
+      ['@/plugins/orders/server', 'mine'],
+      ['@mine/plugin-orders/server', 'mine'],
+      ['./elsewhere', 'ordersServer'],
+    ]) {
+      const t = app()
+      const before = read(t, SERVER)
+      const wired = before.replace(
+        /^export const SERVER_PLUGINS = \[/m,
+        `import { ${name} } from '${spec}'\n$&${name}`
+      )
+      expect(wired).not.toBe(before)
+      t.write(SERVER, wired)
+      commit(t, 'my own orders plugin, by hand')
+      const why = refused(t)
+      expect(why.reason, spec).toContain('wired in by hand')
+      expect(why.details.join('\n'), spec).toContain(SERVER)
+      expect(why.ways.join('\n')).toContain('another id')
+    }
+    const own = refused(app(), { installedIds: [ID], ownIds: [ID] })
+    expect(own.reason).toContain("the app's own")
+    // Another plugin wired by hand, whose name only starts or ends like it, is no clash.
+    const t = app()
+    t.write(
+      SERVER,
+      read(t, SERVER).replace(
+        /^export const SERVER_PLUGINS = \[/m,
+        "import { reordersServer } from './orders-archive'\nimport { x } from '@mine/plugin-reorders/orders'\n$&reordersServer"
+      )
+    )
+    commit(t, 'two others')
+    expect(planAdd(t).status).toBe('plan')
+  })
+
   it('checks release notes the release lists, and excuses only unlisted ones', () => {
     const listed = pluginRepo()
     made.push(listed.root)

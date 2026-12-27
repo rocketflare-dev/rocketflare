@@ -135,6 +135,8 @@ export function planPackageAdd(input: {
   recordsFile?: string
   sidecar?: string | null
   installedIds?: readonly string[]
+  /** The installed plugins the app wrote itself: one is never offered an upgrade. */
+  ownIds?: readonly string[]
 }): PackagePlan
 export function installedPackage(
   root: string,
