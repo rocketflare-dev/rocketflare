@@ -76,6 +76,7 @@ export const EXCEPTION_KEYS = Object.freeze({
   'role-name': 'file',
   'vendor-credential': 'file',
   'unasked-change': 'tool',
+  'connect-tab': 'file',
 })
 export const EXCEPTABLE_RULES = Object.freeze(Object.keys(EXCEPTION_KEYS))
 

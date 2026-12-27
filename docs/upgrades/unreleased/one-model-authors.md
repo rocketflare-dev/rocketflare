@@ -17,7 +17,7 @@ exports:
 `pnpm plugin check` holds a plugin that connects an outside service to the kit's integrations, and `pnpm integration new` writes one that passes, in a domain or in a plugin's package.
 
 - `pnpm plugin check` **fails** a plugin that seals a service's API key or token itself, starts a tool that changes something on Always allow with no reason stated, or has an integration whose tools read the plugin's own records with no permission asked. It **warns** of an integration with no logo or no permission sentences, and of a settings tab that connects a service
-- `plugin.json` `shapeExceptions` takes two more rules, `vendor-credential` (with `file`) and `unasked-change` (with `tool`), each with its reason
+- `plugin.json` `shapeExceptions` takes three more rules, `vendor-credential` and `connect-tab` (with `file`) and `unasked-change` (with `tool`), each with its reason
 - The role-name warning now reads a plugin's scaffold in the app too, as it always said it did
 - `pnpm integration new` writes a placeholder logo, permission sentences, one tool that reads and one that changes something, each offered on a permission, and a test for each. It works in `packages/plugin-<id>/`, and adds its lines to the unit's files where it can
 - A key a service refused is answered in the integration's own words, from its `health`, where they were always "The service refused that key"

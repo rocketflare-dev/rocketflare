@@ -260,6 +260,33 @@ describe('the findings', () => {
     )
   })
 
+  it('let a settings tab stand with a recorded reason, for that file alone', () => {
+    const page = `${APP}/ui/pages/Settings.tsx`
+    const check = (file?: string) =>
+      integrationFindings({
+        id: 'acme',
+        manifest: file
+          ? { shapeExceptions: [{ rule: 'connect-tab', file, reason: 'A model of their own.' }] }
+          : {},
+        modules: modules({
+          [`${APP}/ui.tsx`]: `
+            const Page = lazy(() => import('./ui/pages/Settings'))
+            export const acmeUi = withPages(engine, { settingsTabs: () => [{ id: 'acme', content: <Page /> }] })`,
+          [page]: 'export default () => <input type="password" value={apiKey} />',
+        }),
+        facts: [],
+        opinion: 'fail',
+        anchor: `${PKG}/plugin.json`,
+      })
+    const found = check().findings
+    expect(found).toMatchObject([{ severity: 'fail', key: `acme:connect-tab:${page}` }])
+    expect(check(page)).toMatchObject({
+      findings: [],
+      notes: [expect.stringContaining('A model of their own.')],
+    })
+    expect(check(`${APP}/ui/pages/Other.tsx`).findings).toEqual(found)
+  })
+
   it('take an exception only whole: its rule, what it is about, one line of reason', () => {
     const problems = (e: object) => shapeExceptionProblems({ shapeExceptions: [e] }).length
     expect(problems({ rule: 'unasked-change', tool: 'acme_send', reason: 'Why.' })).toBe(0)

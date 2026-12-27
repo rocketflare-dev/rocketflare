@@ -9,7 +9,7 @@
  *   permission its pages ask for
  * - `integration-logo`, `integration-permissions`, `connect-tab` (the kit's opinion: `checkSeverity`)
  *
- * The first two take a recorded exception (`shapeExceptions`, `./plugin-shape.mjs`). The values (tools,
+ * The first two and `connect-tab` take a recorded exception (`shapeExceptions`, `./plugin-shape.mjs`). The values (tools,
  * logo, sentences) come from `../dev/integration-facts.ts`; the rest is read from the sources.
  */
 import path from 'node:path'
@@ -361,11 +361,14 @@ export function integrationFindings({ id, manifest, modules, facts, opinion, anc
     })
   }
   for (const { file, line, by } of connectTabs(modules)) {
+    if (excused('connect-tab', by, `${by} connects a service in a settings tab`)) continue
     add(opinion, 'connect-tab', by, {
       file,
       line,
       problem: `adds a settings tab that connects a service (${by})`,
-      fix: `declare the service with defineIntegration (/rf-integrate): its page in Settings connects it. Options go in \`settingsForm\`; keep the tab with \`content: null\` when links lead to its address`,
+      fix:
+        `declare the service with defineIntegration (/rf-integrate): its page in Settings connects it. Options go in \`settingsForm\`; keep the tab with \`content: null\` when links lead to its address. ` +
+        `What cannot be an integration (a model on a server the admin names) is recorded in plugin.json "shapeExceptions": { "rule": "connect-tab", "file": "${by}", "reason": "…" }`,
     })
   }
   const file = modules.files.size > 0 ? definitionFile(modules, anchor) : anchor
