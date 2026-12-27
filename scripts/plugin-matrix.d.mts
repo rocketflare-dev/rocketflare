@@ -62,7 +62,8 @@ export function newestTag(lsRemote: string): string | null
 export function pluginsRefProblem(ref: string): string | null
 export function latestPlugins(
   tags: readonly string[],
-  readAt: (tag: string) => PublishedPlugin[]
+  readAt: (tag: string) => PublishedPlugin[],
+  options?: { current?: string[] | null }
 ): { lockstep: string | null; plugins: PublishedPlugin[] }
 export function parseFailures(log: string): { gateSteps: string[]; tests: string[] }
 export function countWarnings(checkJson: string | null, id: string): number | null
