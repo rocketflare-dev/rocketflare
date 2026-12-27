@@ -4,7 +4,7 @@
  */
 import { roleThatCan } from '@rocketflare/kit-testkit/fixtures/roles'
 import { IntegrationCards } from '@rocketflare/kit-ui/components/integrations/IntegrationCards'
-import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import {
   makeSession,
@@ -116,6 +116,23 @@ it('says before saving that another provider removes the keys', async () => {
   show(overview({ provider: 'tav' }))
   fireEvent.change(await screen.findByLabelText('Provider'), { target: { value: 'bra' } })
   expect(screen.getByText(/removes every key/)).toBeVisible()
+})
+
+it('a saved provider with no key offers to add one, beside the choice', async () => {
+  show(overview({ provider: 'tav' }))
+  const add = await screen.findByRole('button', { name: 'Add your Tav key' })
+  fireEvent.change(screen.getByLabelText('Provider'), { target: { value: 'bra' } })
+  expect(screen.queryByRole('button', { name: /Add your/ })).toBeNull()
+  fireEvent.change(screen.getByLabelText('Provider'), { target: { value: 'tav' } })
+  expect(add).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Add your Tav key' }))
+  expect(within(await screen.findByRole('dialog')).getByLabelText('Your key')).toBeVisible()
+})
+
+it('offers no key before a provider is saved', async () => {
+  show(overview({}))
+  expect(await screen.findByLabelText('Provider')).toBeVisible()
+  expect(screen.queryByRole('button', { name: /Add your/ })).toBeNull()
 })
 
 it('is not on a person’s own page, which says who has to finish', async () => {

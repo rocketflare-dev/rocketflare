@@ -2,7 +2,8 @@
  * An integration's own settings on its admin card, drawn from the fields it declares
  * (`settingsForm` on `defineIntegration`): a choice from a list or a short text each, one Save. The
  * server checks what is saved with the integration's own schema. Where its key is for the provider
- * chosen here, a change says before it is saved that the keys already given are removed.
+ * chosen here, a change says before it is saved that the keys already given are removed, and a saved
+ * choice with no key yet offers to add one.
  */
 import type {
   IntegrationSettingField,
@@ -21,6 +22,7 @@ export function IntegrationSettingsForm({
   stored,
   busy,
   onSave,
+  onAddKey,
 }: {
   title: string
   form: SettingsForm
@@ -28,6 +30,8 @@ export function IntegrationSettingsForm({
   stored: Readonly<Record<string, unknown>>
   busy: boolean
   onSave: (settings: Record<string, unknown>) => Promise<unknown>
+  /** Opens the box for the key; absent while there is one, or none can be given. */
+  onAddKey?: () => void
 }) {
   const id = useId()
   const [edits, setEdits] = useState<Readonly<Record<string, string>>>({})
@@ -38,6 +42,11 @@ export function IntegrationSettingsForm({
     form.keyFollows !== undefined &&
     form.values[form.keyFollows] !== undefined &&
     shown(form.keyFollows) !== form.values[form.keyFollows]
+  const keyChoice = form.fields.find(f => f.name === form.keyFollows)
+  const keyFor =
+    keyChoice?.kind === 'choice'
+      ? keyChoice.options.find(o => o.value === form.values[keyChoice.name])?.label
+      : undefined
 
   function save() {
     setTouched(true)
@@ -137,6 +146,16 @@ export function IntegrationSettingsForm({
           Save settings
         </button>
       </form>
+      {onAddKey && keyFor && !changed && (
+        <button
+          type="button"
+          className="btn btn-sm btn-primary mt-3 pointer-coarse:min-h-11"
+          disabled={busy}
+          onClick={onAddKey}
+        >
+          Add your {keyFor} key
+        </button>
+      )}
     </CardBlock>
   )
 }

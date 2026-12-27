@@ -838,6 +838,9 @@ function Card({ item, scope, returnTo }: { item: Item; scope: 'org' | 'mine'; re
               setResult(null)
               return update.mutateAsync({ integrationId: integration.id, body: { settings } })
             }}
+            onAddKey={
+              showMain && !reason && action === 'connect' ? () => void runMain() : undefined
+            }
           />
         )}
         {several && (
