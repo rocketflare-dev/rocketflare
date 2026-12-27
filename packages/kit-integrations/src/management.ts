@@ -44,6 +44,7 @@ import {
   type ConnectionRow,
   createConnectionAs,
   loadConnectionFor,
+  placeNewConnection,
   tenantOf,
   toConnection,
 } from './connections'
@@ -224,6 +225,7 @@ export async function startConnectionAs(
   // product is taken as allowed, and one the key does not cover fails with the vendor's own answer.
   const scopes = scopesOf(declaredServers(definition))
 
+  const { placement } = placeNewConnection(scope, registered, installation)
   const alsoSignsIn = definition.auth.some(a => a.kind === 'oauth2')
 
   // One connection per owner keeps its row when it ends: a fresh connect renews it, as a sign-in does.
@@ -248,6 +250,8 @@ export async function startConnectionAs(
           lastProblem: null,
           credentialExpiresAt: request.expiresAt ?? null,
           scopes,
+          environment: placement.environment,
+          keySetting: placement.keySetting,
           // It may have been a sign-in, to an account the vendor named: nothing names a key's.
           ...(alsoSignsIn && {
             accountDomain: null,
@@ -290,6 +294,7 @@ export async function startConnectionAs(
     label,
     credentialExpiresAt: request.expiresAt ?? null,
     scopes,
+    placement,
     credentials,
   })
   if (definition.health) {

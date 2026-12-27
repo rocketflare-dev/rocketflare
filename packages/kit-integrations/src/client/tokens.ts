@@ -25,18 +25,20 @@ import type { OAuth2Auth } from '../define'
 import { putCredential, readCredentials } from '../internal/credentials'
 import { MCP_GRANT_ISSUER_FIELD } from '../mcp'
 import type { RegisteredIntegration } from '../registry'
-import { integrationConnections, integrationInstallations } from '../schema'
+import { integrationInstallations } from '../schema'
 import { appCredentials } from './app'
 import { type ClientEnv, sleepFor } from './env'
 import { IntegrationError, OAuthGrantError } from './errors'
+import { flagConnection } from './flag'
 import { discoverDeclaredOAuth, discoversOAuth } from './mcp-declared-oauth'
 import { declaredEndpoints, fillTenant, requestToken } from './oauth'
+import { stillPlaced, whileInPlace } from './still-placed'
 
 /** A token this close to expiring is refreshed rather than used. */
 export const TOKEN_SKEW_MS = 60_000
 const POLL_MS = 150
 
-export function oauthOf(registered: RegisteredIntegration): OAuth2Auth {
+export function oauthOf(registered: Pick<RegisteredIntegration, 'definition'>): OAuth2Auth {
   const oauth = registered.definition.auth.find(a => a.kind === 'oauth2')
   if (!oauth) throw new IntegrationError('credential_missing', 'This integration has no OAuth')
   return oauth
@@ -51,31 +53,6 @@ export function declaresAppOnlyFlow(auth: readonly { kind: string }[]): boolean 
         flow => flow === 'client_credentials' || flow === 'admin_consent'
       )
   )
-}
-
-/** Move a connection to a worse state, with a problem a person can act on. */
-export async function flagConnection(
-  env: ClientEnv,
-  row: Pick<ConnectionRow, 'id' | 'tenantId' | 'integrationId' | 'ownerType' | 'ownerUserId'>,
-  state: 'needs_reconnect' | 'error' | 'degraded',
-  problem: { code: string; message: string }
-): Promise<void> {
-  const at = (env.now ?? (() => new Date()))()
-  await env.db
-    .update(integrationConnections)
-    .set({ state, lastProblem: { ...problem, at } })
-    .where(
-      and(eq(integrationConnections.tenantId, row.tenantId), eq(integrationConnections.id, row.id))
-    )
-  await env.onStateChange?.({
-    tenantId: row.tenantId,
-    connectionId: row.id,
-    integrationId: row.integrationId,
-    ownerType: row.ownerType,
-    ownerUserId: row.ownerUserId,
-    state,
-    code: problem.code,
-  })
 }
 
 interface Stored {
@@ -155,8 +132,10 @@ async function refresh(
   stored: Stored,
   now: () => Date
 ): Promise<string> {
-  const { definition } = registered
-  const oauth = oauthOf(registered)
+  // The hosts, the token endpoint and the app are those of the connection's own environment, asked
+  // now that its credential has been read.
+  const definition = await stillPlaced(env, registered.definition, row)
+  const oauth = oauthOf({ definition })
   const [installation] = await env.db
     .select()
     .from(integrationInstallations)
@@ -242,14 +221,16 @@ async function refresh(
       now()
     )
     const scope = { tenantId: row.tenantId, connectionId: row.id }
-    // The refresh token first: losing an access token costs a refresh, losing this costs a reconnect.
-    if (grant.refreshToken) {
-      await putCredential(env.db, env.cfg, scope, { name: 'refresh', value: grant.refreshToken })
-    }
-    await putCredential(env.db, env.cfg, scope, {
-      name: 'access',
-      value: grant.accessToken,
-      expiresAt: grant.expiresAt,
+    await whileInPlace(env, registered.definition, row, async db => {
+      // The refresh token first: losing an access token costs a refresh, losing this costs a reconnect.
+      if (grant.refreshToken) {
+        await putCredential(db, env.cfg, scope, { name: 'refresh', value: grant.refreshToken })
+      }
+      await putCredential(db, env.cfg, scope, {
+        name: 'access',
+        value: grant.accessToken,
+        expiresAt: grant.expiresAt,
+      })
     })
     return grant.accessToken
   } catch (error) {

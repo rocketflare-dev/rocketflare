@@ -12,6 +12,7 @@ import {
 import { eventDefinitions } from '@rocketflare/kit-core/events/internal/registry'
 import { type CoreUnit, isGovernedUnit } from '@rocketflare/kit-core/units/units'
 import { type IntegrationDefinition, integrationProblems, outboundEventProblems } from './define'
+import { configuredEnvironment, placedDefinition } from './placement'
 import type { integrationInstallations } from './schema'
 
 /** What the registry reads from a unit: the integrations it declares. */
@@ -129,7 +130,11 @@ export function describeIntegration(
   installation: OwnAppState | null = null
 ): IntegrationDescriptor {
   const { definition: def } = entry
-  const oauth = def.auth.find(a => a.kind === 'oauth2')
+  // The environment a new connection would be made in: its app and sign-in are what is configured.
+  const environment = configuredEnvironment(def, config)
+  const placeable = !def.environments || environment !== null
+  const here = environment ? placedDefinition(def, { environment, keySetting: null }) : def
+  const oauth = (here ?? def).auth.find(a => a.kind === 'oauth2')
   const apiKey = def.auth.find(a => a.kind === 'api_key')
   // The sign-in can be used when every OAuth app secret the operator would supply is configured,
   // when the organisation saved its own app, or when it needs none.
@@ -139,10 +144,11 @@ export function describeIntegration(
     Boolean(installation.ownAppClientId) &&
     Boolean(installation.ownAppSecretEnc)
   const needsOwnApp =
+    placeable &&
     oauth !== undefined &&
     !oauth.discover &&
     !(operatorApp && config[operatorApp.clientIdKey] && config[operatorApp.clientSecretKey])
-  const signInReady = !needsOwnApp || ownApp
+  const signInReady = placeable && (!needsOwnApp || ownApp)
   return {
     id: def.id,
     unit: entry.unit,
@@ -156,7 +162,7 @@ export function describeIntegration(
     credentialFields: apiKey ? [...apiKey.fields] : [],
     permissions: [...(def.permissions ?? [])],
     // A key needs no app: an integration that also takes one can be connected without the sign-in.
-    available: signInReady || def.auth.some(a => a.kind !== 'oauth2'),
+    available: placeable && (signInReady || def.auth.some(a => a.kind !== 'oauth2')),
     ...(needsOwnApp && { needsOwnApp: true as const }),
     ...(oauth && !signInReady && { signInUnavailable: true as const }),
     ...(oauth?.discover && { discoversSignIn: true as const }),

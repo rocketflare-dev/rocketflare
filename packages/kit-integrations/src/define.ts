@@ -28,6 +28,7 @@ import type {
   IntegrationCredentialField,
   IntegrationOAuthFlow,
   IntegrationOwnership,
+  IntegrationSettingField,
   IntegrationWebhookMode,
 } from '@rocketflare/kit-contracts/integrations'
 import {
@@ -40,6 +41,7 @@ import {
 } from '@rocketflare/kit-contracts/integrations'
 import type { JobInput } from '@rocketflare/kit-contracts/registry/jobs'
 import type { z } from 'zod'
+import { placementProblems } from './placement'
 
 /** Where an API key goes on a request. */
 export type ApiKeyPlacement = 'bearer' | 'header' | 'query'
@@ -54,6 +56,25 @@ export interface ApiKeyAuth {
   readonly name?: string
   /** The field holding the key; default: the first `secret` field. */
   readonly keyField?: string
+  /**
+   * One key, for whichever provider the admin picked: `setting` is a choice on `settingsForm`, and
+   * each of its options says where that provider's key goes. A key belongs to the option it was
+   * given for: it is sent to that option's hosts alone, and choosing another deletes it and asks
+   * for a new one. The integration's only `auth`; `hosts` is then usually empty.
+   */
+  readonly follows?: {
+    readonly setting: string
+    readonly values: Readonly<Record<string, ApiKeyTarget>>
+  }
+}
+
+/** Where the key of one option goes (`ApiKeyAuth.follows`). */
+export interface ApiKeyTarget {
+  /** Every host this provider is called on, as `hosts` is written. */
+  readonly hosts: readonly string[]
+  /** Where its key goes, with `name`, when that differs from the `apiKeyAuth`'s own. */
+  readonly place?: ApiKeyPlacement
+  readonly name?: string
 }
 
 /** An OAuth 2 credential. Client id and secret come from the operator's secrets or the organisation's own app. */
@@ -95,6 +116,28 @@ export interface OAuth2Auth {
    * the integration's `shared` contract). Absent: only an organisation's own app can connect.
    */
   readonly operatorApp?: { readonly clientIdKey: string; readonly clientSecretKey: string }
+}
+
+/** One environment of a vendor whose sandbox and production are different addresses. */
+export interface IntegrationEnvironment {
+  /** Its API's address: `client.baseUrl`, so `client.fetch('/v2/company')` reaches the right one. */
+  readonly baseUrl: string
+  /** Every host of it, as `hosts` is written. No host may be in two environments. */
+  readonly hosts: readonly string[]
+  /** Its sign-in, over what `oauth2Auth` declares. */
+  readonly oauth?: Partial<
+    Pick<
+      OAuth2Auth,
+      'authorizeUrl' | 'tokenUrl' | 'revocationUrl' | 'adminConsentUrl' | 'operatorApp'
+    >
+  >
+}
+
+/** The environments of a vendor, by name, and the config key whose value names one. */
+export interface IntegrationEnvironments {
+  /** In the integration's `shared` contract. With no value, or one not named here, nothing connects. */
+  readonly configKey: string
+  readonly options: Readonly<Record<string, IntegrationEnvironment>>
 }
 
 export interface NoAuth {
@@ -171,9 +214,13 @@ export interface IntegrationClient {
    * host as well as to `hosts`. One rule: `fetch(client.baseUrl, ...)` posts to the URL exactly as
    * entered, and `fetch('/rest/api/2/myself')` appends a path to the entered path (its query is not
    * carried). `health` and tools build their URLs from it, never from a literal. Never log it: a
-   * query or path may hold a token.
+   * query or path may hold a token. With `environments`, the address of the connection's own.
    */
   readonly baseUrl: string | null
+  /** The environment the connection was made in (`environments`); null for a vendor with one. */
+  readonly environment: string | null
+  /** The installation's settings as they are now, read through the integration's schema. */
+  settings(): Promise<Readonly<Record<string, unknown>>>
 }
 
 /** What a vendor tells the kit about the account a connection was made for. */
@@ -531,8 +578,20 @@ export interface IntegrationDefinition<Settings extends z.ZodType = z.ZodType> {
   readonly ownership: IntegrationOwnership
   /** Several connections per owner (two workspaces), or one. */
   readonly many?: boolean
+  /**
+   * The vendor's named environments (a sandbox and production on different hosts). A config key
+   * picks the one new connections are made in; a connection keeps its own for good, refreshes
+   * included, whatever the config says later. Hosts and sign-in addresses go in each; `hosts` is
+   * for what they share, usually nothing.
+   */
+  readonly environments?: IntegrationEnvironments
   /** Validates an installation's `settings` on write. Absent: no settings. */
   readonly settings?: Settings
+  /**
+   * The settings an admin sees on the integration's page, in this order, each a key of `settings`.
+   * Code reads them with `client.settings()`. Absent: no form.
+   */
+  readonly settingsForm?: readonly IntegrationSettingField[]
   /**
    * Names the account a connection was just made for (its label, the vendor's id for it), called
    * with the new connection's client. Absent or failing: the label is the integration's title.
@@ -719,6 +778,11 @@ function hostOf(url: string): string | null {
 
 /** Every problem with a declaration; empty when it is sound. */
 export function integrationProblems(def: IntegrationDefinition): string[] {
+  return placementProblems(def, declarationProblems)
+}
+
+/** The problems of a declaration with one place: an ordinary one, or one of its places. */
+function declarationProblems(def: IntegrationDefinition): string[] {
   const problems: string[] = []
   if (!INTEGRATION_ID_PATTERN.test(def.id)) problems.push(`id "${def.id}" is not a valid id`)
   if (def.id === MCP_INTEGRATION_ID) {

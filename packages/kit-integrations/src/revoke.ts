@@ -22,10 +22,12 @@ import { appCredentials } from './client/app'
 import { type ActingParty, createIntegrationClient } from './client/client'
 import type { ClientEnv } from './client/env'
 import { fillTenant, REVOKE_TIMEOUT_MS, requestRevocation } from './client/oauth'
+import { stillPlaced } from './client/still-placed'
 import type { ConnectionRow, IntegrationsScope } from './connections'
 import type { OAuth2Auth } from './define'
 import { readCredentials } from './internal/credentials'
 import { MCP_GRANT_ISSUER_FIELD, mcpOAuthApp } from './mcp'
+import { placedDefinition } from './placement'
 import { registeredIntegration } from './registry'
 import { integrationInstallations, integrationMcpServers } from './schema'
 import { unsubscribeAtVendor } from './webhook-subscriptions'
@@ -51,7 +53,9 @@ export async function revokeAtVendor(scope: Revoker, row: ConnectionRow): Promis
   const { db, cfg, units } = scope
   const registered = registeredIntegration(units, row.integrationId)
   if (!registered) return null
-  const { definition } = registered
+  // Its own environment's addresses; one that may call nowhere has nowhere to be revoked.
+  const definition = placedDefinition(registered.definition, row)
+  if (!definition) return null
   // First, while the credential still exists: the vendor stops sending before the sign-in is revoked.
   const party: ActingParty | null =
     scope.acting ??
@@ -82,6 +86,7 @@ export async function revokeAtVendor(scope: Revoker, row: ConnectionRow): Promis
       tenantId: row.tenantId,
       connectionId: row.id,
     })
+    await stillPlaced(env, registered.definition, row)
     const refreshToken = values.refresh ?? null
     const accessToken = values.access ?? Object.values(values)[0] ?? null
     if (!refreshToken && !accessToken) return null
