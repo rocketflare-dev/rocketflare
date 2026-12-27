@@ -202,6 +202,7 @@ async function declaredMcpTools(
       ...(ctx.actAs && { actAs: ctx.actAs }),
       actor: ctx.actor,
       runId: activeToolAudit()?.runId ?? null,
+      modelCall: true,
     })
     if (resolution.ok) {
       const client = createIntegrationClient(env, resolution)
@@ -337,6 +338,7 @@ function wrap(
         ...(ctx.actAs && { actAs: ctx.actAs }),
         actor: ctx.actor,
         runId: outer?.runId ?? null,
+        modelCall: true,
         ...(server && { server }),
       })
       if (!resolution.ok) {

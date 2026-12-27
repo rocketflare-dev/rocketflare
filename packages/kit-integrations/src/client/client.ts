@@ -53,6 +53,8 @@ export interface ActingParty {
   /** `person`, `system:<unit>` or `act_as:<userId>`. */
   readonly actingAs: string
   readonly runId?: string | null
+  /** A model's tool makes the call: the organisation's account acts for a person only where it is shared. */
+  readonly modelCall?: true
 }
 
 const REDIRECTS = new Set([301, 302, 303, 307, 308])

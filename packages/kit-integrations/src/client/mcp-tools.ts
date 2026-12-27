@@ -124,7 +124,7 @@ export async function remoteMcpTools(
   const out: Tool[] = []
   const requesterUserId = ctx.requester?.userId ?? null
   const listing: ActingParty = requesterUserId
-    ? { actor: ctx.actor, userId: requesterUserId, actingAs: 'person' }
+    ? { actor: ctx.actor, userId: requesterUserId, actingAs: 'person', modelCall: true }
     : { actor: ctx.actor, userId: null, actingAs: `system:${UNIT}` }
   for (const cached of servers) {
     // The list as fresh as the server's own caching hints ask (`withFreshMcpTools`).
@@ -219,7 +219,13 @@ function connectTool(
     async handler() {
       if (!requesterMayUse(ctx, MCP_INTEGRATION_ID)) return answer(...unavailable(server))
       const acting: ActingParty = requesterUserId
-        ? { actor: ctx.actor, userId: requesterUserId, actingAs: 'person', runId: null }
+        ? {
+            actor: ctx.actor,
+            userId: requesterUserId,
+            actingAs: 'person',
+            runId: null,
+            modelCall: true,
+          }
         : { actor: ctx.actor, userId: null, actingAs: `system:${UNIT}`, runId: null }
       const row = await resolveMcpConnection(env, server, acting)
       if (!row || row.state === 'needs_reconnect') {
@@ -300,6 +306,7 @@ function remoteTool(
             userId: requesterUserId,
             actingAs: 'person',
             runId: outer?.runId ?? null,
+            modelCall: true,
           }
         : {
             actor: ctx.actor,

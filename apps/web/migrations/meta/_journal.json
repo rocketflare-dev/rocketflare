@@ -589,6 +589,20 @@
       "when": 1798357051190,
       "tag": "0083_mcp-own-choices",
       "breakpoints": true
+    },
+    {
+      "idx": 84,
+      "version": "7",
+      "when": 1798366250488,
+      "tag": "0084_mcp-share-account",
+      "breakpoints": true
+    },
+    {
+      "idx": 85,
+      "version": "7",
+      "when": 1798366252395,
+      "tag": "0085_share-existing-accounts",
+      "breakpoints": true
     }
   ]
 }

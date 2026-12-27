@@ -136,6 +136,11 @@ export const integrationPolicySchema = z.object({
    */
   servers: z.record(z.string().min(1).max(24), z.boolean()).optional(),
   /**
+   * Agents may use the organisation's account for a person with none of their own. Only for an
+   * integration that takes either kind; absent is no. The app's own code is not limited by it.
+   */
+  shareOrganisationAccount: z.boolean().optional(),
+  /**
    * Only accounts of these domains may be connected and used (`acme.com`); empty or absent, any.
    * For an integration that names its accounts (its descriptor's `limitsAccounts`).
    */
@@ -741,6 +746,8 @@ export const integrationMcpServerSchema = z.object({
   auth: integrationMcpAuthSchema,
   /** Whose connection its tools run on: the organisation's, each person's own, or either. */
   ownership: integrationOwnershipSchema,
+  /** Agents may use the organisation's connection for a person with none of their own (`both` only). */
+  shareOrganisationAccount: z.boolean().optional(),
   /** The service's logo (`mcpLogoSchema`), kept by the app; null when it has none. */
   logo: mcpLogoSchema.nullable(),
   /** When the tool list was last fetched; null before the first. */
@@ -774,12 +781,18 @@ export const addIntegrationMcpServerRequestSchema = z
     url: integrationMcpServerUrlSchema,
     auth: integrationMcpAuthSchema,
     ownership: integrationOwnershipSchema.default('org'),
+    /** Only for a server that takes either kind of account (`both`). */
+    shareOrganisationAccount: z.boolean().optional(),
     apiKey: z.string().min(1).max(4000).optional(),
   })
   .strict()
   .refine(body => body.apiKey === undefined || body.auth.kind === 'api_key', {
     message: 'an API key is only for api_key sign-in',
     path: ['apiKey'],
+  })
+  .refine(body => !body.shareOrganisationAccount || body.ownership === 'both', {
+    message: 'only a server that takes either kind of account shares the organisation’s',
+    path: ['shareOrganisationAccount'],
   })
 export type AddIntegrationMcpServerRequest = z.infer<typeof addIntegrationMcpServerRequestSchema>
 
@@ -788,13 +801,14 @@ export type AddIntegrationMcpServerRequest = z.infer<typeof addIntegrationMcpSer
  * may use the organisation's account for a person with none (a 400 unless it takes either kind), checked
  * as the add is. The slug stays (its tools keep their names). A new address or a new kind of sign-in
  * is another server as far as credentials go: every connection to it is deleted, with its
- * credentials, its tools and every choice about them. A name alone keeps everything.
+ * credentials, its tools and every choice about them. The name or the sharing alone keeps everything.
  */
 export const updateIntegrationMcpServerRequestSchema = z
   .object({
     title: z.string().trim().min(1).max(120).optional(),
     url: integrationMcpServerUrlSchema.optional(),
     auth: integrationMcpAuthSchema.optional(),
+    shareOrganisationAccount: z.boolean().optional(),
   })
   .strict()
   .refine(body => Object.values(body).some(value => value !== undefined), {
@@ -1039,13 +1053,13 @@ export const integrationMcpExposureChangedSchema = z.object({
   serverId: z.string().uuid(),
   slug: integrationMcpServerSlugSchema,
   /**
-   * `added`, `removed` or `edited` (its name, address or sign-in) for the server itself; null for
+   * `added`, `removed` or `edited` (its name, address, sign-in or sharing) for the server itself; null for
    * a change to its tools. An edit that moved its address or sign-in names every tool's decision
    * before, and none after.
    */
   server: z.enum(['added', 'removed', 'edited']).nullable(),
   /** For `edited`: which of its fields changed. */
-  fields: z.array(z.enum(['title', 'url', 'auth'])).optional(),
+  fields: z.array(z.enum(['title', 'url', 'auth', 'sharing'])).optional(),
   tools: z.array(
     z.object({
       name: z.string().min(1).max(128),

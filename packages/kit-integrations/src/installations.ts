@@ -368,6 +368,12 @@ export async function updateInstallationAs(
       'accounts_not_named'
     )
   }
+  if (request.policy?.shareOrganisationAccount && definition.ownership !== 'both') {
+    throw new BadRequestError(
+      `${definition.title} takes one kind of account, so there is nothing to share`,
+      'nothing_to_share'
+    )
+  }
   const own: Partial<typeof integrationInstallations.$inferInsert> = {}
   if (request.ownApp) {
     own.ownAppClientId = request.ownApp.clientId
@@ -453,6 +459,9 @@ export async function updateInstallationAs(
           ...(request.policy?.servers && { servers: request.policy.servers }),
           ...(request.policy?.allowedDomains && {
             allowedDomains: request.policy.allowedDomains,
+          }),
+          ...(request.policy?.shareOrganisationAccount !== undefined && {
+            shareOrganisationAccount: request.policy.shareOrganisationAccount,
           }),
           // Which host it moved from and to; never the path or query, which may hold a token.
           ...(addressChanged && {

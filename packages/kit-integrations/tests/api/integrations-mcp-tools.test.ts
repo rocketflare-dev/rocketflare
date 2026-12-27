@@ -68,6 +68,7 @@ import {
   refreshMcpToolsAs,
   removeMcpServerAs,
   updateMcpPolicyAs,
+  updateMcpServerAs,
   updateMcpToolsAs,
 } from '../../src/mcp'
 import { startMcpConnectionAs } from '../../src/mcp-connect'
@@ -616,6 +617,7 @@ describe('R3 who acts, and the record of it', () => {
   it('R3 with a requester, their own connection, else the organisation’s where the server allows it; with none, the organisation’s only', async () => {
     const w = await world(db)
     const { id, fake } = await addServer(w, { ownership: 'both' })
+    await updateMcpServerAs(as(w, 'admin'), id, { shareOrganisationAccount: true })
     await startMcpConnectionAs(as(w, 'member', fake), id, { owner: 'user' })
     const conns = await db
       .select()

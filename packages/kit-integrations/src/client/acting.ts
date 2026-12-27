@@ -5,6 +5,10 @@
  *   a personal one and they have one. Otherwise the organisation's connection, but only where the
  *   integration is `org` or `both`: a `user`-only integration has no fallback, and the call
  *   answers `{ error: 'not_connected', hint }` so chat can show a Connect card.
+ * - **A model's tool call** (`modelCall`) for a person borrows the organisation's connection only where
+ *   an admin shares it (`policy.shareOrganisationAccount`), on an integration that takes either kind:
+ *   else it is theirs or `not_connected`. The app's own code (`ctx.integrations.client`) is not
+ *   limited by it, and an integration only the organisation connects has no other account to use.
  * - **No requester** (an event, a schedule, a system actor): the organisation's connection only.
  *   A person's token is never borrowed silently.
  * - **`actAs`**: a trigger that must act as a person names them, and acts only when that person's
@@ -49,6 +53,8 @@ export interface ActingRequest {
   /** One product of an integration that has several (`servers`): the account must permit it. */
   readonly server?: string
   readonly runId?: string | null
+  /** A model's tool makes the call, not the app's own code: the sharing rule above. */
+  readonly modelCall?: true
 }
 
 export type Resolution =
@@ -126,6 +132,14 @@ export async function resolveConnection(
       : pick(rows.filter(r => r.ownerType === 'user' && r.ownerUserId === userId))
   const organisation = () =>
     definition.ownership === 'user' ? undefined : pick(rows.filter(r => r.ownerType === 'org'))
+  const person = req.actAs?.userId ?? req.requesterUserId
+  // Does the organisation's account act for a person who has none? Nobody asking borrows nothing.
+  const lent =
+    !req.modelCall ||
+    person === null ||
+    definition.ownership !== 'both' ||
+    installation.policy.shareOrganisationAccount === true
+  const borrowed = () => (lent ? organisation() : undefined)
   const done = (row: ConnectionRow, acting: Omit<ActingParty, 'actor' | 'runId'>): Resolution => {
     if (server && !permits(row, server)) {
       return refuse(
@@ -142,19 +156,20 @@ export async function resolveConnection(
       baseUrl: installation.baseUrl,
     }
   }
-  const person = req.actAs?.userId ?? req.requesterUserId
-  const barred = rows.some(
-    r => usable(r) && !allowed(r) && (r.ownerType === 'org' || r.ownerUserId === person)
-  )
-  const needsReconnect = rows.some(r => r.state === 'needs_reconnect')
+  // The accounts that could have acted: what is wrong with any other is not this person's to hear.
+  const theirs = rows.filter(r => (r.ownerType === 'org' ? lent : r.ownerUserId === person))
+  const barred = theirs.some(r => usable(r) && !allowed(r))
+  const needsReconnect = theirs.some(r => r.state === 'needs_reconnect')
   const connectHint = (whose: 'own' | 'org') =>
     barred
       ? `The organisation only allows ${definition.title} accounts from ${installation.policy.allowedDomains?.join(', ')}, and the one connected is not. It must be connected again with one that is.`
       : needsReconnect
         ? `The ${definition.title} connection needs to be reconnected.`
-        : whose === 'own'
-          ? `They have not connected their own ${definition.title} account. A Connect button for it is shown with this answer: point them to it, and do not send them anywhere else.`
-          : `${definition.title} is not connected for your organisation. Ask an admin to connect it.`
+        : !lent && !installation.policy.allowUserConnections
+          ? `Nobody may connect their own ${definition.title} account here, and the organisation's is not shared with agents. Ask an admin to change one of the two in the ${definition.title} settings.`
+          : whose === 'own'
+            ? `They have not connected their own ${definition.title} account. A Connect button for it is shown with this answer: point them to it, and do not send them anywhere else.`
+            : `${definition.title} is not connected for your organisation. Ask an admin to connect it.`
 
   if (req.actAs) {
     const consented = await db
@@ -176,16 +191,16 @@ export async function resolveConnection(
         `This needs permission to act as a person on ${definition.title}, and they have not given it.`
       )
     }
-    const row = personal(req.actAs.userId) ?? organisation()
+    const row = personal(req.actAs.userId) ?? borrowed()
     return row
       ? done(row, { userId: req.actAs.userId, actingAs: `act_as:${req.actAs.userId}` })
       : refuse(connectHint('own'))
   }
   if (req.requesterUserId) {
-    const row = personal(req.requesterUserId) ?? organisation()
+    const row = personal(req.requesterUserId) ?? borrowed()
     return row
       ? done(row, { userId: req.requesterUserId, actingAs: 'person' })
-      : refuse(connectHint(definition.ownership === 'user' ? 'own' : 'org'))
+      : refuse(connectHint(definition.ownership === 'user' || !lent ? 'own' : 'org'))
   }
   // Nobody asked: the organisation's own connection, and never a person's.
   const row = organisation()

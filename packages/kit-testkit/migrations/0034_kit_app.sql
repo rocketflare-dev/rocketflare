@@ -1,0 +1,1 @@
+ALTER TABLE "integration_mcp_servers" ADD COLUMN "share_organisation_account" boolean DEFAULT false NOT NULL;
