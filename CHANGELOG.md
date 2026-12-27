@@ -7,6 +7,11 @@ copy of the kit forward without recreating anything its owner deleted.
 If you are running a copy: `pnpm kit:upgrade` tells you which of these you are missing. The 0.x
 notes are on the [`0.52` branch](https://github.com/rocketflare-dev/rocketflare/tree/0.52/docs/upgrades).
 
+## 1.23.0 — 2026-12-27
+
+A person chooses for themselves how agents use the tools of an account they connected, short of what an admin turned off, and Settings says plainly whether an integration is on and what it still needs.
+[Porting note](docs/upgrades/1.23.0.md).
+
 ## 1.22.0 — 2026-12-26
 
 An agent run can now put a remote server's own question to a person, as chat does: the run waits, and the same call goes out again with the answer.
