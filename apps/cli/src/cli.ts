@@ -26,6 +26,11 @@ import {
   runGroupsList,
 } from '@rocketflare/kit-cli/commands/groups'
 import {
+  runIntegrationsProducts,
+  runIntegrationsShare,
+  runIntegrationsTools,
+} from '@rocketflare/kit-cli/commands/integration-choices'
+import {
   runIntegrationsConnect,
   runIntegrationsEndpoints,
   runIntegrationsList,
@@ -238,6 +243,29 @@ integrations
   .command('test <connectionId>')
   .description('check one connection now; exits 1 when it is not working')
   .action(action((ctx, cmd) => runIntegrationsTest(ctx, String(cmd.args[0] ?? ''))))
+integrations
+  .command('tools <id>')
+  .description("each tool of an integration and its choice; --mine for your own account's")
+  .option('--allow <tool...>', 'always allow these')
+  .option('--ask <tool...>', 'these need approval each time')
+  .option('--off <tool...>', 'turn these off')
+  .option('--default <tool...>', "with --mine: back to the organisation's choice")
+  .option('--mine', 'choose for the account you connected, not for the organisation')
+  .action(action((ctx, cmd) => runIntegrationsTools(ctx, String(cmd.args[0] ?? ''), cmd.opts())))
+integrations
+  .command('products <id>')
+  .description('the products of an integration that has several, each on or off')
+  .option('--on <product...>', 'turn these on')
+  .option('--off <product...>', 'turn these off')
+  .action(action((ctx, cmd) => runIntegrationsProducts(ctx, String(cmd.args[0] ?? ''), cmd.opts())))
+integrations
+  .command('share <id> <on|off>')
+  .description("whether agents use the organisation's account for people without their own")
+  .action(
+    action((ctx, cmd) =>
+      runIntegrationsShare(ctx, String(cmd.args[0] ?? ''), String(cmd.args[1] ?? ''))
+    )
+  )
 
 const keys = program.command('keys').description('API keys of the active tenant')
 keys.command('list').description('list API keys (prefixes only)').action(action(runKeysList))

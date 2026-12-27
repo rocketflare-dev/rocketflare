@@ -32,8 +32,9 @@
  * of throwing. **Whose credential acts is never an argument**: the actor, the requester, the run and
  * an `actAs` person come from the context, by the rules in `docs/CONCEPTS.md` (a requester's own
  * connection, else the organisation's where the integration allows it; an event, a schedule or a
- * system run, the organisation's only; `actAs` only under that person's recorded consent). Every
- * call's span and the tool's audit row say whom it ran as. A tool, an event handler and an agent run
+ * system run, the organisation's only; `actAs` only under that person's recorded consent). The tools
+ * an integration declares are stricter: they use the organisation's for a person without their own
+ * only while an admin shares it. Every call's span and the tool's audit row say whom it ran as. A tool, an event handler and an agent run
  * have their organisation; a job or a cron task names it per call (`tenantId`).
  *
  * `mcp(target)` is reviewed code calling an MCP server's tool itself: a declared MCP integration's
@@ -83,7 +84,9 @@ export {
   type IntegrationOutboundContext,
   type IntegrationOutboundEvent,
   type IntegrationOutboundWebhook,
+  type IntegrationProduct,
   type IntegrationSdkHooks,
+  type IntegrationToolBuilder,
   type IntegrationWebhookContext,
   type IntegrationWebhookEvent,
   type IntegrationWebhookHandshake,

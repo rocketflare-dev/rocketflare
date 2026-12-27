@@ -31,7 +31,7 @@ import {
   integrationCredentials,
   integrationInstallations,
 } from '@rocketflare/kit-integrations/schema'
-import { and, eq } from 'drizzle-orm'
+import { and, eq, sql } from 'drizzle-orm'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 // ---- fakeVendor ----------------------------------------------------------------------------------
@@ -181,6 +181,11 @@ const TEST_KEY = 'testkit-integrations-key-0123456789-abcdefghijklmnopqrstuvwxyz
 export interface ConnectOptions {
   /** `user` (the person's own account, default) or `org` (the organisation's). */
   readonly owner?: 'org' | 'user'
+  /**
+   * Share the organisation's account, for an integration that takes either kind: its tools then use it
+   * for a person without their own. Off by default, as an organisation starts.
+   */
+  readonly shared?: boolean
   /** The units the integration is declared in; default: one unit holding it. */
   readonly units?: readonly IntegrationUnit[]
   readonly label?: string
@@ -224,18 +229,25 @@ export async function connectAs(
   )
   const cfg = { ...testHost.config(createTestEnv()), OAUTH_ENCRYPTION_KEY: TEST_KEY } as never
   const store = db as never as Parameters<typeof putCredential>[0]
+  const sharing = options.shared ? { shareOrganisationAccount: true } : {}
   const [installation] = await store
     .insert(integrationInstallations)
     .values({
       tenantId: tenant.id,
       integrationId: integration.id,
       enabled: true,
-      policy: { allowUserConnections: true, extraScopes: [] },
+      policy: { allowUserConnections: true, extraScopes: [], ...sharing },
       baseUrl: options.baseUrl ?? null,
     })
     .onConflictDoUpdate({
       target: [integrationInstallations.tenantId, integrationInstallations.integrationId],
-      set: { enabled: true, ...(options.baseUrl ? { baseUrl: options.baseUrl } : {}) },
+      set: {
+        enabled: true,
+        ...(options.baseUrl ? { baseUrl: options.baseUrl } : {}),
+        ...(options.shared && {
+          policy: sql`${integrationInstallations.policy} || ${JSON.stringify(sharing)}::jsonb`,
+        }),
+      },
     })
     .returning()
   if (!installation) throw new Error('connectAs: no installation')

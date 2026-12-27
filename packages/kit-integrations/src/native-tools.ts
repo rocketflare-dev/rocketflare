@@ -191,7 +191,7 @@ export async function nativeDeclaredTools(
       const reads = tool.sideEffects !== true
       return {
         name: key,
-        title: tool.mcp?.title ?? null,
+        title: tool.mcp?.title ?? readable(tool.name),
         description: tool.description.slice(0, MCP_TOOL_DESCRIPTION_MAX_CHARS),
         readOnlyHint: reads,
         approval: chosen ?? coded.approval,
@@ -241,4 +241,10 @@ export async function mergeNativeChoices(
     after[name] = { ...before?.[name], ...change }
   }
   return after
+}
+
+/** `list_things` as an admin reads it: "List things". */
+function readable(name: string): string {
+  const words = name.replace(/[_-]+/g, ' ').trim()
+  return words.charAt(0).toUpperCase() + words.slice(1)
 }

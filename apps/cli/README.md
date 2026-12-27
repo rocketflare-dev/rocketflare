@@ -13,6 +13,9 @@ pnpm cli integrations list [--integration <id>] [--owner org|mine|all]   # conne
 pnpm cli integrations status [<id>]       # each integration, whether it is on, its connections by status
 pnpm cli integrations endpoints [<id>]    # the address each integration sends updates to
 pnpm cli integrations test <connectionId> # check one connection now (exit 1 when it is not working)
+pnpm cli integrations tools <id> [--allow|--ask|--off <tool…>] [--mine]   # each tool's choice
+pnpm cli integrations products <id> [--on|--off <product…>]   # the products of an integration that has several
+pnpm cli integrations share <id> on|off   # the organisation's account for people without their own
 pnpm cli config get | set <key> <value> | path
 ```
 
