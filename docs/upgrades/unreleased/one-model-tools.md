@@ -148,5 +148,6 @@ Admins choose Always allow, Needs approval or Off for every integration's tools,
 ## Verify
 
 - `pnpm test api`
+- Settings → AI tool connections → Off, then an integration that is on: its page says nobody can use its tools, with the button to turn them on
 - Settings → Integrations → an integration with tools: the Tools tab lists them, and one set to Off leaves chat
 - `SELECT integration_id, policy->'shareOrganisationAccount' FROM integration_installations;` is `true` for each that was there before

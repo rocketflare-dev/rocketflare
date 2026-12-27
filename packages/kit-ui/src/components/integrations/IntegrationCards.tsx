@@ -88,10 +88,9 @@ import {
 import { IntegrationProducts, IntegrationProductTools } from './IntegrationProducts'
 import { IntegrationSettingsForm } from './IntegrationSettingsForm'
 import { IntegrationUpdates, IntegrationUpdatesFacts } from './IntegrationUpdates'
-import { McpToolPicker } from './McpToolPicker'
+import { McpToolPicker, ToolsTurnedOff } from './McpToolPicker'
 import { OwnAppSection } from './OwnAppSection'
 import { ShareOrganisationAccount } from './ShareOrganisationAccount'
-import { ToolsTurnedOff } from './ToolsTurnedOff'
 
 export interface IntegrationCardsProps {
   /** `org`: the organisation's accounts. `mine`: the reader's own. */

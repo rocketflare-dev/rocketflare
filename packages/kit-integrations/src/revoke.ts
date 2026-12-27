@@ -162,10 +162,10 @@ export async function revokeAtVendor(scope: Revoker, row: ConnectionRow): Promis
 }
 
 /** The app as a `revoke` hook reads it; `undefined` is a sign-in whose app is not set up any more. */
-function appForHook(app: AppCredentials | null | undefined) {
-  if (app === undefined) throw new Error('the app of this sign-in is not set up')
-  if (app === null) return null
-  const { clientId, clientSecret } = app
+function appForHook(found: AppCredentials | null | undefined) {
+  if (found === undefined) throw new Error('the app of this sign-in is not set up')
+  if (found === null) return null
+  const { clientId, clientSecret } = found
   return { clientId, ...(clientSecret && { clientSecret }) }
 }
 
