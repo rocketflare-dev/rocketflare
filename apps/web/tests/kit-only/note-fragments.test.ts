@@ -587,7 +587,11 @@ describe('scripts/release.mjs, end to end', () => {
     'branding.md': fragment({ changed: 'Branding summary.', apply: '- Branding step.' }),
   }
   const release = (dir: string, ...extra: string[]) =>
-    node('release.mjs', ['0.2.0', '--date', '2026-11-28', '--repo-root', dir, ...extra], dir)
+    node(
+      'release.mjs',
+      ['0.2.0', '--date', '2026-11-28', '--repo-root', dir, '--skip-matrix', 'fixture', ...extra],
+      dir
+    )
 
   it('a dry run names every part it would fold, and writes nothing', () => {
     const dir = kit({ fragments: FRAGMENTS })
@@ -696,7 +700,11 @@ describe('scripts/release.mjs, end to end', () => {
     verify: '- `pnpm gate` passes.',
   })
   const releaseAt = (dir: string, version: string) =>
-    node('release.mjs', [version, '--date', '2026-12-03', '--repo-root', dir], dir)
+    node(
+      'release.mjs',
+      [version, '--date', '2026-12-03', '--repo-root', dir, '--skip-matrix', 'fixture'],
+      dir
+    )
 
   it('cuts the replant release, and says why at its top', () => {
     const dir = kit({ fragments: { 'contract.md': BREAKING(), 'replant.md': REPLANT } })
