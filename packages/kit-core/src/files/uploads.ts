@@ -248,9 +248,11 @@ export async function confirmUpload(
     throw err
   }
 
-  // The session's fence leaves this one path to us (`http/middleware/auth.ts`).
+  // The session's fence leaves the kit's confirm route to us (`http/middleware/auth.ts`). Asked of
+  // the request's own path, so an app route inside the role's `confinedTo` still confirms.
+  const { pathname } = new URL(c.req.url)
   try {
-    refuseConfinedRole(unitsOf(c), auth.tenantUser?.role ?? null, auth.isGlobalAdmin)
+    refuseConfinedRole(unitsOf(c), auth.tenantUser?.role ?? null, auth.isGlobalAdmin, pathname)
   } catch (err) {
     await fail(err as ApiError)
   }

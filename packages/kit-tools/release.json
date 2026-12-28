@@ -657,7 +657,7 @@
     "kit-core": {
       "name": "@rocketflare/kit-core",
       "version": "1.25.0",
-      "digest": "43477c00bf8473b14f673c56a96ecb199905fd40dd6da735b06afb9a0a1365c8",
+      "digest": "f04928be418900f4cb268f2c0db13c794cf02f98948a53d3bff4ae0ed60a36c9",
       "dependencies": {
         "@casl/ability": "7.1.1",
         "@hono/zod-validator": "0.9.1",
@@ -735,7 +735,7 @@
         "src/files/internal/tables/files.ts": "e990336846dc08b278caf07fc1c15e0d31f4c576cd4f7bf2acb40ec242252375",
         "src/files/tables/pending-uploads.ts": "4cd13571f6f976c22c09ab117ca69973d1058d81e2aea36f5c867032c3d99fb3",
         "src/files/upload-targets.ts": "b13ab72ea5d26004514d269fb3c95f2c2d264d0da1a613cddc7db3438c0a1977",
-        "src/files/uploads.ts": "f34e7d91e29d45033d930e1531f597c0c584aaa2e676ffb519e2c4b1057b1e36",
+        "src/files/uploads.ts": "e4126b38ef7025fc2808016846bf845413d43ad531430b903b2a15799d44fff3",
         "src/home/home.ts": "063789b949572b63cf202cc202075cedb3e994829367367bdc55c30f62fadef7",
         "src/http/api-prefixes.ts": "00a0e5c1087e8b45b7127e733f491c8f70b0cfc7560c48048b8736757eda7913",
         "src/http/errors.ts": "9126872219acd168a454927443c01a660d264df7edeed69d69aee5bfba1e6be1",
@@ -1005,7 +1005,7 @@
         "tests/api/roles-added-role.test.ts": "9b508e22bb8a2c79786c89a13c65d01915cb5982261993c37276870aad62f09e",
         "tests/api/roles-administer-without-reading.test.ts": "b39ddd51e69acf8d0c8a5dbf507437a5a00e663c8eda7dbadd35f55d1c752541",
         "tests/api/roles-ahead-of-rollout.test.ts": "c4909a9b12a653117c04f4d635b0e3171e4d41ead5af9a2fda833584728ba6a8",
-        "tests/api/roles-confined-role.test.ts": "d4a13bc9347f276702f2fe6b57dd7a6e16264702a45a66b93aaaa0de6aac525e",
+        "tests/api/roles-confined-role.test.ts": "5a299ac6bde640ebd387782e63f52200b5670574e3bd2a4775640e1737bb7ef6",
         "tests/api/roles-external-role.test.ts": "0cb7086ee4e697998194068100853818c3a8824eccda9f3669a1c118949f9109",
         "tests/api/roles-fixture-app.test.ts": "30edafe893aa80059b206944eea50462b76aa5ac05aa7bdd9826e4a777aadfe6",
         "tests/api/roles-surfaces.test.ts": "9fe3a49220c1431d39f7648b891ab300a4458139b7149a5d44253621c6fb5258",
