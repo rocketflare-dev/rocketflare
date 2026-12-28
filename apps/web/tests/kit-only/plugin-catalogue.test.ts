@@ -13,6 +13,7 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } f
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import {
+  catalogueDeprecations,
   catalogueEntries,
   catalogueJson,
   catalogueReads,
@@ -126,6 +127,16 @@ describe('catalogueEntries', () => {
         `plugins/orders/${PLUGIN_MANIFEST_FILE}`,
       ].sort()
     )
+  })
+})
+
+describe('catalogue.json', () => {
+  it('gives each deprecation as one line, and none for a missing or broken file', () => {
+    const text = JSON.stringify({ deprecated: { orders: ' Use\n invoices. ', bare: '', bad: 3 } })
+    expect([...catalogueDeprecations(text)]).toEqual([['orders', 'Use invoices.']])
+    for (const none of [null, '{ not json', '[]', '{"deprecated":["orders"]}', 'null']) {
+      expect(catalogueDeprecations(none).size).toBe(0)
+    }
   })
 })
 
@@ -276,7 +287,7 @@ function makeRepo(tree: Record<string, string>, tags: string[]) {
 function release(root: string, tree: Record<string, string>, tags: string[]) {
   for (const [rel, text] of Object.entries(tree)) write(root, rel, text)
   git(root, ['add', '-A'])
-  git(root, ['commit', '-qm', tags.join(' ')])
+  git(root, ['commit', '-qm', tags.join(' ') || 'unreleased'])
   for (const t of tags) git(root, ['tag', '-a', '-m', t, t])
 }
 
@@ -300,6 +311,15 @@ function mixedRepo() {
     },
     ['refunds-v1.0.0']
   )
+  return root
+}
+
+/** After the 3.1.0 release, and in no release: `orders` deprecated and `bare` gone. */
+function retiredRepo() {
+  const root = makeRepo(MONOREPO, ['3.1.0'])
+  rmSync(path.join(root, 'plugins/bare'), { recursive: true })
+  const deprecated = { orders: 'Use invoices.', bare: 'Part of invoices.' }
+  release(root, { 'catalogue.json': JSON.stringify({ deprecated }) }, [])
   return root
 }
 
@@ -391,6 +411,33 @@ describe('plugin list --available', () => {
     ).toEqual(['orders-v1.0.0'])
   })
 
+  it('says what is deprecated and drops what is retired from the default branch, with no release', () => {
+    const host = makeHost()
+    const open = retiredRepo()
+    const r = run(host, ['list', '--available'], [{ repo: open }])
+    expect(r.status, r.err).toBe(0)
+    expect(r.out).not.toMatch(/^ {2}bare /m)
+    const lines = r.out.split('\n')
+    const heading = lines.findIndex(l => l.startsWith('  Deprecated'))
+    expect(lines[heading + 1]).toMatch(/^ {2}orders +3\.1\.0 +Use invoices\.$/)
+    expect(lines.findIndex(l => l.startsWith('  invoices'))).toBeLessThan(heading)
+
+    const json = JSON.parse(run(host, ['list', '--available', '--json'], [{ repo: open }]).out)
+    expect(
+      json.catalogues[0].plugins.map((p: { id: string; deprecated?: string }) => [
+        p.id,
+        p.deprecated,
+      ])
+    ).toEqual([
+      ['invoices', undefined],
+      ['orders', 'Use invoices.'],
+    ])
+
+    // The same mirror, after a plain commit to the branch: the next list has it.
+    release(open, { 'catalogue.json': '{}' }, [])
+    expect(run(host, ['list', '--available'], [{ repo: open }]).out).not.toMatch(/Deprecated/)
+  })
+
   it('says nothing at all about a commercial repository it cannot read', () => {
     const host = makeHost()
     const open = makeRepo(MONOREPO, ['3.1.0'])
@@ -449,6 +496,20 @@ describe('plugin add <bare id>', () => {
     // A typed version: the plugin's own tag when it has one, else the lockstep tag as typed.
     expect(add('orders@3.2.0')).toContain(`→ ${open}@orders-v3.2.0 --subdir plugins/orders`)
     expect(add('orders@3.1.0')).toContain(`→ ${open}@3.1.0 --subdir plugins/orders`)
+  })
+
+  it('warns about a deprecated plugin, and adds a retired one only by version', () => {
+    const host = makeHost()
+    const open = retiredRepo()
+    const deprecated = run(host, ['add', 'orders'], [{ repo: open }])
+    expect(deprecated.out).toContain(`orders → ${open}@3.1.0 --subdir plugins/orders`)
+    const retired = run(host, ['add', 'bare'], [{ repo: open }])
+    expect(retired.status).toBe(1)
+    expect(retired.err).toContain("'bare' is retired: Part of invoices.")
+    expect(retired.err).toContain('pnpm plugin add bare@3.1.0')
+    expect(run(host, ['add', 'bare@3.1.0'], [{ repo: open }]).out).toContain(
+      `bare@3.1.0 → ${open}@3.1.0 --subdir plugins/bare`
+    )
   })
 
   it('finds a commercial id in its own repository, and refuses an id in neither', () => {
