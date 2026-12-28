@@ -1244,17 +1244,7 @@ export const DIVERGENCES = [
       ctx.write('apps/web/src/ui/TopNav.tsx', TOP_NAV)
       ctx.edit(
         'apps/web/src/ui/App.tsx',
-        [
-          'headerCenter={<PluginHeaderSlot plugins={kitUi.units} placement="center" />}',
-          [
-            'headerCenter={',
-            '        <>',
-            '          <TopNav />',
-            '          <PluginHeaderSlot plugins={kitUi.units} placement="center" />',
-            '        </>',
-            '      }',
-          ].join('\n'),
-        ],
+        ['          <SearchTrigger />\n', '          <TopNav />\n          <SearchTrigger />\n'],
         [
           "import { kitUi } from '@/ui/kit'",
           "import { kitUi } from '@/ui/kit'\nimport { TopNav } from '@/ui/TopNav'",
