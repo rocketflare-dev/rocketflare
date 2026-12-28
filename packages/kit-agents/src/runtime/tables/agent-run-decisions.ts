@@ -11,7 +11,7 @@
  * - **The replay and eval source.** A question set is re-askable over its recorded states, and an
  *   eval reads answers per key without a model call.
  *
- * `method` is `typesafe` (calibrated) or `llm_self_report` (a chat model's own numbers). It is a
+ * `method` is `typesafe` or `clef` (a decision model) or `llm_self_report` (a chat model's own numbers). It is a
  * text column over the contract's closed set, so a third engine is a contract change, not a migration.
  */
 import type { TokenUsage } from '@rocketflare/kit-contracts/ai/chat'
@@ -37,7 +37,7 @@ export const agentRunDecisions = pgTable(
       .references(() => agentRuns.id, { onDelete: 'cascade' }),
     /** The agent's own stable name for this decision — the idempotency key within the run. */
     key: text('key').notNull(),
-    /** `typesafe`, or the chat provider that answered for the fallback. */
+    /** `typesafe`, `workers_ai` for Clef, or the chat provider that answered for the fallback. */
     provider: text('provider').notNull(),
     method: text('method', { enum: DECISION_METHODS }).notNull(),
     model: text('model').notNull(),

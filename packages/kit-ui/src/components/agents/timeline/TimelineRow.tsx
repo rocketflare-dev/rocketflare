@@ -126,7 +126,7 @@ const DECISION_INLINE_ANSWERS = 4
 
 /**
  * A `ctx.decide` call: the question set's key, each answer with its confidence, and whether
- * the numbers are calibrated — a self-reported probability must never read like Jev's.
+ * who measured it — a chat model's own estimate must never read like a decision model's.
  */
 function DecisionBody({ row }: { row: Extract<Row, { kind: 'decision' }> }) {
   const inline = row.answers.slice(0, DECISION_INLINE_ANSWERS)
@@ -136,8 +136,10 @@ function DecisionBody({ row }: { row: Extract<Row, { kind: 'decision' }> }) {
       <p>
         <span className="font-medium">Decided</span>{' '}
         <span className="font-mono text-xs">{row.key}</span>{' '}
-        {row.method === 'typesafe' ? (
-          <span className="badge badge-ghost badge-sm">Jev</span>
+        {row.method !== 'llm_self_report' ? (
+          <span className="badge badge-ghost badge-sm">
+            {row.method === 'clef' ? 'Clef' : 'Jev'}
+          </span>
         ) : (
           <span
             className="badge badge-warning badge-outline badge-sm"

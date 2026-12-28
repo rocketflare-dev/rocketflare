@@ -23,11 +23,13 @@ export class RecordingModelRuntime implements ModelRuntime {
 
   /**
    * Default answers by input shape: chat (`messages`; an SSE stream when `stream: true`), rerank
-   * (`contexts`, in the order given, at most `top_k`), embeddings (`text`).
+   * (`contexts`, in the order given, at most `top_k`), decisions (`questions`, each undecided),
+   * embeddings (`text`).
    */
   respond: (model: string, inputs: Record<string, unknown>) => unknown = (_model, inputs) => {
     if (Array.isArray(inputs.messages)) return defaultChatAnswer(inputs)
     if (Array.isArray(inputs.contexts)) return rerankAnswer(inputs)
+    if (inputs.questions) return decisionAnswer(inputs)
     const texts = Array.isArray(inputs.text) ? inputs.text : [String(inputs.text ?? '')]
     return { shape: [texts.length, 1024], data: texts.map(t => unitVector(String(t).length)) }
   }
@@ -123,6 +125,26 @@ export function rerankAnswer(inputs: Record<string, unknown>): unknown {
   const scored = contexts.map((_, id) => ({ id, score: 1 - id / (n + 1) }))
   const topK = typeof inputs.top_k === 'number' ? inputs.top_k : n
   return { response: scored.slice(0, topK) }
+}
+
+/**
+ * The fakes' decision answer: every question undecided (an even spread), so a fake never decides
+ * anything a caller acts on.
+ */
+export function decisionAnswer(inputs: Record<string, unknown>): unknown {
+  const questions = inputs.questions as Record<string, { type: string; criteria?: object }>
+  const answers = Object.entries(questions).map(([id, { type, criteria = {} }]) => {
+    if (type === 'noul') return [id, { type, noul: 0.5 }]
+    const keys = Object.keys(criteria)
+    const probabilities = Object.fromEntries(keys.map(key => [key, 1 / keys.length]))
+    const answer = type === 'choice' ? { choice: keys[0] } : { score: (keys.length - 1) / 2 }
+    return [id, { type, ...answer, probabilities, confidence: 0 }]
+  })
+  return {
+    model: inputs.model,
+    answers: Object.fromEntries(answers),
+    usage: { input_tokens: 10, output_tokens: 0 },
+  }
 }
 
 function workersAiChatStream(

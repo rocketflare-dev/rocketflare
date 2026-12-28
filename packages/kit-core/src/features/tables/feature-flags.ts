@@ -23,6 +23,7 @@
  *   they are overriding. `set_by_user_id` is `ON DELETE SET NULL` for the same reason a fact table
  *   has no FK to `users`: administration must not fail because somebody left.
  */
+import { FEATURE_OVERRIDE_SOURCES } from '@rocketflare/kit-contracts/registry/features'
 import { relations, sql } from 'drizzle-orm'
 import {
   boolean,
@@ -78,6 +79,11 @@ export const tenantFeatureOverrides = pgTable(
      * which is why the admin UI offers three choices rather than a checkbox.
      */
     enabled: boolean('enabled').notNull(),
+    /**
+     * Who decided: a global admin, or the organisation's own admins (a flag with
+     * `organisationMayOptOut`: only ever off). An organisation may never change a `platform` one.
+     */
+    source: text('source', { enum: FEATURE_OVERRIDE_SOURCES }).notNull().default('platform'),
     setByUserId: uuid('set_by_user_id').references(() => users.id, { onDelete: 'set null' }),
     ...timestamps(),
   },

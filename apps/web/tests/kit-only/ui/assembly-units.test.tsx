@@ -20,7 +20,7 @@ import {
   uiExtensionSourcesOf,
   uiExtensionsOf,
 } from '@rocketflare/kit-ui/components/plugins/plugin-extensions'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import App from '@/ui/App'
 import { kitUi } from '@/ui/kit'
@@ -123,7 +123,7 @@ describe('where a unit’s nav lands', () => {
   it('joins unlabelled groups to the first group, a labelled one before its anchor', async () => {
     open('/', session('owner', { globalAdmin: true }))
     expect(await navOutline()).toEqual([
-      '—: Home, Chat, Agents, Knowledge, Search, Alpha, Delta',
+      '—: Home, Chat, Knowledge, Alpha, Delta',
       'Organisation: Settings, Activity',
       'Beta group: Beta',
       'Platform: Admin',
@@ -132,7 +132,7 @@ describe('where a unit’s nav lands', () => {
 
   it('hides a unit item whose own guard fails, beside the domain gate', async () => {
     open('/', session('member'))
-    expect(await navOutline()).toEqual(['—: Home, Chat, Agents, Knowledge, Search, Alpha, Delta'])
+    expect(await navOutline()).toEqual(['—: Home, Chat, Knowledge, Alpha, Delta'])
   })
 })
 
@@ -169,7 +169,7 @@ describe('the domain gate', () => {
   it('applies to a global admin too: manage all opens no unit', async () => {
     open('/', session('owner', { globalAdmin: true, domains: ['beta'] }))
     expect(await navOutline()).toEqual([
-      '—: Home, Chat, Agents, Knowledge, Search',
+      '—: Home, Chat, Knowledge',
       'Organisation: Settings, Activity',
       'Beta group: Beta',
       'Platform: Admin',
@@ -227,9 +227,7 @@ describe('the domain gate', () => {
 /** Each kit page, and the roles whose nav shows its item. */
 const KIT_PAGES: [string, MembershipRole[]][] = [
   ['/chat', ['owner', 'admin', 'member', 'support']],
-  ['/agents', ['owner', 'admin', 'member', 'support']],
   ['/documents', ['owner', 'admin', 'member', 'support']],
-  ['/search', ['owner', 'admin', 'member', 'support']],
   ['/settings', ['owner', 'admin', 'support']],
   ['/activity', ['owner', 'admin', 'support']],
   ['/admin', []],
@@ -256,6 +254,26 @@ describe('a kit page opens exactly where its nav item shows', () => {
     }
   }
 
+  // Agents has no nav item (it is in Settings), and a member still opens their own runs.
+  it.each(['owner', 'admin', 'member', 'support'] as const)('/agents opens for %s', async role => {
+    open('/agents', session(role))
+    await mainNav()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Agents' })).toBeInTheDocument()
+    expect(window.location.pathname).toBe('/agents')
+  })
+
+  // Search has no nav item either: it is the box in the top bar, which its own page does without.
+  it.each(['owner', 'member'] as const)('/search opens for %s', async role => {
+    open('/', session(role))
+    await mainNav()
+    expect(screen.getByRole('button', { name: 'Search' })).toBeInTheDocument()
+    cleanup()
+    open('/search', session(role))
+    await mainNav()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Search' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Search' })).not.toBeInTheDocument()
+  })
+
   it('/admin opens for a global admin', async () => {
     open('/admin/tenants', session('member', { globalAdmin: true }))
     await mainNav()
@@ -269,7 +287,6 @@ function navLabel(path: string): string {
     '/chat': '^Chat',
     '/agents': '^Agents',
     '/documents': '^Knowledge',
-    '/search': '^Search',
     '/settings': '^Settings',
     '/activity': '^Activity',
     '/admin': '^Admin',

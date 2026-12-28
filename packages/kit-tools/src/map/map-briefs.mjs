@@ -10,6 +10,7 @@
 const WHEN = [
   'only to connect an outside service: `.claude/skills/rf-integrate/SKILL.md`',
   'only for code in `packages/plugin-*`: `.claude/skills/rf-plugin/SKILL.md`',
+  'only for facts read from documents: `.claude/rules/kit/knowledge-facts.md`',
 ]
 
 /**

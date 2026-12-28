@@ -26,6 +26,7 @@ import {
 } from './jobs/internal/scheduled'
 import { handleTenantPurge } from './org/tenant-purge'
 import { checkMatrix, type RoleMatrix } from './permissions/roles'
+import { peopleSearchList } from './search/people-search'
 import { type CoreUnit, KIT_UNIT_IDS } from './units/units'
 
 /** The core job types kit-core handles itself. */
@@ -60,4 +61,5 @@ export const createKitCoreUnit = (roles: RoleMatrix<string>) =>
       ],
     },
     uploadTargetHandlers: [fileTarget('avatars'), fileTarget('uploads')],
+    searchLists: [peopleSearchList],
   }) as const satisfies CoreUnit

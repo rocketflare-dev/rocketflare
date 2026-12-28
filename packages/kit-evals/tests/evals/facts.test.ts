@@ -7,9 +7,10 @@ import { existsSync } from 'node:fs'
 import path from 'node:path'
 import { entityTypeIssues } from '@rocketflare/kit-ai/knowledge/facts/internal/registry'
 import { describe, expect, it } from 'vitest'
+import { z } from 'zod'
 import { type Corpus, loadCorpus } from '../../src/corpus'
 import { DATASETS_DIR } from '../../src/dataset'
-import { corpusEntityTypes, type StoredFact, scoreConflicts } from '../../src/facts'
+import { corpusEntityTypes, corpusTypes, type StoredFact, scoreConflicts } from '../../src/facts'
 
 const corpus = {
   name: 'fixture',
@@ -180,6 +181,19 @@ describe('scoreConflicts', () => {
 })
 
 const BRIGHTSIDE_DOCS = path.join(DATASETS_DIR, 'kit-only', 'brightside', 'docs')
+
+describe('corpusTypes', () => {
+  const own = { type: 'crm.site', label: 'Site', facts: z.object({ units: z.number() }) }
+  const about = (entityType: string) => ({ entities: [{ entityType, name: 'x', aliases: [] }] })
+
+  it('reads an app’s corpus for the app’s own types, and the kit’s for the kit’s', () => {
+    expect(corpusTypes(about('crm.site'), [own])).toMatchObject([
+      { type: 'crm.site', facts: own.facts },
+    ])
+    const kits = corpusTypes(about('example-sales.service'), [own]).map(t => t.type)
+    expect(kits).toEqual(corpusEntityTypes().map(t => t.type))
+  })
+})
 
 describe('corpusEntityTypes', () => {
   it('passes the registry rules a domain type must', () => {

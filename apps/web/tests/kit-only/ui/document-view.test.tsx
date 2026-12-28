@@ -5,7 +5,7 @@
  * text yet says so from the 409 rather than showing an empty window; `?q=` marks its matches as
  * `<mark>` nodes; and paging is one query per snapped offset with no accumulating state.
  */
-import { screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import DocumentViewPage from '@/ui/pages/documents/DocumentViewPage'
@@ -13,9 +13,11 @@ import {
   IDS,
   jsonResponse,
   makeSession,
+  makeTenant,
   paged,
   type RouteTable,
   renderWithProviders,
+  requestBody,
   stubFetch,
 } from '../../ui/helpers/renderWithProviders'
 
@@ -59,7 +61,7 @@ const content = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 })
 
-function mount(routes: RouteTable = {}, route = `/documents/${DOC}`) {
+function mount(routes: RouteTable = {}, route = `/documents/${DOC}`, session = makeSession()) {
   const fetchMock = stubFetch({
     [`/api/ai/documents/${DOC}`]: doc(),
     [`/api/ai/documents/${DOC}/content`]: content(),
@@ -70,7 +72,7 @@ function mount(routes: RouteTable = {}, route = `/documents/${DOC}`) {
     <Routes>
       <Route path="/documents/:documentId" element={<DocumentViewPage />} />
     </Routes>,
-    { session: makeSession(), route }
+    { session, route }
   )
   return fetchMock
 }
@@ -130,6 +132,87 @@ describe('Document viewer', () => {
     expect(await screen.findByText(/warehouse policy/)).toBeInTheDocument()
     expect(screen.queryByLabelText(/\(PDF\)/)).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Original' })).toBeInTheDocument()
+  })
+
+  it('says it is indexing, then reading facts, then neither', async () => {
+    let indexed = false
+    let read = false
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      mount(
+        {
+          [`/api/ai/documents/${DOC}`]: () =>
+            doc(
+              indexed
+                ? { facts: { state: read ? 'read' : 'waiting', count: 0, review: 0 } }
+                : { status: 'pending' }
+            ),
+          [`/api/ai/documents/${DOC}/content`]: () =>
+            indexed
+              ? content()
+              : jsonResponse(
+                  { error: 'Not converted', statusCode: 409, code: 'document_not_converted' },
+                  409
+                ),
+        },
+        `/documents/${DOC}`,
+        makeSession({ features: ['knowledge-facts'] })
+      )
+      expect(await screen.findByText('Indexing')).toBeInTheDocument()
+      expect(await screen.findByText(/still being converted/)).toBeInTheDocument()
+      indexed = true
+      await vi.advanceTimersByTimeAsync(2100)
+      expect(await screen.findByText('Reading facts')).toBeInTheDocument()
+      expect(screen.queryByText('Indexing')).not.toBeInTheDocument()
+      // The text there was none of is read again.
+      expect(await screen.findByText(/Everyone joining the warehouse/)).toBeInTheDocument()
+      read = true
+      await vi.advanceTimersByTimeAsync(5100)
+      await waitFor(() => expect(screen.queryByText('Reading facts')).not.toBeInTheDocument())
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('tells facts to update from a reading that did not finish, and offers to read again', async () => {
+    const said = async (state: string, mayAsk: boolean) => {
+      mount(
+        {
+          [`/api/ai/documents/${DOC}`]: doc({ facts: { state, count: 1, review: 0 } }),
+          [`/api/knowledge/documents/${DOC}/facts`]: {
+            documentId: DOC,
+            entityTypesRegistered: 1,
+            reading: { waiting: false, mayAsk },
+            groups: [
+              {
+                entity: {
+                  kind: 'staging',
+                  type: 'crm.customer',
+                  id: CHUNK,
+                  name: 'Acme',
+                  typeLabel: 'Customer',
+                },
+                facts: [],
+              },
+            ],
+          },
+        },
+        `/documents/${DOC}?tab=facts`,
+        makeSession({ features: ['knowledge-facts'] })
+      )
+      await screen.findByRole('link', { name: 'Acme' })
+      const text = document.body.textContent
+      const offered = screen.queryByRole('button', { name: 'Read again' }) !== null
+      cleanup()
+      return { text, offered }
+    }
+    const outdated = await said('outdated', true)
+    expect(outdated.text).toContain('Read again to update.')
+    expect(outdated.text).toContain('These facts still work.')
+    expect(outdated.offered).toBe(true)
+    const unfinished = await said('unfinished', false)
+    expect(unfinished.text).toContain("Last reading didn't finish.")
+    expect(unfinished.offered).toBe(false)
   })
 
   it('marks ?q= matches as <mark> nodes, never as raw HTML', async () => {
@@ -224,6 +307,34 @@ describe('Document viewer', () => {
     )
     // The metadata panel is on the same tab and reports what chunking produced.
     await waitFor(() => expect(screen.getByText('Embedding dimension')).toBeInTheDocument())
+  })
+
+  it('lets its owner correct the day it was written, and shows a colleague the day alone', async () => {
+    const written = { writtenAt: '2025-03-14T00:00:00.000Z' }
+    const fetchMock = mount(
+      {
+        [`/api/ai/documents/${DOC}`]: doc(written),
+        [`PUT /api/ai/documents/${DOC}/written`]: doc({ writtenAt: '2024-02-01T00:00:00.000Z' }),
+      },
+      `/documents/${DOC}?tab=details`
+    )
+    const field = await screen.findByLabelText('Written')
+    expect(field).toHaveValue('2025-03-14')
+    expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument()
+    fireEvent.change(field, { target: { value: '2024-02-01' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() =>
+      expect(requestBody(fetchMock, `PUT /api/ai/documents/${DOC}/written`)).toEqual({
+        writtenOn: '2024-02-01',
+      })
+    )
+
+    cleanup()
+    const reader = makeSession({ tenant: makeTenant({ role: 'member' }) })
+    const theirs = { ...written, ownerUserId: '88888888-8888-4888-8888-888888888888' }
+    mount({ [`/api/ai/documents/${DOC}`]: doc(theirs) }, `/documents/${DOC}?tab=details`, reader)
+    expect(await screen.findByText('Written')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Written')).not.toBeInTheDocument()
   })
 
   it('says so when the document is gone rather than rendering an empty shell', async () => {

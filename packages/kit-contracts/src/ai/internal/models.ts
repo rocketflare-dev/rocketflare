@@ -220,7 +220,7 @@ export function openAiModelTraits(model: string): ModelTraits {
 export const WORKERS_AI_VISION_MODELS: readonly string[] = [
   '@cf/google/gemma-4-26b-a4b-it',
   '@cf/qwen/qwen3.8-27b',
-  '@cf/deepseek-ai/deepseek-v4.1-flash-1017',
+  '@cf/deepseek-ai/deepseek-v4.1-flash-1214',
   '@cf/thinkingmachines/inkling-2-small',
   '@cf/meta/llama-4-scout-17b-16e-instruct',
   '@cf/mistralai/mistral-small-3.1-24b-instruct',
@@ -230,12 +230,11 @@ export const WORKERS_AI_VISION_MODELS: readonly string[] = [
 /**
  * The Workers AI models the kit sends `reasoning_effort` to: they take `low`, `high` and `max`, always
  * reason, and are at `max` when told nothing. Checked against the model pages and the input types
- * `wrangler types` writes, 2026-12-26. Any other word (`medium`) counts as `max`. GLM 5.2 takes other values, and
- * GLM 4.7 Flash none.
+ * `wrangler types` writes, 2026-12-27. Any other word (`medium`) counts as `max`. GLM 4.7 Flash takes none.
  */
 const WORKERS_AI_EFFORT_MODELS: ReadonlySet<string> = new Set([
   '@cf/zai-org/glm-5.3',
-  '@cf/zai-org/glm-5.3-flash',
+  '@cf/deepseek-ai/deepseek-v4.1-flash-1214',
 ])
 
 const VISION_MODELS: ReadonlySet<string> = new Set(WORKERS_AI_VISION_MODELS)

@@ -16,7 +16,7 @@
  *    decisions**: a fact somebody confirmed or rejected stays, and a new reading of the same entity,
  *    key and value takes its place IN the kept row (fresh citation, same decision — rejected stays
  *    rejected, confirmed stays confirmed by the same person). A kept fact the new reading does not
- *    repeat is deleted when the run ends, unless a section failed. Kept in the table, not in
+ *    repeat is deleted when the run ends, unless the text is the one read before or a section failed. Kept in the table, not in
  *    memory, so a retried run still finds them.
  * 3. **Sections.** Its stored chunks, consecutive ones joined up to `SECTION_MAX_CHARS` (chunks
  *    already begin and end at headings, so a section does too) — `buildSections`.
@@ -61,14 +61,19 @@ import type { HostSlice } from '@rocketflare/kit-core/platform/host'
 import type { Platform } from '@rocketflare/kit-core/platform/types'
 import type { Realtime } from '@rocketflare/kit-core/realtime/internal/realtime'
 import { tenants } from '@rocketflare/kit-core/schema'
-import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm'
+import { and, asc, eq, inArray, isNull, ne, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import type { AiConfig } from '../../../config'
 import { AiNotConfiguredError } from '../../../models/internal/errors'
-import { type ResolvedChat, resolveChat, resolveEmbeddings } from '../../../models/internal/resolve'
+import {
+  plannedChatModel,
+  type ResolvedChat,
+  resolveChat,
+  resolveEmbeddings,
+} from '../../../models/internal/resolve'
 import { traceChatClient } from '../../../models/internal/tracing'
 import { addUsage, ZERO_USAGE } from '../../../models/types'
-import { resolvePrompt } from '../../../prompts/internal/registry'
+import { promptPlatformModel, resolvePrompt } from '../../../prompts/internal/registry'
 import {
   chunks,
   type DocumentRow,
@@ -99,12 +104,6 @@ import {
   type ResolvedEntity,
 } from '../entities'
 import { entityVisibleSql } from '../facts-sql'
-import {
-  type EntityQuestion,
-  type KnowledgeJudge,
-  knowledgeJudgeFor,
-  type ValueQuestion,
-} from '../judge'
 import { judgedPairId, loadJudged, storeJudgements } from '../judgements'
 import { locateQuote } from '../quotes'
 import { decidedSql, removeDocumentFacts, removeFacts } from '../remove'
@@ -116,7 +115,14 @@ import {
   windowOrder,
 } from '../state'
 import type { EntityTypeRegistration } from '../types'
+import { isRead, markFactsReading, readingWith, releaseClaims } from '../unread'
 import { coerceFactValue, factCompareKey, valueKey, valueRefOf, valueText } from '../values'
+import {
+  type EntityQuestion,
+  type KnowledgeJudge,
+  knowledgeJudgeFor,
+  type ValueQuestion,
+} from './judge'
 import { nudgeKnowledgeChange, reviewersOfDocument } from './notify'
 import { knowledgeEntityTypes } from './registry'
 import { recomputeKey } from './review'
@@ -445,6 +451,7 @@ interface DecidedFact {
   state: FactState
   validFrom: Date | null
   validTo: Date | null
+  validFromSet: boolean
 }
 
 async function decidedFactsOf(
@@ -464,12 +471,15 @@ async function decidedFactsOf(
       state: knowledgeFacts.state,
       validFrom: knowledgeFacts.validFrom,
       validTo: knowledgeFacts.validTo,
+      validFromSet: knowledgeFacts.validFromSet,
     })
     .from(knowledgeFacts)
     .where(
       and(
         eq(knowledgeFacts.tenantId, tenantId),
         eq(knowledgeFacts.documentId, documentId),
+        // A value a person set is not the document's: no reading repeats, refreshes or removes it.
+        ne(knowledgeFacts.sourceKind, 'person'),
         decidedSql
       )
     )
@@ -574,6 +584,7 @@ export interface ExtractionReport {
     | 'document_missing'
     | 'not_indexed'
     | 'content_changed'
+    | 'already_read'
     | 'feature_off'
     | 'no_entity_types'
     | 'no_chat_model'
@@ -633,6 +644,8 @@ export interface ExtractInput {
   documentId: string
   /** The text the enqueue saw; a document whose hash differs now is skipped. */
   contentHash?: string
+  /** Skip a document whose text was already read. */
+  unreadOnly?: boolean
 }
 
 const emptyReport = (status: ExtractionReport['status'], reason?: ExtractionReport['reason']) =>
@@ -665,7 +678,13 @@ export async function extractDocumentFacts(
   input: ExtractInput,
   deps: ExtractDeps = {}
 ): Promise<ExtractionReport> {
-  const run = () => runExtraction(db, cfg, platform, host, input, deps)
+  const run = async () => {
+    const report = await runExtraction(db, cfg, platform, host, input, deps)
+    // Nothing a retry could change stopped it, so it is no longer waiting. A changed text keeps
+    // its claim out too: the newer index enqueued its own reading.
+    if (report.status === 'skipped') await releaseClaims(db, input.tenantId, input.documentId)
+    return report
+  }
   const describe = (r: ExtractionReport) => ({
     output: {
       status: r.status,
@@ -718,6 +737,16 @@ async function runExtraction(
   }
   const types = deps.types ?? knowledgeEntityTypes(host.units)
   if (types.length === 0) return emptyReport('skipped', 'no_entity_types')
+  const model = {
+    promptKey: 'knowledge-extract' as const,
+    platformModel: promptPlatformModel(host.units, 'knowledge-extract'),
+  }
+  if (input.unreadOnly) {
+    const chosen = await plannedChatModel(db, cfg, platform, tenantId, model)
+    if (isRead(doc, chosen && (await readingWith(chosen, types)))) {
+      return emptyReport('skipped', 'already_read')
+    }
+  }
   if (!(await tenantFeatures(db, cfg, host, tenantId)).includes(KNOWLEDGE_FACTS_FEATURE)) {
     return emptyReport('skipped', 'feature_off')
   }
@@ -727,9 +756,24 @@ async function runExtraction(
       deps.jobs,
       {
         type: 'knowledge.extract',
-        payload: { tenantId, documentId, contentHash: doc.contentHash ?? undefined },
+        payload: {
+          tenantId,
+          documentId,
+          contentHash: doc.contentHash ?? undefined,
+          ...(input.unreadOnly && { unreadOnly: true }),
+        },
       },
       { delaySeconds }
+    )
+    await markFactsReading(
+      db,
+      {
+        tenantId,
+        id: documentId,
+        contentHash: doc.contentHash,
+        writtenAt: doc.writtenAt,
+      },
+      'put_off'
     )
     deps.logger?.info(
       { tenantId, documentId, delaySeconds },
@@ -740,7 +784,7 @@ async function runExtraction(
 
   let chat: ResolvedChat
   try {
-    chat = await resolveChat(db, cfg, platform, tenantId, { promptKey: 'knowledge-extract' })
+    chat = await resolveChat(db, cfg, platform, tenantId, model)
   } catch (err) {
     if (err instanceof AiNotConfiguredError) return emptyReport('skipped', 'no_chat_model')
     throw err
@@ -756,12 +800,13 @@ async function runExtraction(
   const decided = await decidedFactsOf(db, tenantId, documentId)
   const kept = new Set<string>()
   /**
-   * The decided facts this reading did not repeat go now — unless a section failed, when the
-   * reading is incomplete and their absence is no evidence (they stay until the next run).
+   * The decided facts this reading did not repeat go now, if the text is a new one. Of the text
+   * already read their absence says nothing (another model missed them), nor when a section failed.
    */
+  const sameText = doc.factsReadHash === (doc.contentHash ?? '')
   const finish = async () => {
     const stale = decided.filter(d => !kept.has(d.id)).map(d => d.id)
-    if (stale.length > 0 && report.failedSections === 0) {
+    if (stale.length > 0 && report.failedSections === 0 && !sameText) {
       report.replaced += await removeFacts(db, tenantId, inArray(knowledgeFacts.id, stale))
     }
     if (nudging && (report.replaced > 0 || report.factIds.length > 0)) {
@@ -771,6 +816,21 @@ async function runExtraction(
         ...reviewersAfter,
         documentReviewer(doc),
       ])
+    }
+    // An incomplete reading stays unread, and can be asked for again.
+    if (report.failedSections === 0) {
+      await markFactsReading(
+        db,
+        {
+          tenantId,
+          id: documentId,
+          contentHash: doc.contentHash,
+          writtenAt: doc.writtenAt,
+        },
+        { readWith: await readingWith(chat, types) }
+      )
+    } else {
+      await releaseClaims(db, tenantId, documentId)
     }
     return report
   }
@@ -800,7 +860,7 @@ async function runExtraction(
     tenantName: tenant?.name ?? '',
   })
   const typeByName = new Map(types.map(t => [t.type, t]))
-  const documentDate = doc.createdAt
+  const documentDate = doc.writtenAt
   const sourceKind = documentSourceKind(doc)
   const reviewerUserId = documentReviewer(doc)
   // Tenant-wide only when every member may open the document: `tenant` visibility in the core
@@ -885,6 +945,9 @@ async function runExtraction(
                 'Submit every fact this section states about the registered entity types. Call exactly once; an empty list when there are none.',
               schema: submitFactsSchema,
             },
+            // With no reasoning it misses people; at the model's default it takes three times as
+            // long for the same facts. Another provider keeps the organisation's setting.
+            ...(chat.provider === 'workers_ai' && { reasoning: 'light' as const }),
             onUsage: usage => {
               report.usage = addUsage(report.usage, usage)
               void recordExtractionUsage(db, tenantId, doc.ownerUserId, chat, usage)
@@ -1367,7 +1430,9 @@ async function judgeValues(
           entity: { type: ref.type, label: p.reg.label, name: p.entity.name },
           key: p.key,
           meaning: keyMeaning(p.reg, p.key),
-          a: { value: h.valueText, quote: h.quote, document: h.title },
+          a: h.quote
+            ? { value: h.valueText, quote: h.quote, document: h.title }
+            : { value: h.valueText, quote: h.valueText, document: 'set by a person' },
           b: {
             value: valueText(p.value),
             quote: section.text.slice(p.located.start, p.located.end),
@@ -1394,7 +1459,7 @@ async function judgeValues(
 
 /**
  * Refresh a kept decided fact from the new reading — its citation, confidence, document date and
- * validity — without touching its decision (`state`, `confirmed_*`, `conflicts_with`). A
+ * validity, but not a start a person gave — without touching its decision (`state`, `confirmed_*`, `conflicts_with`). A
  * confirmed fact whose validity moved has its key decided again (`recomputeKey`), since a window
  * is what tells a change over time from a disagreement; a rejected one is history either way.
  */
@@ -1402,11 +1467,12 @@ async function keepDecidedFact(
   db: AiKnowledgeDatabase,
   tenantId: string,
   prior: DecidedFact,
-  next: Omit<
+  read: Omit<
     FactToWrite,
     'tenantId' | 'entityKind' | 'entityType' | 'entityId' | 'key' | 'valueKey' | 'documentId'
   >
 ): Promise<void> {
+  const next = prior.validFromSet ? { ...read, validFrom: prior.validFrom } : read
   await db.transaction(async tx => {
     await tx
       .update(knowledgeFacts)
@@ -1414,7 +1480,7 @@ async function keepDecidedFact(
       .where(and(eq(knowledgeFacts.tenantId, tenantId), eq(knowledgeFacts.id, prior.id)))
     const moved =
       !sameTime(prior.validFrom, next.validFrom) || !sameTime(prior.validTo, next.validTo)
-    if (moved && prior.state !== 'rejected') {
+    if (moved && prior.state !== 'rejected' && prior.state !== 'superseded') {
       await recomputeKey(
         tx,
         tenantId,

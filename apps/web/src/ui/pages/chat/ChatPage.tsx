@@ -18,6 +18,7 @@ import type { Conversation } from '@rocketflare/kit-contracts/ai/chat'
 import { ChatNotConfigured } from '@rocketflare/kit-ui/components/chat/ChatNotConfigured'
 import { ChatStatsPanel } from '@rocketflare/kit-ui/components/chat/ChatStatsPanel'
 import { ChatThread } from '@rocketflare/kit-ui/components/chat/ChatThread'
+import { NewChat } from '@rocketflare/kit-ui/components/chat/NewChat'
 import {
   ConfirmModal,
   EmptyState,
@@ -35,7 +36,7 @@ import {
 import { usePermissions } from '@rocketflare/kit-ui/hooks/usePermissions'
 import { isAiNotConfigured } from '@rocketflare/kit-ui/streams/aguiStream'
 import { useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 
 /** Whether the inspector was left open. Remembered, because it is a working posture, not a task. */
 const STATS_PREFERENCE_KEY = 'chat:stats'
@@ -56,6 +57,8 @@ function contextWords(kind: string): { what: string; unit: string } {
 
 export default function ChatPage() {
   const { conversationId } = useParams<{ conversationId: string }>()
+  // Words another page put in the message box (`/chat?q=`); the person sends them.
+  const question = useSearchParams()[0].get('q')?.trim()
   const navigate = useNavigate()
   const { can } = usePermissions()
   const canConfigure = can('manage', 'AiConfig')
@@ -165,6 +168,8 @@ export default function ChatPage() {
           <div className="flex-1 flex items-center justify-center p-6">
             <ChatNotConfigured />
           </div>
+        ) : !conversationId && question ? (
+          <NewChat message={question} composerId="chat-composer" />
         ) : !conversationId ? (
           <div className="flex-1 flex items-center justify-center p-6">
             <EmptyState

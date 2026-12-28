@@ -11,6 +11,7 @@ import {
   type ProviderPreset,
   presetsFor,
   WORKERS_AI_CHAT_MODEL,
+  WORKERS_AI_FACTS_MODEL,
   WORKERS_AI_RERANK_MODEL,
 } from '@rocketflare/kit-contracts/ai/config'
 
@@ -68,14 +69,8 @@ export interface ProviderInfo {
 export const WORKERS_AI_TOOL_CHOICE_MODELS = [
   WORKERS_AI_CHAT_MODEL,
   '@cf/google/gemma-4-26b-a4b-it',
-  '@cf/zai-org/glm-5.3-flash',
-  '@cf/deepseek-ai/deepseek-v4-flash-0731',
+  WORKERS_AI_FACTS_MODEL,
   '@cf/qwen/qwen3.8-27b',
-  '@cf/nvidia/nemotron-3-120b-a12b',
-  '@cf/moonshotai/kimi-k2.6',
-  '@cf/moonshotai/kimi-k2.7-code',
-  '@cf/deepseek-ai/deepseek-v4-pro-0813',
-  '@cf/zai-org/glm-5.2',
   '@cf/zai-org/glm-5.3',
 ] as const
 
@@ -87,11 +82,7 @@ export const WORKERS_AI_TOOL_CHOICE_MODELS = [
  */
 const WORKERS_AI_PICKER_MODELS: readonly string[] = [
   WORKERS_AI_CHAT_MODEL,
-  '@cf/deepseek-ai/deepseek-v4-flash-0731',
-  '@cf/moonshotai/kimi-k2.6',
-  '@cf/moonshotai/kimi-k2.7-code',
-  '@cf/deepseek-ai/deepseek-v4-pro-0813',
-  '@cf/zai-org/glm-5.2',
+  WORKERS_AI_FACTS_MODEL,
   '@cf/zai-org/glm-5.3',
 ]
 

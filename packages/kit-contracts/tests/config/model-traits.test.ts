@@ -86,13 +86,13 @@ describe('OpenAI traits', () => {
   it('anthropic_compatible keeps the budget contract; providers without a control have none', () => {
     expect(modelTraits('anthropic_compatible', 'claude-opus-5-5').thinking).toBe('extended')
     expect(modelTraits('openai_compatible', 'gpt-6-luna').thinking).toBe('none')
-    expect(modelTraits('workers_ai', '@cf/moonshotai/kimi-k2.6').thinking).toBe('none')
+    expect(modelTraits('workers_ai', '@cf/qwen/qwen3.8-27b').thinking).toBe('none')
   })
 })
 
 describe('Workers AI traits', () => {
-  it('GLM 5.3 and its Flash take an effort of their own words and cannot stop reasoning', () => {
-    for (const model of ['@cf/zai-org/glm-5.3', '@cf/zai-org/glm-5.3-flash']) {
+  it('GLM 5.3 and DeepSeek V4.1 Flash take an effort of their own words and cannot stop reasoning', () => {
+    for (const model of ['@cf/zai-org/glm-5.3', '@cf/deepseek-ai/deepseek-v4.1-flash-1214']) {
       expect(modelTraits('workers_ai', model)).toMatchObject({
         thinking: 'effort',
         thinksAnyway: true,
@@ -109,7 +109,7 @@ describe('Workers AI traits', () => {
   })
 
   it('no other model has a control', () => {
-    for (const model of ['@cf/zai-org/glm-4.7-flash', '@cf/zai-org/glm-5.2', '@cf/x/y']) {
+    for (const model of ['@cf/zai-org/glm-4.7-flash', '@cf/qwen/qwen3.8-27b', '@cf/x/y']) {
       expect(reasoningControl('workers_ai', model).kind).toBe('none')
     }
   })

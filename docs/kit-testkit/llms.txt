@@ -80,19 +80,20 @@ expectAnswer conformance/routes/host:92-101 function — The success rule.
 expectCookies conformance/routes/host:102-111 function — The cookie rule.
 expectRefusal conformance/routes/host:112-121 function — The error rule.
 expectStream conformance/routes/host:122-131 function — The stream rule (`answer: 'sse'`).
-HostRequest conformance/routes/host:132-147 interface — One request, as the host sends it.
-itRefusesApiKeys conformance/routes/host:148-157 function — The `session` rule, one test.
-itRequiresSignIn conformance/routes/host:158-167 function — The sign-in rule, one test.
-NO_SUCH_ID conformance/routes/host:168-177 const — A uuid no row has.
-once conformance/routes/host:178-187 function — One value per key, computed on first use.
-pathFor conformance/routes/host:188-197 function — The path a call sends.
-required conformance/routes/host:198-207 function — The step a host must supply for a suite, or the test fails naming it.
-RouteHost conformance/routes/host:208-234 interface — What an app hands the route suites.
-RouteOrganisation conformance/routes/host:235-251 interface — A fresh organisation, with an owner and a plain member, each able to call its routes.
-RoutePerson conformance/routes/host:252-265 interface — A signed-in person with no organisation yet.
-runsAheadOfRollout conformance/routes/host:266-275 function — Whether the app runs `role` ahead of rollout (`aheadOfRollout` on its role contracts).
-tenancyModeOf conformance/routes/host:276-285 function — The tenancy mode the app runs in, as its own session answer states it (`tenancyMode`).
-Without conformance/routes/host:286-294 type — What a request may be sent without (`RouteHost.send`).
+expectUnauthenticated conformance/routes/host:132-141 function — Refused without the credential the route takes.
+HostRequest conformance/routes/host:142-157 interface — One request, as the host sends it.
+itRefusesApiKeys conformance/routes/host:158-167 function — The `session` rule, one test.
+itRequiresSignIn conformance/routes/host:168-177 function — The sign-in rule, one test.
+NO_SUCH_ID conformance/routes/host:178-187 const — A uuid no row has.
+once conformance/routes/host:188-197 function — One value per key, computed on first use.
+pathFor conformance/routes/host:198-207 function — The path a call sends.
+required conformance/routes/host:208-217 function — The step a host must supply for a suite, or the test fails naming it.
+RouteHost conformance/routes/host:218-244 interface — What an app hands the route suites.
+RouteOrganisation conformance/routes/host:245-261 interface — A fresh organisation, with an owner and a plain member, each able to call its routes.
+RoutePerson conformance/routes/host:262-275 interface — A signed-in person with no organisation yet.
+runsAheadOfRollout conformance/routes/host:276-285 function — Whether the app runs `role` ahead of rollout (`aheadOfRollout` on its role contracts).
+tenancyModeOf conformance/routes/host:286-295 function — The tenancy mode the app runs in, as its own session answer states it (`tenancyMode`).
+Without conformance/routes/host:296-304 type — What a request may be sent without (`RouteHost.send`).
 CONFORMANCE_INTEGRATION conformance/routes/integrations:9-18 const — The id of the integration the host composes for these suites.
 conformanceIntegrationsPlugin conformance/routes/integrations:19-28 const — The server plugin the route host installs.
 describeIntegrationsRoutes conformance/routes/integrations:29-35 const
@@ -103,6 +104,7 @@ describeMcpRoutes conformance/routes/mcp:9-15 const
 describeMeRoutes conformance/routes/me:9-15 const
 describeMembersRoutes conformance/routes/members:9-15 const
 describeNotificationsRoutes conformance/routes/notifications:9-15 const
+describeSearchRoutes conformance/routes/search:9-15 const
 describeTenantRoutes conformance/routes/tenant:9-15 const
 describeTracesRoutes conformance/routes/traces:9-15 const
 describeUploadsRoutes conformance/routes/uploads:9-15 const

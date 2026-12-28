@@ -19,20 +19,23 @@
 import type {
   EntityActionResponse,
   EntityTarget,
-  FactReviewAction,
+  FactReviewRequest,
   FactReviewResponse,
   KNOWLEDGE_REVIEW_KINDS,
 } from '@rocketflare/kit-contracts/ai/knowledge-facts'
 import {
   documentFactsRoute,
   entityCardRoute,
+  entityConnectionsRoute,
   keepEntitySeparateRoute,
+  knowledgeMapRoute,
   listKnowledgeEntitiesRoute,
   listKnowledgeReviewRoute,
   mentionedFactsRoute,
   mergeEntityRoute,
   promoteCandidatesRoute,
   promoteEntityRoute,
+  readDocumentAgainRoute,
   reviewFactRoute,
 } from '@rocketflare/kit-contracts/routes/knowledge'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -69,6 +72,15 @@ export function useEntityCard(type: string | undefined, id: string | undefined, 
     queryKey: queryKeys.knowledge.entity(type ?? '', id ?? ''),
     queryFn: () => callRoute(entityCardRoute, { params: { type: type ?? '', id: id ?? '' } }),
     enabled: enabled && Boolean(type && id),
+  })
+}
+
+/** What an entity names and what names it, for the picture at the top of its page. */
+export function useEntityConnections(type: string, id: string) {
+  return useQuery({
+    queryKey: queryKeys.knowledge.connections(type, id),
+    queryFn: () => callRoute(entityConnectionsRoute, { params: { type, id } }),
+    enabled: Boolean(type && id),
   })
 }
 
@@ -111,13 +123,9 @@ function useKnowledgeMutation<V, R>(mutationFn: (vars: V) => Promise<R>) {
 }
 
 export function useReviewFact() {
-  return useKnowledgeMutation<{ factId: string; action: FactReviewAction }, FactReviewResponse>(
-    ({ factId, action }) =>
-      callRoute(
-        reviewFactRoute,
-        { params: { id: factId }, body: { action } },
-        { showErrorToast: false }
-      )
+  return useKnowledgeMutation<{ factId: string } & FactReviewRequest, FactReviewResponse>(
+    ({ factId, ...body }) =>
+      callRoute(reviewFactRoute, { params: { id: factId }, body }, { showErrorToast: false })
   )
 }
 
@@ -156,17 +164,29 @@ export function useKeepEntitySeparate() {
 export function useMentionedFacts(q: string, enabled = true) {
   return useQuery({
     queryKey: queryKeys.knowledge.mentioned(q),
-    queryFn: () => callRoute(mentionedFactsRoute, { query: { q } }),
+    queryFn: ({ signal }) => callRoute(mentionedFactsRoute, { query: { q } }, { signal }),
     enabled: enabled && q.trim().length > 0,
   })
 }
 
 /** `GET /api/knowledge/documents/:id/facts` — the document viewer's Facts tab. */
+/** Asked again every few seconds while the document waits to be read. */
 export function useDocumentFacts(documentId: string | undefined, enabled = true) {
   return useQuery({
     queryKey: queryKeys.knowledge.documentFacts(documentId ?? ''),
     queryFn: () => callRoute(documentFactsRoute, { params: { id: documentId ?? '' } }),
     enabled: enabled && Boolean(documentId),
+    refetchInterval: query => (query.state.data?.reading?.waiting ? WAITING_POLL_MS : false),
+  })
+}
+
+/** Read one document's facts again. */
+export function useReadDocumentAgain(documentId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () => callRoute(readDocumentAgainRoute, { params: { id: documentId } }),
+    onSuccess: facts =>
+      queryClient.setQueryData(queryKeys.knowledge.documentFacts(documentId), facts),
   })
 }
 
@@ -203,3 +223,17 @@ export function useKnowledgeEntities(filters: EntityListFilters, enabled = true)
     placeholderData: keepPreviousData,
   })
 }
+
+/** `GET /api/knowledge/map` — the same view by kind: how many of each, and what links them. */
+export function useKnowledgeMap(
+  filters: Pick<EntityListFilters, 'sourceKinds' | 'needsLook' | 'q'>
+) {
+  const params = entityListParams(filters)
+  return useQuery({
+    queryKey: queryKeys.knowledge.map(params),
+    queryFn: () => callRoute(knowledgeMapRoute, { query: params }),
+    placeholderData: keepPreviousData,
+  })
+}
+
+const WAITING_POLL_MS = 5_000

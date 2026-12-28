@@ -6,6 +6,7 @@
  */
 import {
   defaultModelFor,
+  modelRetirement,
   presetsFor,
   THINKING_MAX_BUDGET,
   THINKING_MIN_BUDGET,
@@ -63,4 +64,13 @@ describe('reasoning on every offered chat model', () => {
     }
     expect(thinkingIssue(provider, o.model, true, { enabled: false })).toBeNull()
   })
+})
+
+it('offers no model its vendor has withdrawn or is about to', () => {
+  const withdrawn = PROVIDERS.flatMap(p =>
+    Object.values(p.suggestedModels)
+      .flat()
+      .filter(model => modelRetirement(p.id, model))
+  )
+  expect(withdrawn).toEqual([])
 })

@@ -43,13 +43,13 @@ import {
   extractDocumentFacts,
   type FactCandidate,
 } from '../../../src/knowledge/facts/internal/extract'
-import { overrideKnowledgeEntityTypesForTests } from '../../../src/knowledge/facts/internal/registry'
 import type {
   EntityQuestion,
   JudgeAnswer,
   KnowledgeJudge,
   ValueQuestion,
-} from '../../../src/knowledge/facts/judge'
+} from '../../../src/knowledge/facts/internal/judge'
+import { overrideKnowledgeEntityTypesForTests } from '../../../src/knowledge/facts/internal/registry'
 import type { EntityTypeRegistration } from '../../../src/knowledge/facts/types'
 import { buildAgentTools } from '../../../src/knowledge/tools'
 import { AiNotConfiguredError } from '../../../src/models/internal/errors'

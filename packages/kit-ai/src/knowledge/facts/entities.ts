@@ -34,7 +34,7 @@ import {
   type AccessScope,
   fullAccessScope,
 } from '@rocketflare/kit-core/permissions/internal/access'
-import { and, eq, inArray, isNull, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import { knowledgeEntities } from '../../schema'
 import type { AiKnowledgeDatabase } from '../internal/database'
 import { entityVisibleSql } from './facts-sql'
@@ -493,14 +493,19 @@ export async function findEntitiesByName(
   if (!query || options.limit <= 0) return []
   const found = new Map<string, FoundEntity>()
   const score = sql<number>`greatest(similarity(${knowledgeEntities.name}, ${query}), word_similarity(${query}, ${knowledgeEntities.name}), coalesce((select max(greatest(similarity(a, ${query}), word_similarity(${query}, a))) from unnest(${knowledgeEntities.aliases}) as a), 0))`
-  const rows = await db
+  // Ranked first, then asked whether the reader may see each until there are enough: that check costs
+  // far more than the score, and a common word is near thousands of names. The inner limit is what
+  // keeps Postgres from checking them all first; the subquery keeps the table's name, which
+  // `entityVisibleSql` reads.
+  const ranked = db
     .select({
       id: knowledgeEntities.id,
       type: knowledgeEntities.type,
       name: knowledgeEntities.name,
+      mergedInto: knowledgeEntities.mergedInto,
       promotedType: knowledgeEntities.promotedType,
       promotedId: knowledgeEntities.promotedId,
-      score: sql<number>`(${score})::float8`,
+      score: sql<number>`(${score})::float8`.as('score'),
     })
     .from(knowledgeEntities)
     .where(
@@ -508,11 +513,17 @@ export async function findEntitiesByName(
         eq(knowledgeEntities.tenantId, tenantId),
         isNull(knowledgeEntities.mergedInto),
         options.types?.length ? inArray(knowledgeEntities.type, [...options.types]) : undefined,
-        sql`${score} >= ${LOOKUP_MIN_SCORE}`,
-        entityVisibleSql(scope)
+        sql`${score} >= ${LOOKUP_MIN_SCORE}`
       )
     )
-    .orderBy(sql`${score} desc`)
+    .orderBy(sql`score desc`, asc(knowledgeEntities.id))
+    .limit(1_000_000)
+    .as('knowledge_entities')
+  const rows = await db
+    .select()
+    .from(ranked)
+    .where(entityVisibleSql(scope))
+    .orderBy(desc(ranked.score), asc(ranked.id))
     .limit(options.limit * 2)
   for (const r of rows) {
     const promoted = r.promotedType && r.promotedId

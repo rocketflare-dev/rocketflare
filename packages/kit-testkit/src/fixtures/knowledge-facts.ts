@@ -33,6 +33,7 @@ export async function seedDocument(
     title: string
     ownerUserId?: string | null
     groupIds?: string[]
+    /** When it was added, and written. */
     createdAt?: Date
   }
 ) {
@@ -46,7 +47,7 @@ export async function seedDocument(
       status: 'indexed',
       ownerUserId: input.ownerUserId ?? null,
       visibility: input.groupIds ? 'groups' : 'tenant',
-      ...(input.createdAt ? { createdAt: input.createdAt } : {}),
+      ...(input.createdAt ? { createdAt: input.createdAt, writtenAt: input.createdAt } : {}),
     })
     .returning()
   if (!doc) throw new Error('no document')
@@ -92,6 +93,8 @@ export async function seedFact(
     documentId: string
     key?: string
     value: unknown
+    /** The entity the value names, as `<kind>:<type>:<id>` (`valueRefOf`). */
+    valueRef?: string | null
     state?: FactState
     confidence?: number
     sourceKind?: SourceKind
@@ -114,6 +117,7 @@ export async function seedFact(
       key: input.key ?? 'monthly_fee_gbp',
       value: input.value,
       valueText: String(input.value),
+      valueRef: input.valueRef ?? null,
       documentId: input.documentId,
       quote: input.quote ?? `The fee is ${String(input.value)}.`,
       sourceKind: input.sourceKind ?? 'upload',

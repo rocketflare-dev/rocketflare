@@ -22,7 +22,9 @@ import {
   rerankBody,
   rerankDialect,
   rerankFnOf,
+  splitForRerank,
   toUnitScores,
+  WORKERS_AI_RERANK_PART_CHARS,
 } from '../../src/models/internal/rerank'
 
 const COHERE = 'https://api.cohere.com/v2'
@@ -359,6 +361,36 @@ describe('the Workers AI reranker', () => {
     expect(out.inputTokens).toBeNull()
     // The bare seam answers the same scores.
     expect(await rerankFnOf(client)('sky colour', ['a', 'b'])).toHaveLength(2)
+  })
+
+  it('scores a passage longer than the model reads in parts, and keeps the best one', async () => {
+    const { ai, runs } = fakeAi(inputs => ({
+      response: (inputs.contexts as { text: string }[]).map(({ text }, id) => ({
+        id,
+        score: text.includes('ANSWER') ? 0.9 : text.includes('short') ? 0.5 : 0.1,
+      })),
+    }))
+    const long = `${'filler word '.repeat(280)}ANSWER`
+    const out = await createWorkersAiRerankClient({ ai }).rerank('q', ['a short one', long], {
+      topN: 2,
+    })
+    expect(out.results).toEqual([
+      { index: 1, score: 0.9 },
+      { index: 0, score: 0.5 },
+    ])
+    const sent = ((runs[0]?.inputs.contexts ?? []) as { text: string }[]).map(c => c.text)
+    expect(sent).toHaveLength(4)
+    expect(sent.every(t => t.length <= WORKERS_AI_RERANK_PART_CHARS)).toBe(true)
+    // A document's parts must not use up the cap.
+    expect(runs[0]?.inputs).not.toHaveProperty('top_k')
+  })
+
+  it('splits without losing a word, and cuts text that has no spaces', () => {
+    const words = Array.from({ length: 900 }, (_, i) => `w${i}`).join(' ')
+    expect(splitForRerank(words).join(' ')).toBe(words)
+    const solid = 'x'.repeat(4000)
+    expect(splitForRerank(solid).join('')).toBe(solid)
+    expect(splitForRerank('')).toEqual([''])
   })
 
   it('is a RerankError on a binding failure, an odd shape or a stall — never a hang', async () => {

@@ -1,7 +1,7 @@
 /**
- * Knowledge search's pure parts (`pages/documents/SearchPage.tsx`): what the URL asks for and the
+ * The Search page's pure parts about documents (`components/search/`): what the URL asks for and the
  * request it means, the filter options from the facets, the words for a too-common query, and
- * hits grouped under their document with a card built from the list already fetched.
+ * hits grouped under their document.
  */
 import {
   type Document,
@@ -13,19 +13,56 @@ import {
   documentTypeLabel,
   type SearchHit,
 } from '@rocketflare/kit-contracts/ai/embeddings'
+import { format, subDays, subMonths } from 'date-fns'
 
 /** What the URL asks for, before validation. */
 export interface SearchUrlState {
   query: string
   documentId: string
+  /** The kit's page sets none: an upload's source is its file name, so they are no list to pick from. */
   sources: string[]
   contentTypes: string[]
+  /** The days the documents were ADDED. */
   from: string
   to: string
+  /** How recently they were WRITTEN: a {@link WRITTEN_WITHIN} key. */
+  written?: WrittenWithin
+  /** Only documents that say something about this entity. */
+  about?: { type: string; id: string }
+}
+
+/** The choices of the "written" filter. */
+export const WRITTEN_WITHIN = {
+  '30d': { label: 'Last 30 days', days: 30 },
+  '3m': { label: 'Last 3 months', months: 3 },
+  '1y': { label: 'Last year', months: 12 },
+} as const satisfies Record<string, { label: string; days?: number; months?: number }>
+export type WrittenWithin = keyof typeof WRITTEN_WITHIN
+
+const isWrittenWithin = (v: string | null): v is WrittenWithin =>
+  v !== null && Object.hasOwn(WRITTEN_WITHIN, v)
+
+/** The first day of a window that ends today, as `YYYY-MM-DD` in the reader's own time zone. */
+export function writtenSince(within: WrittenWithin, today = new Date()): string {
+  const { days = 0, months = 0 }: { days?: number; months?: number } = WRITTEN_WITHIN[within]
+  return format(subDays(subMonths(today, months), days), 'yyyy-MM-dd')
+}
+
+/** `?about=<type>:<id>`; the id is the last part, for a type may hold a colon. */
+export const aboutParam = (about: { type: string; id: string }) => `${about.type}:${about.id}`
+
+function aboutFromParam(value: string | null): SearchUrlState['about'] {
+  const at = value?.lastIndexOf(':') ?? -1
+  if (!value || at < 1 || at === value.length - 1) return undefined
+  return { type: value.slice(0, at), id: value.slice(at + 1) }
 }
 
 export function searchStateFromParams(params: URLSearchParams): SearchUrlState {
+  const written = params.get('written')
+  const about = aboutFromParam(params.get('about'))
   return {
+    ...(isWrittenWithin(written) && { written }),
+    ...(about && { about }),
     query: params.get('q') ?? '',
     documentId: params.get('documentId') ?? '',
     sources: params.getAll('source').filter(Boolean),
@@ -42,6 +79,8 @@ export function searchRequestInput(state: SearchUrlState, query = state.query) {
     ...(state.contentTypes.length ? { contentTypes: state.contentTypes } : {}),
     ...(state.from ? { createdFrom: state.from } : {}),
     ...(state.to ? { createdTo: state.to } : {}),
+    ...(state.written ? { writtenFrom: writtenSince(state.written) } : {}),
+    ...(state.about ? { about: state.about } : {}),
   }
   return {
     query,
@@ -57,7 +96,9 @@ export function activeFilterCount(state: SearchUrlState): number {
     state.sources.length +
     state.contentTypes.length +
     (state.from ? 1 : 0) +
-    (state.to ? 1 : 0)
+    (state.to ? 1 : 0) +
+    (state.written ? 1 : 0) +
+    (state.about ? 1 : 0)
   )
 }
 
@@ -70,7 +111,11 @@ export interface FilterOption {
   count: number | null
 }
 
-/** One option per source the reader can see, plus any the URL holds that the facets do not list. */
+/**
+ * One option per source the reader can see, plus any the URL holds that the facets do not list.
+ *
+ * @deprecated No replacement: one option per file name does not scale, so the Search page offers none.
+ */
 export function sourceOptions(facets: DocumentFacetValue[], selected: string[]): FilterOption[] {
   const out: FilterOption[] = facets.map(f => ({
     key: f.value,
@@ -134,9 +179,10 @@ export function groupHits(hits: SearchHit[]): HitGroup[] {
 }
 
 /**
- * The card for a group, built CLIENT-SIDE from the documents list this page already fetches for
- * its select — no request per hit. A document outside that page (the list is capped at 100)
- * degrades to what the hit itself carries, which is enough to render and to link.
+ * The card for a group, from the document the search answered with it. Without one (an older server)
+ * it has what the hit itself carries, which is enough to render and to link.
+ *
+ * @deprecated No replacement: the Search page shows a document as one row, not a card.
  */
 export function cardFor(group: HitGroup, doc: Document | undefined): DocumentCardData {
   if (doc) return documentCardFromDocument(doc)

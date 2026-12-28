@@ -119,6 +119,7 @@ case passes when the mean of its judges reaches the suite's threshold (0.7 by de
 | `ReferenceJudge()` | LLM | `expected.output` | vitest-evals `FactualityJudge` (A 0.4 · B 0.6 · C 1 · D 0 · E 1) |
 | `RecallAtK(k)` | deterministic (retrieval) | the ranked hits + `retrieval.jsonl` passages | share of expected passages in the top k |
 | `MRR()` | deterministic (retrieval) | the same | 1 / rank of the first expected passage; none → 0 |
+| `RightVerdict()`, `NoHiddenConflict()` | deterministic (decisions) | the pair's `expected` | the verdict extraction would act on; 0 only when a disagreement was called agreement |
 | `ContextPrecision(k)` | LLM (retrieval) | the top k hits | the judge marks each relevant or not; average precision over the ranking |
 
 The fact scorers for corpus answer keys — `factExtractionScore` (precision and recall against
@@ -138,6 +139,7 @@ In `packages/kit-evals/src/`.
 |---|---|---|
 | `chatHarness({ corpus?, prepare?, seed?, inspect?, evidence? })` | the real chat route, in-process. `seed(world, case)` writes rows before the turn; `inspect(world, seeded)` reads them back | the answer, tool calls, `retrieved`, `artifacts.evidence` (tools named in `evidence`), `artifacts.inspected`, usage |
 | `agentHarness(key, agents?, { prepare?, observe? })` | the real runtime, inline, over the app's agents unless `agents` is given. `prepare(world, case)` seeds the tenant and answers the input (default `case.input`) | the output, tool events, `retrieved`, the run's status, `artifacts.observed` from `observe(world, case, input)` |
+| `judgementsHarness()` | one question through the facts judge and the resolver | the verdict, its confidence and the engine |
 | `retrievalHarness(corpus)` | knowledge search as the corpus tenant's owner, 20 hits | the ranked hits |
 | `skillHarness({ skill, task, docs? })` | one model call with a skill's text (and `docs`) as the system prompt | the answer, usage |
 
@@ -166,9 +168,10 @@ document.
 
 | Suite | Runs over a corpus with | Measures |
 |---|---|---|
+| `knowledge · decisions` | `kit-only/judgements.jsonl` | whether the engine behind the facts judge calls two values one. `PLATFORM_DECISIONS_ENGINE=clef` (with the two Cloudflare vars) or a `TYPESAFE_API_KEY` picks another engine than the chat model |
 | `knowledge · retrieval` | `retrieval.jsonl` | whether search ranks the right passage high (recall, MRR, precision). No chat model |
 | `chat · knowledge` | `chat.jsonl` | answers grounded in the corpus |
-| `knowledge · facts` | `facts.jsonl` | facts extracted, conflicts caught, false alarms. It never fails a run |
+| `knowledge · facts` | `facts.jsonl` | facts extracted, conflicts caught, false alarms, for the entity types the app registers. It never fails a run |
 | `chat · conflicts` | `conflicts.jsonl` | whether an answer gives both sides of a planted conflict, with sources. Read a failure's rationale before changing a prompt: the judge may reject a correct extra source |
 
 `--rerank` and `--context` each measure one change to retrieval: compare at least three runs a side. `workers-ai` needs

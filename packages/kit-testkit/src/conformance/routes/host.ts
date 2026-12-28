@@ -431,7 +431,7 @@ export async function closedHere(
  * Refused without the credential the route takes: its 401, or, on a route closed in this app's
  * mode ({@link closedHere}), the 404 it answers everyone — which comes first is the route's.
  */
-async function expectUnauthenticated(
+export async function expectUnauthenticated(
   host: RouteHost,
   route: AnyRouteContract,
   res: Response,

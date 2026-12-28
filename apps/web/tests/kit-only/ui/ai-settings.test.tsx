@@ -174,7 +174,7 @@ describe('Settings → AI', () => {
       defaultModel: '@cf/zai-org/glm-4.7-flash',
       modelsFixed: true,
       suggestedModels: {
-        chat: ['@cf/zai-org/glm-4.7-flash', '@cf/nvidia/nemotron-3-120b-a12b'],
+        chat: ['@cf/zai-org/glm-4.7-flash', '@cf/deepseek-ai/deepseek-v4.1-flash-1214'],
         embeddings: ['@cf/baai/bge-m3'],
       },
     }
@@ -200,8 +200,8 @@ describe('Settings → AI', () => {
         .map(o => (o as HTMLOptionElement).value)
     ).toEqual(workersAi.suggestedModels.chat)
     expect(cf).toHaveValue('@cf/zai-org/glm-4.7-flash')
-    fireEvent.change(cf, { target: { value: '@cf/nvidia/nemotron-3-120b-a12b' } })
-    expect(screen.getByLabelText('Model')).toHaveValue('@cf/nvidia/nemotron-3-120b-a12b')
+    fireEvent.change(cf, { target: { value: '@cf/deepseek-ai/deepseek-v4.1-flash-1214' } })
+    expect(screen.getByLabelText('Model')).toHaveValue('@cf/deepseek-ai/deepseek-v4.1-flash-1214')
 
     // Back to an open provider, and "Other" reveals a free-text field starting empty.
     fireEvent.change(screen.getByLabelText('Provider'), { target: { value: 'anthropic' } })

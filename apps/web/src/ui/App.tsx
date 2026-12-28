@@ -25,6 +25,7 @@ import { RequireGuard } from '@rocketflare/kit-ui/components/guards/RequireGuard
 import { AbilityProvider } from '@rocketflare/kit-ui/components/permissions/AbilityContext'
 import { RoleBadge } from '@rocketflare/kit-ui/components/permissions/RoleBadge'
 import { PluginHeaderSlot } from '@rocketflare/kit-ui/components/plugins/PluginHeaderSlot'
+import { SearchTrigger } from '@rocketflare/kit-ui/components/search/SearchTrigger'
 import { ToastContainer } from '@rocketflare/kit-ui/components/shared'
 import { BrandFavicon } from '@rocketflare/kit-ui/components/shell/BrandFavicon'
 import { ConnectionBanner } from '@rocketflare/kit-ui/components/shell/ConnectionBanner'
@@ -93,6 +94,7 @@ const Notifications = lazyPage(() => import('@/ui/pages/Notifications'))
 const Activity = lazyPage(() => import('@/ui/pages/Activity'))
 const IntegrationsLanding = lazyPage(() => import('@/ui/pages/settings/IntegrationsLanding'))
 const SettingsLayout = lazyPage(() => import('@/ui/pages/settings/SettingsLayout'))
+const SettingsFrame = lazyPage(() => import('@/ui/pages/settings/SettingsFrame'))
 // Its own chunk — the markdown renderer must not ride in the main bundle.
 const ChatPage = lazyPage(() => import('@/ui/pages/chat/ChatPage'))
 // Also carries the markdown renderer (run transcripts) — lazy for the same reason.
@@ -100,11 +102,12 @@ const AgentsPage = lazyPage(() => import('@/ui/pages/agents/AgentsPage'))
 const RunPage = lazyPage(() => import('@/ui/pages/agents/RunPage'))
 const AgentPage = lazyPage(() => import('@/ui/pages/agents/AgentPage'))
 const AllRunsPage = lazyPage(() => import('@/ui/pages/agents/AllRunsPage'))
-// The knowledge base — ingest/upload + list on /documents, hybrid search on /search.
+// The knowledge base — ingest/upload + list on /documents.
 const DocumentsPage = lazyPage(() => import('@/ui/pages/documents/DocumentsPage'))
-const SearchPage = lazyPage(() => import('@/ui/pages/documents/SearchPage'))
 // The detail page — no SideNav entry; it is reached from the list, from Search and from a citation.
 const DocumentViewPage = lazyPage(() => import('@/ui/pages/documents/DocumentViewPage'))
+// Everything a reader may open, by name and by meaning; the box in the top bar leads here.
+const SearchPage = lazyPage(() => import('@/ui/pages/SearchPage'))
 // Knowledge facts (D43): one entity and its facts, behind the flag.
 const EntityPage = lazyPage(() => import('@/ui/pages/knowledge/EntityPage'))
 const AdminLayout = lazyPage(() => import('@/ui/pages/admin/AdminLayout'))
@@ -202,7 +205,12 @@ function ShellRoutes() {
     <Layout
       workspace={workspace}
       headerStart={<OrgSwitcher />}
-      headerCenter={<PluginHeaderSlot plugins={kitUi.units} placement="center" />}
+      headerCenter={
+        <>
+          <SearchTrigger />
+          <PluginHeaderSlot plugins={kitUi.units} placement="center" />
+        </>
+      }
       headerEnd={
         <>
           <PluginHeaderSlot plugins={kitUi.units} placement="end" />
@@ -280,39 +288,42 @@ const SHELL_ROUTES = (
     {/* The list and the run are two pages. A run is something a person is
         asked to ACT on, arrives at from a notification and comes back to — so it has its own
         route and its own lazy chunk, not a modal over the list. */}
-    <Route
-      path="/agents"
-      element={
-        <RequireGuard guard={AGENTS_GUARD}>
-          <AgentsPage />
-        </RequireGuard>
-      }
-    />
-    {/* `runs` is a static segment, so it outranks `:agentKey` — no agent may be keyed `runs`. */}
-    <Route
-      path="/agents/runs"
-      element={
-        <RequireGuard guard={AGENTS_GUARD}>
-          <AllRunsPage />
-        </RequireGuard>
-      }
-    />
-    <Route
-      path="/agents/:agentKey"
-      element={
-        <RequireGuard guard={AGENTS_GUARD}>
-          <AgentPage />
-        </RequireGuard>
-      }
-    />
-    <Route
-      path="/agents/runs/:runId"
-      element={
-        <RequireGuard guard={AGENTS_GUARD}>
-          <RunPage />
-        </RequireGuard>
-      }
-    />
+    {/* Agents is a section of Settings that keeps its own addresses. */}
+    <Route element={<SettingsFrame />}>
+      <Route
+        path="/agents"
+        element={
+          <RequireGuard guard={AGENTS_GUARD}>
+            <AgentsPage />
+          </RequireGuard>
+        }
+      />
+      {/* `runs` is a static segment, so it outranks `:agentKey` — no agent may be keyed `runs`. */}
+      <Route
+        path="/agents/runs"
+        element={
+          <RequireGuard guard={AGENTS_GUARD}>
+            <AllRunsPage />
+          </RequireGuard>
+        }
+      />
+      <Route
+        path="/agents/:agentKey"
+        element={
+          <RequireGuard guard={AGENTS_GUARD}>
+            <AgentPage />
+          </RequireGuard>
+        }
+      />
+      <Route
+        path="/agents/runs/:runId"
+        element={
+          <RequireGuard guard={AGENTS_GUARD}>
+            <RunPage />
+          </RequireGuard>
+        }
+      />
+    </Route>
     <Route
       path="/documents"
       element={
@@ -341,14 +352,8 @@ const SHELL_ROUTES = (
         </RequireGuard>
       }
     />
-    <Route
-      path="/search"
-      element={
-        <RequireGuard guard={KNOWLEDGE_GUARD}>
-          <SearchPage />
-        </RequireGuard>
-      }
-    />
+    {/* No guard: every member has something to find, and each kind of result is guarded inside. */}
+    <Route path="/search" element={<SearchPage />} />
     <Route
       path="/activity"
       element={

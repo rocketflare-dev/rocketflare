@@ -8,7 +8,7 @@ import { and, eq, inArray, sql } from 'drizzle-orm'
 import { knowledgeValueJudgements, type ValueVerdict } from '../../schema'
 import type { AiKnowledgeDatabase } from '../internal/database'
 import type { EntityRef } from './internal/facts-read'
-import type { Judgement } from './judge'
+import type { Judgement } from './internal/judge'
 import type { JudgedPair } from './state'
 
 const ordered = (a: string, b: string): [string, string] => (a < b ? [a, b] : [b, a])

@@ -1,16 +1,28 @@
 /**
- * The Knowledge page's Facts view (`/documents?view=facts`, D43): every entity the reader may see a
- * current fact about — name, type, how many facts, how many need a look — browsable, not a queue.
- * The left column filters by entity type, "Needs a look" and the kind of source the facts came
- * from; a name box searches entity names and aliases; the list pages. Each row opens the entity
- * page, where "Is this still right?" stays inline on the fact. Counts come from the server over
- * VISIBLE facts only (`GET /api/knowledge/entities`).
+ * The Knowledge page's Facts view (`/documents?view=facts`): the kinds of thing the documents talk
+ * about and what links them (`KindsMap`), then the chosen kind as a table whose columns are that
+ * kind's own facts, so a column can be read down. Each row opens the entity page, which shows what
+ * that one is joined to. Counts and links come from the server over VISIBLE facts only
+ * (`GET /api/knowledge/map`, `GET /api/knowledge/entities`).
  *
- * The URL is the state: `?ftype=` / `?fsource=` (repeatable), `?needs=1`, `?fq=`, `?fpage=` — named
- * apart from the other views' params so they never collide.
+ * The URL is the state: `?ftype=` (the chosen kind), `?fsource=` (repeatable), `?needs=1`, `?fq=`,
+ * `?fpage=`, named apart from the other views' params.
  */
-import { CubeIcon, FunnelIcon } from '@heroicons/react/24/outline'
-import { entityPath, type KnowledgeFacetValue } from '@rocketflare/kit-contracts/ai/knowledge-facts'
+import { CheckIcon, CubeIcon, ExclamationTriangleIcon } from '@heroicons/react/24/outline'
+import {
+  entityPath,
+  type KnowledgeEntityList,
+  type KnowledgeEntitySummary,
+  type KnowledgeFacetValue,
+} from '@rocketflare/kit-contracts/ai/knowledge-facts'
+import { LINK_ROW, ROW_LINK } from '@rocketflare/kit-ui/components/agents/rowLink'
+import {
+  factKeyLabel,
+  factLabel,
+  factValueLabel,
+  isOpenFact,
+} from '@rocketflare/kit-ui/components/knowledge/FactParts'
+import { KindsMap } from '@rocketflare/kit-ui/components/knowledge/KindsMap'
 import {
   EmptyState,
   PaginationControls,
@@ -19,26 +31,42 @@ import {
   SkeletonRows,
 } from '@rocketflare/kit-ui/components/shared'
 import { formatDate } from '@rocketflare/kit-ui/display/format'
-import { useKnowledgeEntities } from '@rocketflare/kit-ui/hooks/useKnowledge'
-import { useState } from 'react'
+import { useKnowledgeEntities, useKnowledgeMap } from '@rocketflare/kit-ui/hooks/useKnowledge'
+import {
+  EDGE_TABLE,
+  STACK_BODY,
+  STACK_CELL,
+  STACK_HEAD,
+  STACK_HIDE,
+  STACK_LEAD,
+  STACK_ROW,
+  STACK_TABLE,
+} from '@rocketflare/kit-ui/styles/stacked-table'
 import { Link, useSearchParams } from 'react-router'
 
 /** The URL params this view owns. */
 export const FACTS_VIEW_PARAMS = ['ftype', 'fsource', 'needs', 'fq', 'fpage'] as const
+/** Of those, what narrows it: "Clear all" leaves the table's kind alone. */
+const FILTER_PARAMS = ['fsource', 'needs', 'fq', 'fpage'] as const
 
 const PAGE_SIZE = 25
-const LEGEND = 'text-sm font-semibold text-secondary mb-1.5'
 
 export function FactsBrowser() {
   const [params, setParams] = useSearchParams()
-  const types = params.getAll('ftype').filter(Boolean)
   const sourceKinds = params.getAll('fsource').filter(Boolean)
   const needsLook = params.get('needs') === '1'
   const q = params.get('fq') ?? ''
   const page = Math.max(1, Number(params.get('fpage') ?? 1) || 1)
-  const [open, setOpen] = useState(false)
 
-  const list = useKnowledgeEntities({ page, pageSize: PAGE_SIZE, types, sourceKinds, needsLook, q })
+  const map = useKnowledgeMap({ sourceKinds, needsLook, q })
+  const kinds = (map.data?.types ?? []).filter(t => t.total > 0)
+  const asked = params.get('ftype')
+  const kind = kinds.find(k => k.type === asked) ?? kinds[0]
+  const list = useKnowledgeEntities(
+    { page, pageSize: PAGE_SIZE, types: kind ? [kind.type] : [], sourceKinds, needsLook, q },
+    kind !== undefined
+  )
+
   const update = (edit: (next: URLSearchParams) => void, keepPage = false) =>
     setParams(
       p => {
@@ -47,191 +75,228 @@ export function FactsBrowser() {
         if (!keepPage) next.delete('fpage')
         return next
       },
-      { replace: true }
+      { replace: true, preventScrollReset: true }
     )
-  const toggle = (name: 'ftype' | 'fsource', value: string, on: boolean) =>
+  const put = (name: string, value: string | null, keepPage = false) =>
     update(next => {
-      const kept = next.getAll(name).filter(v => v !== value)
-      next.delete(name)
-      for (const v of on ? [...kept, value] : kept) next.append(name, v)
-    })
-  const active = types.length + sourceKinds.length + (needsLook ? 1 : 0) + (q ? 1 : 0)
+      if (value) next.set(name, value)
+      else next.delete(name)
+    }, keepPage)
+  const active = sourceKinds.length + (needsLook ? 1 : 0) + (q ? 1 : 0)
   const clear = () =>
     update(next => {
-      for (const name of FACTS_VIEW_PARAMS) next.delete(name)
+      for (const name of FILTER_PARAMS) next.delete(name)
     })
 
-  const items = list.data?.items ?? []
-  const facets = list.data?.facets
-
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-[16rem_minmax(0,1fr)] gap-4 items-start">
-      <aside aria-label="Fact filters">
-        <button
-          type="button"
-          className="btn btn-sm w-full gap-1.5 lg:hidden"
-          aria-expanded={open}
-          aria-controls="facts-filters-panel"
-          onClick={() => setOpen(o => !o)}
-        >
-          <FunnelIcon className="w-4 h-4" aria-hidden="true" />
-          {open ? 'Hide filters' : 'Filters'}
-          {active > 0 && <span className="badge badge-primary badge-sm">{active}</span>}
-        </button>
-        <div id="facts-filters-panel" className={open ? 'mt-3 lg:mt-0' : 'hidden lg:block'}>
-          <SectionPanel
-            title={
-              <span className="inline-flex items-center gap-1.5">
-                <FunnelIcon className="w-4 h-4 text-muted" aria-hidden="true" />
-                Filters
-              </span>
-            }
-            actions={
-              active > 0 ? (
-                <button type="button" className="btn btn-ghost btn-xs" onClick={clear}>
-                  Clear all
-                </button>
-              ) : undefined
-            }
-          >
-            <div className="space-y-5">
-              <fieldset>
-                <legend className={LEGEND}>State</legend>
-                <label className="flex items-center gap-2 text-sm cursor-pointer">
-                  <input
-                    type="checkbox"
-                    className="checkbox checkbox-sm"
-                    checked={needsLook}
-                    onChange={e =>
-                      update(next => {
-                        if (e.target.checked) next.set('needs', '1')
-                        else next.delete('needs')
-                      })
-                    }
-                  />
-                  Needs a look
-                </label>
-              </fieldset>
-              <FacetGroup
-                legend="Type"
-                values={withSelected(facets?.types ?? [], types)}
-                selected={types}
-                onToggle={(v, on) => toggle('ftype', v, on)}
-              />
-              <FacetGroup
-                legend="Source"
-                values={withSelected(facets?.sourceKinds ?? [], sourceKinds)}
-                selected={sourceKinds}
-                onToggle={(v, on) => toggle('fsource', v, on)}
-              />
-            </div>
-          </SectionPanel>
-        </div>
-      </aside>
-
-      <SectionPanel
-        flush
-        title="Entities"
-        description="Everything the knowledge base has read facts about. Open one to see its facts and where each came from."
-        actions={
+    <div className="space-y-4">
+      <aside aria-label="Fact filters" className="flex flex-wrap items-center gap-x-6 gap-y-2.5">
+        <div className="flex flex-wrap items-center gap-2 max-sm:w-full">
           <SearchInput
             value={q}
-            onChange={value =>
-              update(next => {
-                if (value.trim()) next.set('fq', value)
-                else next.delete('fq')
-              })
-            }
-            placeholder="Search by name"
-            aria-label="Search entities by name"
+            onChange={value => put('fq', value)}
+            placeholder="Find a name"
+            aria-label="Find a name"
             size="sm"
+            className="w-full sm:w-72"
           />
-        }
-      >
-        {list.isLoading ? (
-          <div className="p-4">
-            <SkeletonRows rows={4} />
-          </div>
-        ) : list.isError ? (
-          <p className="p-4 text-sm text-error" role="alert">
+          <FilterChip
+            label="Needs a look"
+            checked={needsLook}
+            onChange={on => put('needs', on ? '1' : null)}
+          />
+        </div>
+        <FacetGroup
+          legend="Source"
+          values={withSelected(list.data?.facets.sourceKinds ?? [], sourceKinds)}
+          selected={sourceKinds}
+          onToggle={(value, on) =>
+            update(next => {
+              const kept = next.getAll('fsource').filter(v => v !== value)
+              next.delete('fsource')
+              for (const v of on ? [...kept, value] : kept) next.append('fsource', v)
+            })
+          }
+        />
+        {active > 0 && (
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm pointer-coarse:min-h-11"
+            onClick={clear}
+          >
+            Clear all
+          </button>
+        )}
+      </aside>
+
+      {map.isLoading ? (
+        <SectionPanel>
+          <SkeletonRows rows={8} />
+        </SectionPanel>
+      ) : map.isError || !map.data ? (
+        <SectionPanel>
+          <p className="text-sm text-error" role="alert">
             Facts could not be loaded.
           </p>
-        ) : items.length === 0 ? (
-          <EmptyState
-            icon={CubeIcon}
-            size="sm"
-            message={active > 0 ? 'No entities match these filters' : 'No facts yet'}
-            description={
-              active > 0
-                ? undefined
-                : 'Facts appear here as documents are indexed and read for the entity types this workspace tracks.'
-            }
-            action={
-              active > 0 ? (
-                <button type="button" className="btn btn-sm" onClick={clear}>
-                  Clear filters
-                </button>
-              ) : undefined
-            }
-          />
+        </SectionPanel>
+      ) : !kind ? (
+        <SectionPanel>
+          <NothingYet filtered={active > 0} onClear={clear} />
+        </SectionPanel>
+      ) : (
+        <>
+          <SectionPanel flush>
+            <KindsMap map={map.data} selected={kind.type} onSelect={type => put('ftype', type)} />
+          </SectionPanel>
+          <SectionPanel flush>
+            {list.isError ? (
+              <p className="p-5 text-sm text-error" role="alert">
+                Facts could not be loaded.
+              </p>
+            ) : !list.data ? (
+              <div className="p-5">
+                <SkeletonRows rows={6} />
+              </div>
+            ) : (
+              <>
+                <EntityTable list={list.data} label={kind.label} />
+                <div className="px-5 pb-5">
+                  <PaginationControls
+                    pagination={list.data.pagination}
+                    onPageChange={next => put('fpage', next > 1 ? String(next) : null, true)}
+                    isLoading={list.isFetching}
+                  />
+                </div>
+              </>
+            )}
+          </SectionPanel>
+        </>
+      )}
+    </div>
+  )
+}
+
+function NothingYet({ filtered, onClear }: { filtered: boolean; onClear: () => void }) {
+  return (
+    <EmptyState
+      icon={CubeIcon}
+      message={filtered ? 'Nothing matches these filters' : 'No facts yet'}
+      description={
+        filtered
+          ? undefined
+          : 'Add a document that names something this workspace keeps track of, and what it says shows here.'
+      }
+      action={
+        filtered ? (
+          <button type="button" className="btn btn-sm" onClick={onClear}>
+            Clear filters
+          </button>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="data-table" aria-label="Entities">
-              <thead>
-                <tr>
-                  <th>Name</th>
-                  <th>Type</th>
-                  <th className="text-right">Facts</th>
-                  <th>Needs a look</th>
-                  <th>Last seen</th>
-                </tr>
-              </thead>
-              <tbody>
-                {items.map(item => (
-                  <tr key={`${item.entity.kind}:${item.entity.type}:${item.entity.id}`}>
-                    <td>
-                      <Link
-                        to={entityPath(item.entity.type, item.entity.id)}
-                        className="link link-primary font-medium"
-                      >
-                        {item.entity.name}
-                      </Link>
-                    </td>
-                    <td>
-                      <span className="badge badge-ghost badge-sm">{item.entity.typeLabel}</span>
-                    </td>
-                    <td className="text-right tabular-nums">{item.facts}</td>
-                    <td>
-                      {item.needsLook > 0 ? (
-                        <span className="status-badge" data-status="awaiting-review">
-                          {item.needsLook}
+          <Link to="/documents" className="btn btn-sm">
+            Go to documents
+          </Link>
+        )
+      }
+    />
+  )
+}
+
+/** Narrower screens drop the later columns; the entity page has every fact. */
+const COLUMN_FROM = ['', '', 'max-lg:hidden', 'max-xl:hidden', 'max-2xl:hidden']
+
+/** One kind of thing: its commonest facts as columns, in the order the kind declares them. */
+function EntityTable({ list, label }: { list: KnowledgeEntityList; label: string }) {
+  const common = new Set(
+    [...list.columns]
+      .sort((a, b) => b.count - a.count)
+      .slice(0, COLUMN_FROM.length)
+      .map(c => c.key)
+  )
+  const columns = list.columns.filter(c => common.has(c.key))
+  const cellOf = (item: KnowledgeEntitySummary, key: string) =>
+    item.keyFacts.find(f => f.key === key)
+  const heading = (key: string) => {
+    const fact = list.items.map(item => cellOf(item, key)).find(Boolean)
+    return fact ? factLabel(fact) : factKeyLabel(key)
+  }
+  return (
+    <div className="overflow-x-auto">
+      <table
+        className={`data-table [--row-height:2.5rem] ${EDGE_TABLE} ${STACK_TABLE}`}
+        aria-label={label}
+      >
+        <thead className={STACK_HEAD}>
+          <tr>
+            <th>Name</th>
+            {columns.map((c, i) => (
+              <th key={c.key} className={COLUMN_FROM[i]}>
+                {heading(c.key)}
+              </th>
+            ))}
+            <th className="text-right">Facts</th>
+            <th className="max-lg:hidden">Last seen</th>
+          </tr>
+        </thead>
+        <tbody className={STACK_BODY}>
+          {list.items.map(item => (
+            <tr
+              key={`${item.entity.kind}:${item.entity.id}`}
+              className={`${LINK_ROW} ${STACK_ROW}`}
+            >
+              <td className={`py-1.5! sm:min-w-[14rem] ${STACK_LEAD}`}>
+                <span className="flex items-center gap-2">
+                  <Link
+                    to={entityPath(item.entity.type, item.entity.id)}
+                    className={`link link-hover font-medium ${ROW_LINK}`}
+                  >
+                    {item.entity.name}
+                  </Link>
+                  {item.needsLook > 0 && (
+                    <span className="status-badge shrink-0" data-status="awaiting-review">
+                      {item.needsLook} to check
+                    </span>
+                  )}
+                </span>
+              </td>
+              {columns.map((c, i) => {
+                const fact = cellOf(item, c.key)
+                return (
+                  <td
+                    key={c.key}
+                    className={`max-w-56 ${fact ? STACK_CELL : STACK_HIDE} ${COLUMN_FROM[i]}`}
+                  >
+                    {fact ? (
+                      <span className="flex min-w-0 items-center gap-1.5 max-sm:text-sm">
+                        <span className="shrink-0 text-muted sm:hidden">{factLabel(fact)}</span>
+                        <span className="truncate" title={factValueLabel(fact)}>
+                          {factValueLabel(fact)}
                         </span>
-                      ) : (
-                        <span className="text-muted">—</span>
-                      )}
-                    </td>
-                    <td className="text-sm text-secondary">{formatDate(item.lastObservedAt)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-        {list.data && (
-          <div className="px-5 pb-4">
-            <PaginationControls
-              pagination={list.data.pagination}
-              onPageChange={next =>
-                update(p => {
-                  if (next > 1) p.set('fpage', String(next))
-                  else p.delete('fpage')
-                }, true)
-              }
-              isLoading={list.isFetching}
-            />
-          </div>
-        )}
-      </SectionPanel>
+                        {isOpenFact(fact.state) && (
+                          <>
+                            <ExclamationTriangleIcon
+                              className="h-4 w-4 shrink-0 text-warning"
+                              aria-hidden="true"
+                            />
+                            <span className="sr-only">Needs a look</span>
+                          </>
+                        )}
+                      </span>
+                    ) : (
+                      <span className="text-muted">—</span>
+                    )}
+                  </td>
+                )
+              })}
+              <td className={`text-right text-secondary tabular-nums ${STACK_HIDE}`}>
+                {item.facts}
+              </td>
+              <td className={`whitespace-nowrap text-secondary max-lg:hidden ${STACK_HIDE}`}>
+                {formatDate(item.lastObservedAt)}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   )
 }
@@ -244,6 +309,7 @@ function withSelected(values: KnowledgeFacetValue[], selected: string[]): Knowle
   return [...values, ...missing]
 }
 
+/** One facet as a line of chips, left out while there is nothing to choose between. */
 function FacetGroup({
   legend,
   values,
@@ -255,22 +321,57 @@ function FacetGroup({
   selected: string[]
   onToggle: (value: string, on: boolean) => void
 }) {
-  if (values.length === 0) return null
+  if (values.length < 2 && selected.length === 0) return null
   return (
-    <fieldset className="space-y-1">
-      <legend className={LEGEND}>{legend}</legend>
-      {values.map(v => (
-        <label key={v.value} className="flex items-center gap-2 text-sm cursor-pointer min-w-0">
-          <input
-            type="checkbox"
-            className="checkbox checkbox-sm"
+    <fieldset className="flex min-w-0 items-center gap-x-3">
+      <legend className="sr-only">{legend}</legend>
+      <span className="w-12 shrink-0 text-sm text-secondary sm:w-auto" aria-hidden="true">
+        {legend}
+      </span>
+      <div className="-m-1 flex min-w-0 gap-2 p-1 max-sm:overflow-x-auto max-sm:[scrollbar-width:none] sm:flex-wrap">
+        {values.map(v => (
+          <FilterChip
+            key={v.value}
+            label={v.label}
+            count={v.count}
             checked={selected.includes(v.value)}
-            onChange={e => onToggle(v.value, e.target.checked)}
+            onChange={on => onToggle(v.value, on)}
           />
-          <span className="truncate flex-1">{v.label}</span>
-          <span className="text-xs text-muted tabular-nums">{v.count}</span>
-        </label>
-      ))}
+        ))}
+      </div>
     </fieldset>
+  )
+}
+
+/** A filter that is on or off: a real checkbox drawn as a chip. */
+function FilterChip({
+  label,
+  count,
+  checked,
+  onChange,
+}: {
+  label: string
+  count?: number
+  checked: boolean
+  onChange: (on: boolean) => void
+}) {
+  return (
+    <label
+      className={`btn btn-sm shrink-0 gap-1.5 font-normal pointer-coarse:min-h-11 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[var(--focus-ring)] ${
+        checked
+          ? 'border-primary bg-[var(--tone-primary-surface)] text-primary'
+          : 'btn-ghost border-[color:var(--border-control)]'
+      }`}
+    >
+      <input
+        type="checkbox"
+        className="sr-only"
+        checked={checked}
+        onChange={e => onChange(e.target.checked)}
+      />
+      {checked && <CheckIcon className="w-3.5 h-3.5" aria-hidden="true" />}
+      {label}
+      {count !== undefined && <span className="tabular-nums opacity-80">{count}</span>}
+    </label>
   )
 }

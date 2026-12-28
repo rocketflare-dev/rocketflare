@@ -60,6 +60,7 @@ import {
   resolveEmbeddings,
 } from '../../../models/internal/resolve'
 import { traceChatClient } from '../../../models/internal/tracing'
+import { mapLimited } from '../../../models/map-limited'
 import type { ChatClient } from '../../../models/types'
 import { resolvePrompt } from '../../../prompts/internal/registry'
 import { chunks, documents } from '../../../schema'
@@ -150,24 +151,6 @@ export function cleanContext(text: string): string {
     .replace(/^["'“”‘’]+|["'“”‘’]+$/g, '')
     .trim()
     .slice(0, SITUATING_CONTEXT_MAX_CHARS)
-}
-
-/** Run `fn` over `items` with at most `limit` in flight; results in input order. */
-async function mapLimited<T, R>(
-  items: readonly T[],
-  limit: number,
-  fn: (item: T) => Promise<R>
-): Promise<R[]> {
-  const out = new Array<R>(items.length)
-  let next = 0
-  const worker = async () => {
-    while (next < items.length) {
-      const i = next++
-      out[i] = await fn(items[i] as T)
-    }
-  }
-  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker))
-  return out
 }
 
 /** `document.contextualize`: situate every passage of one document that has no context yet. */

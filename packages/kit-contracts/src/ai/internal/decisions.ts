@@ -106,10 +106,11 @@ export type DecisionAnswer = z.infer<typeof decisionAnswerSchema>
 export type DecisionAnswers = Record<string, DecisionAnswer>
 
 /**
- * How the probabilities were produced. `typesafe` = Jev, trained for calibration;
+ * How the probabilities were produced. `typesafe` = Jev and `clef` = Cloudflare's Clef, decision
+ * models whose probabilities are the model's own distribution;
  * `llm_self_report` = a chat model asked for its own distribution — useful, NOT calibrated.
  */
-export const DECISION_METHODS = ['typesafe', 'llm_self_report'] as const
+export const DECISION_METHODS = ['typesafe', 'llm_self_report', 'clef'] as const
 const decisionMethodSchema = z.enum(DECISION_METHODS)
 export type DecisionMethod = z.infer<typeof decisionMethodSchema>
 

@@ -505,6 +505,24 @@ const CASES: Case[] = [
     },
   },
   {
+    type: 'document.dated',
+    act: async () => {
+      const o = await org()
+      const res = await call('/api/ai/documents/ingest', {
+        method: 'POST',
+        headers: o.cookie,
+        json: { title: 'Pinned', text: 'A short pinned text.' },
+      })
+      const document = await json<{ id: string }>(res)
+      await call(`/api/ai/documents/${document.id}/written`, {
+        method: 'PUT',
+        headers: o.cookie,
+        json: { writtenOn: '2022-03-04' },
+      })
+      return { tenantId: o.tenant.id, userId: o.owner.id }
+    },
+  },
+  {
     type: 'document.visibility_changed',
     act: async () => {
       const o = await org()

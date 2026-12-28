@@ -1,21 +1,31 @@
 /**
  * The document viewer's Facts tab (D43): the facts read from THIS document, grouped by the entity
  * they are about (`GET /api/knowledge/documents/:id/facts`, every state, labelled — as on the
- * entity page). The entity name opens its page; each fact shows its key, value, state and quote,
+ * entity page). The entity name opens its page; each fact is a row: key, value, the quote,
+ * and its state when it is not simply accepted;
  * "Show in document" deep-links the quote (`?tab=document&offset=&end=`, marked in the Plain
- * view), and an open fact carries the inline "Is this still right?" (`FactDoubt`) — nothing here is
- * a queue. Only rendered behind `KNOWLEDGE_FACTS_GUARD`; markdown-free.
+ * view), and one in doubt offers Confirm, and Change, which opens it on its entity's page — nothing
+ * here is a queue. Only rendered behind `KNOWLEDGE_FACTS_GUARD`; markdown-free.
  */
 import { CubeIcon } from '@heroicons/react/24/outline'
+import type { DocumentFactsStatus, DocumentStatus } from '@rocketflare/kit-contracts/ai/embeddings'
 import {
   type DocumentFactGroup,
   entityPath,
   type Fact,
 } from '@rocketflare/kit-contracts/ai/knowledge-facts'
 import {
-  FactDoubt,
+  FACTS_TO_READ,
+  InProgress,
+  ReadFactsButton,
+} from '@rocketflare/kit-ui/components/documents/DocumentProgress'
+import { FACT_WAITING, FactActions } from '@rocketflare/kit-ui/components/knowledge/FactChange'
+import {
   FactStateBadge,
-  factKeyLabel,
+  FactValue,
+  factLabel,
+  isOpenFact,
+  useCanSettle,
   validityLabel,
 } from '@rocketflare/kit-ui/components/knowledge/FactParts'
 import {
@@ -28,8 +38,29 @@ import {
 import { useDocumentFacts } from '@rocketflare/kit-ui/hooks/useKnowledge'
 import { Link } from 'react-router'
 
-export function DocumentFactsPanel({ documentId }: { documentId: string }) {
-  const facts = useDocumentFacts(documentId)
+export function DocumentFactsPanel({
+  documentId,
+  status,
+  facts: standing,
+}: {
+  documentId: string
+  status: DocumentStatus
+  /** How reading its facts stands, as the document says. */
+  facts?: DocumentFactsStatus
+}) {
+  const facts = useDocumentFacts(documentId, status === 'indexed')
+  if (status === 'pending')
+    return <Working note="Facts are read once the document is indexed.">Indexing</Working>
+  if (status === 'failed')
+    return (
+      <SectionPanel>
+        <EmptyState
+          icon={CubeIcon}
+          size="sm"
+          message="No facts: this document could not be indexed"
+        />
+      </SectionPanel>
+    )
   if (facts.isLoading)
     return (
       <SectionPanel>
@@ -44,11 +75,26 @@ export function DocumentFactsPanel({ documentId }: { documentId: string }) {
         </p>
       </SectionPanel>
     )
-  const { groups, entityTypesRegistered } = facts.data
+  const { groups, entityTypesRegistered, reading } = facts.data
+  const toRead = standing && FACTS_TO_READ[standing.state]
+  const readAgain = reading?.waiting ? (
+    <InProgress>
+      <span title={DAILY_LIMIT}>Reading facts</span>
+    </InProgress>
+  ) : (
+    reading?.mayAsk && (
+      <ReadFactsButton documentId={documentId} className="btn btn-outline btn-sm">
+        Read again
+      </ReadFactsButton>
+    )
+  )
+  if (groups.length === 0 && reading?.waiting)
+    return <Working note={DAILY_LIMIT}>Reading facts</Working>
   if (groups.length === 0)
     return (
       <SectionPanel>
         <EmptyState
+          action={readAgain}
           icon={CubeIcon}
           size="sm"
           message="No facts were read from this document"
@@ -62,10 +108,20 @@ export function DocumentFactsPanel({ documentId }: { documentId: string }) {
     )
   return (
     <div className="space-y-4">
-      <p className="text-sm text-secondary">
-        {count(groups)} read from this document about {groups.length}{' '}
-        {groups.length === 1 ? 'entity' : 'entities'}.
-      </p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="text-sm text-secondary">
+          <p>
+            {count(groups)} read from this document about {groups.length}{' '}
+            {groups.length === 1 ? 'entity' : 'entities'}.
+          </p>
+          {toRead && !reading?.waiting && (
+            <p>
+              <span className="font-medium text-base-content">{toRead.label}.</span> {toRead.why}
+            </p>
+          )}
+        </div>
+        {readAgain}
+      </div>
       {groups.map(group => (
         <EntityGroup
           key={`${group.entity.kind}:${group.entity.type}:${group.entity.id}`}
@@ -73,6 +129,21 @@ export function DocumentFactsPanel({ documentId }: { documentId: string }) {
         />
       ))}
     </div>
+  )
+}
+
+const DAILY_LIMIT =
+  'They show here when it is done. At the daily limit it waits until the next day.'
+
+/** What the tab says while there is nothing to show yet, and something is on its way. */
+function Working({ note, children }: { note: string; children: string }) {
+  return (
+    <SectionPanel>
+      <div className="py-4 text-center">
+        <InProgress>{children}</InProgress>
+        <p className="mt-1 text-xs text-muted">{note}</p>
+      </div>
+    </SectionPanel>
   )
 }
 
@@ -110,17 +181,39 @@ function EntityGroup({ group }: { group: DocumentFactGroup }) {
 
 function DocumentFactRow({ fact }: { fact: Fact }) {
   const validity = validityLabel(fact)
-  const { source } = fact
+  const canSettle = useCanSettle()
+  const past = fact.state === 'superseded' || fact.state === 'rejected'
   return (
-    <li className="px-5 py-3 text-sm" data-fact={fact.id}>
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="text-secondary">{factKeyLabel(fact.key)}:</span>
-        <span className="font-medium break-words">{fact.valueText}</span>
-        <FactStateBadge state={fact.state} />
-        {validity && <span className="text-xs text-muted">{validity}</span>}
+    <li
+      className="grid items-start gap-x-4 gap-y-1 px-5 py-2.5 text-sm md:grid-cols-[10rem_minmax(0,2fr)_minmax(0,3fr)]"
+      data-fact={fact.id}
+    >
+      <span className="text-secondary">{factLabel(fact)}</span>
+      <div className="min-w-0">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span className={`break-words ${past ? 'text-secondary' : 'font-semibold'}`}>
+            <FactValue fact={fact} />
+          </span>
+          {fact.state !== 'accepted' && <FactStateBadge state={fact.state} />}
+          {validity && <span className="text-xs text-muted">{validity}</span>}
+        </div>
+        {isOpenFact(fact.state) &&
+          (canSettle(fact.reviewerUserId) ? (
+            <div className="mt-2">
+              <FactActions
+                facts={[fact]}
+                to={`${entityPath(fact.entityType, fact.entityId)}?fact=${encodeURIComponent(fact.key)}`}
+              />
+            </div>
+          ) : (
+            <p className="mt-2 text-xs text-muted">{FACT_WAITING}</p>
+          ))}
       </div>
-      <ProvenanceQuote quote={source.quote} to={sourceFromFact(source).quoteTo} />
-      <FactDoubt fact={fact} />
+      <ProvenanceQuote
+        quote={fact.source.quote}
+        to={sourceFromFact(fact.source).quoteTo}
+        className="mt-0! border-0 bg-transparent p-0!"
+      />
     </li>
   )
 }

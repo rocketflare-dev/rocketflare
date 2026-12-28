@@ -348,6 +348,8 @@
         "apps/web/src/ui/pages/documents/**",
         "apps/web/src/ui/pages/knowledge/**",
         "apps/web/src/api/routes/ai-documents.ts",
+        "apps/web/src/api/routes/ai-knowledge.ts",
+        "apps/web/src/ui/pages/settings/Knowledge.tsx",
         "apps/web/src/api/routes/knowledge.ts",
         "apps/web/tests/kit-only/ui/documents-page.test.tsx",
         "apps/web/tests/kit-only/ui/home-documents.test.tsx",
@@ -355,6 +357,7 @@
         "apps/web/tests/kit-only/ui/search-page.test.tsx",
         "apps/web/tests/kit-only/ui/knowledge-browse.test.tsx",
         "apps/web/tests/kit-only/ui/knowledge-review.test.tsx",
+        "apps/web/tests/kit-only/ui/knowledge-settings.test.tsx",
         "apps/web/tests/kit-only/ui/knowledge-entity-page.test.tsx",
         "apps/web/tests/kit-only/api/schema-relations-knowledge.test.ts"
       ],
@@ -365,6 +368,8 @@
         "apps/web/src/api/index.ts",
         "apps/web/src/ui/App.tsx",
         "apps/web/src/ui/nav.ts#NAV",
+        "apps/web/src/ui/pages/settings/tabs.ts#CORE_SETTINGS_TABS",
+        "apps/web/src/ui/pages/settings/SettingsLayout.tsx",
         "apps/web/src/ui/pages/home-sections.ts#HOME_SECTIONS",
         "apps/cli/src/cli.ts"
       ],
@@ -396,30 +401,45 @@
           },
           {
             "file": "apps/web/src/api/index.ts",
-            "specifiers": ["aiDocumentsRouter", "knowledgeRouter"]
+            "specifiers": ["aiDocumentsRouter", "aiKnowledgeRouter", "knowledgeRouter"]
           },
           {
             "file": "apps/web/src/api/index.ts",
-            "entries": ["/api/ai/documents", "/api/knowledge"],
+            "entries": ["/api/ai/documents", "/api/ai/knowledge", "/api/knowledge"],
             "in": "mounts"
           },
           {
             "file": "apps/web/src/ui/App.tsx",
-            "statements": ["DocumentsPage", "SearchPage", "DocumentViewPage", "EntityPage"]
+            "statements": ["DocumentsPage", "DocumentViewPage", "EntityPage"]
           },
           {
             "file": "apps/web/src/ui/App.tsx",
-            "routes": [
-              "/documents",
-              "/documents/:documentId",
-              "/knowledge/entities/:type/:id",
-              "/search"
-            ]
+            "routes": ["/documents", "/documents/:documentId", "/knowledge/entities/:type/:id"]
           },
           {
             "file": "apps/web/src/ui/nav.ts",
-            "entries": ["KIT_NAV.knowledge", "KIT_NAV.search"],
+            "entries": ["KIT_NAV.knowledge"],
             "in": "items"
+          },
+          {
+            "file": "apps/web/src/ui/pages/settings/tabs.ts",
+            "entries": ["knowledge"],
+            "in": "CORE_SETTINGS_TABS"
+          },
+          {
+            "file": "apps/web/src/ui/pages/settings/tabs.ts",
+            "lines": ["| 'knowledge'"]
+          },
+          {
+            "file": "apps/web/src/ui/pages/settings/tabs.ts",
+            "specifiers": ["BookOpenIcon"]
+          },
+          {
+            "file": "apps/web/src/ui/pages/settings/SettingsLayout.tsx",
+            "lines": [
+              "import KnowledgeSettings from './Knowledge'",
+              "knowledge: () => <KnowledgeSettings />,"
+            ]
           },
           {
             "file": "apps/web/src/ui/pages/home-sections.ts",

@@ -11,23 +11,13 @@
  *   429/529 rate_limit, 5xx unavailable), so the agent runtime's retry classification applies.
  * - **429/529 retry here first**, briefly, with backoff (TypeSafe's guidance); a run-level retry is
  *   the second line, not the first.
- * - **A `noul` answer carries no confidence** (by design: one probability says it all), so it is
- *   derived here with TypeSafe's own `|2p − 1|`; every answer leaves this module complete.
  */
-import type {
-  DecisionAnswer,
-  DecisionAnswers,
-  DecisionRequest,
-} from '@rocketflare/kit-contracts/ai/internal/decisions'
-import {
-  choiceConfidence,
-  noulConfidence,
-  scoreConfidence,
-} from '@rocketflare/kit-contracts/ai/internal/decisions'
-import { z } from 'zod'
 import type { FetchLike } from '../models/internal/client'
 import { AiError, codeForStatus, normalizeAiError, redactSecrets } from '../models/internal/errors'
+import { parseSystemOne, type SystemOneEngine } from './system-one'
 import type { DecisionClient, DecisionResult } from './types'
+
+const ENGINE: SystemOneEngine = { provider: 'typesafe', name: 'TypeSafe' }
 
 export const TYPESAFE_BASE_URL = 'https://api.typesafe.ai'
 /** A decision is a ~150 ms call; anything near this is an outage, not a slow answer. */
@@ -42,31 +32,6 @@ export interface TypesafeClientOptions {
   /** Injected for tests so a retry does not cost real time. */
   sleep?: (ms: number) => Promise<void>
 }
-
-const probability = z.number().min(0).max(1)
-const responseSchema = z.object({
-  model: z.string().optional(),
-  answers: z.record(
-    z.string(),
-    z
-      .object({
-        type: z.enum(['noul', 'choice', 'score']),
-        noul: probability.optional(),
-        choice: z.string().optional(),
-        score: z.number().optional(),
-        probabilities: z.record(z.string(), z.number()).optional(),
-        confidence: probability.optional(),
-      })
-      .passthrough()
-  ),
-  usage: z
-    .object({
-      input_tokens: z.number().int().optional(),
-      output_tokens: z.number().int().optional(),
-    })
-    .partial()
-    .optional(),
-})
 
 export function createTypesafeClient(options: TypesafeClientOptions): DecisionClient {
   const doFetch = options.fetch ?? fetch
@@ -118,70 +83,8 @@ export function createTypesafeClient(options: TypesafeClientOptions): DecisionCl
           }
         )
       }
-      const parsed = responseSchema.safeParse(json)
-      if (!parsed.success) {
-        throw new AiError(
-          'unknown',
-          'typesafe',
-          'TypeSafe returned an unexpected response shape',
-          res.status
-        )
-      }
-      return {
-        answers: completeAnswers(request, parsed.data.answers),
-        usage: {
-          inputTokens: parsed.data.usage?.input_tokens ?? 0,
-          outputTokens: parsed.data.usage?.output_tokens ?? 0,
-        },
-        model: parsed.data.model ?? model,
-      }
+      return parseSystemOne(ENGINE, request, json, model, res.status)
     },
-  }
-}
-
-type RawAnswer = z.infer<typeof responseSchema>['answers'][string]
-
-/** Every question answered, every answer with a confidence — or an `AiError`, never a partial set. */
-export function completeAnswers(
-  request: DecisionRequest,
-  raw: Record<string, RawAnswer>
-): DecisionAnswers {
-  const out: DecisionAnswers = {}
-  for (const [id, question] of Object.entries(request.questions)) {
-    const answer = raw[id]
-    if (!answer || answer.type !== question.type) {
-      throw new AiError(
-        'unknown',
-        'typesafe',
-        `TypeSafe returned no ${question.type} answer for "${id}"`
-      )
-    }
-    out[id] = withConfidence(answer)
-  }
-  return out
-}
-
-function withConfidence(answer: RawAnswer): DecisionAnswer {
-  const probabilities = answer.probabilities
-  const values = probabilities ? Object.values(probabilities) : []
-  const confidence =
-    answer.confidence ??
-    (answer.type === 'noul'
-      ? noulConfidence(answer.noul ?? 0.5)
-      : answer.type === 'choice'
-        ? choiceConfidence(values)
-        : scoreConfidence(
-            Object.entries(probabilities ?? {})
-              .sort(([a], [b]) => Number(a) - Number(b))
-              .map(([, p]) => p)
-          ))
-  return {
-    type: answer.type,
-    ...(answer.noul !== undefined && { noul: answer.noul }),
-    ...(answer.choice !== undefined && { choice: answer.choice }),
-    ...(answer.score !== undefined && { score: answer.score }),
-    ...(probabilities && { probabilities }),
-    confidence,
   }
 }
 

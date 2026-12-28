@@ -42,6 +42,7 @@ describe('the kit’s rules', () => {
     ['apps/web/src/billing/server/tools/find-invoice.ts', ['tools']],
     ['apps/web/src/billing/server/qualify-agent.ts', ['agents', 'api', 'plugin-server']],
     ['apps/web/src/billing/server/agents/x.ts', ['agents', 'api', 'plugin-server']],
+    ['apps/web/src/billing/server/entity-types.ts', ['knowledge-facts', 'plugin-server']],
     ['apps/web/src/billing/db/schema.ts', ['database']],
     ['apps/web/src/billing/ui/index.ts', ['ui', 'plugin-ui', 'nav']],
     ['apps/web/src/billing/ui/pages/InvoicesPage.tsx', ['ui']],

@@ -2,7 +2,8 @@
 
 Documents (`documents/`), retrieval over them (`internal/retrieval.ts`), the built-in tools that read
 them (`tools/`) and the facts read out of them (`packages/kit-ai/src/knowledge/facts/README.md`). Known
-gaps: `docs/CONCEPTS.md` §9.
+gaps: `docs/CONCEPTS.md` §9. Settings → Facts is `settings.ts`, mounted at `/api/ai/knowledge`: `/api/knowledge` is a 404
+while facts are off.
 
 ## Reading
 
@@ -33,6 +34,8 @@ gaps: `docs/CONCEPTS.md` §9.
 - **An `externalId` makes ingest an upsert**, which also replaces the grants. An unchanged hash touches
   metadata and grants only. Without one, identical text is deduplicated only between two documents the
   whole organisation can see, so a dedupe never reveals a restricted one
+- `written_at` dates the facts, `created_at` never does. A given date wins; an upsert with a new text and no
+  date is dated now, and an unchanged text keeps its date
 - A dedupe or an unchanged hash deletes the original just stored; an upsert deletes the one it replaced
 - `afterTextIndexed` is the only place extraction and contextualising are enqueued, and only when the text
   changed. Keep its imports lazy: the knowledge registry reads the unit list
@@ -65,4 +68,5 @@ gaps: `docs/CONCEPTS.md` §9.
 - `get_document`'s size cap belongs to the caller (`maxDocumentChars`). Clamp an over-ask, never refuse it
 - Search results are nearest neighbours, not a relevance filter, and the answer says so: keep its `note`.
   A dead end answers with an `error`, a `hint` and what does exist
-- When facts disagree, every side is cited. Keep that rule in both descriptions
+- When facts disagree, every side is cited. Keep that rule in both descriptions. A rejected or replaced value goes
+  in `settled`, never among the facts: its document still says it, and the passage alone reads as a disagreement

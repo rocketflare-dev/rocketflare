@@ -16,6 +16,7 @@
 
 import { loadConfig } from '@kit-app/config'
 import { agentModels, aiConfigs } from '@kit-app/db/schema'
+import { priceFor } from '@rocketflare/kit-contracts/ai/pricing'
 import {
   encrypt,
   requireEncryptionKey,
@@ -26,7 +27,7 @@ import { createTestTenantWithUser } from '@rocketflare/kit-testkit/fixtures/auth
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { describe, expect, it } from 'vitest'
 import { AiNotConfiguredError } from '../../src/models/internal/errors'
-import { resolveChat, resolveDecisions } from '../../src/models/internal/resolve'
+import { readiness, resolveChat, resolveDecisions } from '../../src/models/internal/resolve'
 
 const db = setupTestDatabase()
 
@@ -200,6 +201,60 @@ describe('requireConfigured, decisions', () => {
     await expect(
       resolveDecisions(db, cfgWith(), none, t2.id, { fallbackSystem, requireConfigured: true })
     ).resolves.toMatchObject({ source: 'fallback', method: 'llm_self_report' })
+  })
+})
+
+describe('Clef, the platform decision model', () => {
+  const ask = (tenantId: string, cfg = cfgWith({ ANTHROPIC_API_KEY: KEY }), over = {}) =>
+    resolveDecisions(db, cfg, hosted(), tenantId, { fallbackSystem: 'Decide.', ...over })
+  const clef = { method: 'clef', provider: 'workers_ai', source: 'platform' }
+  const chat = { method: 'llm_self_report', provider: 'anthropic' }
+
+  it('answers before the chat model, and after a TypeSafe key', async () => {
+    const t = await tenant()
+    expect(await ask(t.id)).toMatchObject({ ...clef, model: '@cf/cloudflare/clef' })
+    expect(await ask(t.id, cfgWith({ TYPESAFE_API_KEY: 'ts-platform-key' }))).toMatchObject({
+      method: 'typesafe',
+    })
+  })
+
+  it('gives way to the model an organisation assigned to that prompt, and only there', async () => {
+    const t = await tenant()
+    await db
+      .insert(agentModels)
+      .values({ tenantId: t.id, promptKey: 'knowledge-decide', model: 'claude-sonnet-5-5' })
+    expect(await ask(t.id, undefined, { fallbackPromptKey: 'knowledge-decide' })).toMatchObject({
+      ...chat,
+      model: 'claude-sonnet-5-5',
+    })
+    expect(await ask(t.id)).toMatchObject(clef)
+    expect(await ask((await tenant()).id)).toMatchObject(clef)
+  })
+
+  it('never answers a strict or an organisation-only call, or where it is turned off', async () => {
+    const t = await tenant()
+    expect(await ask(t.id, undefined, { privacy: 'strict' })).toMatchObject(chat)
+    await expect(ask(t.id, undefined, { requireConfigured: true })).rejects.toMatchObject(
+      refusal('require_configured')
+    )
+    const off = {
+      ...cfgWith({ ANTHROPIC_API_KEY: KEY }),
+      PLATFORM_DECISIONS_ENGINE: 'chat' as const,
+    }
+    expect(await ask(t.id, off)).toMatchObject(chat)
+  })
+})
+
+describe('Clef in Settings and in the ledger', () => {
+  it('Settings names it, and every call has a price for the caps to count', async () => {
+    const t = await tenant()
+    const cfg = cfgWith({ ANTHROPIC_API_KEY: KEY })
+    expect((await readiness(db, cfg, hosted(), t.id)).decisions).toMatchObject({
+      ready: true,
+      provider: 'workers_ai',
+      model: '@cf/cloudflare/clef',
+    })
+    expect(priceFor('workers_ai', '@cf/cloudflare/clef')).not.toBeNull()
   })
 })
 

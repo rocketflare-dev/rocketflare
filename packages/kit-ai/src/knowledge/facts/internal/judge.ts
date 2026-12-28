@@ -9,8 +9,8 @@
  *   site)"). Is it one of them, or a new one?
  *
  * **The model answers, code decides.** Each is a typed `choice` (`DecisionRequest`) through
- * `resolveDecisions` — TypeSafe's Jev when configured, else the chat model on `knowledge-decide`
- * (its own prompt key, so a cheap model can be pinned to it). An answer changes something only at
+ * `resolveDecisions` — TypeSafe's Jev when configured, else Clef on Workers AI, else the chat model on
+ * `knowledge-decide` (its own prompt key; a model an organisation assigns to it beats Clef). An answer changes something only at
  * `JUDGE_MIN_PROBABILITY`; anything less, a failure, or no model at all is `null`, and the caller
  * keeps the literal rule — so a weak or absent model can only leave a false alarm in place, never
  * hide a disagreement or link two different things.
@@ -18,31 +18,35 @@
  * No string rules about names, units or languages live here: the passages are handed over as
  * written, in whatever language, and the model judges meaning.
  *
- * Batched: one request per call, at most `DECISION_MAX_QUESTIONS` questions each. Metered as
+ * **One question a request** (`JUDGE_CONCURRENCY` at once): with several unrelated pairs in one state
+ * the models mix them up, and link two different things with confidence. Metered as
  * `knowledge.extraction` (it counts against `KNOWLEDGE_TENANT_DAILY_COST_USD`).
  */
 import type { TokenUsage } from '@rocketflare/kit-contracts/ai/chat'
-import {
-  DECISION_MAX_QUESTIONS,
-  type DecisionMethod,
-  type DecisionQuestion,
+import type {
+  DecisionMethod,
+  DecisionQuestion,
 } from '@rocketflare/kit-contracts/ai/internal/decisions'
 import { KNOWLEDGE_USAGE_FEATURES } from '@rocketflare/kit-contracts/ai/usage'
 import { traceStep } from '@rocketflare/kit-core/observability/internal/context'
 import type { Platform } from '@rocketflare/kit-core/platform/types'
-import type { AiConfig } from '../../config'
-import { AiNotConfiguredError } from '../../models/internal/errors'
-import { type ResolvedDecisions, resolveDecisions } from '../../models/internal/resolve'
-import { type PromptUnit, resolvePrompt } from '../../prompts/internal/registry'
-import type { ValueVerdict } from '../../schema'
-import { recordUsage } from '../../spend/usage'
-import type { AiKnowledgeDatabase } from '../internal/database'
+import type { AiConfig } from '../../../config'
+import { AiNotConfiguredError } from '../../../models/internal/errors'
+import { type ResolvedDecisions, resolveDecisions } from '../../../models/internal/resolve'
+import { mapLimited } from '../../../models/map-limited'
+import { type PromptUnit, resolvePrompt } from '../../../prompts/internal/registry'
+import type { ValueVerdict } from '../../../schema'
+import { recordUsage } from '../../../spend/usage'
+import type { AiKnowledgeDatabase } from '../../internal/database'
 
 /** The prompt key the chat fallback resolves its model and system prompt on. */
 export const KNOWLEDGE_DECIDE_PROMPT_KEY = 'knowledge-decide' as const
 
 /** At or above it an answer is acted on; below, the literal rule stands. */
 export const JUDGE_MIN_PROBABILITY = 0.8
+
+/** Questions in flight at once. */
+const JUDGE_CONCURRENCY = 6
 
 export interface FactSide {
   /** The value as stored (`valueText`). */
@@ -137,27 +141,25 @@ export function createKnowledgeJudge(deps: JudgeDeps): KnowledgeJudge {
     return engine
   }
 
-  async function ask(
-    name: string,
-    state: unknown,
-    questions: Record<string, DecisionQuestion>
-  ): Promise<Record<string, { choice: string; p: number }> | null> {
+  /** One question's answer; null = no engine, or the call failed. */
+  async function ask(name: string, state: unknown, question: DecisionQuestion) {
     const resolved = await engineOnce()
     if (!resolved) return null
     try {
-      return await traceStep(
-        { name, kind: 'span', input: { questions: Object.keys(questions).length } },
-        async () => {
-          const result = await resolved.client.ask({ state, questions }, { model: resolved.model })
-          await meter(result.usage, resolved, result.model)
-          const out: Record<string, { choice: string; p: number }> = {}
-          for (const [id, a] of Object.entries(result.answers)) {
-            if (!a.choice) continue
-            out[id] = { choice: a.choice, p: a.probabilities?.[a.choice] ?? 0 }
-          }
-          return out
+      return await traceStep({ name, kind: 'span' }, async () => {
+        const request = { state, questions: { answer: question } }
+        const result = await resolved.client.ask(request, { model: resolved.model })
+        await meter(result.usage, resolved, result.model)
+        const answer = result.answers.answer
+        if (!answer?.choice) return null
+        const { method, model } = resolved
+        return {
+          choice: answer.choice,
+          p: answer.probabilities?.[answer.choice] ?? 0,
+          method,
+          model,
         }
-      )
+      })
     } catch (err) {
       deps.logger?.warn(
         { error: err instanceof Error ? err.message.slice(0, 200) : String(err).slice(0, 200) },
@@ -182,9 +184,6 @@ export function createKnowledgeJudge(deps: JudgeDeps): KnowledgeJudge {
     }
   }
 
-  const methodOf = async () => (await engineOnce())?.method ?? 'llm_self_report'
-  const modelOf = async () => (await engineOnce())?.model ?? ''
-
   return {
     async engine() {
       const resolved = await engineOnce()
@@ -192,54 +191,46 @@ export function createKnowledgeJudge(deps: JudgeDeps): KnowledgeJudge {
     },
 
     async values(questions) {
-      const out: JudgeAnswer<'same' | 'compatible'>[] = questions.map(() => undefined)
-      for (let start = 0; start < questions.length; start += DECISION_MAX_QUESTIONS) {
-        const batch = questions.slice(start, start + DECISION_MAX_QUESTIONS)
-        const state: Record<string, unknown> = {}
-        const asked: Record<string, DecisionQuestion> = {}
-        batch.forEach((q, i) => {
-          const id = `pair_${i}`
-          state[id] = {
-            entity: `${q.entity.label} "${q.entity.name}"`,
-            fact: q.key,
-            meaning: q.meaning,
-            first: q.a,
-            second: q.b,
-          }
-          asked[id] = {
+      return mapLimited(questions, JUDGE_CONCURRENCY, async q => {
+        const a = await ask(
+          'knowledge judge values',
+          {
+            pair: {
+              entity: `${q.entity.label} "${q.entity.name}"`,
+              fact: q.key,
+              meaning: q.meaning,
+              first: q.a,
+              second: q.b,
+            },
+          },
+          {
             type: 'choice',
-            instructions: `In ${id} of the state, two passages give the "${q.key}" of the same ${q.entity.label}. Do the two values agree?`,
+            instructions: `In the pair of the state, two passages give the "${q.key}" of the same ${q.entity.label}. Do the two values agree?`,
             criteria: VALUE_OPTIONS,
           }
-        })
-        const answers = await ask('knowledge judge values', state, asked)
-        if (!answers) continue
-        const method = await methodOf()
-        const model = await modelOf()
-        batch.forEach((_q, i) => {
-          const a = answers[`pair_${i}`]
-          out[start + i] = null
-          if (!a || a.p < JUDGE_MIN_PROBABILITY || a.choice === 'different') return
-          out[start + i] = {
-            answer: a.choice === 'same' ? 'same' : 'compatible',
-            confidence: a.p,
-            method,
-            model,
-          }
-        })
-      }
-      return out
+        )
+        if (!a) return undefined
+        if (a.p < JUDGE_MIN_PROBABILITY || a.choice === 'different') return null
+        return {
+          answer: a.choice === 'same' ? 'same' : 'compatible',
+          confidence: a.p,
+          method: a.method,
+          model: a.model,
+        }
+      })
     },
 
     async entities(questions) {
-      const out: JudgeAnswer<string>[] = questions.map(() => undefined)
-      for (let start = 0; start < questions.length; start += DECISION_MAX_QUESTIONS) {
-        const batch = questions.slice(start, start + DECISION_MAX_QUESTIONS)
-        const state: Record<string, unknown> = {}
-        const asked: Record<string, DecisionQuestion> = {}
-        batch.forEach((q, i) => {
-          const id = `mention_${i}`
-          state[id] = {
+      return mapLimited(questions, JUDGE_CONCURRENCY, async q => {
+        const criteria: Record<string, string> = {}
+        q.candidates.forEach((c, n) => {
+          criteria[`known_${n}`] =
+            `The mention is the same ${q.label} as the known one called "${c.name}" (known.known_${n} of the state).`
+        })
+        criteria.new = `The mention is a different ${q.label} from every known one listed — or the passages do not make clear that it is one of them.`
+        const a = await ask(
+          'knowledge judge entities',
+          {
             type: q.label,
             mention: q.mention,
             known: Object.fromEntries(
@@ -248,42 +239,24 @@ export function createKnowledgeJudge(deps: JudgeDeps): KnowledgeJudge {
                 { name: c.name, otherNames: c.aliases, facts: c.facts },
               ])
             ),
-          }
-          const criteria: Record<string, string> = {}
-          q.candidates.forEach((c, n) => {
-            criteria[`known_${n}`] =
-              `The mention is the same ${q.label} as the known one called "${c.name}" (${id}.known.known_${n}).`
-          })
-          criteria.new = `The mention is a different ${q.label} from every known one listed — or the passages do not make clear that it is one of them.`
-          asked[id] = {
+          },
+          {
             type: 'choice',
-            instructions: `In ${id} of the state, a passage of "${q.mention.document}" names a ${q.label}. Is it one of the known ${q.label} entities listed beside it?`,
+            instructions: `In the state, a passage of "${q.mention.document}" names a ${q.label}. Is it one of the known ${q.label} entities listed beside it?`,
             criteria,
           }
-        })
-        const answers = await ask('knowledge judge entities', state, asked)
-        if (!answers) continue
-        const method = await methodOf()
-        const model = await modelOf()
-        batch.forEach((q, i) => {
-          const a = answers[`mention_${i}`]
-          out[start + i] = null
-          if (!a || a.p < JUDGE_MIN_PROBABILITY) return
-          if (a.choice === 'new') {
-            out[start + i] = { answer: 'new', confidence: a.p, method, model }
-            return
-          }
-          const n = Number(a.choice.replace('known_', ''))
-          const candidate = q.candidates[n]
-          if (candidate) out[start + i] = { answer: candidate.id, confidence: a.p, method, model }
-        })
-      }
-      return out
+        )
+        if (!a) return undefined
+        if (a.p < JUDGE_MIN_PROBABILITY) return null
+        const answer =
+          a.choice === 'new' ? 'new' : q.candidates[Number(a.choice.replace('known_', ''))]?.id
+        return answer ? { answer, confidence: a.p, method: a.method, model: a.model } : null
+      })
     },
   }
 }
 
-/** The judge extraction uses: TypeSafe when configured, else the chat model on `knowledge-decide`. */
+/** The judge extraction uses, on whichever engine `resolveDecisions` picks. */
 export function knowledgeJudgeFor(
   db: AiKnowledgeDatabase,
   cfg: AiConfig,

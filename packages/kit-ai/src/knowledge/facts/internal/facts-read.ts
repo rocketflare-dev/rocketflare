@@ -14,9 +14,12 @@
  * `getEntityCard`, `listReviewItems` (`GET /api/knowledge/review`), and the browse reads —
  * `readDocumentFacts` (a document's facts) and `listKnowledgeEntities` (the Facts view).
  */
+import type { DocumentFactsStatus } from '@rocketflare/kit-contracts/ai/embeddings'
 import {
   type DocumentFactGroup,
   type DocumentFactsResponse,
+  ENTITY_KEY_FACTS,
+  ENTITY_TYPE_COLUMNS,
   type EntityCard,
   type EntityKind,
   type Fact,
@@ -27,6 +30,7 @@ import {
   type KnowledgeEntitySummary,
   type KnowledgeReviewItem,
   type KnowledgeReviewQuery,
+  leadingFact,
   OPEN_REVIEW_FACT_STATES,
   type PossibleMatchCandidate,
   parseValueRef,
@@ -34,6 +38,7 @@ import {
 } from '@rocketflare/kit-contracts/ai/knowledge-facts'
 import { containsPattern } from '@rocketflare/kit-core/db/internal/like'
 import { NotFoundError } from '@rocketflare/kit-core/http/errors'
+import { users } from '@rocketflare/kit-core/identity/tables/users'
 import type { AccessScope } from '@rocketflare/kit-core/permissions/internal/access'
 import {
   and,
@@ -44,6 +49,7 @@ import {
   inArray,
   isNotNull,
   isNull,
+  ne,
   type SQL,
   sql,
 } from 'drizzle-orm'
@@ -63,9 +69,12 @@ import {
   restoredState,
   stateInViewSql,
   supersededOutOfViewSql,
+  validToSql,
   visibleConflictsSql,
 } from '../facts-sql'
+import { factField, factFields } from '../fields'
 import { ACCEPT_CONFIDENCE } from '../state'
+import { askedAgain, isRead, waitingSql } from '../unread'
 import {
   type EntityTypeUnit,
   knowledgeEntityType,
@@ -78,12 +87,22 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 /** One fact as read: the row, its document's title, and the conflict ids the reader may see. */
 export interface ReadFact {
+  /** As stored, but `validTo`, which is when it ended in the reader's view (`validToSql`). */
   row: KnowledgeFactRow
   documentTitle: string
   visibleConflicts: string[]
   /** Superseded only by a fact the reader may not see (`supersededOutOfViewSql`). */
   supersededOutOfView: boolean
+  /** Names of who typed the value, and of who last decided about it; null once they are gone. */
+  setByName: string | null
+  decidedByName: string | null
 }
+
+/** A fact read FROM its document, not a value a person set beside it. */
+export const readFromDocument = ne(knowledgeFacts.sourceKind, 'person')
+
+const personName = (id: SQL) =>
+  sql<string | null>`(select ${users.name} from ${users} where ${users.id} = ${id})`
 
 /** The tenant predicate AND the document's visibility — the base of every fact read. */
 export function visibleFactsWhere(scope: AccessScope): SQL | undefined {
@@ -100,9 +119,12 @@ export async function selectFacts(
   const query = db
     .select({
       row: getTableColumns(knowledgeFacts),
+      validTo: validToSql(scope).mapWith(knowledgeFacts.validTo),
       documentTitle: documents.title,
       visibleConflicts: visibleConflictsSql(scope),
       supersededOutOfView: sql<boolean>`${supersededOutOfViewSql(scope)}`,
+      setByName: personName(sql`${knowledgeFacts.setBy}`),
+      decidedByName: personName(sql`(${knowledgeFacts.decision}->>'by')::uuid`),
     })
     .from(knowledgeFacts)
     .innerJoin(
@@ -115,11 +137,30 @@ export async function selectFacts(
     )
   const found = await (options.limit ? query.limit(options.limit) : query)
   return found.map(r => ({
-    row: r.row as KnowledgeFactRow,
+    row: { ...(r.row as KnowledgeFactRow), validTo: r.validTo },
     documentTitle: r.documentTitle,
     visibleConflicts: parseIds(r.visibleConflicts),
     supersededOutOfView: r.supersededOutOfView === true,
+    setByName: r.setByName,
+    decidedByName: r.decidedByName,
   }))
+}
+
+/** How many facts {@link selectFacts} would answer without a limit. */
+export async function countFacts(
+  db: AiKnowledgeDatabase,
+  scope: AccessScope,
+  where: SQL | undefined
+): Promise<number> {
+  const [row] = await db
+    .select({ n: sql<number>`count(*)::int` })
+    .from(knowledgeFacts)
+    .innerJoin(
+      documents,
+      and(eq(documents.id, knowledgeFacts.documentId), eq(documents.tenantId, scope.tenantId))
+    )
+    .where(and(visibleFactsWhere(scope), where))
+  return Number(row?.n ?? 0)
 }
 
 function parseIds(value: unknown): string[] {
@@ -135,9 +176,16 @@ export function viewState(fact: ReadFact): FactState {
   return row.state
 }
 
+const GONE = 'someone who has left'
+
+/** Who typed the value, by name; null for one read from its document. */
+export const setByOf = (fact: ReadFact): string | null =>
+  fact.row.sourceKind === 'person' ? (fact.setByName ?? GONE) : null
+
 /** A row as `factSchema`, in the reader's view. */
 export function toFact(fact: ReadFact): Fact {
   const { row } = fact
+  const setBy = setByOf(fact)
   return {
     id: row.id,
     entityKind: row.entityKind,
@@ -155,6 +203,7 @@ export function toFact(fact: ReadFact): Fact {
       charStart: row.charStart,
       charEnd: row.charEnd,
       quote: row.quote,
+      setBy: setBy === null ? null : { name: setBy },
     },
     confidence: row.confidence,
     state: viewState(fact),
@@ -167,6 +216,11 @@ export function toFact(fact: ReadFact): Fact {
     confirmedAt: row.confirmedAt,
     reviewerUserId: row.reviewerUserId,
     visibility: row.visibility,
+    decision: row.decision && {
+      id: row.decision.id,
+      by: { id: row.decision.by, name: fact.decidedByName ?? GONE },
+      at: new Date(row.decision.at),
+    },
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   }
@@ -387,7 +441,7 @@ export async function getEntityCard(
       entity: {
         kind: 'staging',
         type,
-        typeLabel: knowledgeEntityType(units, type)?.label ?? type,
+        typeLabel: typeLabelOf(units, type),
         id: staging.id,
         name: staging.name,
         aliases: staging.aliases,
@@ -400,6 +454,10 @@ export async function getEntityCard(
         reviewerUserId: staging.reviewerUserId,
       },
       facts: facts.map(toFact),
+      fields: factFields(
+        openEntityType(units, scope, type),
+        facts.map(f => f.row)
+      ),
     }
   }
   const reg = openEntityType(units, scope, type)
@@ -440,6 +498,10 @@ export async function getEntityCard(
       reviewerUserId: null,
     },
     facts: facts.map(toFact),
+    fields: factFields(
+      reg,
+      facts.map(f => f.row)
+    ),
   }
 }
 
@@ -473,9 +535,70 @@ const OPEN_STATES = sql.raw(OPEN_REVIEW_FACT_STATES.map(s => `'${s}'`).join(', '
  * `conflicting` is when a conflict is visible, or when it would read `unconfirmed` without them;
  * superseded out of their view is when it reads `unconfirmed`.
  */
-function openForReader(scope: AccessScope): SQL {
+export function openForReader(scope: AccessScope): SQL {
   if (scope.bypass) return sql`${knowledgeFacts.state} in (${OPEN_STATES})`
   return sql`(${stateInViewSql(scope, ['unconfirmed'])} or (${knowledgeFacts.state} = 'conflicting' and (json_array_length(${visibleConflictsSql(scope)}) > 0 or (${knowledgeFacts.confirmedAt} is null and ${knowledgeFacts.confidence} < ${ACCEPT_CONFIDENCE}))))`
+}
+
+/**
+ * Where reading facts from each of these documents stands, by id: the visible, indexed ones with
+ * text. `using` is what would read them now (`currentReader`), null when no chat model answers.
+ */
+export async function readDocumentsFactsStatus(
+  db: AiKnowledgeDatabase,
+  scope: AccessScope,
+  using: string | null,
+  ids: readonly string[]
+): Promise<Map<string, DocumentFactsStatus>> {
+  if (ids.length === 0) return new Map()
+  const facts = (which: SQL) =>
+    sql<number>`count(${knowledgeFacts.id}) filter (where ${which})`.mapWith(Number)
+  const rows = await db
+    .select({
+      id: documents.id,
+      contentHash: documents.contentHash,
+      factsReadHash: documents.factsReadHash,
+      factsReadWith: documents.factsReadWith,
+      waiting: waitingSql,
+      count: facts(stateInViewSql(scope, ['accepted', ...OPEN_REVIEW_FACT_STATES])),
+      review: facts(openForReader(scope)),
+    })
+    .from(documents)
+    .leftJoin(
+      knowledgeFacts,
+      and(
+        eq(knowledgeFacts.documentId, documents.id),
+        eq(knowledgeFacts.tenantId, scope.tenantId),
+        readFromDocument
+      )
+    )
+    .where(
+      and(
+        eq(documents.tenantId, scope.tenantId),
+        visibleDocuments(scope),
+        inArray(documents.id, [...ids]),
+        eq(documents.status, 'indexed'),
+        isNotNull(documents.content)
+      )
+    )
+    .groupBy(documents.id)
+  return new Map(
+    rows.map(({ id, count, review, waiting, ...doc }) => {
+      const settled = isRead(doc, using)
+        ? 'read'
+        : askedAgain(doc)
+          ? 'unfinished'
+          : doc.factsReadHash
+            ? 'outdated'
+            : 'unread'
+      return [id, { state: waiting ? 'waiting' : settled, count, review }]
+    })
+  )
+}
+
+/** The outer document has a fact a person still has to check, as `review` above counts them. */
+export function documentHasOpenFact(scope: AccessScope): SQL {
+  return sql`(${documents.status} = 'indexed' and ${documents.content} is not null and exists (select 1 from ${knowledgeFacts} where ${knowledgeFacts.documentId} = ${documents.id} and ${knowledgeFacts.tenantId} = ${scope.tenantId} and ${readFromDocument} and ${openForReader(scope)}))`
 }
 
 export interface ReviewReader {
@@ -627,6 +750,7 @@ export async function listReviewItems(
           .map(id => partnerById.get(id))
           .filter((x): x is ReadFact => Boolean(x))
           .map(toFact),
+        field: factField(openEntityType(units, scope, f.row.entityType), f.row),
       })
     } else {
       const e = entityById.get(p.id)
@@ -670,10 +794,13 @@ export async function visibleStagingIds(
 // ── Browsing ──────────────────────────────────────────────────────────────────────────────────
 
 /** The states a browse view counts: what is current, not the history. */
-const CURRENT_FACT_STATES = ['accepted', 'unconfirmed', 'conflicting'] as const
+export const CURRENT_FACT_STATES = ['accepted', 'unconfirmed', 'conflicting'] as const
 
-const typeLabelOf = (units: readonly EntityTypeUnit[], type: string) =>
-  knowledgeEntityType(units, type)?.label ?? type
+/** A type nobody registers any more (its plugin was removed, its facts were not) reads as its own name. */
+export function typeLabelOf(units: readonly EntityTypeUnit[], type: string): string {
+  const words = (type.split('.').at(-1) ?? type).replace(/_/g, ' ')
+  return knowledgeEntityType(units, type)?.label ?? words.charAt(0).toUpperCase() + words.slice(1)
+}
 
 /**
  * `GET /api/knowledge/documents/:id/facts`: every fact read from one document, grouped by entity
@@ -685,10 +812,17 @@ export async function readDocumentFacts(
   db: AiKnowledgeDatabase,
   units: readonly EntityTypeUnit[],
   scope: AccessScope,
-  documentId: string
+  documentId: string,
+  /** May this person edit the document? */
+  mayEdit: (doc: { ownerUserId: string | null; tenantId: string | null }) => boolean
 ): Promise<DocumentFactsResponse> {
   const [doc] = await db
-    .select({ id: documents.id })
+    .select({
+      ownerUserId: documents.ownerUserId,
+      tenantId: documents.tenantId,
+      indexed: sql<boolean>`${documents.status} = 'indexed' and ${documents.content} is not null`,
+      waiting: waitingSql,
+    })
     .from(documents)
     .where(
       and(
@@ -698,7 +832,8 @@ export async function readDocumentFacts(
       )
     )
   if (!doc) throw new NotFoundError('Document not found')
-  const facts = await selectFacts(db, scope, eq(knowledgeFacts.documentId, documentId), {
+  const read = and(eq(knowledgeFacts.documentId, documentId), readFromDocument)
+  const facts = await selectFacts(db, scope, read, {
     orderBy: [sql`${knowledgeFacts.charStart} asc nulls last`, asc(knowledgeFacts.createdAt)],
   })
   const refs = new Map<string, EntityRef>()
@@ -718,9 +853,14 @@ export async function readDocumentFacts(
     group.facts.push(toFact(f))
     groups.set(key, group)
   }
+  const entityTypesRegistered = knowledgeEntityTypes(units).length
   return {
     documentId,
-    entityTypesRegistered: knowledgeEntityTypes(units).length,
+    entityTypesRegistered,
+    reading: {
+      waiting: doc.waiting,
+      mayAsk: entityTypesRegistered > 0 && doc.indexed && mayEdit(doc),
+    },
     groups: [...groups.values()].sort((a, b) => a.entity.name.localeCompare(b.entity.name)),
   }
 }
@@ -730,9 +870,81 @@ export async function readDocumentFacts(
  * those of a staging entity promoted to it. A domain row's own label (its table's column) is not
  * searched: it lives in an app table this query cannot reach generically.
  */
-function entityNamedSql(scope: AccessScope, q: string): SQL {
+export function entityNamedSql(scope: AccessScope, q: string): SQL {
   const pattern = containsPattern(q)
   return sql`exists (select 1 from ${sql.raw('knowledge_entities ke')} where ke.tenant_id = ${scope.tenantId} and ((${knowledgeFacts.entityKind} = 'staging' and ke.id::text = ${knowledgeFacts.entityId}) or (${knowledgeFacts.entityKind} = 'domain' and ke.promoted_type = ${knowledgeFacts.entityType} and ke.promoted_id = ${knowledgeFacts.entityId})) and (ke.name ilike ${pattern} or exists (select 1 from unnest(ke.aliases) as al(a) where al.a ilike ${pattern})))`
+}
+
+/** The keys entities of `type` carry, the commonest few, in the order the type declares them. */
+async function columnsOf(
+  db: AiKnowledgeDatabase,
+  units: readonly EntityTypeUnit[],
+  scope: AccessScope,
+  type: string,
+  where: SQL | undefined
+): Promise<KnowledgeEntityList['columns']> {
+  const count = sql<number>`(count(distinct (${knowledgeFacts.entityKind}, ${knowledgeFacts.entityId})))::int`
+  const found = await db
+    .select({ key: knowledgeFacts.key, count: count.mapWith(Number) })
+    .from(knowledgeFacts)
+    .innerJoin(
+      documents,
+      and(eq(documents.id, knowledgeFacts.documentId), eq(documents.tenantId, scope.tenantId))
+    )
+    .where(and(eq(knowledgeFacts.tenantId, scope.tenantId), where))
+    .groupBy(knowledgeFacts.key)
+    .orderBy(desc(count), asc(knowledgeFacts.key))
+    .limit(ENTITY_TYPE_COLUMNS)
+  const declared = Object.keys(knowledgeEntityType(units, type)?.facts.shape ?? {})
+  const rank = (key: string) => (declared.includes(key) ? declared.indexOf(key) : declared.length)
+  return found.sort((a, b) => rank(a.key) - rank(b.key) || a.key.localeCompare(b.key))
+}
+
+/** Each entity's first keys with the value that leads, over the facts `where` leaves. */
+export async function keyFactsOf(
+  db: AiKnowledgeDatabase,
+  units: readonly EntityTypeUnit[],
+  scope: AccessScope,
+  refs: readonly EntityRef[],
+  where: SQL | undefined,
+  /** The keys to show; without them, each entity's first few. */
+  columns: readonly string[] = []
+): Promise<Map<string, KnowledgeEntitySummary['keyFacts']>> {
+  if (refs.length === 0) return new Map()
+  const about = sql`(${knowledgeFacts.entityKind}, ${knowledgeFacts.entityType}, ${knowledgeFacts.entityId}) in (${sql.join(
+    refs.map(r => sql`(${r.kind}, ${r.type}, ${r.id})`),
+    sql`, `
+  )})`
+  const byEntity = new Map<string, Map<string, Fact[]>>()
+  for (const found of await selectFacts(db, scope, and(where, about))) {
+    const fact = toFact(found)
+    const entity = refKey({ kind: fact.entityKind, type: fact.entityType, id: fact.entityId })
+    const keys = byEntity.get(entity) ?? new Map<string, Fact[]>()
+    keys.set(fact.key, [...(keys.get(fact.key) ?? []), fact])
+    byEntity.set(entity, keys)
+  }
+  return new Map(
+    refs.map(ref => {
+      const declared = Object.keys(knowledgeEntityType(units, ref.type)?.facts.shape ?? {})
+      // A key the type no longer declares comes last.
+      const rank = (key: string) =>
+        declared.includes(key) ? declared.indexOf(key) : declared.length
+      const keys = [...(byEntity.get(refKey(ref)) ?? [])].sort(
+        ([a], [b]) => rank(a) - rank(b) || a.localeCompare(b)
+      )
+      const shown =
+        columns.length > 0
+          ? keys.filter(([key]) => columns.includes(key))
+          : keys.slice(0, ENTITY_KEY_FACTS)
+      const lead = shown.flatMap(([, facts]) => {
+        const fact = leadingFact(facts.map(f => ({ ...f, sourceKind: f.source.kind })))
+        return fact
+          ? [{ key: fact.key, value: fact.value, valueText: fact.valueText, state: fact.state }]
+          : []
+      })
+      return [refKey(ref), lead]
+    })
+  )
 }
 
 /**
@@ -752,6 +964,7 @@ export async function listKnowledgeEntities(
 ): Promise<{
   items: KnowledgeEntitySummary[]
   total: number
+  columns: KnowledgeEntityList['columns']
   facets: KnowledgeEntityList['facets']
 }> {
   const current = and(visibleFactsWhere(scope), stateInViewSql(scope, CURRENT_FACT_STATES))
@@ -808,7 +1021,19 @@ export async function listKnowledgeEntities(
       .orderBy(knowledgeFacts.sourceKind),
   ])
   const refs: EntityRef[] = page.map(r => ({ kind: r.kind, type: r.type, id: r.id }))
-  const names = await entityNames(db, units, scope, refs)
+  const only = query.type?.length === 1 ? query.type[0] : undefined
+  const [names, columns] = await Promise.all([
+    entityNames(db, units, scope, refs),
+    only ? columnsOf(db, units, scope, only, where) : [],
+  ])
+  const keyFacts = await keyFactsOf(
+    db,
+    units,
+    scope,
+    refs,
+    where,
+    columns.map(c => c.key)
+  )
   return {
     items: page.map(r => {
       const ref: EntityRef = { kind: r.kind, type: r.type, id: r.id }
@@ -821,9 +1046,11 @@ export async function listKnowledgeEntities(
         facts: r.facts,
         needsLook: r.needsLook,
         lastObservedAt: r.lastObservedAt,
+        keyFacts: keyFacts.get(refKey(ref)) ?? [],
       }
     }),
     total: total?.n ?? 0,
+    columns,
     facets: {
       types: types
         .map(t => ({ value: t.value, label: typeLabelOf(units, t.value), count: t.count }))

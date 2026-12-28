@@ -9,7 +9,7 @@
 import SideNav from '@rocketflare/kit-ui/components/shell/SideNav'
 import { KIT_NAV } from '@rocketflare/kit-ui/navigation/kit-nav'
 import { isNavGroup } from '@rocketflare/kit-ui/navigation/nav-config'
-import { screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { NAV } from '@/ui/nav'
 import DocumentsPage from '@/ui/pages/documents/DocumentsPage'
@@ -21,6 +21,7 @@ import {
   paged,
   type RouteTable,
   renderWithProviders,
+  requestBody,
   stubFetch,
 } from '../../ui/helpers/renderWithProviders'
 
@@ -73,6 +74,7 @@ const ITEMS = [
     entity: { kind: 'staging', type: 'crm.customer', id: ENTITY, name: 'Harbour View Dental' },
     conflicts: [
       fact(F_B, {
+        value: 310,
         valueText: '310',
         conflictsWith: [F_A],
         source: { ...fact(F_B).source, documentTitle: 'Email 2026', quote: 'now £310' },
@@ -99,7 +101,7 @@ const ITEMS = [
 /** The other side of ITEMS[0]'s conflict, as the API also lists it: shown once, not twice. */
 const OTHER_SIDE = {
   kind: 'fact',
-  fact: fact(F_B, { valueText: '310', conflictsWith: [F_A] }),
+  fact: fact(F_B, { value: 310, valueText: '310', conflictsWith: [F_A] }),
   entity: ITEMS[0]?.entity,
   conflicts: [fact(F_A, { conflictsWith: [F_B] })],
 }
@@ -188,10 +190,12 @@ describe('the To review view on the Knowledge page', () => {
     for (const link of links) {
       expect(link).toHaveAttribute('href', `/knowledge/entities/crm.customer/${ENTITY}`)
     }
-    // Both sides of the conflict, each with its own source and "Use this one".
+    // Both sides of the conflict, each with its own source, in the form its own page has.
     expect(within(list).getByText('now £310')).toBeInTheDocument()
     expect(within(list).getByText('Monthly Fee: £285')).toBeInTheDocument()
-    expect(within(list).getAllByRole('button', { name: 'Use this one' })).toHaveLength(2)
+    const form = within(list).getByRole('group', { name: 'Which is right now?' })
+    expect(within(form).getAllByRole('radio')).toHaveLength(3)
+    expect(within(form).getByRole('radio', { name: 'Something else' })).toBeInTheDocument()
     // The possible match, with Merge and Keep separate.
     expect(
       within(list).getByRole('button', { name: 'Merge HVD Ltd into Harbour View Dental' })
@@ -199,6 +203,48 @@ describe('the To review view on the Knowledge page', () => {
     expect(within(list).getByRole('button', { name: 'Keep separate' })).toBeInTheDocument()
     // The documents table is not on this view.
     expect(screen.queryByRole('table', { name: 'Documents' })).not.toBeInTheDocument()
+  })
+
+  it('changes an unsure value where it is listed', async () => {
+    const unsure = {
+      kind: 'fact',
+      fact: fact(F_A, { state: 'unconfirmed' }),
+      entity: ITEMS[0]?.entity,
+      conflicts: [],
+      field: { input: 'number' },
+    }
+    const fetchMock = stub({
+      '/api/knowledge/review': paged([unsure]),
+      [`POST /api/knowledge/facts/${F_A}/review`]: { fact: fact(F_A), affected: [] },
+    })
+    renderWithProviders(<DocumentsPage />, { session: ON, route: '/documents?view=review' })
+    const list = await screen.findByRole('list', { name: 'Review items' })
+    expect(within(list).getByRole('button', { name: 'Confirm' })).toBeInTheDocument()
+    fireEvent.click(within(list).getByRole('button', { name: 'Change' }))
+    fireEvent.change(within(list).getByLabelText('What is it now?'), { target: { value: '290' } })
+    fireEvent.click(within(list).getByRole('button', { name: 'Save' }))
+    await waitFor(() =>
+      expect(requestBody(fetchMock, `POST /api/knowledge/facts/${F_A}/review`)).toEqual({
+        action: 'change',
+        value: 290,
+      })
+    )
+  })
+
+  it('a member is not asked about a disagreement another person has a side of', async () => {
+    const [item] = ITEMS
+    const theirs = item?.conflicts?.map(f => ({ ...f, reviewerUserId: IDS.otherUser }))
+    stub({ '/api/knowledge/review': paged([{ ...item, conflicts: theirs }]) })
+    renderWithProviders(<DocumentsPage />, {
+      session: makeSession({
+        tenant: makeTenant({ role: 'member' }),
+        features: ['knowledge-facts'],
+      }),
+      route: '/documents?view=review',
+    })
+    const list = await screen.findByRole('list', { name: 'Review items' })
+    expect(within(list).getByText(/or an admin, to check it/)).toBeInTheDocument()
+    expect(within(list).queryByRole('radio')).not.toBeInTheDocument()
   })
 
   it('shows a member no "Only mine" toggle (they only ever see theirs)', async () => {

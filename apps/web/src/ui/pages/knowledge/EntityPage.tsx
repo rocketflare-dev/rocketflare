@@ -1,9 +1,8 @@
 /**
  * `/knowledge/entities/:type/:id` (D43) — one entity and every fact about it the reader may see
- * (`GET /api/knowledge/entities/:type/:id`): grouped by key, the current facts first — value,
- * state, validity, source document (a link to the passage) and quote, with the inline doubt on an
- * open one — then superseded and rejected facts as that key's history. Both sides of a conflict
- * sit together under their key, each with its source and "Use this one".
+ * (`GET /api/knowledge/entities/:type/:id`): what it is joined to (`EntityConnections`), whose links
+ * carry the way back as breadcrumbs, then `FactOverview`, one line per fact with the evidence
+ * and actions of the selected one beside it (`?fact=` names it).
  *
  * A staging entity also shows its possible match (Merge / Keep separate, from
  * `GET /review?kind=possibleMatch&entityId=`) and, where its type can be promoted, a Promote picker;
@@ -11,18 +10,15 @@
  * `read KnowledgeFact`); everything here refreshes on the `['knowledge']` nudge.
  */
 import { CubeIcon } from '@heroicons/react/24/outline'
-import {
-  type EntityCard,
-  entityPath,
-  type Fact,
-  type FactState,
-} from '@rocketflare/kit-contracts/ai/knowledge-facts'
+import { type EntityCard, entityPath } from '@rocketflare/kit-contracts/ai/knowledge-facts'
 import { ApiError } from '@rocketflare/kit-ui/api/api-client'
 import {
-  FactItem,
-  factKeyLabel,
-  useCanSettle,
-} from '@rocketflare/kit-ui/components/knowledge/FactParts'
+  EntityConnections,
+  trailOf,
+} from '@rocketflare/kit-ui/components/knowledge/EntityConnections'
+import { FactOverview } from '@rocketflare/kit-ui/components/knowledge/FactOverview'
+import { useCanSettle } from '@rocketflare/kit-ui/components/knowledge/FactParts'
+import { groupFactsByKey } from '@rocketflare/kit-ui/components/knowledge/fact-rows'
 import { PossibleMatch } from '@rocketflare/kit-ui/components/knowledge/PossibleMatch'
 import {
   EmptyState,
@@ -34,52 +30,29 @@ import { useDebounce } from '@rocketflare/kit-ui/hooks/useDebounce'
 import {
   isStaleItem,
   useEntityCard,
+  useEntityConnections,
   usePromoteCandidates,
   usePromoteEntity,
   useReviewItems,
 } from '@rocketflare/kit-ui/hooks/useKnowledge'
-import { useState } from 'react'
-import { Link, useParams } from 'react-router'
-
-/** Current first: the order a key's facts are listed in. History follows, newest first. */
-const CURRENT: readonly FactState[] = ['conflicting', 'unconfirmed', 'accepted']
-const HISTORY: readonly FactState[] = ['superseded', 'rejected']
-
-export interface KeyGroup {
-  key: string
-  current: Fact[]
-  history: Fact[]
-}
-
-/** Facts grouped by key (keys in first-seen order), each group split into current and history. Pure. */
-export function groupFactsByKey(facts: readonly Fact[]): KeyGroup[] {
-  const groups = new Map<string, KeyGroup>()
-  for (const fact of facts) {
-    const group = groups.get(fact.key) ?? { key: fact.key, current: [], history: [] }
-    if (HISTORY.includes(fact.state)) group.history.push(fact)
-    else group.current.push(fact)
-    groups.set(fact.key, group)
-  }
-  const newest = (a: Fact, b: Fact) => b.observedAt.getTime() - a.observedAt.getTime()
-  for (const g of groups.values()) {
-    g.current.sort((a, b) => CURRENT.indexOf(a.state) - CURRENT.indexOf(b.state) || newest(a, b))
-    g.history.sort(newest)
-  }
-  return [...groups.values()]
-}
+import { type ReactNode, useState } from 'react'
+import { Link, useLocation, useParams } from 'react-router'
 
 export default function EntityPage() {
   const { type = '', id = '' } = useParams()
   const card = useEntityCard(type, id)
+  const connections = useEntityConnections(type, id)
+  const trail = trailOf(useLocation().state).filter(s => s.to !== entityPath(type, id))
   const breadcrumbs = [
     { label: 'Knowledge', to: '/documents' },
-    { label: 'To review', to: '/documents?view=review' },
+    { label: 'Facts', to: '/documents?view=facts' },
+    ...trail,
   ]
 
   if (card.isLoading) {
     return (
-      <div className="max-w-6xl">
-        <PageHeader title="Entity" breadcrumbs={breadcrumbs} />
+      <div>
+        <PageHeader title="Facts" breadcrumbs={breadcrumbs} />
         <SectionPanel>
           <SkeletonRows rows={4} />
         </SectionPanel>
@@ -89,12 +62,12 @@ export default function EntityPage() {
   if (card.isError || !card.data) {
     const missing = card.error instanceof ApiError && card.error.status === 404
     return (
-      <div className="max-w-6xl">
-        <PageHeader title="Entity" breadcrumbs={breadcrumbs} />
+      <div>
+        <PageHeader title="Facts" breadcrumbs={breadcrumbs} />
         <SectionPanel>
           <EmptyState
             icon={CubeIcon}
-            message={missing ? 'Nothing found here' : 'This entity could not be loaded'}
+            message={missing ? 'Nothing found here' : 'This page could not be loaded'}
             description={
               missing
                 ? 'It may have been merged away, or every document that mentions it is one you cannot open.'
@@ -105,15 +78,36 @@ export default function EntityPage() {
       </div>
     )
   }
-  return <EntityView card={card.data} breadcrumbs={breadcrumbs} />
+  return (
+    <EntityView card={card.data} breadcrumbs={breadcrumbs}>
+      {connections.isPending ? (
+        <SectionPanel className="mb-6">
+          <SkeletonRows rows={4} />
+        </SectionPanel>
+      ) : connections.data ? (
+        <EntityConnections
+          entity={card.data.entity}
+          facts={groupFactsByKey(card.data.facts)}
+          connections={connections.data}
+          trail={trail}
+        />
+      ) : (
+        <p className="mb-6 text-sm text-error" role="alert">
+          What this is connected to could not be loaded.
+        </p>
+      )}
+    </EntityView>
+  )
 }
 
 function EntityView({
   card,
   breadcrumbs,
+  children,
 }: {
   card: EntityCard
   breadcrumbs: { label: string; to?: string }[]
+  children: ReactNode
 }) {
   const { entity, facts } = card
   const staging = entity.kind === 'staging'
@@ -126,7 +120,7 @@ function EntityView({
   const groups = groupFactsByKey(facts)
 
   return (
-    <div className="max-w-6xl">
+    <div>
       <PageHeader
         title={entity.name}
         breadcrumbs={[...breadcrumbs, { label: entity.name }]}
@@ -160,11 +154,7 @@ function EntityView({
       )}
 
       {match?.kind === 'possibleMatch' && (
-        <SectionPanel
-          className="mb-6"
-          title="Possible match"
-          description="Facts are kept apart until somebody says whether these are the same."
-        >
+        <SectionPanel className="mb-6" title="Might be the same as">
           <PossibleMatch
             entity={match.entity}
             candidates={match.candidates}
@@ -173,51 +163,19 @@ function EntityView({
         </SectionPanel>
       )}
 
-      <SectionPanel
-        flush
-        className="mb-6"
-        title="Facts"
-        description="What documents say about it, each with the passage it was read from."
-      >
-        {groups.length === 0 ? (
+      {children}
+
+      {groups.length === 0 ? (
+        <SectionPanel className="mb-6">
           <EmptyState
             icon={CubeIcon}
-            size="sm"
             message="No facts you can see"
-            description="Facts are read from documents; the ones about this entity are in documents you cannot open, or were moved."
+            description="They are in documents you cannot open, or were moved."
           />
-        ) : (
-          <ul className="divide-y divide-[color:var(--border-subtle)]">
-            {groups.map(group => (
-              <li key={group.key} className="px-5 py-3" data-fact-key={group.key}>
-                <h3 className="text-sm font-semibold">{factKeyLabel(group.key)}</h3>
-                {group.current.length > 1 && group.current.some(f => f.state === 'conflicting') && (
-                  <p className="text-xs text-muted mt-0.5">
-                    Sources disagree — both are shown with where they came from.
-                  </p>
-                )}
-                <div className="divide-y divide-[color:var(--border-subtle)]">
-                  {group.current.map(fact => (
-                    <FactItem key={fact.id} fact={fact} />
-                  ))}
-                </div>
-                {group.history.length > 0 && (
-                  <details className="mt-1">
-                    <summary className="text-xs text-muted cursor-pointer select-none">
-                      History ({group.history.length})
-                    </summary>
-                    <div className="divide-y divide-[color:var(--border-subtle)] opacity-80">
-                      {group.history.map(fact => (
-                        <FactItem key={fact.id} fact={fact} />
-                      ))}
-                    </div>
-                  </details>
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
-      </SectionPanel>
+        </SectionPanel>
+      ) : (
+        <FactOverview groups={groups} fields={card.fields} />
+      )}
 
       {staging && open && entity.promotable && (
         <PromotePanel
@@ -256,18 +214,18 @@ function PromotePanel({
   return (
     <SectionPanel
       className="mb-6"
-      title={`Link to an existing record (${typeLabel})`}
-      description="If this is one you already keep, pick it: the facts move onto that record. Nothing in the record itself is changed."
+      title={`Link to an existing ${typeLabel.toLowerCase()}`}
+      description="The facts move onto that record. Nothing in the record itself is changed."
     >
       <div className="mb-3">
         <label htmlFor="promote-search" className="label flex text-sm font-medium">
-          Find a {typeLabel.toLowerCase()}
+          Find an existing {typeLabel.toLowerCase()}
         </label>
         {/* ui-allow hand-built-search: a labelled field in a form, not a list filter */}
         <input
           id="promote-search"
           type="search"
-          className="input input-sm w-72"
+          className="input input-sm w-full sm:w-80 pointer-coarse:min-h-11"
           value={search}
           maxLength={200}
           placeholder={candidates.data?.query}
@@ -288,7 +246,7 @@ function PromotePanel({
               <span className="text-sm">{row.label}</span>
               <button
                 type="button"
-                className="btn btn-sm btn-outline"
+                className="btn btn-sm btn-outline pointer-coarse:min-h-11"
                 aria-label={`Link to ${row.label}`}
                 disabled={promote.isPending}
                 onClick={() => promote.mutate({ entityId, id: row.id })}

@@ -8,6 +8,7 @@
  * merged after them. Adding a prompt is adding an entry (no migration); `agent_models` keys on the
  * same registry.
  */
+import { WORKERS_AI_FACTS_MODEL } from '@rocketflare/kit-contracts/ai/config'
 import {
   type AppPrompts,
   interpolatePrompt,
@@ -53,6 +54,9 @@ each carries a \`state\`, and the answer must say what it says:
   from, and say that they disagree. Never pick one silently. You may lead with the side marked
   \`preferred\` (the newer of equally trusted sources) and say why it is likely current.
 The same goes for passages: when two documents give different values for the same thing, cite both.
+The exception is a value under \`settled\`: a person rejected it, or a later one replaced it. A passage
+that still says it is out of date, not a disagreement: answer with the fact that stands, and leave the other unmentioned
+unless they ask about it.
 Use \`lookup_facts\` for a question about one customer's, supplier's or similar entity's details.`
 
 const CHAT_COMPACTION_DEFAULT = `You compact conversation history inside {{appName}} for {{tenantName}}.
@@ -199,7 +203,7 @@ export const CORE_PROMPT_REGISTRY = {
     key: 'agent-decide',
     title: 'Decisions fallback (ctx.decide)',
     description:
-      'System prompt for `ctx.decide` when no TypeSafe (Jev) provider is configured: a chat model assigns its own probabilities to typed questions (recorded as `llm_self_report`, uncalibrated). Point it at a cheap model in Settings → agent models.',
+      'System prompt for `ctx.decide` when no decision model answers (TypeSafe’s Jev, Cloudflare’s Clef), or when a model is assigned here: a chat model assigns its own probabilities to typed questions (recorded as `llm_self_report`, uncalibrated). Point it at a cheap model in Settings → agent models.',
     variables: ['appName', 'tenantName'],
     defaultText: AGENT_DECIDE_DEFAULT,
   },
@@ -223,7 +227,7 @@ export const CORE_PROMPT_REGISTRY = {
     key: 'knowledge-decide',
     title: 'Knowledge facts: same or different?',
     description:
-      'When no TypeSafe (Jev) provider is configured, a chat model answers the typed questions extraction asks before it flags a conflict or creates a new entity: do two values say the same thing, is this name a known entity? Answers are self-reported (`llm_self_report`) and only a confident "same" changes anything. Point it at a cheap model in Settings → agent models.',
+      'When no decision model answers (TypeSafe’s Jev, Cloudflare’s Clef), or when a model is assigned here, a chat model answers the typed questions extraction asks before it flags a conflict or creates a new entity: do two values say the same thing, is this name a known entity? Answers are self-reported (`llm_self_report`) and only a confident "same" changes anything. Point it at a cheap model in Settings → agent models.',
     variables: ['appName', 'tenantName'],
     defaultText: KNOWLEDGE_DECIDE_DEFAULT,
   },
@@ -246,9 +250,14 @@ export interface PromptUnit extends CoreUnit {
   readonly appPrompts?: AppPrompts
 }
 
+/** A kit prompt whose work the platform's chat model does badly. */
+const CORE_PLATFORM_MODELS: Readonly<Record<string, UnitPromptDefinition['platformModel']>> = {
+  'knowledge-extract': { provider: 'workers_ai', model: WORKERS_AI_FACTS_MODEL },
+}
+
 /**
  * The model a unit's prompt runs on at the platform tier, when the unit declared one
- * (`UnitPromptDefinition.platformModel`); `undefined` for a kit prompt or none declared. Callers
+ * (`UnitPromptDefinition.platformModel`) or the kit did (`CORE_PLATFORM_MODELS`). Callers
  * hand it to `resolveChat` as `platformModel`, which uses it only there (F87).
  */
 export function promptPlatformModel(
@@ -260,7 +269,7 @@ export function promptPlatformModel(
     const entry = unit.prompts && Object.hasOwn(unit.prompts, key) ? unit.prompts[key] : undefined
     if (entry?.platformModel) return entry.platformModel
   }
-  return undefined
+  return Object.hasOwn(CORE_PLATFORM_MODELS, key) ? CORE_PLATFORM_MODELS[key] : undefined
 }
 
 /** The app's prompt text, carried by the `kit:ai` unit; none when the app hands it nothing. */

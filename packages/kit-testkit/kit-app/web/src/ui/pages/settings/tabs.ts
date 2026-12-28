@@ -8,8 +8,10 @@
  */
 import {
   AdjustmentsHorizontalIcon,
+  BookOpenIcon,
   ChartBarIcon,
   Cog6ToothIcon,
+  CpuChipIcon,
   DocumentTextIcon,
   KeyIcon,
   LinkIcon,
@@ -20,11 +22,17 @@ import {
 } from '@heroicons/react/24/outline'
 import { orgWords } from '@rocketflare/kit-ui/display/words'
 import type { SettingsTabInfo } from '@rocketflare/kit-ui/kit-ui'
-import { SETTINGS_GUARD } from '@rocketflare/kit-ui/navigation/kit-nav'
+import { AGENTS_GUARD, SETTINGS_GUARD } from '@rocketflare/kit-ui/navigation/kit-nav'
 import { BRAND } from '../../../brand'
 
 export type { SettingsTabInfo } from '@rocketflare/kit-ui/kit-ui'
 export { settingsTabPath } from '@rocketflare/kit-ui/navigation/settings-path'
+
+/**
+ * Sections that are pages with addresses of their own, shown inside the settings frame: the address
+ * stays, so notifications and links still work.
+ */
+export const PAGE_TAB_PATHS = { agents: '/agents' } as const
 
 export type CoreSettingsTabId =
   | 'general'
@@ -37,6 +45,8 @@ export type CoreSettingsTabId =
   | 'agent-models'
   | 'usage'
   | 'mcp'
+  | 'knowledge'
+  | 'agents'
 
 /** Who may open the page at all: the route's own guard (`App.tsx`), and the nav item's. */
 export const SETTINGS_PAGE_GUARD = SETTINGS_GUARD
@@ -80,6 +90,14 @@ export const CORE_SETTINGS_TABS: readonly SettingsTabInfo<CoreSettingsTabId>[] =
     keywords: ['ai', 'models', 'keys'],
   },
   {
+    id: 'agents',
+    group: 'AI',
+    label: 'Agents',
+    icon: CpuChipIcon,
+    guard: AGENTS_GUARD,
+    keywords: ['runs'],
+  },
+  {
     id: 'agent-models',
     group: 'AI',
     label: 'Agent models',
@@ -100,6 +118,16 @@ export const CORE_SETTINGS_TABS: readonly SettingsTabInfo<CoreSettingsTabId>[] =
     icon: ChartBarIcon,
     guard: { action: 'manage', subject: 'AiConfig' },
     keywords: ['cost', 'tokens', 'spend'],
+  },
+  {
+    // A group of its own, which a unit's tab may join by name (`group: 'Knowledge'`).
+    id: 'knowledge',
+    group: 'Knowledge',
+    label: 'Facts',
+    icon: BookOpenIcon,
+    // Off in Admin, there is nothing here to decide.
+    guard: [{ featureOffered: 'knowledge-facts' }, { action: 'manage', subject: 'AiConfig' }],
+    keywords: ['knowledge', 'documents', 'extraction', 'cost'],
   },
   {
     id: 'mcp',

@@ -10,9 +10,9 @@
  * - N3 PROMISED: `reviewFactRoute` settles a fact the caller may review, and the answer parses; a
  *   fact nobody can see is the declared 404 `not_found`.
  * - N4 PROMISED: every route refuses a request with no credentials.
- * - N5 PROMISED: `listKnowledgeEntitiesRoute`, `mentionedFactsRoute` and `documentFactsRoute`
+ * - N5 PROMISED: `listKnowledgeEntitiesRoute`, `knowledgeMapRoute`, `mentionedFactsRoute` and `documentFactsRoute`
  *   answer the owner what they read, each parsing.
- * - N6 PROMISED: `entityCardRoute` answers an entity's card, which parses; an entity nobody can
+ * - N6 PROMISED: `entityCardRoute` answers an entity's card and `entityConnectionsRoute` what it is joined to, which parse; an entity nobody can
  *   see is its declared 404 `not_found`.
  * - N7 PROMISED: `mergeEntityRoute` merges a staging entity into another, and the answer parses;
  *   merging it again is its declared 409.
@@ -27,13 +27,16 @@ import type { AnyRouteContract } from '@rocketflare/kit-contracts/routes/contrac
 import {
   documentFactsRoute,
   entityCardRoute,
+  entityConnectionsRoute,
   keepEntitySeparateRoute,
+  knowledgeMapRoute,
   listKnowledgeEntitiesRoute,
   listKnowledgeReviewRoute,
   mentionedFactsRoute,
   mergeEntityRoute,
   promoteCandidatesRoute,
   promoteEntityRoute,
+  readDocumentAgainRoute,
   reviewFactRoute,
 } from '@rocketflare/kit-contracts/routes/knowledge'
 import { KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
@@ -59,13 +62,16 @@ const CALLS: ReadonlyArray<readonly [AnyRouteContract, ContractCall]> = [
   [listKnowledgeReviewRoute, {}],
   [reviewFactRoute, { ...unknown, body: { action: 'confirm' } }],
   [listKnowledgeEntitiesRoute, {}],
+  [knowledgeMapRoute, {}],
   [entityCardRoute, { params: { type: 'core.company', id: NO_SUCH_ID } }],
+  [entityConnectionsRoute, { params: { type: 'core.company', id: NO_SUCH_ID } }],
   [promoteCandidatesRoute, unknown],
   [mergeEntityRoute, { ...unknown, body: { into: { kind: 'staging', id: NO_SUCH_ID } } }],
   [promoteEntityRoute, { ...unknown, body: { id: 'x' } }],
   [keepEntitySeparateRoute, unknown],
   [mentionedFactsRoute, { query: { q: 'x' } }],
   [documentFactsRoute, unknown],
+  [readDocumentAgainRoute, unknown],
 ]
 
 export const describeKnowledgeRoutes = conformance(
@@ -142,6 +148,11 @@ export const describeKnowledgeRoutes = conformance(
       )
       await expectAnswer(
         host,
+        knowledgeMapRoute,
+        await callAs(host, knowledgeMapRoute, o.owner, {})
+      )
+      await expectAnswer(
+        host,
         mentionedFactsRoute,
         await callAs(host, mentionedFactsRoute, o.owner, { query: { q: 'Northwind' } })
       )
@@ -151,6 +162,10 @@ export const describeKnowledgeRoutes = conformance(
         await callAs(host, documentFactsRoute, o.owner, { params: { id: documentId } })
       )
       expect(source.id).toBeTruthy()
+      await expectRefusal(
+        await callAs(host, readDocumentAgainRoute, o.owner, unknown),
+        declared(readDocumentAgainRoute, 404, 'not_found')
+      )
     })
 
     it('N6 knowledge.entities.card: a card parses; an unknown entity is 404', async () => {
@@ -160,6 +175,13 @@ export const describeKnowledgeRoutes = conformance(
         host,
         entityCardRoute,
         await callAs(host, entityCardRoute, o.owner, {
+          params: { type: source.type, id: source.id },
+        })
+      )
+      await expectAnswer(
+        host,
+        entityConnectionsRoute,
+        await callAs(host, entityConnectionsRoute, o.owner, {
           params: { type: source.type, id: source.id },
         })
       )

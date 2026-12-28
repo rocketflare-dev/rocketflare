@@ -300,11 +300,9 @@ describe('ctx.decide', () => {
     const env = createTestEnv()
     state.decide = req => {
       if ('pick' in req.questions) return answerAll(0, 'b')(req)
-      return {
-        item_0: { type: 'noul', noul: 0.8, confidence: 0.6 },
-        item_1: { type: 'noul', noul: 0.2, confidence: 0.6 },
-        item_2: { type: 'noul', noul: 0.5, confidence: 0 },
-      }
+      // A decision model is asked about one item at a time.
+      const [item] = (req.state as { items: string[] }).items as [string]
+      return answerAll({ a: 0.8, b: 0.2, c: 0.5 }[item] ?? 0)(req)
     }
     installAgent(async ctx => {
       const sifted = await ctx.decide.sift('relevant', {
@@ -326,6 +324,9 @@ describe('ctx.decide', () => {
       picked: { id: 'b' },
       pickedP: 1,
     })
+    // Recorded and metered as the one decision it is, with every request's tokens.
+    const usage = await db.select().from(aiUsage).where(eq(aiUsage.tenantId, tenantId))
+    expect(usage.map(row => row.inputTokens).sort((a, b) => b - a)).toEqual([120, 40])
   })
 
   it('GET /runs/:id returns the decisions and /agui projects them as kit.agent.decision', async () => {

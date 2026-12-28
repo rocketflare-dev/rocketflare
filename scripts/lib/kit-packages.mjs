@@ -898,6 +898,7 @@ export const KIT_UI_ENTRIES = Object.freeze([
   'hooks/useAiConfig',
   'hooks/useAiConfigForm',
   'hooks/useAiUsage',
+  'hooks/useKnowledgeSettings',
   'hooks/useFeedback',
   'hooks/usePrompts',
 
@@ -907,6 +908,7 @@ export const KIT_UI_ENTRIES = Object.freeze([
   'components/chat/ChatNotConfigured',
   'components/chat/ChatPanel',
   'components/chat/ChatThread',
+  'components/chat/NewChat',
   'components/chat/UnitChatCards',
   'hooks/useChat',
   'hooks/useChatPanel',
@@ -916,14 +918,31 @@ export const KIT_UI_ENTRIES = Object.freeze([
 
   // knowledge: facts and entities, their review, and search.
   'components/knowledge/EntityFactsCard',
+  'components/knowledge/EntityConnections',
+  'components/knowledge/KindsMap',
+  'components/knowledge/FactChange',
+  'components/knowledge/FactOverview',
   'components/knowledge/FactParts',
   'components/knowledge/PossibleMatch',
   'components/knowledge/ReviewItem',
+  'components/knowledge/kinds-layout',
+  'components/knowledge/fact-rows',
   'hooks/useKnowledge',
   'components/documents/knowledge-search',
 
+  // search: the box in the top bar, the page, and the commands a unit adds.
+  'components/search/SearchTrigger',
+  'components/search/SearchView',
+  'components/search/destinations',
+  'hooks/useSearchEverything',
+
   // documents: the upload and ingest forms and the document hooks.
+  'components/documents/DocumentProgress',
+  'components/documents/DocumentsList',
+  'components/documents/DocumentsMaintenance',
+  'components/documents/DocumentWritten',
   'components/documents/IngestTextForm',
+  'components/documents/documents-view',
   'components/documents/UploadDocumentForm',
   'hooks/useDocuments',
 
@@ -978,6 +997,7 @@ const CONTRACTS_ENTRIES = Object.freeze([
   'org/domain-grants',
   'org/groups',
   'home',
+  'search',
   'notifications',
   'org/tenant-settings',
   'org/tenants',
@@ -1002,6 +1022,7 @@ const CONTRACTS_ENTRIES = Object.freeze([
   'ai/embeddings',
   'ai/evals',
   'ai/knowledge-facts',
+  'ai/knowledge-settings',
   'ai/pricing',
   'ai/prompts',
   'ai/usage',
@@ -1046,6 +1067,7 @@ const CONTRACTS_ENTRIES = Object.freeze([
   'routes/groups',
   'routes/health',
   'routes/home',
+  'routes/search',
   'routes/integrations',
   'routes/invitations',
   'routes/keys',
@@ -1160,6 +1182,8 @@ const CORE_ENTRIES = Object.freeze([
   // Services, what people see: activity, notifications, Home.
   'activity/activity',
   'home/home',
+  'search/match',
+  'search/search',
   'notifications/notifications',
   // Services, uploads: the upload service and its targets.
   'files/uploads',
@@ -1201,6 +1225,8 @@ const AI_ENTRIES = Object.freeze([
   'knowledge/documents/ingest',
   // Knowledge facts: review and entity types.
   'knowledge/facts/facts-admin',
+  // Settings → Knowledge.
+  'knowledge/settings',
   'knowledge/facts/types',
   // Models and prompts: provider configs, per-prompt models, prompt overrides.
   'models/configs',
@@ -1474,6 +1500,7 @@ const TESTKIT_ENTRIES = Object.freeze([
   'conformance/routes/groups',
   'conformance/routes/health',
   'conformance/routes/home',
+  'conformance/routes/search',
   'conformance/routes/host',
   'conformance/routes/integrations',
   'conformance/routes/invitations',
@@ -1564,7 +1591,7 @@ const EXAMPLES_ENTRIES = Object.freeze([
 ])
 
 /** kit-evals' public modules: what the app's eval suites import. */
-const EVALS_ENTRIES = Object.freeze(['.', 'conflict-chat', 'facts'])
+const EVALS_ENTRIES = Object.freeze(['.', 'conflict-chat', 'decisions', 'facts'])
 
 /**
  * Each package's public modules, as future subpaths: an app's shell, its domains and its plugins
@@ -1832,12 +1859,14 @@ export const INTERNAL_ENTRIES = Object.freeze({
     'knowledge/documents/internal/platform-documents',
     'knowledge/internal/retrieval',
     'knowledge/facts/internal/extract',
+    'knowledge/facts/internal/judge',
     'knowledge/facts/internal/registry',
     // Reached from outside only through kit-sdk's re-exports (the used set, C2): kit-internal.
     'knowledge/facts/internal/resolve',
     // What the kit's own tests reach across packages, and the app's conformance and scaffold
     // tests: kit-internal rather than private, never public (tests in their packages).
     'chat/internal/home-sections',
+    'decisions/internal/ask-each',
     'decisions/internal/llm',
     'knowledge/documents/internal/convert',
     'knowledge/documents/internal/upload-target',

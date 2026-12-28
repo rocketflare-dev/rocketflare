@@ -27,6 +27,7 @@
  * before its removal. A chat on a page then sends and continues on paths of its own
  * (`/api/chat/contexts/conversations/:id/…`). A person's own choices for a declared
  * integration's tools (`PUT /api/integrations/:integrationId/my-tools`) joined the integrations router.
+ * Settings → Facts (`/api/ai/knowledge`) follows the documents' mount.
  */
 
 import { readFileSync } from 'node:fs'

@@ -48,6 +48,7 @@ import {
   setTenantOverride,
   updateFeatureFlag,
 } from '../features/internal/features'
+import { clearOrganisationChoices } from '../features/organisation-choices'
 import { ForbiddenError, NotFoundError, UnauthorizedError, ValidationError } from '../http/errors'
 import { rolesOf } from '../http/middleware/internal/permissions'
 import type { AuthContext } from '../http/types'
@@ -471,6 +472,9 @@ export async function updateFeatureFlagAs(
         'There is only one organisation, so a rollout counted in organisations is all-or-nothing. Count people instead.'
       )
     }
+    // The overrides page does not exist here, so an organisation's own choice left standing would
+    // silently beat what the global admin just decided.
+    if (patch.state !== undefined) await clearOrganisationChoices(db, key)
   }
   return updateFeatureFlag(db, cfg, scope, key, patch, auth.user.id)
 }

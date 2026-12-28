@@ -271,7 +271,7 @@ export function medianOf(values) {
 }
 
 /** `--rerank` values: `none` (the default: the test `AI` stub has no real reranker) or a vendor. */
-export const EVAL_RERANKERS = ['none', 'fireworks']
+export const EVAL_RERANKERS = ['none', 'fireworks', 'workers-ai']
 
 export function renderComparison({ regressions, improvements }, threshold) {
   const lines = []
@@ -286,7 +286,7 @@ export function renderComparison({ regressions, improvements }, threshold) {
   return lines.join('\n')
 }
 
-/** `run [filters] [--model x] [--judge-model y] [--rerank none|fireworks] [--context] [--compare [target]] [--threshold n] [--case ids] [--concurrency n]` */
+/** `run [filters] [--model x] [--judge-model y] [--rerank none|fireworks|workers-ai] [--context] [--compare [target]] [--threshold n] [--case ids] [--concurrency n]` */
 export function parseArgs(argv) {
   const out = { filters: [], compare: null, threshold: 0.1 }
   for (let i = 0; i < argv.length; i++) {

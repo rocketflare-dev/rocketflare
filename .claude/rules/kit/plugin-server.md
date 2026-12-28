@@ -135,8 +135,11 @@ Writing an agent: `.claude/rules/kit/agents.md`.
 - **Records you index declare `knowledgeDescription`**: one sentence saying what they are and which questions
   they answer. It joins chat's and agents' prompt whenever `search_knowledge` is offered to someone who may
   open your unit; without it chat does not know your records are there
-- `knowledgeEntityTypes` are `<id>.<name>`, with schemas that render as JSON Schema (`z.iso.date()`,
-  never `z.date()`); your own `resolve` filters by tenant
+- `knowledgeEntityTypes`, the facts read from documents: `.claude/rules/kit/knowledge-facts.md`, before you
+  write a key
+- **Things people look up by name are `searchLists`**, shown in the search box and on `/search`: `kind` is
+  `<id>.<name>`, and `find(ctx, { q, limit, signal })` runs as the reader. Filter by `ctx.tenantId` and by what
+  they may see, and escape the pattern (`containsPattern`)
 
 ## Hooks
 

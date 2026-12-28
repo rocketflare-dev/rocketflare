@@ -9,6 +9,7 @@
  * here runs for an owner AND for a global admin, and the API test is where that is pinned.
  */
 
+import { loadConfig } from '@kit-app/config'
 import { featureFlags, tenantFeatureOverrides } from '@kit-app/db/schema'
 import { contracts } from '@kit-app/shared/contracts'
 import { FEATURE_FLAGS, FEATURE_KEYS, type FeatureDefinition } from '@kit-app/shared/features'
@@ -25,9 +26,11 @@ import {
   sessionCookieHeader,
 } from '@rocketflare/kit-testkit/fixtures/auth'
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { eq } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { setOrganisationFeature } from '../../src/features/internal/features'
 
 // Multi-tenant behaviour: the mode is pinned here, whatever TENANCY_MODE .env.test sets.
 vi.stubEnv('TENANCY_MODE', 'multi')
@@ -57,6 +60,7 @@ const FIXTURE: FeatureDefinition = {
 }
 
 let tenantId: string
+let ownerId: string
 let otherTenantId: string
 let ownerCookie: Record<string, string>
 let memberCookie: Record<string, string>
@@ -121,6 +125,7 @@ beforeAll(async () => {
 
   const owner = await createTestUser(db)
   await linkUserToTenant(db, owner.id, tenantId, 'owner')
+  ownerId = owner.id
   ownerCookie = sessionCookieHeader(await createTestSession(db, owner.id, tenantId))
 
   const member = await createTestUser(db)
@@ -353,5 +358,80 @@ describe('single-tenant mode', () => {
       { env: single(), json: { state: 'rollout', rolloutUnit: 'user', rolloutPercent: 100 } }
     )
     expect(ok.status).toBe(200)
+  })
+})
+
+describe('an organisation’s own choice', () => {
+  const set = (enabled: boolean, key: FeatureName = KEY) =>
+    setOrganisationFeature(
+      db,
+      loadConfig(createTestEnv()),
+      testHost,
+      key,
+      tenantId,
+      enabled,
+      ownerId
+    )
+
+  it('is refused on a flag that does not offer it', async () => {
+    await resetFlag()
+    await setState({ state: 'on' })
+    expect(await set(false)).toBe(false)
+    expect(await featuresFor(memberCookie)).toContain(KEY)
+    await resetFlag()
+  })
+
+  const optedOut = async (headers: Record<string, string>) =>
+    (await json<{ featuresOptedOut: string[] }>(await request('/auth/session', { headers })))
+      .featuresOptedOut
+
+  it('turns off what the platform has on, and on again; never on what the platform has off', async () => {
+    await resetFlag()
+    FIXTURE.organisationMayOptOut = true
+    try {
+      await setState({ state: 'off' })
+      expect(await set(true)).toBe(false)
+      expect(await set(false)).toBe(false)
+      expectDefaultOff(await featuresFor(ownerCookie), 'owner')
+
+      await setState({ state: 'on' })
+      expect(await set(false)).toBe(true)
+      expect(await featuresFor(ownerCookie)).not.toContain(KEY)
+      expect(await optedOut(ownerCookie)).toEqual([KEY])
+      // The platform turns it off: the organisation has nothing left to decide.
+      await setState({ state: 'off' })
+      expect(await optedOut(ownerCookie)).toEqual([])
+      expect(await set(true)).toBe(false)
+
+      await setState({ state: 'on' })
+      expect(await set(true)).toBe(true)
+      expect(await featuresFor(ownerCookie)).toContain(KEY)
+      expect(await optedOut(ownerCookie)).toEqual([])
+      // Its "on" was no override, so the platform's off still reaches it.
+      await setState({ state: 'off' })
+      expectDefaultOff(await featuresFor(ownerCookie), 'owner')
+    } finally {
+      delete FIXTURE.organisationMayOptOut
+      await resetFlag()
+    }
+  })
+
+  it('with one organisation goes when the platform state is set', async () => {
+    await resetFlag()
+    FIXTURE.organisationMayOptOut = true
+    try {
+      await setState({ state: 'on' })
+      expect(await set(false)).toBe(true)
+      const res = await request(
+        `/api/admin/feature-flags/${KEY}`,
+        { method: 'PATCH', headers: adminCookie },
+        { json: { state: 'on' }, env: createTestEnv({ TENANCY_MODE: 'single' }) }
+      )
+      expect(res.status).toBe(200)
+      expect(await featuresFor(ownerCookie)).toContain(KEY)
+    } finally {
+      delete FIXTURE.organisationMayOptOut
+      await resetFlag()
+    }
   })
 })

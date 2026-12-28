@@ -79,14 +79,25 @@ export function evalWorkerEnv(): TestEnv {
   const tuning = process.env.RERANK_CANDIDATES
     ? { RERANK_CANDIDATES: process.env.RERANK_CANDIDATES }
     : {}
-  if (EVAL_RERANK === 'workers-ai') {
-    return createTestEnv({ ...tuning, ...withWorkersAi(workersAiRestBinding()) })
+  // The stub behind the `AI` binding answers a decision too, so Clef is used only when asked for,
+  // and then for real: `PLATFORM_DECISIONS_ENGINE=clef pnpm eval …`.
+  const engine = process.env.PLATFORM_DECISIONS_ENGINE === 'clef' ? 'clef' : 'chat'
+  const decisions = {
+    PLATFORM_DECISIONS_ENGINE: engine,
+    ...(process.env.TYPESAFE_API_KEY && { TYPESAFE_API_KEY: process.env.TYPESAFE_API_KEY }),
   }
-  return createTestEnv({ ...tuning, ...(process.env.EMBEDDINGS_API_KEY ? { AI: undefined } : {}) })
+  if (EVAL_RERANK === 'workers-ai' || engine === 'clef') {
+    return createTestEnv({ ...tuning, ...decisions, ...withWorkersAi(workersAiRestBinding()) })
+  }
+  return createTestEnv({
+    ...tuning,
+    ...decisions,
+    ...(process.env.EMBEDDINGS_API_KEY ? { AI: undefined } : {}),
+  })
 }
 
 /**
- * `--rerank workers-ai`: a model runtime whose `run` is Workers AI's REST API — the same models,
+ * `--rerank workers-ai`, and Clef: a model runtime whose `run` is Workers AI's REST API — the same models,
  * reached from Node, and put in the env where the `AI` binding goes (`withWorkersAi`). Needs
  * CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN (a token with Workers AI access;
  * `.claude/skills/rf-evals/reference.md`). Only `run` exists: the eval needs nothing else from the binding.
@@ -95,7 +106,7 @@ export function workersAiRestBinding(): ModelRuntime {
   const account = process.env.CLOUDFLARE_ACCOUNT_ID
   const token = process.env.CLOUDFLARE_API_TOKEN
   if (!account || !token) {
-    throw new Error('--rerank workers-ai needs CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN')
+    throw new Error('Workers AI in an eval needs CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN')
   }
   const run = async (model: string, inputs: unknown) => {
     const res = await fetch(

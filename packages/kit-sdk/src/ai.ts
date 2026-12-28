@@ -651,7 +651,7 @@ export interface AgentCtx<Input = unknown> {
   /**
    * Typed questions answered with probabilities: `decide(key, { state, questions })`,
    * `decide.sift(key, …)`, `decide.pick(key, …)`. The tenant's decisions engine answers —
-   * TypeSafe's Jev, or the chat model's uncalibrated fallback — and every call is recorded once per
+   * TypeSafe's Jev, Cloudflare's Clef, or the chat model's uncalibrated fallback — and every call is recorded once per
    * `key`, so `key` must be stable across attempts, exactly like `once`.
    */
   decide: AgentDecide

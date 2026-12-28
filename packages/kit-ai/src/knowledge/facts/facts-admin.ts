@@ -20,11 +20,15 @@ import type {
   DocumentFactsResponse,
   EntityActionResponse,
   EntityCard,
+  EntityConnections,
   EntityTarget,
   FactHitGroup,
   FactReviewAction,
+  FactReviewRequest,
   FactReviewResponse,
   KnowledgeEntityListQuery,
+  KnowledgeMap,
+  KnowledgeMapQuery,
   KnowledgeReviewItem,
   KnowledgeReviewQuery,
   PromoteCandidatesResponse,
@@ -32,14 +36,28 @@ import type {
 import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
 import { recordActivityAs } from '@rocketflare/kit-core/activity/activity'
 import { hasFeature } from '@rocketflare/kit-core/features/internal/flags'
-import { NotFoundError } from '@rocketflare/kit-core/http/errors'
+import { ConflictError, ForbiddenError, NotFoundError } from '@rocketflare/kit-core/http/errors'
 import { pageWindow } from '@rocketflare/kit-core/http/pagination'
 import type { Defer } from '@rocketflare/kit-core/http/route-helpers'
 import type { AuthContext } from '@rocketflare/kit-core/http/types'
+import {
+  enqueueJob,
+  requireJobsQueue,
+  type ValidatedJobs,
+} from '@rocketflare/kit-core/jobs/internal/producer'
 import { accessScopeOf } from '@rocketflare/kit-core/permissions/internal/access'
 import { assertCan, requireUuid } from '@rocketflare/kit-core/permissions/internal/assert-can'
+import { tenantInstance } from '@rocketflare/kit-core/permissions/internal/subjects'
+import type { Platform } from '@rocketflare/kit-core/platform/types'
 import type { Realtime } from '@rocketflare/kit-core/realtime/internal/realtime'
+import { and, eq, sql } from 'drizzle-orm'
+import type { AiConfig } from '../../config'
+import { AiNotConfiguredError } from '../../models/internal/errors'
+import { documents } from '../../schema'
+import { visibleDocuments } from '../documents/document-visibility'
 import type { AiKnowledgeDatabase } from '../internal/database'
+import { changeFact, undoFactDecision } from './fact-change'
+import { readEntityConnections, readKnowledgeMap } from './facts-map'
 import {
   getEntityCard,
   listKnowledgeEntities,
@@ -48,7 +66,7 @@ import {
   readDocumentFacts,
 } from './internal/facts-read'
 import { factsForQuery } from './internal/lookup'
-import type { EntityTypeUnit } from './internal/registry'
+import { type EntityTypeUnit, knowledgeEntityTypes } from './internal/registry'
 import {
   keepEntitySeparate,
   mergeEntity,
@@ -56,6 +74,9 @@ import {
   promoteEntity,
   reviewFact,
 } from './internal/review'
+import { currentReader } from './reader'
+
+import { claimDocuments, releaseClaims } from './unread'
 
 /** The feature these entry points serve; off for the tenant = the surface does not exist. */
 const KNOWLEDGE_FACTS_FEATURE = 'knowledge-facts'
@@ -116,7 +137,97 @@ export async function documentFactsAs(
   rawId: string | undefined
 ): Promise<DocumentFactsResponse> {
   admit(deps.auth, 'read')
-  return readDocumentFacts(deps.db, deps.units, accessScopeOf(deps.auth), requireUuid(rawId, 'id'))
+  return readDocumentFacts(
+    deps.db,
+    deps.units,
+    accessScopeOf(deps.auth),
+    requireUuid(rawId, 'id'),
+    doc => mayEditDocument(deps.auth, doc)
+  )
+}
+
+const mayEditDocument = (
+  auth: AuthContext,
+  doc: { ownerUserId: string | null; tenantId: string | null }
+) => auth.ability.can('update', tenantInstance('Document', doc, auth.tenantId))
+
+/**
+ * `POST /api/knowledge/documents/:id/facts/read`: read one document again, its text unchanged or
+ * not. A hidden document is the 404 an absent one is, then `update` on THIS document (403). It joins
+ * the documents an admin asked for (`unread.ts`): one claim, the daily limit, the same job.
+ */
+export async function readDocumentAgainAs(
+  deps: KnowledgeFactsScope & {
+    cfg: AiConfig
+    platform: Pick<Platform, 'ai'>
+    jobs: ValidatedJobs | null | undefined
+    defer: Defer
+  },
+  rawId: string | undefined
+): Promise<DocumentFactsResponse> {
+  const { db, units, cfg, platform, tenantId, auth, defer } = deps
+  admit(auth, 'read')
+  const id = requireUuid(rawId, 'id')
+  const [doc] = await db
+    .select({
+      ownerUserId: documents.ownerUserId,
+      tenantId: documents.tenantId,
+      status: documents.status,
+      contentHash: documents.contentHash,
+      hasText: sql<boolean>`${documents.content} is not null`,
+    })
+    .from(documents)
+    .where(
+      and(
+        eq(documents.tenantId, tenantId),
+        eq(documents.id, id),
+        visibleDocuments(accessScopeOf(auth))
+      )
+    )
+  if (!doc) throw new NotFoundError('Document not found')
+  if (!mayEditDocument(auth, doc)) {
+    throw new ForbiddenError('You can only read again documents you added')
+  }
+  if (doc.status !== 'indexed' || !doc.hasText) {
+    throw new ConflictError('This document has no text to read yet', 'document_not_indexed')
+  }
+  const jobs = requireJobsQueue(deps.jobs)
+  const reader = await currentReader({ db, cfg, platform, host: { units }, tenantId })
+  if (!reader) throw new AiNotConfiguredError('chat')
+  const collects = knowledgeEntityTypes(units).length > 0
+  if (
+    collects &&
+    (await claimDocuments(db, tenantId, reader.using, { again: true, documentId: id }))
+  ) {
+    try {
+      await enqueueJob(jobs, {
+        type: 'knowledge.extract',
+        payload: {
+          tenantId,
+          documentId: id,
+          contentHash: doc.contentHash ?? undefined,
+          unreadOnly: true,
+        },
+      })
+    } catch (err) {
+      await releaseClaims(db, tenantId, id)
+      throw err
+    }
+    defer(() =>
+      recordActivityAs(
+        db,
+        {
+          tenantId,
+          userId: auth.user.id,
+          type: 'document.facts_read_again',
+          subjectType: 'Document',
+          subjectId: id,
+        },
+        auth.actor
+      )
+    )
+  }
+  return documentFactsAs(deps, id)
 }
 
 /** `GET /api/knowledge/entities`: entities with current visible facts, counts and facets. */
@@ -132,6 +243,25 @@ export async function listKnowledgeEntitiesAs(
     query,
     pageWindow(query)
   )
+}
+
+/** `GET /api/knowledge/map`: how many of each kind there are, and what links the kinds. */
+export async function knowledgeMapAs(
+  deps: KnowledgeFactsScope,
+  query: KnowledgeMapQuery
+): Promise<KnowledgeMap> {
+  admit(deps.auth, 'read')
+  return readKnowledgeMap(deps.db, deps.units, accessScopeOf(deps.auth), query)
+}
+
+/** `GET /api/knowledge/entities/:type/:id/connections`; hidden, unknown type or row = 404. */
+export async function entityConnectionsAs(
+  deps: KnowledgeFactsScope,
+  type: string,
+  id: string
+): Promise<EntityConnections> {
+  admit(deps.auth, 'read')
+  return readEntityConnections(deps.db, deps.units, accessScopeOf(deps.auth), type, id)
 }
 
 /** `GET /api/knowledge/entities/:type/:id`: the card; hidden, unknown type or row = 404. */
@@ -160,16 +290,25 @@ export async function promoteCandidatesAs(
   )
 }
 
-/** `POST /api/knowledge/facts/:id/review`: confirm, reject or prefer one fact. */
+/** `POST /api/knowledge/facts/:id/review`: settle one fact. */
 export async function reviewFactAs(
   deps: KnowledgeFactsDeps,
   rawId: string | undefined,
-  action: FactReviewAction
+  /** An action alone, or the whole request: `replace` and `change` take more. */
+  asked: FactReviewAction | FactReviewRequest
 ): Promise<FactReviewResponse> {
-  const { db, tenantId, auth, defer, realtime } = deps
+  const request = typeof asked === 'string' ? { action: asked } : asked
+  const { db, units, tenantId, auth, defer, realtime } = deps
   admit(auth, 'update')
   const id = requireUuid(rawId, 'id')
-  const result = await reviewFact(db, reviewReaderOf(auth), id, action, realtime)
+  const reader = reviewReaderOf(auth)
+  const { action, since, value = null, valueEntity } = request
+  const result =
+    action === 'change'
+      ? await changeFact(db, units, reader, id, { value, since, valueEntity }, realtime)
+      : action === 'undo'
+        ? await undoFactDecision(db, reader, id, realtime)
+        : await reviewFact(db, reader, id, { action, since }, realtime)
   defer(() =>
     recordActivityAs(
       db,
@@ -179,7 +318,11 @@ export async function reviewFactAs(
         type: 'knowledge.fact.reviewed',
         subjectType: 'KnowledgeFact',
         subjectId: id,
-        metadata: { action, state: result.fact.state, affected: result.affected.length },
+        metadata: {
+          action: request.action,
+          state: result.fact.state,
+          affected: result.affected.length,
+        },
       },
       auth.actor
     )

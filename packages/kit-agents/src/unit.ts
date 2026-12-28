@@ -18,6 +18,7 @@ import { collectingRealtime } from '@rocketflare/kit-core/realtime/internal/real
 import { type CoreUnit, KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
 import type { AgentDirectory, AnyAgentDefinition } from './definition'
 import { runPruneAuditEvents } from './governance/audit-retention'
+import { agentSearchList } from './runs/agent-search'
 import { homeAgents } from './runs/home'
 import { cancelIdleRuns } from './runs/internal/runs'
 import { agentTriggerSubscribers } from './runs/internal/triggers'
@@ -131,6 +132,7 @@ export function createKitAgentsUnit(
     homeSections: {
       agents: ({ db, auth, now }) => homeAgents(db, agents, auth, now),
     },
+    searchLists: [agentSearchList(agents)],
     eventSubscribers: () => agentTriggerSubscribers(agents),
     hooks: {
       // A suspended organisation runs no agents: what is queued or parked ends now.

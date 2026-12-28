@@ -48,6 +48,7 @@ describe('entityCardsFromToolResult', () => {
       facts: [
         {
           factId: hit(1).factId,
+          value: 1,
           key: 'monthly_fee_gbp',
           valueText: '1',
           state: 'accepted',
@@ -67,6 +68,27 @@ describe('entityCardsFromToolResult', () => {
     )
     expect(card?.facts).toHaveLength(CHAT_ENTITY_CARD_MAX_FACTS)
     expect(card?.moreFacts).toBe(2)
+  })
+
+  it('says once what several documents say, and puts a confirmed value first', () => {
+    const at = (n: number, over: object) => ({ ...hit(n), key: 'contact', ...over })
+    const facts = [
+      at(1, { valueText: 'Marcus' }),
+      at(2, { valueText: 'Marcus Bell' }),
+      at(3, {
+        valueText: 'Marcus Bell',
+        confirmed: true,
+        documentId: '66666666-6666-4666-8666-666666666666',
+      }),
+    ]
+    const [card] = entityCardsFromToolResult(
+      'lookup_facts',
+      JSON.stringify({ entities: [{ entity: ENTITY, facts }] })
+    )
+    expect(card?.facts.map(f => [f.valueText, f.confirmed, f.documents])).toEqual([
+      ['Marcus Bell', true, 2],
+      ['Marcus', undefined, undefined],
+    ])
   })
 
   it('answers nothing for another tool, bad JSON, an empty group or an unexpected shape', () => {

@@ -242,7 +242,8 @@ export async function resolveSession(
                  'state', f.state,
                  'rolloutPercent', f.rollout_percent,
                  'rolloutUnit', f.rollout_unit,
-                 'override', o.enabled
+                 'override', o.enabled,
+                 'overrideSource', o.source
                ) ORDER BY f.key),
                '[]'::jsonb
              ) AS flag_rows

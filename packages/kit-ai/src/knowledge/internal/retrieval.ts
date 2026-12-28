@@ -53,7 +53,7 @@ import {
   resolvePlatformEmbeddings,
   resolveRerank,
 } from '../../models/internal/resolve'
-import { chunks, documents } from '../../schema'
+import { chunks, documents, knowledgeFacts } from '../../schema'
 import type { AiSpendDatabase } from '../../spend/internal/database'
 import { embedCounted, type KnowledgeUsageInput, recordKnowledgeUsage } from '../../spend/usage'
 import { visibleDocuments } from '../documents/document-visibility'
@@ -150,6 +150,11 @@ export interface SearchChunksRequest extends Omit<SearchRequest, 'filters'> {
    * from an HTTP body: `searchRequestSchema` has no such field.
    */
   rerank?: boolean
+  /**
+   * `false` = by keyword alone: no embedding call, so it answers without an embedder and costs
+   * nothing (the search box, at each pause in typing). Never read from an HTTP body either.
+   */
+  semantic?: false
   /**
    * Where the usage write goes: a route passes its `defer` (`waitUntil`) so the response never
    * waits on the ledger. Absent = written alongside the passage lookup and awaited with it.
@@ -405,6 +410,19 @@ export function documentFilterPredicate(filters: KnowledgeFilter | undefined): S
           documents.createdAt,
           new Date(new Date(`${filters.createdTo}T00:00:00.000Z`).getTime() + DAY_MS)
         )
+      : undefined,
+    filters.writtenFrom
+      ? gte(documents.writtenAt, new Date(`${filters.writtenFrom}T00:00:00.000Z`))
+      : undefined,
+    filters.writtenTo
+      ? lt(
+          documents.writtenAt,
+          new Date(new Date(`${filters.writtenTo}T00:00:00.000Z`).getTime() + DAY_MS)
+        )
+      : undefined,
+    // The document is one the reader may open, so every fact read from it is too.
+    filters.about
+      ? sql`exists (select 1 from ${knowledgeFacts} where ${knowledgeFacts.tenantId} = ${documents.tenantId} and ${knowledgeFacts.documentId} = ${documents.id} and ${knowledgeFacts.entityType} = ${filters.about.type} and ${knowledgeFacts.entityId} = ${filters.about.id} and ${knowledgeFacts.state} <> 'rejected')`
       : undefined
   )
 }
@@ -492,8 +510,9 @@ async function runSearch(
 
   // The tenant query vector: the tenant's embedder, exactly as before.
   let tenantVector: QueryVector | null = null
-  let semantic: KnowledgeChunkSearch['semantic'] = 'used'
-  if (searchTenant) {
+  let semantic: KnowledgeChunkSearch['semantic'] =
+    request.semantic === false ? 'unavailable' : 'used'
+  if (searchTenant && request.semantic !== false) {
     let embeddings: ResolvedEmbeddings | null = null
     try {
       embeddings = await resolveEmbeddings(db, cfg, platform, tenantId)

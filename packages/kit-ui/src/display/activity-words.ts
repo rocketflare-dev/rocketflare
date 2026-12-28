@@ -154,6 +154,8 @@ const WORDS: Record<string, Words> = {
   'document.ingested': a => `${a} added a document`,
   'document.deleted': (a, m) => `${a} deleted ${quoted(m.title, 'a document')}`,
   'document.retried': a => `${a} retried indexing a document`,
+  'document.facts_read_again': a => `${a} asked for a document's facts to be read again`,
+  'document.dated': a => `${a} changed the date of a document`,
   'document.visibility_changed': a => `${a} changed who can see a document`,
   'document.reembed_requested': a => `${a} asked to re-index the knowledge base`,
   'document.contextualize_requested': a => `${a} asked for passages to be put in context`,
@@ -165,7 +167,15 @@ const WORDS: Record<string, Words> = {
       ? `${a} rejected a fact`
       : m.action === 'accept' || m.action === 'confirm'
         ? `${a} confirmed a fact`
-        : `${a} reviewed a fact`,
+        : m.action === 'change'
+          ? `${a} changed a fact`
+          : m.action === 'undo'
+            ? `${a} undid a decision about a fact`
+            : `${a} reviewed a fact`,
+  'knowledge.facts.switched': (a, m) =>
+    `${a} turned knowledge facts ${m.enabled === true ? 'on' : 'off'}`,
+  'knowledge.facts.read_requested': (a, m) =>
+    `${a} asked for facts to be read from ${plural(num(m.documents) ?? 0, 'document')}`,
   'knowledge.entity.promoted': a => `${a} added an entity to the records`,
   'knowledge.entity.merged': a => `${a} merged two entities`,
   'knowledge.entity.kept_separate': a => `${a} kept two entities apart`,
@@ -218,9 +228,15 @@ const PASSIVE: Record<string, (meta: Record<string, unknown>, org: OrgWords) => 
   'document.ingested': () => 'A document was added',
   'document.deleted': m => `${quoted(m.title, 'A document')} was deleted`,
   'document.retried': () => 'A document was sent for indexing again',
+  'document.facts_read_again': () => "A document's facts are being read again",
+  'document.dated': () => 'The date of a document changed',
   'document.visibility_changed': () => 'Who can see a document changed',
   'file.uploaded': m => `${quoted(m.filename, 'A file')} was uploaded`,
   'knowledge.fact.reviewed': () => 'A fact was reviewed',
+  'knowledge.facts.switched': m =>
+    `Knowledge facts were turned ${m.enabled === true ? 'on' : 'off'}`,
+  'knowledge.facts.read_requested': m =>
+    `Facts are being read from ${plural(num(m.documents) ?? 0, 'document')}`,
   'knowledge.entity.merged': () => 'Two entities were merged',
   'mcp.enabled': () => 'The MCP server was turned on',
   'mcp.disabled': () => 'The MCP server was turned off',

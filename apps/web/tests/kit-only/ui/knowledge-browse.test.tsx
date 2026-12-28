@@ -6,6 +6,7 @@
  * `/api/knowledge` is requested.
  */
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { Route, Routes, useLocation } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import DocumentsPage from '@/ui/pages/documents/DocumentsPage'
@@ -162,11 +163,15 @@ describe('Document viewer: Facts tab', () => {
       'href',
       `/knowledge/entities/crm.customer/${ACME}`
     )
-    expect(group).toHaveTextContent('Plan:')
+    expect(group).toHaveTextContent('Plan')
     expect(group).toHaveTextContent('gold')
     expect(group).toHaveTextContent('Unconfirmed')
-    // The open fact carries the inline review, not a queue.
-    expect(within(group).getByText('Is this still right?')).toBeInTheDocument()
+    // The open fact is settled where it is read; changing it is its own page's form.
+    expect(within(group).getByRole('button', { name: 'Confirm' })).toBeInTheDocument()
+    expect(within(group).getByRole('link', { name: 'Change' })).toHaveAttribute(
+      'href',
+      `/knowledge/entities/crm.customer/${ACME}?fact=monthly_fee_gbp`
+    )
     const show = within(group).getAllByRole('link', { name: /Show in document/ })[1]
     expect(show).toHaveAttribute('href', `/documents/${DOC}?tab=document&offset=52&end=70`)
   })
@@ -194,6 +199,23 @@ describe('Document viewer: Facts tab', () => {
     expect(screen.getByText(/no entity types to look for yet/)).toBeInTheDocument()
   })
 
+  it.each([
+    ['who may edit it', true],
+    ['who may not', false],
+  ])('offers reading it again to somebody %s', async (_who, mayAsk) => {
+    const at = `/api/knowledge/documents/${DOC}/facts`
+    const answer = { ...documentFacts, reading: { waiting: false, mayAsk } }
+    mountViewer(
+      { [at]: answer, [`POST ${at}/read`]: { ...answer, reading: { waiting: true, mayAsk } } },
+      `/documents/${DOC}?tab=facts`
+    )
+    await screen.findByRole('list', { name: 'Facts about Acme Logistics' })
+    const again = screen.queryByRole('button', { name: 'Read again' })
+    if (!mayAsk) return expect(again).toBeNull()
+    await userEvent.setup().click(again as HTMLElement)
+    expect(await screen.findByText('Reading facts')).toBeVisible()
+  })
+
   it('without the flag there is no Facts tab and no knowledge request', async () => {
     const fetchMock = mountViewer({}, `/documents/${DOC}`, makeSession())
     await screen.findByRole('tab', { name: /Document/ })
@@ -217,16 +239,35 @@ const entityList = {
       facts: 4,
       needsLook: 2,
       lastObservedAt: now,
+      keyFacts: [
+        { key: 'monthly_fee_gbp', value: 285, valueText: '285', state: 'accepted' },
+        { key: 'renewal', value: '2027-03-14', valueText: '2027-03-14', state: 'unconfirmed' },
+      ],
     },
   ],
   pagination: { page: 1, pageSize: 25, total: 1, totalPages: 1 },
+  columns: [
+    { key: 'monthly_fee_gbp', count: 1 },
+    { key: 'renewal', count: 1 },
+  ],
   facets: {
     types: [
       { value: 'crm.customer', label: 'Customer', count: 1 },
       { value: 'crm.supplier', label: 'Supplier', count: 3 },
     ],
-    sourceKinds: [{ value: 'upload', label: 'Uploaded documents', count: 1 }],
+    sourceKinds: [
+      { value: 'upload', label: 'Uploaded documents', count: 1 },
+      { value: 'agent', label: 'Agents', count: 1 },
+    ],
   },
+}
+
+const knowledgeMap = {
+  types: [
+    { type: 'crm.supplier', label: 'Supplier', total: 3 },
+    { type: 'crm.customer', label: 'Customer', total: 1 },
+  ],
+  links: [{ from: 'crm.customer', to: 'crm.supplier', key: 'carrier', count: 2 }],
 }
 
 function mountKnowledge(route = '/documents?view=facts') {
@@ -237,6 +278,7 @@ function mountKnowledge(route = '/documents?view=facts') {
       pagination: { page: 1, pageSize: 1, total: 3, totalPages: 3 },
     },
     '/api/knowledge/entities': entityList,
+    '/api/knowledge/map': knowledgeMap,
     '/api/groups/mine': paged([]),
     ...{},
   })
@@ -253,17 +295,32 @@ function mountKnowledge(route = '/documents?view=facts') {
 describe('Knowledge page: Facts view', () => {
   afterEach(() => vi.unstubAllGlobals())
 
-  it('lists entities with counts, each opening its entity page; the review badge is unchanged', async () => {
-    mountKnowledge()
-    const table = await screen.findByRole('table', { name: 'Entities' })
+  it('lists one kind at a time with its own facts as columns, each row opening its page', async () => {
+    const fetchMock = mountKnowledge('/documents?view=facts&ftype=crm.customer')
+    const table = await screen.findByRole('table', { name: 'Customer' })
+    expect(
+      within(table)
+        .getAllByRole('columnheader')
+        .map(h => h.textContent)
+    ).toEqual(['Name', 'Monthly fee', 'Renewal', 'Facts', 'Last seen'])
     const row = within(table).getAllByRole('row')[1] as HTMLElement
     expect(within(row).getByRole('link', { name: 'Acme Logistics' })).toHaveAttribute(
       'href',
       `/knowledge/entities/crm.customer/${ACME}`
     )
-    expect(row).toHaveTextContent('Customer')
-    expect(row).toHaveTextContent('4')
-    expect(row).toHaveTextContent('2')
+    expect(within(row).getByText('£285')).toBeInTheDocument()
+    expect(within(row).getByText('14 Mar 2027')).toBeInTheDocument()
+    expect(within(row).getByText('Needs a look')).toBeInTheDocument()
+    expect(within(row).getByText('2 to check')).toBeInTheDocument()
+
+    // Another kind is another table, asked for by name.
+    const kinds = screen.getByRole('tablist', { name: 'Kind' })
+    fireEvent.click(within(kinds).getByRole('tab', { name: /Supplier/ }))
+    await waitFor(() =>
+      expect(
+        knowledgeCalls(fetchMock, '/api/knowledge/entities').at(-1)?.searchParams.get('type')
+      ).toBe('crm.supplier')
+    )
     const tabs = screen.getByRole('tablist', { name: 'Knowledge view' })
     expect(within(tabs).getByRole('tab', { name: 'Facts' })).toHaveAttribute(
       'aria-selected',
@@ -275,21 +332,39 @@ describe('Knowledge page: Facts view', () => {
   it('filters live in the URL and on the wire', async () => {
     const fetchMock = mountKnowledge()
     const filters = await screen.findByRole('complementary', { name: 'Fact filters' })
-    fireEvent.click(await within(filters).findByLabelText(/Supplier/))
     fireEvent.click(within(filters).getByLabelText('Needs a look'))
-    fireEvent.click(within(filters).getByLabelText(/Uploaded documents/))
+    fireEvent.click(await within(filters).findByLabelText(/Uploaded documents/))
     await waitFor(() => {
       const last = knowledgeCalls(fetchMock, '/api/knowledge/entities').at(-1)
-      expect(last?.searchParams.get('type')).toBe('crm.supplier')
+      const picture = knowledgeCalls(fetchMock, '/api/knowledge/map').at(-1)
+      expect(picture?.searchParams.get('needsLook')).toBe('true')
+      expect(picture?.searchParams.get('sourceKind')).toBe('upload')
       expect(last?.searchParams.get('needsLook')).toBe('true')
       expect(last?.searchParams.get('sourceKind')).toBe('upload')
     })
     expect(screen.getByTestId('location')).toHaveTextContent(
-      '/documents?view=facts&ftype=crm.supplier&needs=1&fsource=upload'
+      '/documents?view=facts&needs=1&fsource=upload'
     )
     fireEvent.click(within(filters).getByRole('button', { name: 'Clear all' }))
     await waitFor(() =>
       expect(screen.getByTestId('location')).toHaveTextContent(/^\/documents\?view=facts$/)
+    )
+  })
+
+  it('says how many of each kind there are and what links them', async () => {
+    mountKnowledge()
+    const kinds = await screen.findByRole('tablist', { name: 'Kind' })
+    expect(
+      within(kinds)
+        .getAllByRole('tab')
+        .map(t => t.textContent)
+    ).toEqual(['Supplier 3', 'Customer 1'])
+    expect(within(kinds).getByRole('tab', { name: 'Supplier 3' })).toHaveAttribute(
+      'aria-selected',
+      'true'
+    )
+    expect(screen.getByRole('list', { name: 'How they are joined' })).toHaveTextContent(
+      'Customer names Supplier as carrier 2'
     )
   })
 

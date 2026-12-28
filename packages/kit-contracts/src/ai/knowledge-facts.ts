@@ -202,7 +202,7 @@ interface PreferenceInput {
  * observed at the same moment: the more trusted, then `a`.
  *
  * **Preference is derived, never stored.** It is a function of the two facts' `observedAt` and
- * `sourceKind`, both immutable, so a stored flag could only drift from it. It orders an answer;
+ * `sourceKind`, so a stored flag could only drift from them. It orders an answer;
  * both sides are always cited, and a person's "use this one" (`prefer`) supersedes the others
  * instead of flipping a flag.
  */
@@ -226,6 +226,18 @@ export function preferredFact<T extends PreferenceInput>(facts: readonly T[]): T
     if (!chosen || isPreferredOver(fact, chosen)) chosen = fact
   }
   return chosen
+}
+
+/**
+ * The value to show first for one key: what a person confirmed, unless the sources disagree, then
+ * the same rule an answer leads with.
+ */
+export function leadingFact<
+  T extends PreferenceInput & { state: FactState; confirmedAt: Date | null },
+>(facts: readonly T[]): T | undefined {
+  const confirmed = facts.filter(f => f.confirmedAt !== null)
+  const disagree = facts.some(f => f.state === 'conflicting')
+  return preferredFact(confirmed.length > 0 && !disagree ? confirmed : facts)
 }
 
 /** `domain` = the entity is an app/plugin row; `staging` = a `knowledge_entities` row. */
@@ -283,8 +295,13 @@ const factSourceSchema = z.object({
   chunkId: z.string().uuid().nullable(),
   charStart: z.number().int().nonnegative().nullable(),
   charEnd: z.number().int().nonnegative().nullable(),
-  /** Verbatim text from the cited passage — extraction drops a candidate whose quote is not. */
+  /**
+   * Verbatim text from the cited passage — extraction drops a candidate whose quote is not. Empty
+   * for a value a person set, whose document is the one they changed it from.
+   */
   quote: z.string(),
+  /** Who set the value by hand (`kind` is `person`); null for a value read from the document. */
+  setBy: z.object({ name: z.string() }).nullable().optional(),
 })
 
 const factSchema = z.object({
@@ -321,10 +338,31 @@ const factSchema = z.object({
   /** Who is asked to settle it while it is unconfirmed or conflicting. */
   reviewerUserId: z.string().uuid().nullable(),
   visibility: factVisibilitySchema,
+  /**
+   * The last thing a person decided about it. Every fact one decision touched carries the same `id`,
+   * and `undo` on any of them puts them all back.
+   */
+  decision: z
+    .object({
+      id: z.string().uuid(),
+      by: z.object({ id: z.string().uuid(), name: z.string() }).nullable(),
+      at: z.coerce.date(),
+    })
+    .nullable()
+    .optional(),
   createdAt: z.coerce.date(),
   updatedAt: z.coerce.date(),
 })
 export type Fact = z.infer<typeof factSchema>
+
+/** How a person types the value of one key: what the "Change" form shows. */
+const factFieldSchema = z.discriminatedUnion('input', [
+  z.object({ input: z.enum(['text', 'number', 'date', 'boolean']) }),
+  z.object({ input: z.literal('choice'), options: z.array(z.string()) }),
+  /** The value names an entity of this type. */
+  z.object({ input: z.literal('entity'), entityType: z.string() }),
+])
+export type FactField = z.infer<typeof factFieldSchema>
 
 /** `knowledge_facts.value_ref` (`<kind>:<type>:<id>`) as `Fact.valueEntity`, or null. */
 export function parseValueRef(ref: string | null | undefined): Fact['valueEntity'] {
@@ -357,6 +395,8 @@ export const entityCardSchema = z.object({
     reviewerUserId: z.string().uuid().nullable(),
   }),
   facts: z.array(factSchema),
+  /** How a person types each key's value, for every key with a fact. */
+  fields: z.record(z.string(), factFieldSchema).optional(),
 })
 export type EntityCard = z.infer<typeof entityCardSchema>
 
@@ -380,16 +420,67 @@ export function entityPath(type: string, id: string): string {
  *   restore one, whereas a person choosing between two values for the SAME time has said the
  *   other was never right.
  *
+ * - `replace` = "it changed to this": `accepted` and confirmed by me, true from `since`, and every
+ *   fact it conflicted with becomes `superseded` by it: right until the day before. They count as
+ *   confirmed too, so reading their documents again does not bring the disagreement back.
+ *
+ * - `change` = "it is this instead": every current value of the key is set aside for `value`, which a
+ *   person types. Without `since` the old values were never right (`rejected`); with it they were
+ *   until that day (`superseded`). `value: null` = "wrong, and I do not know what it is". Unlike the
+ *   others it takes any fact, doubtful or not.
+ * - `undo` puts back everything the fact's last decision changed.
+ *
  * Each acts only on what the reviewer can see: a conflicting fact from a document hidden from
  * them is neither shown nor touched, so the fact keeps its link to it (and stays `conflicting`
  * for the admins who can see both).
  */
-const FACT_REVIEW_ACTIONS = ['confirm', 'reject', 'prefer'] as const
+const FACT_REVIEW_ACTIONS = ['confirm', 'reject', 'prefer', 'replace', 'change', 'undo'] as const
 const factReviewActionSchema = z.enum(FACT_REVIEW_ACTIONS)
 export type FactReviewAction = z.infer<typeof factReviewActionSchema>
-export const factReviewRequestSchema = z.object({ action: factReviewActionSchema })
+export const factReviewRequestSchema = z
+  .object({
+    action: factReviewActionSchema,
+    /** `replace` and `change`: the first day it was true. `replace` without one: `factStart`. */
+    since: z.iso.date().optional(),
+    /** `change` only: the right value, as its `FactField` is typed, or null when nobody knows it. */
+    value: z
+      .union([z.string().trim().min(1).max(2000), z.number(), z.boolean()])
+      .nullable()
+      .optional(),
+    /** `change` of a key that names an entity: the one chosen. Without it the name decides. */
+    valueEntity: z
+      .object({ kind: entityKindSchema, type: z.string().max(120), id: z.string().min(1).max(200) })
+      .optional(),
+  })
+  .refine(r => (r.action === 'change') === (r.value !== undefined), {
+    path: ['value'],
+    message: '"change" takes a value, and nothing else does',
+  })
+  .refine(r => r.valueEntity === undefined || typeof r.value === 'string', {
+    path: ['valueEntity'],
+    message: 'Only a name takes an entity',
+  })
+  .refine(
+    r =>
+      r.since === undefined ||
+      r.action === 'replace' ||
+      (r.action === 'change' && r.value !== null),
+    { path: ['since'], message: 'Only "replace", or "change" to a value, takes a date' }
+  )
+export type FactReviewRequest = z.infer<typeof factReviewRequestSchema>
 
-/** The reviewed fact as it now stands, and every other fact the action changed. */
+/**
+ * The day a fact is taken to start (`YYYY-MM-DD`, UTC): the one its source gives, else the
+ * document's own date. What `replace` uses unless it is told another.
+ */
+export function factStart(fact: { validFrom: Date | null; observedAt: Date }): string {
+  return (fact.validFrom ?? fact.observedAt).toISOString().slice(0, 10)
+}
+
+/**
+ * The reviewed fact as it now stands, and every other fact the action changed. After a `change` it is
+ * the new value; after the `undo` of one, a value that is back.
+ */
 export const factReviewResponseSchema = z.object({
   fact: factSchema,
   affected: z.array(factSchema),
@@ -423,6 +514,8 @@ const factReviewItemSchema = z.object({
   entity: reviewEntitySchema,
   /** The other sides of a conflict, so the item can be settled in place. */
   conflicts: z.array(factSchema),
+  /** How a person types the value. */
+  field: factFieldSchema.optional(),
 })
 
 const knowledgeReviewItemSchema = z.discriminatedUnion('kind', [
@@ -537,16 +630,42 @@ const factHitSchema = z.object({
   documentId: z.string().uuid(),
   documentTitle: z.string(),
   quote: z.string(),
+  /** A person set this value by hand: cite them, not the document, which says something else. */
+  setBy: z.string().optional(),
   validFrom: z.coerce.date().nullable(),
   validTo: z.coerce.date().nullable(),
   observedAt: z.coerce.date(),
+  /** A person confirmed it. */
+  confirmed: z.literal(true).optional(),
 })
 export type FactHit = z.infer<typeof factHitSchema>
 
 /** Facts about one entity, as `lookup_facts` and `search_knowledge`'s `facts` block group them. */
 const factHitGroupSchema = z.object({
-  entity: z.object({ kind: entityKindSchema, type: z.string(), id: z.string(), name: z.string() }),
+  entity: z.object({
+    kind: entityKindSchema,
+    type: z.string(),
+    id: z.string(),
+    name: z.string(),
+    /** The type as people call it. */
+    typeLabel: z.string().optional(),
+  }),
   facts: z.array(factHitSchema),
+  /**
+   * Values its documents still state that no longer stand: a person said they are not right, or a
+   * later one replaced them. Without them a passage reads as if it disagreed with the facts.
+   */
+  settled: z
+    .array(
+      z.object({
+        key: z.string(),
+        valueText: z.string(),
+        state: z.enum(['rejected', 'superseded']),
+        documentId: z.string().uuid(),
+        documentTitle: z.string(),
+      })
+    )
+    .optional(),
 })
 export type FactHitGroup = z.infer<typeof factHitGroupSchema>
 
@@ -563,12 +682,19 @@ export type MentionedFactsResponse = z.infer<typeof mentionedFactsResponseSchema
 /** What `lookup_facts` answers (JSON-encoded for the model). */
 const lookupFactsResultSchema = z.object({
   entities: z.array(factHitGroupSchema),
+  /**
+   * Facts about OTHER entities that name one asked for ("whose account manager is Marcus?"), with
+   * every side of a disagreement, including a side that names somebody else.
+   */
+  referencedBy: z.array(factHitGroupSchema).optional(),
   /** How to state what came back — always present with results. */
   note: z.string().optional(),
   /** What to do next — present when nothing matched or the answer was cut. */
   hint: z.string().optional(),
   /** Facts that matched but did not fit the answer. */
   omitted: z.number().int().positive().optional(),
+  /** Facts that name the entity but did not fit `referencedBy`. */
+  referencedByOmitted: z.number().int().positive().optional(),
 })
 export type LookupFactsResult = z.infer<typeof lookupFactsResultSchema>
 
@@ -584,7 +710,7 @@ export const CHAT_ENTITY_CARD_MAX_FACTS = 6
  * query — so it can show only what the model was shown, which the reader could already see.
  */
 export const chatEntityCardSchema = z.object({
-  entity: reviewEntitySchema,
+  entity: reviewEntitySchema.extend({ typeLabel: z.string().optional() }),
   /** `entityPath(type, id)`. */
   href: z.string(),
   facts: z
@@ -596,6 +722,10 @@ export const chatEntityCardSchema = z.object({
         state: factStateSchema,
         documentId: z.string().uuid(),
         documentTitle: z.string(),
+        value: z.unknown().optional(),
+        confirmed: z.literal(true).optional(),
+        /** Documents that say the same, when more than one does. */
+        documents: z.number().int().optional(),
       })
     )
     .max(CHAT_ENTITY_CARD_MAX_FACTS),
@@ -606,7 +736,13 @@ export type ChatEntityCard = z.infer<typeof chatEntityCardSchema>
 
 /** Read loosely: only what a card needs, so a retune of the tool's JSON cannot break the UI. */
 const factGroupLoose = z.object({
-  entity: z.object({ kind: entityKindSchema, type: z.string(), id: z.string(), name: z.string() }),
+  entity: z.object({
+    kind: entityKindSchema,
+    type: z.string(),
+    id: z.string(),
+    name: z.string(),
+    typeLabel: z.string().optional(),
+  }),
   facts: z.array(
     z.object({
       factId: z.string().uuid(),
@@ -615,6 +751,8 @@ const factGroupLoose = z.object({
       state: factStateSchema,
       documentId: z.string().uuid(),
       documentTitle: z.string(),
+      value: z.unknown().optional(),
+      confirmed: z.literal(true).optional(),
     })
   ),
 })
@@ -642,18 +780,43 @@ export function entityCardsFromToolResult(toolName: string, result: unknown): Ch
   return entityCardsFromFactGroups(groups)
 }
 
+/** One line per value of a key: what several documents say is said once, confirmed values first. */
+function foldFacts(facts: z.infer<typeof factGroupLoose>['facts']): ChatEntityCard['facts'] {
+  const keys = new Map<
+    string,
+    Map<string, { fact: ChatEntityCard['facts'][number]; docs: Set<string> }>
+  >()
+  for (const f of facts) {
+    const values = keys.get(f.key) ?? new Map()
+    const same = `${f.state} ${f.valueText}`
+    const held = values.get(same) ?? { fact: { ...f }, docs: new Set<string>() }
+    held.docs.add(f.documentId)
+    if (f.confirmed) held.fact.confirmed = true
+    values.set(same, held)
+    keys.set(f.key, values)
+  }
+  return [...keys.values()].flatMap(values =>
+    [...values.values()]
+      .sort((a, b) => Number(b.fact.confirmed ?? false) - Number(a.fact.confirmed ?? false))
+      .map(({ fact, docs }) => (docs.size > 1 ? { ...fact, documents: docs.size } : fact))
+  )
+}
+
 /** One card per entity with facts, capped at `CHAT_ENTITY_CARD_MAX_FACTS` (the rest: `moreFacts`). */
 export function entityCardsFromFactGroups(
   groups: readonly z.infer<typeof factGroupLoose>[]
 ): ChatEntityCard[] {
   return groups
     .filter(g => g.facts.length > 0)
-    .map(g => ({
-      entity: g.entity,
-      href: entityPath(g.entity.type, g.entity.id),
-      facts: g.facts.slice(0, CHAT_ENTITY_CARD_MAX_FACTS),
-      moreFacts: Math.max(0, g.facts.length - CHAT_ENTITY_CARD_MAX_FACTS),
-    }))
+    .map(g => {
+      const facts = foldFacts(g.facts)
+      return {
+        entity: g.entity,
+        href: entityPath(g.entity.type, g.entity.id),
+        facts: facts.slice(0, CHAT_ENTITY_CARD_MAX_FACTS),
+        moreFacts: Math.max(0, facts.length - CHAT_ENTITY_CARD_MAX_FACTS),
+      }
+    })
 }
 
 const cardKey = (c: ChatEntityCard) => `${c.entity.kind}:${c.entity.type}:${c.entity.id}`
@@ -702,6 +865,8 @@ export const documentFactsResponseSchema = z.object({
   documentId: z.string().uuid(),
   entityTypesRegistered: z.number().int().nonnegative(),
   groups: z.array(documentFactGroupSchema),
+  /** Reading it again: whether it waits to be, and whether this person may ask. Absent: an older server. */
+  reading: z.object({ waiting: z.boolean(), mayAsk: z.boolean() }).optional(),
 })
 export type DocumentFactsResponse = z.infer<typeof documentFactsResponseSchema>
 
@@ -734,6 +899,12 @@ export const knowledgeEntityListQuerySchema = paginationQuerySchema.extend({
 })
 export type KnowledgeEntityListQuery = z.infer<typeof knowledgeEntityListQuerySchema>
 
+/** How many values an entity's row shows in a list of several types. */
+export const ENTITY_KEY_FACTS = 3
+
+/** How many a list of ONE type gives each row: that type's own columns. */
+export const ENTITY_TYPE_COLUMNS = 8
+
 const knowledgeEntitySummarySchema = z.object({
   entity: browseEntitySchema,
   /** Current facts the reader may see (under the filters). */
@@ -742,6 +913,10 @@ const knowledgeEntitySummarySchema = z.object({
   needsLook: z.number().int().nonnegative(),
   /** The newest `observedAt` among them. */
   lastObservedAt: z.coerce.date(),
+  /** The leading value of its first keys, in the order the type declares them. */
+  keyFacts: z
+    .array(factSchema.pick({ key: true, value: true, valueText: true, state: true }))
+    .default([]),
 })
 export type KnowledgeEntitySummary = z.infer<typeof knowledgeEntitySummarySchema>
 
@@ -762,9 +937,73 @@ const knowledgeFacetValueSchema = z.object({
 export type KnowledgeFacetValue = z.infer<typeof knowledgeFacetValueSchema>
 
 export const knowledgeEntityListSchema = paginatedResponse(knowledgeEntitySummarySchema).extend({
+  /**
+   * With exactly one `type` asked for: the keys its entities carry, in the order the type declares
+   * them, each with how many of the listed entities (every page) have it. Empty otherwise.
+   */
+  columns: z
+    .array(z.object({ key: z.string(), count: z.number().int().nonnegative() }))
+    .default([]),
   facets: z.object({
     types: z.array(knowledgeFacetValueSchema),
     sourceKinds: z.array(knowledgeFacetValueSchema),
   }),
 })
 export type KnowledgeEntityList = z.infer<typeof knowledgeEntityListSchema>
+
+/** `GET /api/knowledge/map`: the Facts view's filters, over every type at once. */
+export const knowledgeMapQuerySchema = knowledgeEntityListQuerySchema.pick({
+  sourceKind: true,
+  needsLook: true,
+  q: true,
+})
+export type KnowledgeMapQuery = z.infer<typeof knowledgeMapQuerySchema>
+
+/**
+ * What we know about, by kind and not by thing, so it stays the same size however much there is:
+ * how many entities of each type match the filters, and how many times one type's `key` names an
+ * entity of another. Counted over what the reader may see, as the entity list.
+ */
+export const knowledgeMapSchema = z.object({
+  types: z.array(
+    z.object({ type: z.string(), label: z.string(), total: z.number().int().nonnegative() })
+  ),
+  /** `from` and `to` are types in `types`, and may be the same one. */
+  links: z.array(
+    z.object({
+      from: z.string(),
+      to: z.string(),
+      key: z.string(),
+      count: z.number().int().positive(),
+    })
+  ),
+})
+export type KnowledgeMap = z.infer<typeof knowledgeMapSchema>
+
+/** Most entities one group of connections holds; `total` says how many there are. */
+export const CONNECTIONS_PER_GROUP = 50
+
+const connectionGroupSchema = z.object({
+  /** `out`: this entity's `key` names them. `in`: their `key` names this entity. */
+  direction: z.enum(['out', 'in']),
+  key: z.string(),
+  type: z.string(),
+  typeLabel: z.string(),
+  total: z.number().int().positive(),
+  /** The fact most of them have, to tell them apart by. */
+  column: z.string().nullable(),
+  items: z.array(
+    z.object({
+      entity: browseEntitySchema,
+      /** Its leading value of `column`. */
+      fact: factSchema.pick({ key: true, value: true, valueText: true, state: true }).nullable(),
+      /** The fact that joins them still needs a person. */
+      needsLook: z.boolean(),
+    })
+  ),
+})
+export type ConnectionGroup = z.infer<typeof connectionGroupSchema>
+
+/** `GET /api/knowledge/entities/:type/:id/connections`: what an entity names and is named by. */
+export const entityConnectionsSchema = z.object({ groups: z.array(connectionGroupSchema) })
+export type EntityConnections = z.infer<typeof entityConnectionsSchema>

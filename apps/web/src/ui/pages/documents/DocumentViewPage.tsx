@@ -42,6 +42,8 @@ import {
 import { filePath, isEmbeddableMimeType } from '@rocketflare/kit-contracts/files'
 import { ApiError } from '@rocketflare/kit-ui/api/api-client'
 import { Markdown } from '@rocketflare/kit-ui/components/chat/Markdown'
+import { InProgress } from '@rocketflare/kit-ui/components/documents/DocumentProgress'
+import { DocumentWritten } from '@rocketflare/kit-ui/components/documents/DocumentWritten'
 import {
   highlightMatches,
   looksLikeMarkdown,
@@ -94,7 +96,7 @@ export default function DocumentViewPage() {
 
   if (document.isLoading) {
     return (
-      <div className="max-w-5xl">
+      <div>
         <SectionPanel title="Loading">
           <SkeletonRows rows={4} />
         </SectionPanel>
@@ -103,7 +105,7 @@ export default function DocumentViewPage() {
   }
   if (document.isError || !doc) {
     return (
-      <div className="max-w-5xl">
+      <div>
         <EmptyState
           icon={DocumentTextIcon}
           message="Document not found"
@@ -131,7 +133,9 @@ export default function DocumentViewPage() {
             id: 'facts',
             label: 'Facts',
             icon: <CubeIcon className="w-4 h-4" />,
-            content: <DocumentFactsPanel documentId={doc.id} />,
+            content: (
+              <DocumentFactsPanel documentId={doc.id} status={doc.status} facts={doc.facts} />
+            ),
           },
         ]
       : []),
@@ -144,12 +148,26 @@ export default function DocumentViewPage() {
   ]
 
   return (
-    <div className="max-w-5xl">
+    <div>
       <PageHeader
         title={doc.title}
-        description={`${documentTypeLabel(doc.contentType)} · ${doc.chunkCount} ${
-          doc.chunkCount === 1 ? 'passage' : 'passages'
-        } · ${formatBytes(doc.sizeBytes)}`}
+        description={[
+          documentTypeLabel(doc.contentType),
+          // None yet, while it is being indexed: a count of 0 would read as the answer.
+          ...(doc.status === 'pending'
+            ? []
+            : [`${doc.chunkCount} ${doc.chunkCount === 1 ? 'passage' : 'passages'}`]),
+          formatBytes(doc.sizeBytes),
+        ].join(' · ')}
+        badge={
+          <span role="status">
+            {doc.status === 'pending' ? (
+              <InProgress>Indexing</InProgress>
+            ) : doc.facts?.state === 'waiting' ? (
+              <InProgress>Reading facts</InProgress>
+            ) : null}
+          </span>
+        }
         breadcrumbs={[{ label: 'Knowledge', to: '/documents' }, { label: doc.title }]}
       />
       <URLTabs tabs={tabs} defaultTab="document" />
@@ -276,8 +294,8 @@ function TextView({
     const code = err instanceof ApiError ? err.code : undefined
     if (code === 'document_not_converted') {
       return (
-        <p className="p-4 text-sm text-secondary" aria-live="polite">
-          This document is still being converted — its text will appear here when the job lands.
+        <p className="p-4 text-sm text-secondary">
+          This document is still being converted. Its text will show here when that is done.
         </p>
       )
     }
@@ -464,7 +482,8 @@ function DetailsPanel({ doc }: { doc: DocumentRow }) {
             value={doc.status === 'failed' ? `Failed: ${doc.error ?? 'unknown error'}` : doc.status}
           />
           <Field label="Size" value={formatBytes(doc.sizeBytes)} />
-          <Field label="Created" value={formatDateTime(doc.createdAt)} />
+          <DocumentWritten doc={doc} />
+          <Field label="Added" value={formatDateTime(doc.createdAt)} />
           <Field label="Updated" value={formatDateTime(doc.updatedAt)} />
           <Field label="Document id" value={doc.id} mono />
           <Field label="Added by" value={doc.ownerUserId ?? 'system'} mono />

@@ -13,7 +13,12 @@
  * - A5 PROMISED: `updatePromptRoute` and `clearPromptRoute` answer an admin the prompt, which
  *   parses; a member is refused both 403.
  * - A6 PROMISED: `aiUsageSummaryRoute` answers an admin a summary that parses; a member 403.
- * - A7 PROMISED: every one of them refuses a request with no credentials.
+ * - A7 PROMISED: where the app has the knowledge base and facts are on in Admin,
+ *   `knowledgeSettingsRoute` answers an admin settings that parse, and `updateKnowledgeFactsRoute`
+ *   answers them with the organisation's choice applied, or its declared 409. Where facts are off,
+ *   both and `readStoredDocumentsRoute` answer the declared 404. A member is refused all three 403,
+ *   and no credentials 401.
+ * - A8 PROMISED: every other one refuses a request with no credentials.
  */
 import {
   aiReadinessRoute,
@@ -22,23 +27,28 @@ import {
   clearPromptRoute,
   deleteAgentModelRoute,
   deleteAiConfigRoute,
+  knowledgeSettingsRoute,
   listAgentModelsRoute,
   listAiConfigsRoute,
   listAiProvidersRoute,
   listPromptsRoute,
+  readStoredDocumentsRoute,
   testAiConfigRoute,
+  updateKnowledgeFactsRoute,
   updatePromptRoute,
   upsertAgentModelRoute,
   upsertAiConfigRoute,
 } from '@rocketflare/kit-contracts/routes/ai'
 import { KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
 import { expect, it } from 'vitest'
+import { composes } from '../../fixtures/composition'
 import { conformance } from '../index'
 import {
   callAs,
   declared,
   expectAnswer,
   expectRefusal,
+  expectUnauthenticated,
   itRequiresSignIn,
   NO_SUCH_ID,
   once,
@@ -70,6 +80,55 @@ export const describeAiRoutes = conformance(
       const key = list.items[0]?.definition.key
       if (!key) throw new Error('the app registers no prompt')
       return key
+    })
+
+    it('A7 ai.knowledge: an admin reads and sets it; a member 403', async () => {
+      // The knowledge base's, which an app may leave out.
+      if (!(await composes(KIT_UNIT_IDS.knowledge))) return
+      const { owner, member } = await org()
+      const body = { enabled: true }
+      await expectRefusal(
+        await callAs(host, knowledgeSettingsRoute, member),
+        declared(knowledgeSettingsRoute, 403)
+      )
+      await expectRefusal(
+        await callAs(host, updateKnowledgeFactsRoute, member, { body }),
+        declared(updateKnowledgeFactsRoute, 403)
+      )
+      await expectRefusal(
+        await callAs(host, readStoredDocumentsRoute, member, { body: {} }),
+        declared(readStoredDocumentsRoute, 403)
+      )
+      // Off in Admin, the kit's default: no settings, and nothing an organisation can turn on.
+      const read = await callAs(host, knowledgeSettingsRoute, owner)
+      const offered = read.status !== 404
+      if (offered) await expectAnswer(host, knowledgeSettingsRoute, read)
+      else await expectRefusal(read, declared(knowledgeSettingsRoute, 404, 'feature_disabled'))
+      for (const [route, call] of [
+        [knowledgeSettingsRoute, {}],
+        [updateKnowledgeFactsRoute, { body }],
+        [readStoredDocumentsRoute, { body: {} }],
+      ] as const) {
+        const res = await callAs(host, route, undefined, call)
+        await expectUnauthenticated(host, route, res, 'no credentials')
+      }
+      const set = await callAs(host, updateKnowledgeFactsRoute, owner, { body })
+      if (!offered) {
+        await expectRefusal(set, declared(updateKnowledgeFactsRoute, 404, 'feature_disabled'))
+        await expectRefusal(
+          await callAs(host, readStoredDocumentsRoute, owner, { body: {} }),
+          declared(readStoredDocumentsRoute, 404, 'feature_disabled')
+        )
+        return
+      }
+      if (set.status === 409) {
+        await expectRefusal(set, declared(updateKnowledgeFactsRoute, 409))
+        return
+      }
+      const settings = (await expectAnswer(host, updateKnowledgeFactsRoute, set)) as {
+        facts: { enabled: boolean }
+      }
+      expect(settings.facts.enabled).toBe(true)
     })
 
     for (const route of [

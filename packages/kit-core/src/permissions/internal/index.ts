@@ -8,7 +8,11 @@ export type {
   Subjects,
 } from '@rocketflare/kit-contracts/registry/permissions'
 export { hasFeature } from '../../features/internal/flags'
-export { type FeatureSubjectContext, resolveFeatures } from '../../features/internal/resolve'
+export {
+  type FeatureSubjectContext,
+  optedOutFeatures,
+  resolveFeatures,
+} from '../../features/internal/resolve'
 export {
   type ActorRef,
   abilityToQuery,

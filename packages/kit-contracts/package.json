@@ -23,6 +23,7 @@
     "./ai/internal/traces": "./src/ai/internal/traces.ts",
     "./ai/interrupts": "./src/ai/interrupts.ts",
     "./ai/knowledge-facts": "./src/ai/knowledge-facts.ts",
+    "./ai/knowledge-settings": "./src/ai/knowledge-settings.ts",
     "./ai/pricing": "./src/ai/pricing.ts",
     "./ai/prompts": "./src/ai/prompts.ts",
     "./ai/usage": "./src/ai/usage.ts",
@@ -89,10 +90,12 @@
     "./routes/members": "./src/routes/members.ts",
     "./routes/notifications": "./src/routes/notifications.ts",
     "./routes/pending-invitations": "./src/routes/pending-invitations.ts",
+    "./routes/search": "./src/routes/search.ts",
     "./routes/session": "./src/routes/session.ts",
     "./routes/tenant": "./src/routes/tenant.ts",
     "./routes/traces": "./src/routes/traces.ts",
     "./routes/uploads": "./src/routes/uploads.ts",
+    "./search": "./src/search.ts",
     "./uploads": "./src/uploads.ts"
   },
   "scripts": {

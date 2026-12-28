@@ -25,22 +25,29 @@ import {
   type DocumentCard,
   type DocumentContent,
   type DocumentContentQuery,
+  type DocumentDetail,
   type DocumentFacets,
+  type DocumentListItem,
   type DocumentListQuery,
   type DocumentPassage,
+  type DocumentSort,
   type DocumentsHealth,
+  type DocumentsProgress,
   type IngestDocumentResponse,
   type IngestTextRequest,
+  NO_DOCUMENT_OWNER,
   type ReembedResponse,
   type RetryDocumentResponse,
   type SearchRequest,
   type SearchResponse,
+  type SetDocumentWrittenRequest,
 } from '@rocketflare/kit-contracts/ai/embeddings'
 import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
 import type { SetVisibilityRequest } from '@rocketflare/kit-contracts/org/groups'
 import type { PaginationQuery } from '@rocketflare/kit-contracts/pagination'
 import type { KitContracts } from '@rocketflare/kit-contracts/registry/contracts'
 import { recordActivityAs } from '@rocketflare/kit-core/activity/activity'
+import { containsPattern } from '@rocketflare/kit-core/db/internal/like'
 import { newestFirst } from '@rocketflare/kit-core/db/internal/order'
 import { hasFeature } from '@rocketflare/kit-core/features/internal/flags'
 import { deleteStoredFile, type StorageService } from '@rocketflare/kit-core/files/internal/storage'
@@ -49,6 +56,7 @@ import { ConflictError, ForbiddenError, NotFoundError } from '@rocketflare/kit-c
 import { pageWindow } from '@rocketflare/kit-core/http/pagination'
 import type { Defer } from '@rocketflare/kit-core/http/route-helpers'
 import type { AuthContext } from '@rocketflare/kit-core/http/types'
+import { users } from '@rocketflare/kit-core/identity/tables/users'
 import { requireJobsQueue, type ValidatedJobs } from '@rocketflare/kit-core/jobs/internal/producer'
 import type { Tracer } from '@rocketflare/kit-core/observability/internal/tracer'
 import type { Logger } from '@rocketflare/kit-core/observability/logger'
@@ -68,17 +76,37 @@ import {
   realtimeEvent,
 } from '@rocketflare/kit-core/realtime/internal/realtime'
 import type { CoreUnit } from '@rocketflare/kit-core/units/units'
-import { and, asc, count, desc, eq, isNotNull, max, min, sql } from 'drizzle-orm'
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  getTableColumns,
+  ilike,
+  inArray,
+  isNotNull,
+  max,
+  min,
+  or,
+  type SQL,
+  sql,
+} from 'drizzle-orm'
 import type { AiConfig } from '../../config'
 import { AiNotConfiguredError } from '../../models/internal/errors'
 import { resolveEmbeddingsModel } from '../../models/internal/resolve'
+import { KNOWLEDGE_FACTS_FEATURE } from '../facts/internal/extract'
+import { documentHasOpenFact, readDocumentsFactsStatus } from '../facts/internal/facts-read'
+import { type EntityTypeUnit, knowledgeEntityTypes } from '../facts/internal/registry'
+import { currentReader } from '../facts/reader'
 import { deleteDocumentsWithFacts } from '../facts/remove'
+import { readingStands, redateDocument } from '../facts/unread'
 import type { AiKnowledgeDatabase } from '../internal/database'
 import { searchKnowledgeChunks } from '../internal/retrieval'
 import { type DocumentRow, documents } from '../tables/documents'
 import { listDocumentPassages, readDocumentCard, readDocumentWindow } from './document-content'
 import { documentVisibility, visibleDocuments } from './document-visibility'
-import { ingestText, toDocument } from './ingest'
+import { ingestText, toDocument, writtenAtOf } from './ingest'
 import {
   countVisibleWithoutContext,
   enqueueContextualizeBackfill,
@@ -125,6 +153,30 @@ async function findVisibleDocument(
   return row
 }
 
+/** These documents, those the reader may see. */
+async function visibleDocumentsByIds(
+  db: AiKnowledgeDatabase,
+  scope: AccessScope,
+  ids: string[]
+): Promise<Document[]> {
+  if (ids.length === 0) return []
+  const { content: _content, ...columns } = getTableColumns(documents)
+  const [rows, groups] = await Promise.all([
+    db
+      .select(columns)
+      .from(documents)
+      .where(
+        and(
+          inArray(documents.id, ids),
+          eq(documents.tenantId, scope.tenantId),
+          visibleDocuments(scope)
+        )
+      ),
+    grantsOn(db, documentVisibility, scope.tenantId, ids),
+  ])
+  return rows.map(row => toDocument(row, groups.get(row.id)))
+}
+
 /** The groups one document is shared with — the list batches this instead. */
 async function groupsOf(db: AiKnowledgeDatabase, tenantId: string, documentId: string) {
   return (await grantsOn(db, documentVisibility, tenantId, [documentId])).get(documentId) ?? []
@@ -165,6 +217,7 @@ export async function ingestDocumentText(
       title: body.title,
       text: body.text,
       source: body.source ?? 'upload',
+      writtenAt: writtenAtOf(body.writtenOn),
       visibility: access.visibility,
       groupIds: access.groupIds,
     },
@@ -201,42 +254,136 @@ export async function ingestDocumentText(
 // ---- reads over the visible set --------------------------------------------------------------------
 
 /**
- * One page of the documents this reader may see (`GET /`), newest first, optionally one `status`:
- * `read Document`, then tenant AND visibility on both the page and the count.
+ * A person added the outer document. An agent's output and an integration's sync carry an owner too
+ * (who they acted for), and are listed by where they came from.
+ */
+const addedByPerson = sql`(${documents.ownerUserId} is not null and ${documents.origin} = 'upload' and coalesce(${documents.source}, '') not like 'agent:%')`
+
+interface ReadingScope extends DocumentScope {
+  /** What would read facts now; without it nothing says how a reading stands. */
+  reading?: Omit<DocumentAiDeps, keyof DocumentScope> & { units: readonly EntityTypeUnit[] }
+}
+
+/** Whether facts are read here, and what would read them now, resolved at most once. */
+function factsReader({ db, tenantId, auth, reading }: ReadingScope) {
+  const on =
+    reading !== undefined &&
+    hasFeature(auth, KNOWLEDGE_FACTS_FEATURE) &&
+    knowledgeEntityTypes(reading.units).length > 0
+  const resolve = async () => {
+    if (!reading || !on) return null
+    const { cfg, platform, units } = reading
+    return (await currentReader({ db, cfg, platform, host: { units }, tenantId }))?.using ?? null
+  }
+  let using: Promise<string | null> | undefined
+  return {
+    on,
+    usingNow: () => {
+      using ??= resolve()
+      return using
+    },
+  }
+}
+
+/** Everything but the text, which can be a megabyte a row and which no list shows. */
+const { content: _content, ...listedColumns } = getTableColumns(documents)
+
+const ORDER: Record<DocumentSort, SQL> = {
+  '-createdAt': newestFirst(documents.createdAt),
+  createdAt: sql`${documents.createdAt} asc`,
+  title: sql`lower(${documents.title}) asc`,
+  '-title': sql`lower(${documents.title}) desc`,
+}
+
+/** The list's own filters, but for the facts one. Each only narrows. */
+function listedWhere({ status, q, owner, type }: DocumentListQuery): SQL | undefined {
+  const pattern = q && containsPattern(q)
+  const people = owner?.filter(id => id !== NO_DOCUMENT_OWNER)
+  return and(
+    status ? eq(documents.status, status) : undefined,
+    pattern ? or(ilike(documents.title, pattern), ilike(documents.source, pattern)) : undefined,
+    owner?.length
+      ? or(
+          people?.length ? and(addedByPerson, inArray(documents.ownerUserId, people)) : undefined,
+          owner.includes(NO_DOCUMENT_OWNER) ? sql`not ${addedByPerson}` : undefined
+        )
+      : undefined,
+    type?.length ? inArray(documents.contentType, type) : undefined
+  )
+}
+
+/**
+ * One page of the documents this reader may see (`GET /`), newest first unless `sort`: `read
+ * Document`, then tenant AND visibility on the page, the count and the work under way, with the
+ * query's filters narrowing the first two. With `reading`, and facts on for the organisation, each
+ * says where reading facts from it stands; without, a `facts` filter finds nothing.
  */
 export async function listDocuments(
-  scope: DocumentScope,
+  scope: ReadingScope,
   query: DocumentListQuery
-): Promise<{ items: Document[]; total: number }> {
+): Promise<{ items: DocumentListItem[]; total: number; progress: DocumentsProgress }> {
   const { db, tenantId, auth } = scope
   assertCan(auth.ability, 'read', 'Document')
   const { limit, offset } = pageWindow(query)
-  const where = and(
-    eq(documents.tenantId, tenantId),
-    visibleDocuments(accessScopeOf(auth)),
-    query.status ? eq(documents.status, query.status) : undefined
-  )
-  const [rows, [total]] = await Promise.all([
-    db
-      .select()
+  const access = accessScopeOf(auth)
+  const visible = and(eq(documents.tenantId, tenantId), visibleDocuments(access))
+
+  const { on: factsOn, usingNow } = factsReader(scope)
+
+  const progressOf = async (): Promise<DocumentsProgress> => {
+    const only = (condition: SQL | undefined) =>
+      sql<number>`count(*) filter (where ${condition})`.mapWith(Number)
+    const [row] = await db
+      .select({
+        indexing: only(eq(documents.status, 'pending')),
+        reading: factsOn ? only(readingStands(tenantId, { waiting: true })) : sql<number>`0`,
+      })
       .from(documents)
-      .where(where)
-      .orderBy(newestFirst(documents.createdAt))
-      .limit(limit)
-      .offset(offset),
-    db.select({ n: count() }).from(documents).where(where),
-  ])
-  // One extra round trip for the whole page, not one per row.
-  const grants = await grantsOn(
-    db,
-    documentVisibility,
-    tenantId,
-    rows.map(r => r.id)
-  )
-  return {
-    items: rows.map(row => toDocument(row, grants.get(row.id) ?? [])),
-    total: total?.n ?? 0,
+      .where(visible)
+    return { indexing: row?.indexing ?? 0, reading: row?.reading ?? 0 }
   }
+
+  const factsWhere = async (): Promise<SQL | undefined> => {
+    if (!query.facts) return undefined
+    if (!factsOn) return sql`false`
+    if (query.facts === 'review') return documentHasOpenFact(access)
+    if (query.facts === 'waiting') return readingStands(tenantId, { waiting: true })
+    return readingStands(tenantId, { unreadFor: await usingNow() })
+  }
+  const page = async () => {
+    const where = and(visible, listedWhere(query), await factsWhere())
+    const [rows, [total]] = await Promise.all([
+      db
+        .select({
+          doc: listedColumns,
+          owner: { id: users.id, name: users.name, avatarUrl: users.avatarUrl },
+        })
+        .from(documents)
+        .leftJoin(users, and(eq(users.id, documents.ownerUserId), addedByPerson))
+        .where(where)
+        // The id settles a tie, so no row is on two pages or none.
+        .orderBy(ORDER[query.sort ?? '-createdAt'], asc(documents.id))
+        .limit(limit)
+        .offset(offset),
+      db.select({ n: count() }).from(documents).where(where),
+    ])
+    // Asked once for the whole page, not per row.
+    const ids = rows.map(r => r.doc.id)
+    const [grants, facts] = await Promise.all([
+      grantsOn(db, documentVisibility, tenantId, ids),
+      factsOn ? readDocumentsFactsStatus(db, access, await usingNow(), ids) : null,
+    ])
+    return {
+      items: rows.map(({ doc, owner }) => ({
+        ...toDocument(doc, grants.get(doc.id) ?? []),
+        owner,
+        facts: facts?.get(doc.id),
+      })),
+      total: total?.n ?? 0,
+    }
+  }
+  const [listed, progress] = await Promise.all([page(), progressOf()])
+  return { ...listed, progress }
 }
 
 /**
@@ -251,12 +398,18 @@ export async function searchDocuments(
 ): Promise<SearchResponse> {
   const { db, cfg, platform, auth, defer } = deps
   assertCan(auth.ability, 'read', 'Document')
+  // Facts that are off do not exist here, so a search by one is refused, never quietly widened.
+  if (request.filters?.about && !hasFeature(auth, KNOWLEDGE_FACTS_FEATURE)) {
+    throw new NotFoundError('Not found', ERROR_CODES.featureDisabled)
+  }
   const { hits, lexical } = await searchKnowledgeChunks(db, cfg, platform, accessScopeOf(auth), {
     ...request,
     defer,
   })
+  const ids = [...new Set(hits.map(hit => hit.documentId))]
   return {
     query: request.query,
+    documents: await visibleDocumentsByIds(db, accessScopeOf(auth), ids),
     hits: hits.map(({ source: _s, externalId: _e, platform: _p, ...hit }) => hit),
     lexical,
   }
@@ -266,8 +419,9 @@ export async function searchDocuments(
  * What the Search page's filters can offer (`GET /facets`): the distinct sources and content
  * types of the indexed documents THIS reader may see, with counts, the range of their dates, how
  * many are embedded by another model than today's (`staleEmbeddings`) and how many have no
- * contextual prefix yet (`withoutContext`, 0 without the `knowledge-context` flag). Never lists a
- * value only an invisible document carries. `read Document`.
+ * contextual prefix yet (`withoutContext`, 0 without the `knowledge-context` flag). `list` is what
+ * the documents list filters by: people and types over every visible document, indexed or not.
+ * Never lists a value only an invisible document carries. `read Document`.
  */
 export async function documentFacets(scope: DocumentAiDeps): Promise<DocumentFacets> {
   const { db, cfg, platform, tenantId, auth } = scope
@@ -287,7 +441,17 @@ export async function documentFacets(scope: DocumentAiDeps): Promise<DocumentFac
     hasFeature(auth, KNOWLEDGE_CONTEXT_FEATURE)
       ? countVisibleWithoutContext(db, access)
       : Promise.resolve(0)
-  const [sources, contentTypes, [span], staleEmbeddings, missingContext] = await Promise.all([
+  const everyDocument = and(eq(documents.tenantId, tenantId), visibleDocuments(access))
+  const [
+    sources,
+    contentTypes,
+    [span],
+    staleEmbeddings,
+    missingContext,
+    owners,
+    [unowned],
+    listedTypes,
+  ] = await Promise.all([
     db
       .select({ value: documents.source, count: n })
       .from(documents)
@@ -306,6 +470,23 @@ export async function documentFacets(scope: DocumentAiDeps): Promise<DocumentFac
       .where(where),
     staleCount(),
     withoutContext(),
+    db
+      .select({ id: users.id, name: users.name, avatarUrl: users.avatarUrl, count: n })
+      .from(documents)
+      .innerJoin(users, and(eq(users.id, documents.ownerUserId), addedByPerson))
+      .where(everyDocument)
+      .groupBy(users.id)
+      .orderBy(desc(n), users.name),
+    db
+      .select({ n })
+      .from(documents)
+      .where(and(everyDocument, sql`not ${addedByPerson}`)),
+    db
+      .select({ value: documents.contentType, count: n })
+      .from(documents)
+      .where(everyDocument)
+      .groupBy(documents.contentType)
+      .orderBy(desc(n), documents.contentType),
   ])
   return {
     total: span?.total ?? 0,
@@ -315,16 +496,29 @@ export async function documentFacets(scope: DocumentAiDeps): Promise<DocumentFac
     newest: span?.newest ?? null,
     staleEmbeddings,
     withoutContext: missingContext,
+    list: { owners, unowned: unowned?.n ?? 0, contentTypes: listedTypes },
   }
 }
 
-/** One visible document with the groups it is shared with (`GET /:id`). `read Document`. */
-export async function getDocument(scope: DocumentScope, documentId: string | undefined) {
+/**
+ * One visible document with the groups it is shared with, and as in the list how reading facts from
+ * it stands (`GET /:id`). `read Document`.
+ */
+export async function getDocument(
+  scope: ReadingScope,
+  documentId: string | undefined
+): Promise<DocumentDetail> {
   const { db, tenantId, auth } = scope
   assertCan(auth.ability, 'read', 'Document')
   const id = requireUuid(documentId, 'id')
-  const row = await findVisibleDocument(db, accessScopeOf(auth), id)
-  return toDocument(row, await groupsOf(db, tenantId, row.id))
+  const access = accessScopeOf(auth)
+  const row = await findVisibleDocument(db, access, id)
+  const { on, usingNow } = factsReader(scope)
+  const [groups, facts] = await Promise.all([
+    groupsOf(db, tenantId, row.id),
+    on ? usingNow().then(using => readDocumentsFactsStatus(db, access, using, [id])) : null,
+  ])
+  return { ...toDocument(row, groups), facts: facts?.get(id) }
 }
 
 /**
@@ -609,6 +803,45 @@ export async function setDocumentVisibility(
   nudge(realtime, realtimeEvent('entity.changed', tenantId, { entity: 'documents', id }))
   const updated = await findVisibleDocument(db, { ...scope, bypass: true }, id)
   return toDocument(updated, await groupsOf(db, tenantId, id))
+}
+
+/**
+ * When a document was written (`PUT /:id/written`): the checks of `setDocumentVisibility`, then
+ * `redateDocument`, which moves its facts to that date. Records `document.dated` through `defer`,
+ * and nudges `documents` and, for the facts, `knowledge`.
+ */
+export async function setDocumentWritten(
+  deps: DocumentScope & { defer: Defer; realtime: Realtime },
+  documentId: string | undefined,
+  request: SetDocumentWrittenRequest
+): Promise<Document> {
+  const { db, tenantId, auth, defer, realtime } = deps
+  assertCan(auth.ability, 'read', 'Document')
+  const scope = accessScopeOf(auth)
+  const id = requireUuid(documentId, 'id')
+  const row = await findVisibleDocument(db, scope, id)
+  if (!auth.ability.can('update', tenantInstance('Document', row, auth.tenantId))) {
+    throw new ForbiddenError('You can only change the date of documents you added')
+  }
+  const writtenAt = writtenAtOf(request.writtenOn) ?? row.writtenAt
+  await redateDocument(db, tenantId, id, writtenAt)
+  defer(() =>
+    recordActivityAs(
+      db,
+      {
+        tenantId,
+        userId: auth.user.id,
+        type: 'document.dated',
+        subjectType: 'Document',
+        subjectId: id,
+        metadata: { writtenOn: request.writtenOn },
+      },
+      auth.actor
+    )
+  )
+  for (const entity of ['documents', 'knowledge'])
+    nudge(realtime, realtimeEvent('entity.changed', tenantId, { entity, id }))
+  return toDocument(await findVisibleDocument(db, scope, id), await groupsOf(db, tenantId, id))
 }
 
 // ---- reads for a unit over the documents it (or a sync) wrote ---------------------------------------

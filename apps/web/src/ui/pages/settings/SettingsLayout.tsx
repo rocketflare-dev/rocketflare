@@ -8,6 +8,10 @@
  * and `prompts` degrade to read-only inside; `agent-models` and `usage` are `manage AiConfig` only and hidden otherwise.
  * `groups` and `domains` are `manage Group` only and hidden otherwise — a picker that 403s on save is worse
  * than no tab.
+ *
+ * Agents is a section too, but a page with addresses of its own (`PAGE_TAB_PATHS`): choosing it goes
+ * there, where `SettingsFrame` renders this layout around the page (`framed`). The choice is then read
+ * from `?section=`, because `?tab=` and the rest of the query belong to the page.
  */
 
 import { SparklesIcon } from '@heroicons/react/24/outline'
@@ -23,11 +27,12 @@ import { MCP_TITLE } from '@rocketflare/kit-ui/display/mcp'
 import { useAuth } from '@rocketflare/kit-ui/hooks/useAuth'
 import { useManageableIntegrations } from '@rocketflare/kit-ui/hooks/useManageableIntegrations'
 import { useManageableMcpServers } from '@rocketflare/kit-ui/hooks/useManageableMcpServers'
+import { useNavBadges } from '@rocketflare/kit-ui/hooks/useNavBadges'
 import { type NavGuard, useNavGuard } from '@rocketflare/kit-ui/hooks/useNavGuard'
 import { usePermissions } from '@rocketflare/kit-ui/hooks/usePermissions'
 import { type KitUiUnit, useKitUi, useOrgWords } from '@rocketflare/kit-ui/kit-ui'
 import type { Actions, Subjects } from '@rocketflare/shared/permissions'
-import type { ReactElement } from 'react'
+import type { ReactElement, ReactNode } from 'react'
 import { Navigate, useSearchParams } from 'react-router'
 import {
   INTEGRATIONS_SETTINGS_GUARD,
@@ -42,11 +47,12 @@ import DomainAccessSettings from './DomainAccess'
 import General from './General'
 import GroupsSettings from './Groups'
 import IntegrationPage from './Integrations'
+import KnowledgeSettings from './Knowledge'
 import McpSettings from './Mcp'
 import McpServerPage from './McpServerPage'
 import People from './People'
 import PromptsSettings from './Prompts'
-import { CORE_SETTINGS_TABS, type CoreSettingsTabId } from './tabs'
+import { CORE_SETTINGS_TABS, type CoreSettingsTabId, PAGE_TAB_PATHS, settingsTabPath } from './tabs'
 import UsageSettings from './Usage'
 
 const CONTENT: Record<CoreSettingsTabId, () => ReactElement> = {
@@ -60,6 +66,8 @@ const CONTENT: Record<CoreSettingsTabId, () => ReactElement> = {
   'agent-models': () => <AgentModelsSettings />,
   usage: () => <UsageSettings />,
   mcp: () => <McpSettings />,
+  knowledge: () => <KnowledgeSettings />,
+  agents: () => <Navigate to={PAGE_TAB_PATHS.agents} replace />,
 }
 
 /**
@@ -68,7 +76,10 @@ const CONTENT: Record<CoreSettingsTabId, () => ReactElement> = {
  */
 export default function SettingsLayout({
   plugins,
+  framed,
 }: {
+  /** A section's own page, drawn as that section's content (`SettingsFrame`). */
+  framed?: { tab: CoreSettingsTabId; children: ReactNode }
   plugins?: readonly (Pick<KitUiUnit, 'settingsTabs' | 'kind'> &
     Partial<Pick<KitUiUnit, 'id' | 'shared'>>)[]
 } = {}) {
@@ -78,6 +89,7 @@ export default function SettingsLayout({
   const { can } = usePermissions()
   const single = tenancyMode === 'single'
   const canAccess = useNavGuard()
+  const { agentsAwaiting } = useNavBadges()
   // The core tabs are data (`./tabs`), shared with `useNavigationEntries`; a guarded tab is hidden.
   const coreTabs: (TabConfig & { group?: string })[] = CORE_SETTINGS_TABS.filter(t =>
     canAccess(t.guard)
@@ -85,7 +97,14 @@ export default function SettingsLayout({
     id: t.id,
     label: t.label,
     icon: <t.icon className="w-4 h-4" />,
-    content: CONTENT[t.id](),
+    content: framed?.tab === t.id ? framed.children : CONTENT[t.id](),
+    badge:
+      t.id === 'agents' && agentsAwaiting ? (
+        <span className="badge badge-sm badge-warning">
+          {agentsAwaiting}
+          <span className="sr-only"> waiting for you</span>
+        </span>
+      ) : undefined,
     group: t.group,
   }))
   // Installed plugins add their tabs LAST, so the core order never moves under a reader.
@@ -202,25 +221,34 @@ export default function SettingsLayout({
     .filter(t => !absorbed.has(t.id))
     .map(({ guard: _guard, unit: _unit, plain: _plain, ...tab }) => tab)
   // A link to a tab that now lives on an integration's page (`?tab=search`) lands on that page.
-  const moved = absorbed.get(params.get('tab') ?? '')
+  // On a section's own page, choosing another section leaves for the settings address.
+  const chosen = framed ? params.get('section') : null
+  if (chosen) return <Navigate to={settingsTabPath(chosen)} replace />
+  const moved = framed ? undefined : absorbed.get(params.get('tab') ?? '')
   if (moved) {
     const next = new URLSearchParams(params)
     next.set('tab', moved)
     return <Navigate to={`/settings?${next.toString()}`} replace />
   }
+  const title = single ? 'Workspace settings' : 'Settings'
+  const description = single
+    ? 'People, API keys and preferences.'
+    : `Manage ${tenant?.name ?? `this ${words.organisation}`}.`
   return (
     <div>
-      <PageHeader
-        title={single ? 'Workspace settings' : 'Settings'}
-        description={
-          single
-            ? 'People, API keys and preferences.'
-            : `Manage ${tenant?.name ?? `this ${words.organisation}`}.`
-        }
-      />
+      {framed ? (
+        // The same head, but not a heading: the page inside has its own `h1`.
+        <div className="page-header mb-6">
+          <p className="page-header-title text-xl font-semibold tracking-tight">{title}</p>
+          <p className="text-sm text-secondary mt-1">{description}</p>
+        </div>
+      ) : (
+        <PageHeader title={title} description={description} />
+      )}
       <URLSectionNav
         label="Settings sections"
-        defaultTab="general"
+        defaultTab={framed?.tab ?? 'general'}
+        param={framed ? 'section' : 'tab'}
         groups={groupTabs(
           [
             ...coreTabs.filter(t => t.group !== 'Integrations'),

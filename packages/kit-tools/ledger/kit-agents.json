@@ -266,6 +266,7 @@
     "kit-agents/./runtime/internal/decisions#listDecisions": { "kind": "function", "tier": "kit-internal", "hash": "68e1d3d0e56d", "refs": ["AgentRunDecision","AgentsDatabase"] },
     "kit-agents/./runtime/internal/decisions#pickRequest": { "kind": "function", "tier": "kit-internal", "hash": "7f1e3234a222", "refs": ["DecisionRequest","PickOptions"] },
     "kit-agents/./runtime/internal/decisions#questionsHash": { "kind": "function", "tier": "kit-internal", "hash": "9d5177a5500f", "refs": ["DecisionRequest"] },
+    "kit-agents/./runtime/internal/decisions#siftParts": { "kind": "function", "tier": "kit-internal", "hash": "8cd9aacfe75a", "refs": ["DecisionRequest"] },
     "kit-agents/./runtime/internal/decisions#siftRequest": { "kind": "function", "tier": "kit-internal", "hash": "1474483522c6", "refs": ["DecisionRequest","SiftOptions"] },
     "kit-agents/./runtime/internal/decisions#toAgentRunDecision": { "kind": "function", "tier": "kit-internal", "hash": "f7d78fc555fe", "refs": ["AgentRunDecision","AgentRunDecisionRow"] },
     "kit-agents/./runtime/internal/decisions#toDecision": { "kind": "function", "tier": "kit-internal", "hash": "99c09209b86b", "refs": ["AgentRunDecisionRow","Decision"] },
@@ -342,7 +343,7 @@
     "kit-agents/./schema#NewAuditEventRow": { "kind": "type", "tier": "public", "hash": "4638a47c8355", "refs": [] },
     "kit-agents/./schema#agentRunArtifacts": { "kind": "const", "tier": "public", "hash": "d6af59a63dbb", "refs": ["AgentArtifactData"] },
     "kit-agents/./schema#agentRunArtifactsRelations": { "kind": "const", "tier": "public", "hash": "50172e98fc92", "refs": [] },
-    "kit-agents/./schema#agentRunDecisions": { "kind": "const", "tier": "public", "hash": "a1beb330d10a", "refs": ["DecisionAnswers","DecisionMethod","DecisionQuestion"] },
+    "kit-agents/./schema#agentRunDecisions": { "kind": "const", "tier": "public", "hash": "b4aa3bfbef4f", "refs": ["DecisionAnswers","DecisionMethod","DecisionQuestion"] },
     "kit-agents/./schema#agentRunDecisionsRelations": { "kind": "const", "tier": "public", "hash": "a4c270e93ff2", "refs": [] },
     "kit-agents/./schema#agentRunEffects": { "kind": "const", "tier": "public", "hash": "4b6ffde29e73", "refs": [] },
     "kit-agents/./schema#agentRunEffectsRelations": { "kind": "const", "tier": "public", "hash": "9ba0b0958d09", "refs": [] },
@@ -364,7 +365,7 @@
     "kit-agents/./unit#DEFAULT_AGENT_SWEEP_CRON": { "kind": "const", "tier": "public", "hash": "982a53864018", "refs": [] },
     "kit-agents/./unit#KitAgentsUnitOptions": { "kind": "interface", "tier": "public", "hash": "94ce618aa0f5", "refs": [] },
     "kit-agents/./unit#agentDirectoryOf": { "kind": "function", "tier": "public", "hash": "5c3d235bf33b", "refs": ["AgentDirectory","AnyAgentDefinition","CoreUnit"] },
-    "kit-agents/./unit#createKitAgentsUnit": { "kind": "function", "tier": "public", "hash": "36220a98655b", "refs": ["AgentDirectory","AnyAgentDefinition","Database","EventSubscriber","HomeContext","KitAgentsUnitOptions","PromptDefinition","ScheduledTask","TenantSuspendedContext"] },
+    "kit-agents/./unit#createKitAgentsUnit": { "kind": "function", "tier": "public", "hash": "08d9575d3c35", "refs": ["AgentDirectory","AnyAgentDefinition","Database","EventSubscriber","HomeContext","KitAgentsUnitOptions","PromptDefinition","ScheduledTask","SearchList","TenantSuspendedContext"] },
     "kit-agents/./unit#sweepLostRunsTask": { "kind": "function", "tier": "public", "hash": "56a722c538f7", "refs": ["AgentDirectory","ScheduledTask"] }
   }
 }

@@ -171,6 +171,8 @@
     "./realtime/ws-router": "./src/realtime/ws-router.ts",
     "./relations": "./src/relations.ts",
     "./schema": "./src/schema.ts",
+    "./search/match": "./src/search/match.ts",
+    "./search/search": "./src/search/search.ts",
     "./testing/internal/email": "./src/testing/internal/email.ts",
     "./testing/internal/jobs-queue": "./src/testing/internal/jobs-queue.ts",
     "./testing/internal/limits": "./src/testing/internal/limits.ts",

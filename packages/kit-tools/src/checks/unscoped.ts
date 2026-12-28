@@ -47,6 +47,8 @@ export const CORE_UNSCOPED_ALLOWLIST: Readonly<Record<string, string>> = {
     'deleteStoredFile removes a row by primary key that its caller already resolved under the tenant predicate',
   'kit-core/org/invitations':
     "pruneInvitations is the nightly cron: expired invitations are deleted across every tenant, which is the job; revokeEveryInvitationIssuedBy ends a blocked person's pending invitations in every tenant, because a block withdraws their authority everywhere",
+  'kit-core/features/organisation-choices':
+    'clearOrganisationChoices drops a flag choice in an app with ONE organisation, when its global admin decides the flag; the admin console calls it in single-tenant mode only',
   'kit-core/jobs/internal/scheduled':
     'runPruneAiSpans is the nightly trace-store retention: spans past the cutoff are deleted across every tenant in ONE statement, which Postgres answers from the (tenant_id, started_at) index — one DELETE per tenant cost a round trip each under neon; runPruneEvents is the same for plugin_events past EVENTS_RETENTION_DAYS (D42), from its (tenant_id, created_at) index; runPruneEmailOutbox is the same for email_outbox (#389): pending rows past EMAIL_OUTBOX_CONTENT_DAYS are expired and their content cleared, every row past EMAIL_OUTBOX_RETENTION_DAYS deleted, from its (tenant_id, created_at) index',
   'kit-agents/governance/audit-retention':

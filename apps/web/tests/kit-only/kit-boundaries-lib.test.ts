@@ -1351,6 +1351,7 @@ describe('the subpath of a file (`LAYOUT`, `PACKAGE_ROOTS`)', () => {
     expect(rows.map(r => [r.subpath, r.tier, r.file])).toEqual([
       ['.', 'public', 'packages/kit-evals/src/index.ts'],
       ['./conflict-chat', 'public', 'packages/kit-evals/src/conflict-chat.ts'],
+      ['./decisions', 'public', 'packages/kit-evals/src/decisions.ts'],
       ['./facts', 'public', 'packages/kit-evals/src/facts.ts'],
     ])
     // A moved package's entries are read from its folder.

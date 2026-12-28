@@ -63,6 +63,15 @@ export function supersededOutOfViewSql(scope: AccessScope): SQL {
 }
 
 /**
+ * When the outer fact stopped being true: its own end, and never later than the day before the fact
+ * that replaced it began. A person's `replace` stores no end, so nothing has to be undone when the
+ * replacement goes. One the reader may not see ends nothing for them (`supersededOutOfViewSql`).
+ */
+export function validToSql(scope: AccessScope): SQL {
+  return sql`least(${knowledgeFacts.validTo}, (select kf2.valid_from - interval '24 hours' from ${sql.raw('knowledge_facts kf2')} inner join ${documents} on ${documents.id} = kf2.document_id where kf2.tenant_id = ${scope.tenantId} and ${knowledgeFacts.state} = 'superseded' and kf2.id = ${knowledgeFacts.supersededById} and ${visibleDocumentIn(scope)}))`
+}
+
+/**
  * The outer fact's state is one of `states` IN THE READER'S VIEW — stored so, or superseded out of
  * their view (`supersededOutOfViewSql`) when `states` holds the state it then reads as.
  */
@@ -81,8 +90,9 @@ export function stateInViewSql(scope: AccessScope, states: readonly string[]): S
 
 /**
  * Is the outer `knowledge_entities` row visible to the reader? Admin-level: always. Otherwise
- * when at least one fact the reader may see is about it — or about where it went (the staging
- * entity it was merged into, the domain row it was promoted to). A staging entity has no
+ * when at least one fact the reader may see is about it, or names it (`value_ref`: that fact already
+ * shows them its name) — or is about where it went (the staging entity it was merged into, the domain
+ * row it was promoted to). A staging entity has no
  * visibility of its own; its name came from a document, and a name read from a restricted
  * document must not reach somebody who cannot open it.
  */
@@ -91,7 +101,10 @@ export function entityVisibleSql(scope: AccessScope): SQL {
   const e = knowledgeEntities
   return sql`exists (select 1 from ${sql.raw('knowledge_facts kf2')} inner join ${documents} on ${documents.id} = kf2.document_id where kf2.tenant_id = ${scope.tenantId} and ${visibleDocumentIn(scope)} and (
     (kf2.entity_kind = 'staging' and kf2.entity_id = ${e.id}::text)
+    or kf2.value_ref = 'staging:' || ${e.type} || ':' || ${e.id}::text
     or (${e.mergedInto} is not null and kf2.entity_kind = 'staging' and kf2.entity_id = ${e.mergedInto}::text)
+    or kf2.value_ref = 'staging:' || ${e.type} || ':' || ${e.mergedInto}::text
+    or kf2.value_ref = 'domain:' || ${e.promotedType} || ':' || ${e.promotedId}
     or (${e.promotedId} is not null and kf2.entity_kind = 'domain' and kf2.entity_type = ${e.promotedType} and kf2.entity_id = ${e.promotedId})
   ))`
 }

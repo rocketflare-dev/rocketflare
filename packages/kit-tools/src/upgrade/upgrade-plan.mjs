@@ -1390,6 +1390,7 @@ function planAnchoredEdits(plan, { root, base, target }) {
   const appPrompts = /\bexport\s+const\s+appPrompts\b/.test(
     textAfter('apps/web/src/app-prompts.ts') ?? ''
   )
+  const kept = new Set(plan.scaffold.keptRemovedByKit.map(f => f.path))
   const edited = new Map()
   for (const edit of crossed) {
     const files = []
@@ -1406,7 +1407,7 @@ function planAnchoredEdits(plan, { root, base, target }) {
       }
       const text = edited.get(rel)?.text ?? entry.bytes.toString('utf8')
       const before = readEntry(root, rel)?.bytes?.toString('utf8')
-      const r = edit.apply(text, { appPrompts, path: rel, before })
+      const r = edit.apply(text, { appPrompts, path: rel, before, kept })
       if (r.state === 'applied') {
         edited.set(rel, { text: r.text, kind: entry.kind })
         plan.scaffold.patched.push({

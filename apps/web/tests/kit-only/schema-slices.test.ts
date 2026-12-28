@@ -91,6 +91,7 @@ const ADDED_SINCE = new Set([
   'AI_USAGE_AGENT_RUN_FK const',
   'DEPARTURE_KINDS const',
   'DepartureKind type',
+  'FactDecision interface',
   'emailOutbox const',
   'formerMemberReadable function',
   'integrationActAsConsents const',

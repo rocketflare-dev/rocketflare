@@ -4,7 +4,8 @@
  * meets the facts the earlier ones left, the way a tenant's knowledge base grows — then scored
  * against the answer keys with the kit's scorers.
  *
- * The corpus's entity types are registered HERE (`corpusEntityTypes`), handed to the job body as its
+ * An app's corpus is read for the app's own registered types (`corpusTypes`). The kit fixture's entity
+ * types are registered HERE (`corpusEntityTypes`), handed to the job body as its
  * `types` override, never added to the app's registry. They are staging-only (no table), built from
  * the key vocabulary the corpus README documents, each key with a `.describe()` that says what the
  * value means — the same thing an app writes for its own types.
@@ -30,6 +31,7 @@ import {
   type ExtractionReport,
   extractDocumentFacts,
 } from '@rocketflare/kit-ai/knowledge/facts/internal/extract'
+import { knowledgeEntityTypes } from '@rocketflare/kit-ai/knowledge/facts/internal/registry'
 import type { EntityTypeRegistration } from '@rocketflare/kit-ai/knowledge/facts/types'
 import { getPrompt } from '@rocketflare/kit-ai/prompts/internal/registry'
 import { knowledgeEntities, knowledgeFacts } from '@rocketflare/kit-ai/schema'
@@ -213,6 +215,19 @@ export interface FactsRun {
 
 const runs = new Map<string, Promise<FactsRun>>()
 
+/**
+ * What a corpus is read for: the app's own types, tables aside, when its answer keys name them, so a
+ * score is of the declarations the app ships; else the kit fixture's.
+ */
+export function corpusTypes(
+  corpus: Pick<Corpus, 'entities'>,
+  registered: readonly EntityTypeRegistration[] = knowledgeEntityTypes(testHost.units)
+): readonly EntityTypeRegistration[] {
+  const known = new Set(registered.map(t => t.type))
+  if (!corpus.entities.some(e => known.has(e.entityType))) return corpusEntityTypes()
+  return registered.map(({ type, label, facts, refs }) => ({ type, label, facts, refs }))
+}
+
 /** Extract every document of `corpus`, oldest first, once per process. */
 export function factsRun(corpus: Corpus): Promise<FactsRun> {
   const existing = runs.get(corpus.name)
@@ -234,7 +249,7 @@ export function factsRun(corpus: Corpus): Promise<FactsRun> {
         .set({ name: corpus.organisation })
         .where(eq(tenants.id, world.tenantId))
     }
-    const types = corpusEntityTypes()
+    const types = corpusTypes(corpus)
     const reports = new Map<string, ExtractionReport & { ms: number }>()
     const ordered = [...corpus.docs].sort(
       (a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id)

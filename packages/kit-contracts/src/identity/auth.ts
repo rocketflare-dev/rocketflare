@@ -45,6 +45,11 @@ export const sessionResponseSchema = z.object({
   /** Feature flags on for this tenant → `can('access', 'Feature:<name>')`. */
   features: z.array(z.string()),
   /**
+   * Features the platform has on here and the organisation's own admins turned off: their settings
+   * page still shows. Absent from an older server: none.
+   */
+  featuresOptedOut: z.array(z.string()).optional(),
+  /**
    * The units (app domains and plugins) this person may open in the active tenant — every
    * installed one unless an admin restricted it to groups or turned it off. The UI hides a unit's
    * nav, routes and links when its id is missing; the server refuses the same doors. Absent from

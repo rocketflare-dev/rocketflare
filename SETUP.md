@@ -443,17 +443,26 @@ Verify: Settings → Usage shows `knowledge.context` rows.
 
 **Knowledge facts** are typed facts read from documents, with conflicts sent to a person. Two things turn them on:
 
-1. **A registered entity type.** The kit registers none: add one to a domain's `knowledgeEntityTypes`
-   (`packages/kit-ai/src/knowledge/facts/README.md`).
-2. **The flag**, for the organisation: **Admin → Feature flags → Knowledge facts**.
+1. **A registered entity type.** The kit registers none: add one to a domain's `knowledgeEntityTypes`.
+   How to choose and describe its keys: `.claude/rules/kit/knowledge-facts.md`.
+2. **The flag**: a global admin turns facts on for everyone, or for one organisation, in **Admin → Feature flags →
+   Knowledge facts**. An organisation then has **Settings → Facts**, which shows what facts are collected about and what
+   they cost, and where its admins may turn them off for themselves. While the flag is off the page is not there.
 
-Extraction then calls the organisation's chat model for each section of every new or changed document, so set
-`KNOWLEDGE_TENANT_DAILY_COST_USD` first. Assign a cheaper model to the `knowledge-extract` prompt in Settings → Agent
-models. Documents indexed before the flag was on are read when their text next changes.
+Extraction then calls a chat model for each section of every new or changed document, so set
+`KNOWLEDGE_TENANT_DAILY_COST_USD` first. It is the organisation's chat model, or the platform's; on Workers AI with
+nothing chosen it is DeepSeek V4.1 Flash, because the default chat model misses facts. Another is assigned to the
+`knowledge-extract` prompt in Settings → Agent models. Documents stored before facts were on, or read by another model
+or for older fact types, are read when an admin asks: **Settings → Facts → Read documents**, or **Read all again** for
+every one. Whoever may edit a document reads that one again from its Facts tab. Past the daily cap they wait for the
+next day.
 Verify: upload a document naming one of your entities, then open Knowledge → **To review**, or ask chat about it.
 
-**Decisions** (typed questions an agent asks) are answered by the chat model, uncalibrated. For calibrated answers,
-set `TYPESAFE_API_KEY`, a secret, or add a decision provider in Settings → AI.
+**Decisions** (typed questions an agent asks, and whether two facts agree) are answered by the first of these there is:
+a decision provider added in Settings → AI, TypeSafe's Jev when `TYPESAFE_API_KEY` (a secret) is set, Cloudflare's Clef
+through the Workers AI binding, and the chat model, whose probabilities are its own estimate. Clef needs no key, is
+billed as Workers AI use and sees the text of the question. `PLATFORM_DECISIONS_ENGINE = "chat"` turns it off. A model
+an organisation assigns to the `agent-decide` or `knowledge-decide` prompt is used before Clef.
 
 **Agent runs** use the `AGENT_RUN_WORKFLOW` binding, already in both tomls. Verify: **Agents → Summarise text**, paste
 a paragraph, run it, and it finishes with a summary. To see a run stop and ask a person:

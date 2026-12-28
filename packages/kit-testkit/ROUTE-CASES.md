@@ -72,6 +72,7 @@ A case id is a public name: a renamed case keeps its old key working for one rel
 | `route:ai A4` | permission | with a reason and the app’s replacement test | ai.agent-models: an admin pins and reverts a model; a member 403 |
 | `route:ai A5` | permission | with a reason and the app’s replacement test | ai.prompts: an admin overrides and clears a prompt; a member 403 |
 | `route:ai A6` | permission | with a reason and the app’s replacement test | ai.usage.summary: an admin reads it; a member 403 |
+| `route:ai A7` | permission | with a reason and the app’s replacement test | ai.knowledge: an admin reads and sets it; a member 403 |
 
 ## route:auth
 
@@ -131,6 +132,7 @@ A case id is a public name: a renamed case keeps its old key working for one rel
 | `route:documents D10` | permission | with a reason and the app’s replacement test | documents.reembed: 202 for an admin; a member 403 |
 | `route:documents D11` | permission | with a reason and the app’s replacement test | documents.contextualize: off is 404 feature_disabled (the cohort’s by override); on, 202 and a member 403 |
 | `route:documents D12` | behaviour | with a reason | documents.delete: 204; an unknown document is 404 |
+| `route:documents D14` | behaviour | with a reason | documents.written: the owner sets the date; an unknown document is 404 |
 
 ## route:domain-grants
 
@@ -273,6 +275,12 @@ A case id is a public name: a renamed case keeps its old key working for one rel
 | `route:notifications N1` | behaviour | with a reason | notifications.list: a page parses, unread only when asked |
 | `route:notifications N2` | behaviour | with a reason | notifications.unread-count: the count parses |
 | `route:notifications N3` | behaviour | with a reason | notifications.read: every one marked read |
+
+## route:search
+
+| Key | Guards | Waivable | The test |
+|---|---|---|---|
+| `route:search S1` | behaviour | with a reason | search.everything: the owner’s and a member’s answers parse; no words is a 400 |
 
 ## route:tenant
 

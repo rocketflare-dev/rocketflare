@@ -36,6 +36,8 @@ A domain's entry is `apps/web/src/<id>/ui/index.ts`; its slots, data and loading
 - `settingsTabs`: guard with `{ feature: '<id>' }`, because a plugin's grants hold in every
   organisation. `group` places the tab
 - `header`: compact at every width; a palette or drawer it opens is its own lazy chunk
+- Commands for the search box are `extensions['search.commands']`: plain data, `{ id: '<id>:<name>', label, to,
+  keywords?, guard? }`, the label a verb first
 - `homeCards`: render `null` when there is nothing to ask; read with `useQuery`, never a suspending query
 - `sections`: fill your own slots, or those of a unit in `dependsOn`, as literals
 - `chatCards`: parse `value` with your own schema and render nothing when it does not parse. Act only

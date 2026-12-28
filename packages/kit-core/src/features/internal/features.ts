@@ -13,7 +13,7 @@
  * `contractsOf(c)` on a request, `ctx.contracts` in a job); one that also reads the units takes
  * both as one `host` (`HostSlice<'features'>`: `kit`, `hostOf(c)`, a job's `ctx`).
  *
- * Writes are global-admin only (`globalAdminMiddleware` in `api/index.ts` is the gate; there is no
+ * Writes are global-admin only, but for `setOrganisationFeature` (`globalAdminMiddleware` in `api/index.ts` is the gate; there is no
  * CASL condition here). Flag KEYS are never written — they come from the
  * shared registry, so these functions upsert state onto a known key and nothing can invent one.
  *
@@ -42,7 +42,7 @@ import {
 } from '../../db/internal/request-memo'
 import type { HostSlice } from '../../platform/host'
 import { featureFlags, tenantFeatureOverrides, tenants } from '../../schema'
-import { deploymentFeatures, resolveFeatures, shipsFeature } from './resolve'
+import { deploymentFeatures, optedOutFeatures, resolveFeatures, shipsFeature } from './resolve'
 
 /** Is this key permitted in this deployment at all (`shipsFeature` over the app's registry)? */
 export function availableInEnvironment(
@@ -92,6 +92,7 @@ async function readFeatureFlagRows(
       rolloutPercent: featureFlags.rolloutPercent,
       rolloutUnit: featureFlags.rolloutUnit,
       override: tenantFeatureOverrides.enabled,
+      overrideSource: tenantFeatureOverrides.source,
     })
     .from(featureFlags)
     .leftJoin(
@@ -271,6 +272,7 @@ export async function listFlagOverrides(
       tenantName: tenants.name,
       flagKey: tenantFeatureOverrides.flagKey,
       enabled: tenantFeatureOverrides.enabled,
+      source: tenantFeatureOverrides.source,
       updatedAt: tenantFeatureOverrides.updatedAt,
     })
     .from(tenantFeatureOverrides)
@@ -293,23 +295,100 @@ export async function setTenantOverride(
   enabled: boolean,
   setByUserId: string
 ): Promise<void> {
+  await ensureFlagRow(db, contracts, key)
+  await db
+    .insert(tenantFeatureOverrides)
+    .values({ tenantId, flagKey: key, enabled, setByUserId, source: 'platform' })
+    .onConflictDoUpdate({
+      target: [tenantFeatureOverrides.tenantId, tenantFeatureOverrides.flagKey],
+      set: { enabled, setByUserId, source: 'platform', updatedAt: new Date() },
+    })
+  forgetForRequest(db, flagRowsKey(tenantId))
+}
+
+/** The flag's row, which an override's foreign key needs, from its registry default. */
+async function ensureFlagRow(
+  db: KitDatabase,
+  contracts: KitContractsSlice<'features'>,
+  key: FeatureName
+): Promise<void> {
   const definition = contracts.features.FEATURE_FLAGS[key]
   await db
     .insert(featureFlags)
-    .values({
-      key,
-      state: definition.defaultState,
-      rolloutUnit: definition.defaultRolloutUnit,
-    })
+    .values({ key, state: definition.defaultState, rolloutUnit: definition.defaultRolloutUnit })
     .onConflictDoNothing()
-  await db
+}
+
+/**
+ * Where a flag stands for one organisation. `offered`: the platform has it on for them, whether or
+ * not they turned it off. `decidedBy`: `organisation` when turning it off, and on again, is theirs;
+ * `platform` when it is not (it is not offered, a global admin set it for them, or the flag has no
+ * such choice).
+ */
+export async function featureStandingFor(
+  db: KitDatabase,
+  cfg: CoreConfig,
+  host: HostSlice<'features'>,
+  key: FeatureName,
+  tenantId: string
+): Promise<{ offered: boolean; decidedBy: 'organisation' | 'platform' }> {
+  const rows = await listFeatureFlagRows(db, tenantId)
+  const subject = { tenantId, userId: null }
+  const [on, optedOut] = await Promise.all([
+    resolveFeatures(cfg, host, rows, subject),
+    optedOutFeatures(cfg, host, rows, subject),
+  ])
+  const offered = on.includes(key) || optedOut.includes(key)
+  const forced = rows.some(
+    row => row.key === key && row.override !== null && row.overrideSource === 'platform'
+  )
+  const theirs =
+    offered && !forced && !!host.contracts.features.FEATURE_FLAGS[key].organisationMayOptOut
+  return { offered, decidedBy: theirs ? 'organisation' : 'platform' }
+}
+
+/**
+ * An organisation turns a flag with `organisationMayOptOut` off for itself, or on again. Only its
+ * "off" is stored: on is the platform's state, so nothing it wrote can outlast that. False, and
+ * nothing written, when it is not theirs to decide. A global admin's override is refused in the write
+ * itself, so one set at the same moment stands. The caller asserts the ability.
+ */
+export async function setOrganisationFeature(
+  db: KitDatabase,
+  cfg: CoreConfig,
+  host: HostSlice<'features'>,
+  key: FeatureName,
+  tenantId: string,
+  enabled: boolean,
+  setByUserId: string
+): Promise<boolean> {
+  const { decidedBy } = await featureStandingFor(db, cfg, host, key, tenantId)
+  if (decidedBy !== 'organisation') return false
+  if (enabled) {
+    await db
+      .delete(tenantFeatureOverrides)
+      .where(
+        and(
+          eq(tenantFeatureOverrides.tenantId, tenantId),
+          eq(tenantFeatureOverrides.flagKey, key),
+          eq(tenantFeatureOverrides.source, 'organisation')
+        )
+      )
+    forgetForRequest(db, flagRowsKey(tenantId))
+    return true
+  }
+  await ensureFlagRow(db, host.contracts, key)
+  const written = await db
     .insert(tenantFeatureOverrides)
-    .values({ tenantId, flagKey: key, enabled, setByUserId })
+    .values({ tenantId, flagKey: key, enabled: false, setByUserId, source: 'organisation' })
     .onConflictDoUpdate({
       target: [tenantFeatureOverrides.tenantId, tenantFeatureOverrides.flagKey],
-      set: { enabled, setByUserId, updatedAt: new Date() },
+      set: { setByUserId, updatedAt: new Date() },
+      setWhere: eq(tenantFeatureOverrides.source, 'organisation'),
     })
+    .returning({ key: tenantFeatureOverrides.flagKey })
   forgetForRequest(db, flagRowsKey(tenantId))
+  return written.length > 0
 }
 
 /** Remove an override, so this tenant follows the platform state again. */

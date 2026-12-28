@@ -126,8 +126,20 @@ export const knowledgeExtractPayloadSchema = z.object({
   tenantId: z.string().uuid(),
   documentId: z.string().uuid(),
   contentHash: z.string().min(1).max(128).optional(),
+  /** Skip a document whose text was already read: set by the reading of stored documents. */
+  unreadOnly: z.boolean().optional(),
 })
 export type KnowledgeExtractPayload = z.infer<typeof knowledgeExtractPayloadSchema>
+
+/**
+ * Queue the reading of ONE organisation's stored documents, a page a message: the ones its admin
+ * asked for in Settings → Facts. `after` is the last document of the page before.
+ */
+export const knowledgeBackfillPayloadSchema = z.object({
+  tenantId: z.string().uuid(),
+  after: z.string().uuid().optional(),
+})
+export type KnowledgeBackfillPayload = z.infer<typeof knowledgeBackfillPayloadSchema>
 
 /**
  * Fold a conversation's trimmed-off prefix into its rolling summary. The payload carries ids
@@ -220,6 +232,7 @@ export const CORE_JOB_VARIANTS = [
   z.object({ type: z.literal('tenant.purge'), payload: tenantPurgePayloadSchema }),
   z.object({ type: z.literal('event.deliver'), payload: eventDeliverPayloadSchema }),
   z.object({ type: z.literal('knowledge.extract'), payload: knowledgeExtractPayloadSchema }),
+  z.object({ type: z.literal('knowledge.backfill'), payload: knowledgeBackfillPayloadSchema }),
   z.object({
     type: z.literal('document.contextualize'),
     payload: documentContextualizePayloadSchema,

@@ -95,6 +95,7 @@ const CORE_JOBS = [
   'tenant.purge',
   'event.deliver',
   'knowledge.extract',
+  'knowledge.backfill',
   'document.contextualize',
   'integrations.inbox',
   'integrations.outbound',
