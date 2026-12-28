@@ -132,7 +132,9 @@ export function DocumentsList({ facts }: { facts: boolean }) {
           description={
             filtered
               ? undefined
-              : 'Paste text or upload a file, then ask about it in Search or Chat.'
+              : can('create', 'Document')
+                ? 'Paste text or upload a file, then ask about it in Search or Chat.'
+                : 'Once there are some, you can ask about them in Search or Chat.'
           }
           action={
             filtered ? (

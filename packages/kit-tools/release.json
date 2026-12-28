@@ -2555,7 +2555,7 @@
     "kit-ui": {
       "name": "@rocketflare/kit-ui",
       "version": "1.25.0",
-      "digest": "17784e32b7dd57e91b5fec4f40f407500f61d48e1be6bdad2dd6c138f606438c",
+      "digest": "35d65600aee33442b9c2eaebe7db0a0471d4b5f37148310259ba55d8a231b7ab",
       "dependencies": {
         "@casl/ability": "7.1.1",
         "@heroicons/react": "2.2.0",
@@ -2632,7 +2632,7 @@
         "src/components/chat/UnitChatCards.tsx": "0bb9dadfbb6e8b15be4e64fd44ab1aca626b1890b49f9fc0c2ffe358679b73ee",
         "src/components/documents/DocumentProgress.tsx": "08069670de5f38b9566dc55686554dc9432edc3ef91a60de2736254a18c93260",
         "src/components/documents/DocumentWritten.tsx": "af02d889c687f9c0497956c2a05481a1673c79cc41e74c0e24add66a4dd1570d",
-        "src/components/documents/DocumentsList.tsx": "5234de000663b0a4fa21053c983a0b83d70f899515c873a5c165937e2a64ed9f",
+        "src/components/documents/DocumentsList.tsx": "c2e37d45559e9007afa4f152b022a3a0bf2415508f982f719e5f80e307eb5616",
         "src/components/documents/DocumentsMaintenance.tsx": "7692df0bcd95363cbda185e771d33a718e6a2b05e62b40bd90b4a2b56a13b405",
         "src/components/documents/DocumentsTable.tsx": "9d4df36c55bfe6577d2016cd15f8d66d56997484bb5b24a569074617392c40a3",
         "src/components/documents/IngestTextForm.tsx": "d64058c2e982053ed0f8eb88ad6e9b74479f5f6faf86dad2f49e9510d2ae61fc",
@@ -2868,6 +2868,7 @@
         "tests/ui/connection-banner.test.tsx": "00ba7d6e457d2ee6e2d833850c76756fab64ecd109508529a0f5f177f10ce4c3",
         "tests/ui/contracts-context.test.tsx": "dc3a80a769640058ac4ef388bcd65ae765da8270fed013c5880d6126a8848af1",
         "tests/ui/document-card.test.tsx": "26576a6000e7f7f0809a9a34a9a041472127568fa5330e388c7f0a978ff8572b",
+        "tests/ui/documents-list.test.tsx": "40fc5e4b45419a335acc904e94e9fa354db47590c3452b86c8677659695fcd4f",
         "tests/ui/domain-guard.test.tsx": "0fc7e0544c9fb7637a1a0b523724da5ab1440483c962579e0587885cf42233b4",
         "tests/ui/error-boundary.test.tsx": "9ea352a75c581bd974023c934ca81a7ecc616e4dba5952a03abc317f80330d1e",
         "tests/ui/feedback-thumbs.test.tsx": "81966fbf4dc17316be308d5c1b21944e847cc0c364e65e37ff6e07827dc788e0",
