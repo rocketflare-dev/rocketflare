@@ -38,6 +38,7 @@ import {
 } from '@rocketflare/kit-contracts/ai/knowledge-facts'
 import { containsPattern } from '@rocketflare/kit-core/db/internal/like'
 import { NotFoundError } from '@rocketflare/kit-core/http/errors'
+import { users } from '@rocketflare/kit-core/identity/tables/users'
 import type { AccessScope } from '@rocketflare/kit-core/permissions/internal/access'
 import {
   and,
@@ -48,6 +49,7 @@ import {
   inArray,
   isNotNull,
   isNull,
+  ne,
   type SQL,
   sql,
 } from 'drizzle-orm'
@@ -70,6 +72,7 @@ import {
   validToSql,
   visibleConflictsSql,
 } from '../facts-sql'
+import { factField, factFields } from '../fields'
 import { ACCEPT_CONFIDENCE } from '../state'
 import { askedAgain, isRead, waitingSql } from '../unread'
 import {
@@ -90,7 +93,16 @@ export interface ReadFact {
   visibleConflicts: string[]
   /** Superseded only by a fact the reader may not see (`supersededOutOfViewSql`). */
   supersededOutOfView: boolean
+  /** Names of who typed the value, and of who last decided about it; null once they are gone. */
+  setByName: string | null
+  decidedByName: string | null
 }
+
+/** A fact read FROM its document, not a value a person set beside it. */
+export const readFromDocument = ne(knowledgeFacts.sourceKind, 'person')
+
+const personName = (id: SQL) =>
+  sql<string | null>`(select ${users.name} from ${users} where ${users.id} = ${id})`
 
 /** The tenant predicate AND the document's visibility — the base of every fact read. */
 export function visibleFactsWhere(scope: AccessScope): SQL | undefined {
@@ -111,6 +123,8 @@ export async function selectFacts(
       documentTitle: documents.title,
       visibleConflicts: visibleConflictsSql(scope),
       supersededOutOfView: sql<boolean>`${supersededOutOfViewSql(scope)}`,
+      setByName: personName(sql`${knowledgeFacts.setBy}`),
+      decidedByName: personName(sql`(${knowledgeFacts.decision}->>'by')::uuid`),
     })
     .from(knowledgeFacts)
     .innerJoin(
@@ -127,6 +141,8 @@ export async function selectFacts(
     documentTitle: r.documentTitle,
     visibleConflicts: parseIds(r.visibleConflicts),
     supersededOutOfView: r.supersededOutOfView === true,
+    setByName: r.setByName,
+    decidedByName: r.decidedByName,
   }))
 }
 
@@ -160,9 +176,16 @@ export function viewState(fact: ReadFact): FactState {
   return row.state
 }
 
+const GONE = 'someone who has left'
+
+/** Who typed the value, by name; null for one read from its document. */
+export const setByOf = (fact: ReadFact): string | null =>
+  fact.row.sourceKind === 'person' ? (fact.setByName ?? GONE) : null
+
 /** A row as `factSchema`, in the reader's view. */
 export function toFact(fact: ReadFact): Fact {
   const { row } = fact
+  const setBy = setByOf(fact)
   return {
     id: row.id,
     entityKind: row.entityKind,
@@ -180,6 +203,7 @@ export function toFact(fact: ReadFact): Fact {
       charStart: row.charStart,
       charEnd: row.charEnd,
       quote: row.quote,
+      setBy: setBy === null ? null : { name: setBy },
     },
     confidence: row.confidence,
     state: viewState(fact),
@@ -192,6 +216,11 @@ export function toFact(fact: ReadFact): Fact {
     confirmedAt: row.confirmedAt,
     reviewerUserId: row.reviewerUserId,
     visibility: row.visibility,
+    decision: row.decision && {
+      id: row.decision.id,
+      by: { id: row.decision.by, name: fact.decidedByName ?? GONE },
+      at: new Date(row.decision.at),
+    },
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   }
@@ -425,6 +454,10 @@ export async function getEntityCard(
         reviewerUserId: staging.reviewerUserId,
       },
       facts: facts.map(toFact),
+      fields: factFields(
+        openEntityType(units, scope, type),
+        facts.map(f => f.row)
+      ),
     }
   }
   const reg = openEntityType(units, scope, type)
@@ -465,6 +498,10 @@ export async function getEntityCard(
       reviewerUserId: null,
     },
     facts: facts.map(toFact),
+    fields: factFields(
+      reg,
+      facts.map(f => f.row)
+    ),
   }
 }
 
@@ -529,7 +566,11 @@ export async function readDocumentsFactsStatus(
     .from(documents)
     .leftJoin(
       knowledgeFacts,
-      and(eq(knowledgeFacts.documentId, documents.id), eq(knowledgeFacts.tenantId, scope.tenantId))
+      and(
+        eq(knowledgeFacts.documentId, documents.id),
+        eq(knowledgeFacts.tenantId, scope.tenantId),
+        readFromDocument
+      )
     )
     .where(
       and(
@@ -557,7 +598,7 @@ export async function readDocumentsFactsStatus(
 
 /** The outer document has a fact a person still has to check, as `review` above counts them. */
 export function documentHasOpenFact(scope: AccessScope): SQL {
-  return sql`(${documents.status} = 'indexed' and ${documents.content} is not null and exists (select 1 from ${knowledgeFacts} where ${knowledgeFacts.documentId} = ${documents.id} and ${knowledgeFacts.tenantId} = ${scope.tenantId} and ${openForReader(scope)}))`
+  return sql`(${documents.status} = 'indexed' and ${documents.content} is not null and exists (select 1 from ${knowledgeFacts} where ${knowledgeFacts.documentId} = ${documents.id} and ${knowledgeFacts.tenantId} = ${scope.tenantId} and ${readFromDocument} and ${openForReader(scope)}))`
 }
 
 export interface ReviewReader {
@@ -709,6 +750,7 @@ export async function listReviewItems(
           .map(id => partnerById.get(id))
           .filter((x): x is ReadFact => Boolean(x))
           .map(toFact),
+        field: factField(openEntityType(units, scope, f.row.entityType), f.row),
       })
     } else {
       const e = entityById.get(p.id)
@@ -790,7 +832,8 @@ export async function readDocumentFacts(
       )
     )
   if (!doc) throw new NotFoundError('Document not found')
-  const facts = await selectFacts(db, scope, eq(knowledgeFacts.documentId, documentId), {
+  const read = and(eq(knowledgeFacts.documentId, documentId), readFromDocument)
+  const facts = await selectFacts(db, scope, read, {
     orderBy: [sql`${knowledgeFacts.charStart} asc nulls last`, asc(knowledgeFacts.createdAt)],
   })
   const refs = new Map<string, EntityRef>()

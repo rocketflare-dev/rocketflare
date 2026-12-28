@@ -56,6 +56,7 @@ import { AiNotConfiguredError } from '../../models/internal/errors'
 import { documents } from '../../schema'
 import { visibleDocuments } from '../documents/document-visibility'
 import type { AiKnowledgeDatabase } from '../internal/database'
+import { changeFact, undoFactDecision } from './fact-change'
 import { readEntityConnections, readKnowledgeMap } from './facts-map'
 import {
   getEntityCard,
@@ -293,14 +294,21 @@ export async function promoteCandidatesAs(
 export async function reviewFactAs(
   deps: KnowledgeFactsDeps,
   rawId: string | undefined,
-  /** An action alone, or with `replace` its `since`. */
+  /** An action alone, or the whole request: `replace` and `change` take more. */
   asked: FactReviewAction | FactReviewRequest
 ): Promise<FactReviewResponse> {
   const request = typeof asked === 'string' ? { action: asked } : asked
-  const { db, tenantId, auth, defer, realtime } = deps
+  const { db, units, tenantId, auth, defer, realtime } = deps
   admit(auth, 'update')
   const id = requireUuid(rawId, 'id')
-  const result = await reviewFact(db, reviewReaderOf(auth), id, request, realtime)
+  const reader = reviewReaderOf(auth)
+  const { action, since, value = null, valueEntity } = request
+  const result =
+    action === 'change'
+      ? await changeFact(db, units, reader, id, { value, since, valueEntity }, realtime)
+      : action === 'undo'
+        ? await undoFactDecision(db, reader, id, realtime)
+        : await reviewFact(db, reader, id, { action, since }, realtime)
   defer(() =>
     recordActivityAs(
       db,

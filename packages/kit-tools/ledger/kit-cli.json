@@ -25,7 +25,7 @@
     "kit-cli/./commands/evals#findDatasetsDir": { "kind": "function", "tier": "public", "hash": "b279363ede5d", "refs": [] },
     "kit-cli/./commands/evals#runEvalsPromote": { "kind": "function", "tier": "public", "hash": "66dd5cde7b3e", "refs": ["CommandContext"] },
     "kit-cli/./commands/facts#runFactsReview": { "kind": "function", "tier": "public", "hash": "3c82aa905460", "refs": ["CommandContext"] },
-    "kit-cli/./commands/facts#runFactsSettle": { "kind": "function", "tier": "public", "hash": "a00cb0d583e5", "refs": ["CommandContext","FactReviewAction"] },
+    "kit-cli/./commands/facts#runFactsSettle": { "kind": "function", "tier": "public", "hash": "cf8b72c1db49", "refs": ["CommandContext","FactReviewAction"] },
     "kit-cli/./commands/features#runFeaturesList": { "kind": "function", "tier": "public", "hash": "e17e7065f369", "refs": ["CommandContext"] },
     "kit-cli/./commands/feedback#runFeedbackList": { "kind": "function", "tier": "public", "hash": "9b7afa0b70ae", "refs": ["CommandContext"] },
     "kit-cli/./commands/groups#runGroupGrants": { "kind": "function", "tier": "public", "hash": "e17e7065f369", "refs": ["CommandContext"] },

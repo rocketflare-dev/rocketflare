@@ -258,6 +258,21 @@ describe('facts', () => {
     expect(exitCodeFor(error)).toBe(EXIT_ERROR)
   })
 
+  it('change posts the value as typed, and the day the old one stopped', async () => {
+    const t = await setup()
+    const { fetch, calls } = mockFetch({
+      [`/api/knowledge/facts/${FACT}/review`]: () =>
+        jsonResponse({ fact: fact(FACT, { state: 'accepted' }), affected: [] }),
+    })
+    const { ctx } = await testContext({ store: t.store, fetch })
+    await runFactsSettle(ctx, 'change', FACT, { value: '2900', since: '2026-12-01' })
+    expect(JSON.parse(String(calls[0]?.init.body))).toEqual({
+      action: 'change',
+      value: '2900',
+      since: '2026-12-01',
+    })
+  })
+
   it('prefer posts the action and reports what changed with it', async () => {
     const t = await setup()
     const { fetch, calls } = mockFetch({

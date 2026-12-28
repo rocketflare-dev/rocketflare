@@ -742,6 +742,9 @@ export const LAYOUT = Object.freeze({
         'private: what facts are about, the facts and the documents, for the search box',
       'knowledge/facts/facts-map.ts':
         'private: the kinds of thing known and what links them, and what one entity is joined to',
+      'knowledge/facts/fields.ts':
+        'private: how a person types each fact key, read from its schema',
+      'knowledge/facts/fact-change.ts': 'private: changing a fact by hand, and undoing a decision',
       'knowledge/facts/unread.ts':
         'private: which stored documents facts were not read from, and the claim a request to read them takes',
       'knowledge/facts/reader.ts':
@@ -1288,6 +1291,10 @@ export const LAYOUT = Object.freeze({
       'components/documents/DocumentWritten.tsx': 'the day a document was written, on its page',
       'components/documents/documents-view.ts':
         'pure: the list’s state in the URL, and the request it asks for',
+      'components/knowledge/EntityCombobox.tsx':
+        'private: find something we keep facts about by name, or add it',
+      'components/knowledge/FactChange.tsx':
+        'changing a fact by hand: the button, the form, who set it',
       'components/knowledge/FactOverview.tsx':
         'the entity page’s facts: one row per fact, the evidence in a pane',
       'components/knowledge/fact-rows.ts': 'pure: facts folded into those rows',

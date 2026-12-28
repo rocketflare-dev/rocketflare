@@ -920,6 +920,7 @@ export const KIT_UI_ENTRIES = Object.freeze([
   'components/knowledge/EntityFactsCard',
   'components/knowledge/EntityConnections',
   'components/knowledge/KindsMap',
+  'components/knowledge/FactChange',
   'components/knowledge/FactOverview',
   'components/knowledge/FactParts',
   'components/knowledge/PossibleMatch',

@@ -62,6 +62,7 @@
     "./components/knowledge/EntityConnections": "./src/components/knowledge/EntityConnections.tsx",
     "./components/knowledge/EntityFactsCard": "./src/components/knowledge/EntityFactsCard.tsx",
     "./components/knowledge/fact-rows": "./src/components/knowledge/fact-rows.ts",
+    "./components/knowledge/FactChange": "./src/components/knowledge/FactChange.tsx",
     "./components/knowledge/FactOverview": "./src/components/knowledge/FactOverview.tsx",
     "./components/knowledge/FactParts": "./src/components/knowledge/FactParts.tsx",
     "./components/knowledge/kinds-layout": "./src/components/knowledge/kinds-layout.ts",

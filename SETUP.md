@@ -443,8 +443,8 @@ Verify: Settings → Usage shows `knowledge.context` rows.
 
 **Knowledge facts** are typed facts read from documents, with conflicts sent to a person. Two things turn them on:
 
-1. **A registered entity type.** The kit registers none: add one to a domain's `knowledgeEntityTypes`
-   (`packages/kit-ai/src/knowledge/facts/README.md`).
+1. **A registered entity type.** The kit registers none: add one to a domain's `knowledgeEntityTypes`.
+   How to choose and describe its keys: `.claude/rules/kit/knowledge-facts.md`.
 2. **The flag**: a global admin turns facts on for everyone, or for one organisation, in **Admin → Feature flags →
    Knowledge facts**. An organisation then has **Settings → Facts**, which shows what facts are collected about and what
    they cost, and where its admins may turn them off for themselves. While the flag is off the page is not there.

@@ -44,7 +44,7 @@ A domain and a plugin fill the same slots. The last column is for something that
 | starting work when something happens | `events`, `eventHandlers` | a domain's |
 | cron | `scheduledTasks`, under an expression both tomls hold | a domain's |
 | upload | `uploadTargets` | a domain's |
-| facts read from documents | `knowledgeEntityTypes` | a domain's |
+| facts read from documents | `knowledgeEntityTypes`, in `server/entity-types.ts` (`.claude/rules/kit/knowledge-facts.md`) | a domain's |
 | rows hidden from some members | `visibilityResources` | a domain's |
 | new organisation, demo data | `hooks.onTenantCreated`, `hooks.seed`, `hooks.seedDemo` | `apps/web/scripts/seed.ts` |
 | page | `routes` (lazy) | `apps/web/src/ui/App.tsx` |

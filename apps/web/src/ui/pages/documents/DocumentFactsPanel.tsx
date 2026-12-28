@@ -4,8 +4,8 @@
  * entity page). The entity name opens its page; each fact is a row: key, value, the quote,
  * and its state when it is not simply accepted;
  * "Show in document" deep-links the quote (`?tab=document&offset=&end=`, marked in the Plain
- * view), and an open fact carries the inline "Is this still right?" (`FactDoubt`) — nothing here is
- * a queue. Only rendered behind `KNOWLEDGE_FACTS_GUARD`; markdown-free.
+ * view), and one in doubt offers Confirm, and Change, which opens it on its entity's page — nothing
+ * here is a queue. Only rendered behind `KNOWLEDGE_FACTS_GUARD`; markdown-free.
  */
 import { CubeIcon } from '@heroicons/react/24/outline'
 import type { DocumentFactsStatus, DocumentStatus } from '@rocketflare/kit-contracts/ai/embeddings'
@@ -19,11 +19,13 @@ import {
   InProgress,
   ReadFactsButton,
 } from '@rocketflare/kit-ui/components/documents/DocumentProgress'
+import { FACT_WAITING, FactActions } from '@rocketflare/kit-ui/components/knowledge/FactChange'
 import {
-  FactDoubt,
   FactStateBadge,
   FactValue,
   factLabel,
+  isOpenFact,
+  useCanSettle,
   validityLabel,
 } from '@rocketflare/kit-ui/components/knowledge/FactParts'
 import {
@@ -179,6 +181,7 @@ function EntityGroup({ group }: { group: DocumentFactGroup }) {
 
 function DocumentFactRow({ fact }: { fact: Fact }) {
   const validity = validityLabel(fact)
+  const canSettle = useCanSettle()
   const past = fact.state === 'superseded' || fact.state === 'rejected'
   return (
     <li
@@ -194,7 +197,17 @@ function DocumentFactRow({ fact }: { fact: Fact }) {
           {fact.state !== 'accepted' && <FactStateBadge state={fact.state} />}
           {validity && <span className="text-xs text-muted">{validity}</span>}
         </div>
-        <FactDoubt fact={fact} />
+        {isOpenFact(fact.state) &&
+          (canSettle(fact.reviewerUserId) ? (
+            <div className="mt-2">
+              <FactActions
+                facts={[fact]}
+                to={`${entityPath(fact.entityType, fact.entityId)}?fact=${encodeURIComponent(fact.key)}`}
+              />
+            </div>
+          ) : (
+            <p className="mt-2 text-xs text-muted">{FACT_WAITING}</p>
+          ))}
       </div>
       <ProvenanceQuote
         quote={fact.source.quote}

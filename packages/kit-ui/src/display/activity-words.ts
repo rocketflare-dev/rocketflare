@@ -167,7 +167,11 @@ const WORDS: Record<string, Words> = {
       ? `${a} rejected a fact`
       : m.action === 'accept' || m.action === 'confirm'
         ? `${a} confirmed a fact`
-        : `${a} reviewed a fact`,
+        : m.action === 'change'
+          ? `${a} changed a fact`
+          : m.action === 'undo'
+            ? `${a} undid a decision about a fact`
+            : `${a} reviewed a fact`,
   'knowledge.facts.switched': (a, m) =>
     `${a} turned knowledge facts ${m.enabled === true ? 'on' : 'off'}`,
   'knowledge.facts.read_requested': (a, m) =>

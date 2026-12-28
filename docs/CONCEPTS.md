@@ -244,7 +244,8 @@ facts" are typed facts read from them. Every call writes usage, a span and, for 
   `.claude/rules/kit/agents.md`; the app's agent list, `apps/web/src/api/services/agents/KIT.md`
 - Writing a tool, "The trifecta", "Autonomy tier", "An organisation may tighten a tier": `.claude/rules/kit/tools.md`
 - A chat on a page: `.claude/rules/kit/tools.md`, "A chat on a page"
-- Planning a slice with AI in it: `.claude/skills/rf-how-do-i/ai-traps.md`
+- Planning a slice with AI in it: `.claude/skills/rf-how-do-i/ai-traps.md`; choosing what facts to read from
+  documents: `.claude/rules/kit/knowledge-facts.md`
 - Changing the engines: `packages/kit-ai/README.md` and `packages/kit-agents/README.md`, which name their area guides.
   "Knowledge facts": `packages/kit-ai/src/knowledge/facts/README.md`
 - Keys, caps and flags: `SETUP.md` 2.5; each var beside its schema in `packages/kit-{ai,agents}/src/config.ts`

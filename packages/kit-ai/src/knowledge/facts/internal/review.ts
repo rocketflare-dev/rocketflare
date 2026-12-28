@@ -1,6 +1,7 @@
 /**
  * Settling knowledge review items: a person's `confirm` / `reject` / `prefer` on a fact, and
- * `merge` / `promote` / `keepSeparate` on a staging entity.
+ * `merge` / `promote` / `keepSeparate` on a staging entity. `change` and `undo` are `change.ts`; what
+ * `undo` reads is written here, on every fact an action decides about (`decisionSql`).
  *
  * **Who.** The item's reviewer (`reviewerUserId` — the document's owner, or the person who
  * connected the integration), or anyone with `manage KnowledgeFact` (admin+). Somebody else gets
@@ -46,6 +47,7 @@
 import {
   type EntityActionResponse,
   type EntityTarget,
+  type FactReviewAction,
   type FactReviewRequest,
   type FactReviewResponse,
   type FactState,
@@ -63,7 +65,7 @@ import {
 } from '@rocketflare/kit-core/http/errors'
 import type { AccessScope } from '@rocketflare/kit-core/permissions/internal/access'
 import type { Realtime } from '@rocketflare/kit-core/realtime/internal/realtime'
-import { and, asc, eq, getTableColumns, inArray, isNull, sql } from 'drizzle-orm'
+import { and, asc, eq, getTableColumns, inArray, isNull, type SQL, sql } from 'drizzle-orm'
 import type { AnyPgColumn } from 'drizzle-orm/pg-core'
 import {
   type KnowledgeEntityRow,
@@ -72,6 +74,7 @@ import {
   knowledgeFacts,
 } from '../../../schema'
 import type { AiKnowledgeDatabase } from '../../internal/database'
+import type { FactDecision } from '../../tables/knowledge-facts'
 import { normaliseName } from '../entities'
 import { restoredStateSql } from '../facts-sql'
 import { loadJudged, moveJudgements } from '../judgements'
@@ -92,13 +95,13 @@ import { nudgeKnowledgeChange, reviewersOfEntity, reviewersOfFacts } from './not
 import { type EntityTypeUnit, openEntityType } from './registry'
 import { resolverFor, rowSearchFor } from './resolve'
 
-const ANSWERABLE: readonly FactState[] = ['accepted', 'unconfirmed', 'conflicting']
+export const ANSWERABLE: readonly FactState[] = ['accepted', 'unconfirmed', 'conflicting']
 
 /**
  * The nudges every action sends (`notify.ts`): `knowledge` tenant-wide for the pages, and the
  * badge count to the reviewers of what moved.
  */
-async function nudgeAfter(
+export async function nudgeAfter(
   db: AiKnowledgeDatabase,
   realtime: Realtime | undefined,
   tenantId: string,
@@ -119,7 +122,7 @@ async function nudgeAfter(
   nudgeKnowledgeChange(realtime, tenantId, users, id)
 }
 
-function assertMayReview(reader: ReviewReader, reviewerUserId: string | null) {
+export function assertMayReview(reader: ReviewReader, reviewerUserId: string | null) {
   if (reader.canManage || reviewerUserId === reader.userId) return
   throw new ForbiddenError('Only the reviewer of this item or an admin can settle it')
 }
@@ -132,7 +135,7 @@ function assertMayReview(reader: ReviewReader, reviewerUserId: string | null) {
  * that fails is a 403 for the whole action (inside the transaction, so nothing is written): the
  * conflict stays for an admin, and the reader may still `reject` their own side.
  */
-async function assertMaySettleConflicts(
+export async function assertMaySettleConflicts(
   tx: AiKnowledgeDatabase,
   reader: ReviewReader,
   ids: string[]
@@ -159,15 +162,31 @@ async function assertMaySettleConflicts(
   }
 }
 
+/** One person's decision, as every fact it touches records it. */
+export interface Deciding {
+  id: string
+  by: string
+  at: Date
+}
+
+export const deciding = (by: string): Deciding => ({ id: crypto.randomUUID(), by, at: new Date() })
+
+/** `decision` for a fact being decided about: what it was, for `undo`. Read before the update writes. */
+export function decisionSql(d: Deciding): SQL<FactDecision> {
+  const f = knowledgeFacts
+  return sql<FactDecision>`jsonb_build_object('id', ${d.id}::text, 'by', ${d.by}::text, 'at', ${d.at.toISOString()}::text, 'before', jsonb_build_object('confirmedBy', ${f.confirmedBy}, 'confirmedAt', ${f.confirmedAt}, 'validFrom', ${f.validFrom}, 'validFromSet', ${f.validFromSet}, 'decision', ${f.decision}))`
+}
+
 /**
  * Take one fact out of its disagreements inside `tx`, as `rejected` or as `superseded` by a later
  * one: it leaves every conflict, and a fact left conflicting with nothing returns to `accepted` /
  * `unconfirmed`. Returns the ids whose state or links changed (the fact itself included).
  */
-async function setAside(
+export async function setAside(
   tx: AiKnowledgeDatabase,
   tenantId: string,
   id: string,
+  by: Deciding,
   as:
     | { state: 'rejected' }
     | { state: 'superseded'; supersededById: string; confirmedBy: string; confirmedAt: Date }
@@ -175,7 +194,7 @@ async function setAside(
   const touched = new Set<string>([id])
   await tx
     .update(knowledgeFacts)
-    .set({ ...as, conflictsWith: [], updatedAt: new Date() })
+    .set({ ...as, conflictsWith: [], decision: decisionSql(by), updatedAt: new Date() })
     .where(and(eq(knowledgeFacts.tenantId, tenantId), eq(knowledgeFacts.id, id)))
   const unlinked = await tx
     .update(knowledgeFacts)
@@ -211,12 +230,13 @@ async function setAside(
 }
 
 /** Reject one fact inside `tx`; what it had superseded returns too. As {@link setAside}. */
-async function rejectFact(
+export async function rejectFact(
   tx: AiKnowledgeDatabase,
   tenantId: string,
-  id: string
+  id: string,
+  by: Deciding
 ): Promise<Set<string>> {
-  const touched = await setAside(tx, tenantId, id, { state: 'rejected' })
+  const touched = await setAside(tx, tenantId, id, by, { state: 'rejected' })
   const restored = await tx
     .update(knowledgeFacts)
     .set({ state: restoredStateSql, supersededById: null, updatedAt: new Date() })
@@ -236,10 +256,10 @@ async function rejectFact(
  * The first day of the fact that replaced `others`: the reviewer's, else its own. It must leave
  * each of them a day to have been true, and come before the fact's own end.
  */
-async function replacementStart(
+export async function replacementStart(
   tx: AiKnowledgeDatabase,
   tenantId: string,
-  fact: KnowledgeFactRow,
+  fact: Pick<KnowledgeFactRow, 'validFrom' | 'validTo' | 'observedAt'>,
   others: string[],
   since: string | undefined
 ): Promise<Date> {
@@ -271,7 +291,12 @@ export async function reviewFact(
   db: AiKnowledgeDatabase,
   reader: ReviewReader,
   factId: string,
-  { action, since }: FactReviewRequest,
+  {
+    action,
+    since,
+  }: Pick<FactReviewRequest, 'since'> & {
+    action: Exclude<FactReviewAction, 'change' | 'undo'>
+  },
   realtime?: Realtime
 ): Promise<FactReviewResponse> {
   const { scope } = reader
@@ -299,16 +324,17 @@ export async function reviewFact(
     )
   }
 
+  const by = deciding(reader.userId)
   const touched = await db.transaction(async tx => {
     const ids = new Set<string>([factId])
     if (action === 'reject') {
-      for (const id of await rejectFact(tx, scope.tenantId, factId)) ids.add(id)
+      for (const id of await rejectFact(tx, scope.tenantId, factId, by)) ids.add(id)
       return ids
     }
     if (action === 'prefer') {
       await assertMaySettleConflicts(tx, reader, before.visibleConflicts)
       for (const other of before.visibleConflicts) {
-        for (const id of await rejectFact(tx, scope.tenantId, other)) ids.add(id)
+        for (const id of await rejectFact(tx, scope.tenantId, other, by)) ids.add(id)
       }
     }
     let start: Date | undefined
@@ -316,10 +342,10 @@ export async function reviewFact(
       const others = before.visibleConflicts
       await assertMaySettleConflicts(tx, reader, others)
       start = await replacementStart(tx, scope.tenantId, before.row, others, since)
-      const settled = { confirmedBy: reader.userId, confirmedAt: new Date() }
+      const settled = { confirmedBy: by.by, confirmedAt: by.at }
       for (const other of others) {
         const as = { state: 'superseded' as const, supersededById: factId, ...settled }
-        for (const id of await setAside(tx, scope.tenantId, other, as)) ids.add(id)
+        for (const id of await setAside(tx, scope.tenantId, other, by, as)) ids.add(id)
       }
     }
     // confirm, or the chosen side of a prefer or a replace: confirmed by this person; still `conflicting` only
@@ -330,8 +356,9 @@ export async function reviewFact(
       .set({
         state: sql`case when ${knowledgeFacts.state} = 'superseded' and ${knowledgeFacts.supersededById} is not null then 'superseded' when cardinality(${knowledgeFacts.conflictsWith}) > 0 then 'conflicting' else 'accepted' end`,
         ...(start && { validFrom: start, validFromSet: true }),
-        confirmedBy: reader.userId,
-        confirmedAt: new Date(),
+        decision: decisionSql(by),
+        confirmedBy: by.by,
+        confirmedAt: by.at,
         updatedAt: new Date(),
       })
       .where(and(eq(knowledgeFacts.tenantId, scope.tenantId), eq(knowledgeFacts.id, factId)))

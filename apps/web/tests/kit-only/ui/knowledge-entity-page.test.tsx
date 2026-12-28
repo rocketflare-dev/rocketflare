@@ -1,9 +1,9 @@
 /**
  * `/knowledge/entities/:type/:id` (D43): the entity's facts grouped by key — current first, with
  * value, state, validity, source link and quote; superseded and rejected as the key's history —
- * the evidence of the selected row, both sides of a conflict with their own "Use this one"; the inline doubt calling the right
- * endpoint for Confirm / Not right / Use this one and refetching with no success toast; a reader
- * who is neither the reviewer nor a manager sees a sentence instead of buttons; the possible
+ * the evidence of the selected row; changing a value, settling a disagreement and undoing either, each
+ * with the body it sends, refetching with no success toast; a reader who is neither the reviewer
+ * nor a manager is offered none of it; the possible
  * match's Merge / Keep separate; Promote only where the type is promotable; a 404 empty state.
  */
 
@@ -220,7 +220,8 @@ describe('Entity page', () => {
       },
     })
     const fee = await screen.findByRole('tab', { name: /Monthly fee/ })
-    fireEvent.click(within(factEl(F_B)).getByRole('button', { name: 'Use this one' }))
+    fireEvent.click(screen.getByRole('radio', { name: '£310' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(fee).not.toHaveTextContent('Sources disagree'))
     expect(fee).toHaveAttribute('aria-selected', 'true')
     fireEvent.keyDown(fee, { key: 'ArrowDown' })
@@ -260,19 +261,17 @@ describe('Entity page', () => {
     const a = factEl(F_A)
     expect(within(a).getByRole('link', { name: 'Contract 2025' })).toHaveAttribute(
       'href',
-      `/documents/${DOC_A}?offset=120`
+      `/documents/${DOC_A}?tab=document&offset=120&end=140`
     )
     expect(within(a).getByText('Monthly Fee: £285')).toBeInTheDocument()
     expect(within(factEl(F_B)).getByText('now pay £310 a month')).toBeInTheDocument()
-    expect(within(factEl(F_OLD)).getByText(/replaced/)).toBeInTheDocument()
-    expect(within(factEl(F_OLD)).queryByText('Is this still right?')).not.toBeInTheDocument()
+    expect(within(factEl(F_OLD)).getByText(/, until /)).toBeInTheDocument()
     expect(document.querySelector('details')).toBeNull()
     // The other row brings its own evidence, its validity and its past values.
     pick(/Visit day/)
     expect(factEl(F_A)).toBeNull()
     expect(within(factEl(F_DOUBT)).getByText(/^from /)).toBeInTheDocument()
-    expect(within(factEl(F_REJECTED)).getByText(/rejected/)).toBeInTheDocument()
-    expect(within(factEl(F_REJECTED)).queryByText('Is this still right?')).not.toBeInTheDocument()
+    expect(within(factEl(F_REJECTED)).getByText('Friday, never right')).toBeInTheDocument()
   })
 
   it('shows what it names and what names it, and the next page knows the way back', async () => {
@@ -333,46 +332,293 @@ describe('Entity page', () => {
     ).toHaveAttribute('href', `/knowledge/entities/crm.customer/${ENTITY}`)
   })
 
-  it('a conflicting fact offers Use this one (prefer); an unconfirmed one Confirm and Not right', async () => {
+  /** The page, with every body sent to a fact's review. */
+  function mountReview(routes: RouteTable = {}, session?: ReturnType<typeof makeSession>) {
     const calls: { id: string; body: unknown }[] = []
-    const answer = (id: string) => (init: RequestInit | undefined) => {
-      calls.push({ id, body: JSON.parse(String(init?.body)) })
-      return { fact: fact(id, { state: 'accepted' }), affected: [] }
-    }
-    const fetchMock = mount({
-      [`POST /api/knowledge/facts/${F_B}/review`]: answer(F_B),
-      [`POST /api/knowledge/facts/${F_DOUBT}/review`]: answer(F_DOUBT),
+    const answers = Object.fromEntries(
+      CARD.facts.map(({ id }) => [
+        `POST /api/knowledge/facts/${id}/review`,
+        (init: RequestInit | undefined) => {
+          calls.push({ id, body: JSON.parse(String(init?.body)) })
+          return { fact: fact(id), affected: [] }
+        },
+      ])
+    )
+    const fetchMock = mount({ ...answers, ...routes }, session)
+    return { calls, fetchMock }
+  }
+  const cardOf = (facts: unknown[], over: Record<string, unknown> = {}) => ({
+    [`/api/knowledge/entities/crm.customer/${ENTITY}`]: { ...CARD, ...over, facts },
+  })
+  const save = () => fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+  const choose = (name: string | RegExp) => fireEvent.click(screen.getByRole('radio', { name }))
+  const type = (label: string, value: string) =>
+    fireEvent.change(screen.getByLabelText(label), { target: { value } })
+
+  it('sources that disagree ask which is right, and what the other one was', async () => {
+    const { calls } = mountReview()
+    await screen.findByRole('group', { name: 'Which is right now?' })
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+    expect(screen.queryByRole('button', { name: 'Change' })).not.toBeInTheDocument()
+
+    // The later one probably replaced the other, from the day of its document.
+    choose('£310')
+    expect(screen.getByRole('group', { name: 'And £285?' })).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: 'Was right until it changed on' })).toBeChecked()
+    expect(screen.getByLabelText('The day it changed')).toHaveValue('2026-02-01')
+    type('The day it changed', '2026-03-01')
+    expect(screen.getByRole('tabpanel')).toHaveTextContent(
+      'Monthly fee will be £310 from 1 Mar 2026. £285 stays in the history.'
+    )
+    save()
+    await waitFor(() =>
+      expect(calls).toEqual([{ id: F_B, body: { action: 'replace', since: '2026-03-01' } }])
+    )
+
+    // The earlier one was probably right all along.
+    choose('£285')
+    expect(screen.getByRole('radio', { name: 'Was never right' })).toBeChecked()
+    save()
+    await waitFor(() => expect(calls.at(-1)).toEqual({ id: F_A, body: { action: 'prefer' } }))
+  })
+
+  it('neither side: the value is typed, and both were never right', async () => {
+    const { calls } = mountReview({
+      ...cardOf(CARD.facts, { fields: { monthly_fee_gbp: { input: 'number' } } }),
     })
+    fireEvent.click(await screen.findByRole('radio', { name: 'Something else' }))
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+    type('The right value', '299.5')
+    expect(screen.getByRole('radio', { name: 'Were never right' })).toBeChecked()
+    save()
+    await waitFor(() => expect(calls.at(-1)?.body).toEqual({ action: 'change', value: 299.5 }))
+  })
+
+  it('an unsure value is confirmed, or changed with the day it changed', async () => {
+    const { calls, fetchMock } = mountReview(
+      cardOf(CARD.facts, { fields: { visit_day: { input: 'text' } } })
+    )
     await screen.findByRole('heading', { name: 'Harbour View Dental' })
-    expect(within(factEl(F_B)).queryByRole('button', { name: 'Confirm' })).not.toBeInTheDocument()
-    fireEvent.click(within(factEl(F_B)).getByRole('button', { name: 'Use this one' }))
-    await waitFor(() => expect(calls).toEqual([{ id: F_B, body: { action: 'prefer' } }]))
-
-    // The later side may have replaced the earlier one, never the other way round.
-    const changed = { name: 'It changed to this' }
-    expect(within(factEl(F_A)).queryByRole('button', changed)).not.toBeInTheDocument()
-    fireEvent.click(within(factEl(F_B)).getByRole('button', changed))
-    fireEvent.change(within(factEl(F_B)).getByLabelText('Since'), {
-      target: { value: '2026-03-01' },
-    })
-    fireEvent.click(within(factEl(F_B)).getByRole('button', { name: 'Save' }))
-    await waitFor(() =>
-      expect(calls.at(-1)).toEqual({ id: F_B, body: { action: 'replace', since: '2026-03-01' } })
-    )
-
     pick(/Visit day/)
-    fireEvent.click(within(factEl(F_DOUBT)).getByRole('button', { name: 'Confirm' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }))
     await waitFor(() => expect(calls.at(-1)).toEqual({ id: F_DOUBT, body: { action: 'confirm' } }))
-    fireEvent.click(within(factEl(F_DOUBT)).getByRole('button', { name: 'Not right' }))
-    await waitFor(() => expect(calls.at(-1)).toEqual({ id: F_DOUBT, body: { action: 'reject' } }))
 
-    // Settled in place: the card is fetched again, and nothing toasts a success.
-    await waitFor(() =>
-      expect(
-        fetchMock.mock.calls.filter(([u]) => String(u).includes('/api/knowledge/entities/')).length
-      ).toBeGreaterThan(1)
-    )
+    fireEvent.click(screen.getByRole('button', { name: 'Change' }))
+    expect(screen.getByLabelText('What is it now?')).toHaveFocus()
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(screen.getByRole('button', { name: 'Change' })).toHaveFocus()
+
+    // It starts as what it is, and there is nothing to save until that changes.
+    fireEvent.click(screen.getByRole('button', { name: 'Change' }))
+    expect(screen.getByLabelText('What is it now?')).toHaveValue('Tuesday')
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+    expect(screen.queryByRole('group', { name: 'And Tuesday?' })).not.toBeInTheDocument()
+    type('What is it now?', 'Monday')
+    choose('Was right until it changed on')
+    type('The day it changed', '')
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+    type('The day it changed', '2026-05-01')
+    save()
+    const body = { action: 'change', value: 'Monday', since: '2026-05-01' }
+    await waitFor(() => expect(calls.at(-1)).toEqual({ id: F_DOUBT, body }))
+
+    // Saved in place: the form goes, the card is fetched again, and nothing toasts a success.
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Save' })).toBeNull())
+    const cards = ([u]: unknown[]) => String(u).endsWith(ENTITY)
+    await waitFor(() => expect(fetchMock.mock.calls.filter(cards).length).toBeGreaterThan(1))
     expect(useToastStore.getState().toasts).toEqual([])
+  })
+
+  it('a wrong value nobody knows better is left blank', async () => {
+    const { calls } = mountReview(cardOf([fact(F_A)]))
+    fireEvent.click(await screen.findByRole('button', { name: 'Change' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'I don’t know, but this is wrong' }))
+    expect(screen.queryByLabelText('What is it now?')).not.toBeInTheDocument()
+    expect(screen.getByRole('tabpanel')).toHaveTextContent('Monthly fee will be blank until')
+    save()
+    await waitFor(() => expect(calls.at(-1)?.body).toEqual({ action: 'change', value: null }))
+  })
+
+  it.each([
+    [{ input: 'date' }, '2027-01-06', '2027-02-06', '2027-02-06'],
+    [{ input: 'choice', options: ['monthly', 'annual'] }, 'monthly', 'annual', 'annual'],
+    [{ input: 'boolean' }, true, 'false', false],
+  ])('types a %o as its key takes it', async (field, has, typed, sent) => {
+    const { calls } = mountReview(
+      cardOf([fact(F_A, { key: 'k', value: has, valueText: String(has) })], {
+        fields: { k: field },
+      })
+    )
+    fireEvent.click(await screen.findByRole('button', { name: 'Change' }))
+    expect(screen.getByLabelText('What is it now?')).toHaveValue(String(has))
+    type('What is it now?', typed)
+    save()
+    await waitFor(() => expect(calls.at(-1)?.body).toEqual({ action: 'change', value: sent }))
+  })
+
+  it('takes an amount of money as money, not in a number field', async () => {
+    const { calls } = mountReview(
+      cardOf([fact(F_A, { value: 2730, valueText: '2730' })], {
+        fields: { monthly_fee_gbp: { input: 'number' } },
+      })
+    )
+    fireEvent.click(await screen.findByRole('button', { name: 'Change' }))
+    const field = screen.getByLabelText('What is it now?')
+    expect(field).toHaveAttribute('type', 'text')
+    expect(field).toHaveValue('2,730')
+    expect(field.closest('label')).toHaveTextContent('£')
+    // The same amount written another way is no change, and "12,50" is not guessed at.
+    for (const same of ['2730', '£2,730.00', '12,50']) {
+      type('What is it now?', same)
+      expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+    }
+    type('What is it now?', '£2900.5')
+    fireEvent.blur(field)
+    expect(field).toHaveValue('2,900.5')
+    expect(screen.getByRole('tabpanel')).toHaveTextContent('Monthly fee will be £2,900.50.')
+    save()
+    await waitFor(() => expect(calls.at(-1)?.body).toEqual({ action: 'change', value: 2900.5 }))
+  })
+
+  describe('a value that names somebody', () => {
+    const person = (id: string, name: string, role: string) => ({
+      entity: { kind: 'staging', type: 'crm.person', id, name, typeLabel: 'Person' },
+      facts: 1,
+      needsLook: 0,
+      lastObservedAt: '2025-01-10T09:00:00Z',
+      keyFacts: [{ key: 'role', value: role, valueText: role, state: 'accepted' }],
+    })
+    const PEOPLE = [person(TWIN, 'Callum Reid', 'Site manager'), person(DOC_B, 'Ann', 'Surveyor')]
+    async function open() {
+      const mounted = mountReview({
+        ...cardOf([fact(F_A, { key: 'manager', value: 'Ann', valueText: 'Ann' })], {
+          fields: { manager: { input: 'entity', entityType: 'crm.person' } },
+        }),
+        '/api/knowledge/entities': (_init: RequestInit | undefined, url: URL) => {
+          const q = (url.searchParams.get('q') ?? '').toLowerCase()
+          return {
+            ...paged(PEOPLE.filter(p => p.entity.name.toLowerCase().includes(q))),
+            facets: { types: [], sourceKinds: [] },
+          }
+        },
+      })
+      fireEvent.click(await screen.findByRole('button', { name: 'Change' }))
+      return { ...mounted, field: screen.getByRole('combobox', { name: 'What is it now?' }) }
+    }
+    const options = () => screen.getAllByRole('option').map(o => o.textContent)
+
+    it('starts as who it is, finds a name as it is typed, and sends the one picked', async () => {
+      const { calls, fetchMock, field } = await open()
+      expect(field).toHaveValue('Ann')
+      expect(field).toHaveAttribute('aria-expanded', 'false')
+      type('What is it now?', 'call')
+      await screen.findByRole('listbox')
+      expect(options()).toEqual(['Callum Reid', 'Add “call”'])
+      const asked = fetchMock.mock.calls.map(([u]) => String(u))
+      expect(asked.find(u => u.startsWith('/api/knowledge/entities?'))).toContain('type=crm.person')
+      fireEvent.keyDown(field, { key: 'ArrowDown' })
+      const first = screen.getByRole('option', { name: /Callum Reid/ })
+      expect(field).toHaveAttribute('aria-activedescendant', first.id)
+      fireEvent.keyDown(field, { key: 'Enter' })
+      expect(field).toHaveValue('Callum Reid')
+      expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
+      save()
+      await waitFor(() =>
+        expect(calls.at(-1)?.body).toEqual({
+          action: 'change',
+          value: 'Callum Reid',
+          valueEntity: { kind: 'staging', type: 'crm.person', id: TWIN },
+        })
+      )
+    })
+
+    it('adds a name that is not there, and offers no second of one that is', async () => {
+      const { calls, field } = await open()
+      // Half a name is no answer: it would become a person called "cal".
+      type('What is it now?', 'cal')
+      await waitFor(() => expect(options()).toEqual(['Callum Reid', 'Add “cal”']))
+      expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+      type('What is it now?', 'callum reid')
+      await waitFor(() => expect(field).toHaveValue('Callum Reid'))
+      expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled()
+      type('What is it now?', 'Ines Duarte')
+      fireEvent.click(await screen.findByRole('option', { name: 'Add “Ines Duarte”' }))
+      expect(field).toHaveValue('Ines Duarte')
+      save()
+      await waitFor(() =>
+        expect(calls.at(-1)?.body).toEqual({ action: 'change', value: 'Ines Duarte' })
+      )
+    })
+
+    it('Escape closes the list, and only the list', async () => {
+      const { field } = await open()
+      type('What is it now?', 'call')
+      await screen.findByRole('listbox')
+      const outside = vi.fn()
+      document.body.addEventListener('keydown', outside)
+      fireEvent.keyDown(field, { key: 'Escape' })
+      document.body.removeEventListener('keydown', outside)
+      expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
+      expect(field).toBeInTheDocument()
+      expect(outside).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('a value a person set', () => {
+    const decision = (id: string) => ({
+      id: '80000000-0000-4000-8000-000000000001',
+      by: { id, name: 'Olivia Brown' },
+      at: new Date().toISOString(),
+    })
+    const setFacts = (by: string) => [
+      fact(F_B, {
+        value: 310,
+        valueText: '310',
+        confirmedAt: '2026-02-01T09:00:00Z',
+        confirmedBy: by,
+        source: { ...fact(F_B).source, kind: 'person', quote: '', setBy: { name: 'Olivia Brown' } },
+        decision: decision(by),
+      }),
+      fact(F_A, { state: 'rejected', decision: decision(by) }),
+    ]
+
+    it('says who, in the row and beside it, and what it was before; Undo takes it back', async () => {
+      const { calls } = mountReview(cardOf(setFacts(IDS.user)))
+      const row = await screen.findByRole('tab', { name: /Monthly fee/ })
+      expect(row).toHaveTextContent(/£310Set by Olivia Brown1 past0 documents/)
+      const pane = screen.getByRole('tabpanel')
+      expect(pane).toHaveTextContent('Set by Olivia Brown, just now. Undo')
+      // The document says the old value, so it is shown under that and never as the new one's source.
+      expect(within(pane).getAllByRole('link', { name: 'Contract 2025' })).toHaveLength(1)
+      expect(within(factEl(F_A)).getByText('£285, never right')).toBeInTheDocument()
+      fireEvent.click(within(pane).getByRole('button', { name: 'Undo' }))
+      await waitFor(() => expect(calls.at(-1)).toEqual({ id: F_B, body: { action: 'undo' } }))
+    })
+
+    it('says who said it was wrong, when no value is left', async () => {
+      const { calls } = mountReview(cardOf(setFacts(IDS.user).slice(1)))
+      const pane = await screen.findByRole('tabpanel')
+      expect(pane).toHaveTextContent(/Not known.*Set by Olivia Brown, just now. Undo/)
+      fireEvent.click(within(pane).getByRole('button', { name: 'Undo' }))
+      await waitFor(() => expect(calls.at(-1)).toEqual({ id: F_A, body: { action: 'undo' } }))
+
+      // A value typed later starts blank, and the wrong one is not asked about again.
+      fireEvent.click(within(pane).getByRole('button', { name: 'Change' }))
+      expect(screen.getByLabelText('What is it now?')).toHaveValue('')
+      type('What is it now?', '300')
+      expect(screen.queryByRole('group', { name: /^And/ })).not.toBeInTheDocument()
+      save()
+      await waitFor(() => expect(calls.at(-1)?.body).toMatchObject({ action: 'change' }))
+    })
+
+    it('is another person’s to undo', async () => {
+      mountReview(
+        cardOf(setFacts(IDS.otherUser)),
+        makeSession({ tenant: makeTenant({ role: 'member' }), features: ['knowledge-facts'] })
+      )
+      expect(await screen.findByRole('tabpanel')).toHaveTextContent('Set by Olivia Brown')
+      expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument()
+    })
   })
 
   it('a 409 is information, not an error toast', async () => {
@@ -386,12 +632,12 @@ describe('Entity page', () => {
     })
     await screen.findByRole('heading', { name: 'Harbour View Dental' })
     pick(/Visit day/)
-    fireEvent.click(within(factEl(F_DOUBT)).getByRole('button', { name: 'Confirm' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }))
     expect(await screen.findByRole('status')).toHaveTextContent(/nothing left to review/)
     expect(useToastStore.getState().toasts).toEqual([])
   })
 
-  it('a member who is not the reviewer sees a sentence, not the buttons', async () => {
+  it('a member who is not the reviewer sees a sentence, and nothing to change', async () => {
     mount(
       {
         [`/api/knowledge/entities/crm.customer/${ENTITY}`]: {
@@ -402,10 +648,10 @@ describe('Entity page', () => {
       makeSession({ tenant: makeTenant({ role: 'member' }), features: ['knowledge-facts'] })
     )
     await screen.findByRole('heading', { name: 'Harbour View Dental' })
-    expect(screen.queryByRole('button', { name: 'Use this one' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('radio')).not.toBeInTheDocument()
     pick(/Visit day/)
-    expect(screen.queryByRole('button', { name: 'Confirm' })).not.toBeInTheDocument()
-    expect(within(factEl(F_DOUBT)).getByText(/Waiting for the person/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Confirm|Change/ })).not.toBeInTheDocument()
+    expect(screen.getByText(/Waiting for the person/)).toBeInTheDocument()
   })
 
   it('a possible match offers Merge and Keep separate; Promote only where promotable', async () => {

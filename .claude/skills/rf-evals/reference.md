@@ -171,7 +171,7 @@ document.
 | `knowledge · decisions` | `kit-only/judgements.jsonl` | whether the engine behind the facts judge calls two values one. `PLATFORM_DECISIONS_ENGINE=clef` (with the two Cloudflare vars) or a `TYPESAFE_API_KEY` picks another engine than the chat model |
 | `knowledge · retrieval` | `retrieval.jsonl` | whether search ranks the right passage high (recall, MRR, precision). No chat model |
 | `chat · knowledge` | `chat.jsonl` | answers grounded in the corpus |
-| `knowledge · facts` | `facts.jsonl` | facts extracted, conflicts caught, false alarms. It never fails a run |
+| `knowledge · facts` | `facts.jsonl` | facts extracted, conflicts caught, false alarms, for the entity types the app registers. It never fails a run |
 | `chat · conflicts` | `conflicts.jsonl` | whether an answer gives both sides of a planted conflict, with sources. Read a failure's rationale before changing a prompt: the judge may reject a correct extra source |
 
 `--rerank` and `--context` each measure one change to retrieval: compare at least three runs a side. `workers-ai` needs

@@ -6,6 +6,7 @@ migrations:
   - "documents gains facts_read_hash, facts_read_with and facts_queued_at"
   - "documents gains written_at, filled from created_at in 0088"
   - "knowledge_facts gains valid_from_set (false by default)"
+  - "knowledge_facts gains set_by and decision (null)"
   - "0087 also marks the documents that hold facts as read"
   - "0087 also repairs facts that name a merged or promoted entity"
 areas: [api, shared, ui, db, docs]
@@ -13,6 +14,24 @@ touches_surfaces: [feature-knowledge]
 requires_surfaces: []
 manual: true
 exports:
+  - row: kit-contracts/./ai/knowledge-facts#DocumentFactGroup
+    change: compatible
+  - row: kit-contracts/./ai/knowledge-facts#Fact
+    change: compatible
+  - row: kit-contracts/./ai/knowledge-facts#KnowledgeReviewItem
+    change: compatible
+  - row: kit-contracts/./ai/knowledge-facts#entityCardSchema
+    change: compatible
+  - row: kit-contracts/./ai/knowledge-facts#factReviewResponseSchema
+    change: compatible
+  - row: kit-contracts/./ai/knowledge-facts#knowledgeReviewListSchema
+    change: compatible
+  - row: kit-contracts/./routes/knowledge#entityCardRoute
+    change: compatible
+  - row: kit-contracts/./routes/knowledge#listKnowledgeReviewRoute
+    change: compatible
+  - row: kit-ui/./hooks/useKnowledge#useEntityCard
+    change: compatible
   - row: kit-ai/./knowledge/documents/documents#getDocument
     change: compatible
   - row: kit-ai/./knowledge/documents/ingest#toDocument
@@ -250,16 +269,23 @@ Where knowledge facts are on, an organisation's admin sees them in Settings, may
 - `lookup_facts` also answers `referencedBy`, the facts that name the entity it found, one step back and only from documents the reader may see.
 - `lookup_facts` with `asOf` failed on the `postgres` driver.
 - A document has a date it was written (`documents.written_at`), and facts are dated by it. It is "Written" when uploading or pasting and on the document's own page, `writtenOn` on both routes, `PUT /api/ai/documents/:id/written`, `rf docs ingest --written`, and `writtenAt` for a plugin's `ingestDocument` and `ingestDocumentFile`. With none given it is the day the document arrived. A synced item whose text changed takes the new day; before, facts kept the day it was first added. Changing the date moves the document's facts and marks it as not up to date with them.
-- To review and a fact's page offer "It changed to this" on the later of two values that disagree, with the day it changed. The old value keeps its history and ends the day before, and comes back if the new one is rejected. It is the action `replace`, with an optional `since`, on `POST /api/knowledge/facts/:id/review`, and `rf facts replace <id> --since`.
+- `POST /api/knowledge/facts/:id/review` takes the action `replace`, with an optional `since`, and the CLI has `rf facts replace <id> --since`: of two values that disagree, this one is true now and the others were until then. The old value keeps its history, and comes back if the new one is rejected.
+- A fact can be changed by hand: whoever may settle it presses Change on its page or on To review, types the value (a date, an amount of money, a name or a choice, as the fact is declared) and says whether the old one was never right or was right until a day. Sources that disagree are settled with the same form, and the "Use this one" and "Not right" buttons are gone from both pages. The pages say who set a value, and Undo takes back the last decision on a fact. A document that says something else later goes to To review; reading an old one again never undoes the change. The actions are `change` and `undo` on `POST /api/knowledge/facts/:id/review`, and chat, agents and MCP are told who set a value (`setBy`).
+- The CLI has `facts change <id> <value> [--since <date>]` and `facts undo <id>`.
+- How to choose and describe the facts an app collects is a rule of its own, `.claude/rules/kit/knowledge-facts.md`, which loads with a domain's `entity-types.ts`.
+- `pnpm eval` scores `knowledge · facts` for the entity types an app registers, when its corpus names them. Before, only the kit's sample types were read.
 - Search has no filter that lists every document or every source. The answer of `POST /api/ai/documents/search` carries `documents`, so the results name documents beyond the first page. `sourceOptions` is deprecated.
 
 ## How to apply
 
 - An app with documents already stored: copy the `UPDATE` at the end of the kit's `apps/web/migrations/0088_kit-document-dates.sql` into the generated migration, or every stored document counts as written on the day of the upgrade. <!-- applies: always -->
+- An app that edited `apps/web/src/ui/pages/knowledge/EntityPage.tsx` passes `fields={card.fields}` to `FactOverview`, or every value is typed as text. <!-- applies: edited apps/web/src/ui/pages/knowledge/EntityPage.tsx -->
+- An app that edited `apps/cli/src/cli.ts` adds the `facts change` and `facts undo` commands from the kit's. <!-- applies: edited apps/cli/src/cli.ts -->
+- Entity types kept in another file than `entity-types.ts`: name it so, and the rule on designing them loads with it. <!-- applies: info -->
 - A sync that knows when its item was last changed passes `writtenAt`. <!-- applies: info -->
 - An app that rewrote `routes/ai-documents.ts` adds `PUT /:id/written`, and one that rewrote `routes/knowledge.ts` passes the whole review body to `reviewFactAs`. <!-- applies: edited apps/web/src/api/routes/knowledge.ts -->
 
-- Generate and apply the migration: it adds one index and six columns. <!-- applies: always -->
+- Generate and apply the migration: it adds one index and eight columns. <!-- applies: always -->
 - An app that uses knowledge facts and has merged or promoted entities: copy the first two `UPDATE` statements of the kit's `apps/web/migrations/0087_kit-knowledge-facts.sql` into the generated migration, after its `CREATE INDEX`. They are safe to run twice. <!-- applies: exists apps/web/src/ui/pages/knowledge -->
 - An app that has knowledge facts on: copy the last `UPDATE` of the kit's `apps/web/migrations/0087_kit-knowledge-facts.sql` too, or every document that already has facts is offered for reading again. <!-- applies: exists apps/web/src/ui/pages/knowledge -->
 - An app that compares a `ctx.decide` probability with a threshold tuned on the chat model: check it again on Clef, or keep the chat model with `PLATFORM_DECISIONS_ENGINE = "chat"` in both tomls. <!-- applies: info -->

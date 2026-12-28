@@ -166,8 +166,12 @@ describe('Document viewer: Facts tab', () => {
     expect(group).toHaveTextContent('Plan')
     expect(group).toHaveTextContent('gold')
     expect(group).toHaveTextContent('Unconfirmed')
-    // The open fact carries the inline review, not a queue.
-    expect(within(group).getByText('Is this still right?')).toBeInTheDocument()
+    // The open fact is settled where it is read; changing it is its own page's form.
+    expect(within(group).getByRole('button', { name: 'Confirm' })).toBeInTheDocument()
+    expect(within(group).getByRole('link', { name: 'Change' })).toHaveAttribute(
+      'href',
+      `/knowledge/entities/crm.customer/${ACME}?fact=monthly_fee_gbp`
+    )
     const show = within(group).getAllByRole('link', { name: /Show in document/ })[1]
     expect(show).toHaveAttribute('href', `/documents/${DOC}?tab=document&offset=52&end=70`)
   })

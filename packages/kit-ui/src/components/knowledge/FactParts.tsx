@@ -67,8 +67,11 @@ export function factKeyLabel(key: string): string {
 const MONEY_KEY = /_(gbp|usd|eur|aud|cad|chf|nzd|sek|nok|dkk|jpy)$/
 const DAY = /^(\d{4})-(\d{2})-(\d{2})$/
 
+/** The currency a key's amounts are in (`monthly_fee_gbp` → `GBP`). */
+export const currencyOf = (key: string) => MONEY_KEY.exec(key)?.[1]?.toUpperCase()
+
 const moneyOf = (fact: Pick<Fact, 'key' | 'value'>) =>
-  typeof fact.value === 'number' ? MONEY_KEY.exec(fact.key)?.[1]?.toUpperCase() : undefined
+  typeof fact.value === 'number' ? currencyOf(fact.key) : undefined
 
 /** The value as a person writes it: "14 Mar 2027", "£285", "Yes"; anything else as it was read. */
 export function factValueLabel(fact: Pick<Fact, 'key' | 'value' | 'valueText'>): string {
@@ -279,9 +282,16 @@ export function FactValue({ fact }: { fact: Fact }) {
   )
 }
 
-/** Where one fact was read: its document and date, then the passage, plain rather than boxed. */
+/** Where one fact was read: its document and date, then the passage; or who set it by hand. */
 export function FactEvidence({ fact, brief = false }: { fact: Fact; brief?: boolean }) {
   const source = sourceFromFact(fact.source, formatDate(fact.observedAt))
+  if (fact.source.setBy) {
+    return (
+      <p className="text-sm text-secondary">
+        Set by {fact.source.setBy.name}, {formatDate(fact.observedAt)}
+      </p>
+    )
+  }
   return (
     <div className="min-w-0">
       {/* Brief: two lines of the passage, and the document's name opens it there. */}

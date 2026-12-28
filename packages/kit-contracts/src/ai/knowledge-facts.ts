@@ -295,8 +295,13 @@ const factSourceSchema = z.object({
   chunkId: z.string().uuid().nullable(),
   charStart: z.number().int().nonnegative().nullable(),
   charEnd: z.number().int().nonnegative().nullable(),
-  /** Verbatim text from the cited passage — extraction drops a candidate whose quote is not. */
+  /**
+   * Verbatim text from the cited passage — extraction drops a candidate whose quote is not. Empty
+   * for a value a person set, whose document is the one they changed it from.
+   */
   quote: z.string(),
+  /** Who set the value by hand (`kind` is `person`); null for a value read from the document. */
+  setBy: z.object({ name: z.string() }).nullable().optional(),
 })
 
 const factSchema = z.object({
@@ -333,10 +338,31 @@ const factSchema = z.object({
   /** Who is asked to settle it while it is unconfirmed or conflicting. */
   reviewerUserId: z.string().uuid().nullable(),
   visibility: factVisibilitySchema,
+  /**
+   * The last thing a person decided about it. Every fact one decision touched carries the same `id`,
+   * and `undo` on any of them puts them all back.
+   */
+  decision: z
+    .object({
+      id: z.string().uuid(),
+      by: z.object({ id: z.string().uuid(), name: z.string() }).nullable(),
+      at: z.coerce.date(),
+    })
+    .nullable()
+    .optional(),
   createdAt: z.coerce.date(),
   updatedAt: z.coerce.date(),
 })
 export type Fact = z.infer<typeof factSchema>
+
+/** How a person types the value of one key: what the "Change" form shows. */
+const factFieldSchema = z.discriminatedUnion('input', [
+  z.object({ input: z.enum(['text', 'number', 'date', 'boolean']) }),
+  z.object({ input: z.literal('choice'), options: z.array(z.string()) }),
+  /** The value names an entity of this type. */
+  z.object({ input: z.literal('entity'), entityType: z.string() }),
+])
+export type FactField = z.infer<typeof factFieldSchema>
 
 /** `knowledge_facts.value_ref` (`<kind>:<type>:<id>`) as `Fact.valueEntity`, or null. */
 export function parseValueRef(ref: string | null | undefined): Fact['valueEntity'] {
@@ -369,6 +395,8 @@ export const entityCardSchema = z.object({
     reviewerUserId: z.string().uuid().nullable(),
   }),
   facts: z.array(factSchema),
+  /** How a person types each key's value, for every key with a fact. */
+  fields: z.record(z.string(), factFieldSchema).optional(),
 })
 export type EntityCard = z.infer<typeof entityCardSchema>
 
@@ -396,23 +424,49 @@ export function entityPath(type: string, id: string): string {
  *   fact it conflicted with becomes `superseded` by it: right until the day before. They count as
  *   confirmed too, so reading their documents again does not bring the disagreement back.
  *
+ * - `change` = "it is this instead": every current value of the key is set aside for `value`, which a
+ *   person types. Without `since` the old values were never right (`rejected`); with it they were
+ *   until that day (`superseded`). `value: null` = "wrong, and I do not know what it is". Unlike the
+ *   others it takes any fact, doubtful or not.
+ * - `undo` puts back everything the fact's last decision changed.
+ *
  * Each acts only on what the reviewer can see: a conflicting fact from a document hidden from
  * them is neither shown nor touched, so the fact keeps its link to it (and stays `conflicting`
  * for the admins who can see both).
  */
-const FACT_REVIEW_ACTIONS = ['confirm', 'reject', 'prefer', 'replace'] as const
+const FACT_REVIEW_ACTIONS = ['confirm', 'reject', 'prefer', 'replace', 'change', 'undo'] as const
 const factReviewActionSchema = z.enum(FACT_REVIEW_ACTIONS)
 export type FactReviewAction = z.infer<typeof factReviewActionSchema>
 export const factReviewRequestSchema = z
   .object({
     action: factReviewActionSchema,
-    /** `replace` only: the first day it was true. Default: `factStart`. */
+    /** `replace` and `change`: the first day it was true. `replace` without one: `factStart`. */
     since: z.iso.date().optional(),
+    /** `change` only: the right value, as its `FactField` is typed, or null when nobody knows it. */
+    value: z
+      .union([z.string().trim().min(1).max(2000), z.number(), z.boolean()])
+      .nullable()
+      .optional(),
+    /** `change` of a key that names an entity: the one chosen. Without it the name decides. */
+    valueEntity: z
+      .object({ kind: entityKindSchema, type: z.string().max(120), id: z.string().min(1).max(200) })
+      .optional(),
   })
-  .refine(r => r.since === undefined || r.action === 'replace', {
-    path: ['since'],
-    message: 'Only "replace" takes a date',
+  .refine(r => (r.action === 'change') === (r.value !== undefined), {
+    path: ['value'],
+    message: '"change" takes a value, and nothing else does',
   })
+  .refine(r => r.valueEntity === undefined || typeof r.value === 'string', {
+    path: ['valueEntity'],
+    message: 'Only a name takes an entity',
+  })
+  .refine(
+    r =>
+      r.since === undefined ||
+      r.action === 'replace' ||
+      (r.action === 'change' && r.value !== null),
+    { path: ['since'], message: 'Only "replace", or "change" to a value, takes a date' }
+  )
 export type FactReviewRequest = z.infer<typeof factReviewRequestSchema>
 
 /**
@@ -423,7 +477,10 @@ export function factStart(fact: { validFrom: Date | null; observedAt: Date }): s
   return (fact.validFrom ?? fact.observedAt).toISOString().slice(0, 10)
 }
 
-/** The reviewed fact as it now stands, and every other fact the action changed. */
+/**
+ * The reviewed fact as it now stands, and every other fact the action changed. After a `change` it is
+ * the new value; after the `undo` of one, a value that is back.
+ */
 export const factReviewResponseSchema = z.object({
   fact: factSchema,
   affected: z.array(factSchema),
@@ -457,6 +514,8 @@ const factReviewItemSchema = z.object({
   entity: reviewEntitySchema,
   /** The other sides of a conflict, so the item can be settled in place. */
   conflicts: z.array(factSchema),
+  /** How a person types the value. */
+  field: factFieldSchema.optional(),
 })
 
 const knowledgeReviewItemSchema = z.discriminatedUnion('kind', [
@@ -571,6 +630,8 @@ const factHitSchema = z.object({
   documentId: z.string().uuid(),
   documentTitle: z.string(),
   quote: z.string(),
+  /** A person set this value by hand: cite them, not the document, which says something else. */
+  setBy: z.string().optional(),
   validFrom: z.coerce.date().nullable(),
   validTo: z.coerce.date().nullable(),
   observedAt: z.coerce.date(),

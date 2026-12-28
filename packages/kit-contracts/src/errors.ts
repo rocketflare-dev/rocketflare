@@ -208,6 +208,12 @@ export const ERROR_CODES = {
   factConflictNeedsAdmin: 'fact_conflict_needs_admin',
   /** 409: `replace` on a fact nothing disagrees with. */
   factNotConflicting: 'fact_not_conflicting',
+  /** 400: `change` to a value the key does not take. */
+  factValueInvalid: 'fact_value_invalid',
+  /** 400: `change` to what one of the current values already says. */
+  factValueUnchanged: 'fact_value_unchanged',
+  /** 409: `undo` on a fact nobody decided about. */
+  factNothingToUndo: 'fact_nothing_to_undo',
   /** 400: `replace` from a day that does not fit the dates the facts have. */
   factSinceInvalid: 'fact_since_invalid',
   /** 409: the fact is `rejected` or `superseded` — history, nothing left to review. */

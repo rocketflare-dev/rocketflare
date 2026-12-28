@@ -46,6 +46,15 @@ export interface ValueGroup {
   conflicting: boolean
 }
 
+/** The decision a key's value stands on: one that typed it, or chose it over another. */
+export interface FactDecided {
+  factId: string
+  name: string
+  /** Null once they have left. */
+  userId: string | null
+  at: Date
+}
+
 export interface FactRow {
   key: string
   label: string
@@ -56,12 +65,34 @@ export interface FactRow {
   doubt: 'conflicting' | 'unconfirmed' | null
   /** A person confirmed the leading value. */
   confirmed: boolean
+  /** Who set the value, or said that nobody knows it; null when the documents alone say it. */
+  setBy: FactDecided | null
+  /** How many documents say the current value; a value a person typed is in none. */
   documents: number
   /** The newest document behind it. */
   seen: Date | null
 }
 
-const documentsOf = (facts: readonly Fact[]) => new Set(facts.map(f => f.source.documentId)).size
+const documentsOf = (facts: readonly Fact[]) =>
+  new Set(facts.filter(f => f.source.kind !== 'person').map(f => f.source.documentId)).size
+
+/** Typed by a person, or left standing by the decision that set another value aside. */
+function decidedOf(lead: Fact | undefined, history: readonly Fact[]): FactDecided | null {
+  // With no value left, the last decision is the one that said so.
+  const latest = (a: Fact, b: Fact) =>
+    (b.decision?.at.getTime() ?? 0) - (a.decision?.at.getTime() ?? 0)
+  const fact = lead ?? [...history].sort(latest)[0]
+  const decision = fact?.decision
+  if (!fact || !decision) return null
+  const setAside = history.some(f => f !== fact && f.decision?.id === decision.id)
+  if (lead && lead.source.kind !== 'person' && !setAside) return null
+  return {
+    factId: fact.id,
+    name: decision.by?.name ?? 'someone who has left',
+    userId: decision.by?.id ?? null,
+    at: decision.at,
+  }
+}
 
 function newestOf(facts: readonly Fact[]): Date | null {
   return facts.reduce<Date | null>(
@@ -70,15 +101,24 @@ function newestOf(facts: readonly Fact[]): Date | null {
   )
 }
 
-export function factRow(group: KeyGroup): FactRow {
+/**
+ * Facts by the value they give, each value once, in the order given. Two people of one name who
+ * disagree are two values.
+ */
+export function valuesOf(facts: readonly Fact[]): ValueGroup[] {
   const values = new Map<string, ValueGroup>()
-  for (const fact of group.current) {
+  for (const fact of facts) {
     const text = factValueLabel(fact)
-    const value = values.get(text) ?? { text, facts: [], conflicting: false }
+    const key = fact.state === 'conflicting' ? `${text}|${fact.valueEntity?.id ?? ''}` : text
+    const value = values.get(key) ?? { text, facts: [], conflicting: false }
     value.facts.push(fact)
     value.conflicting ||= fact.state === 'conflicting'
-    values.set(text, value)
+    values.set(key, value)
   }
+  return [...values.values()]
+}
+
+export function factRow(group: KeyGroup): FactRow {
   const lead = leadingFact(
     group.current.map(fact => ({
       fact,
@@ -88,7 +128,7 @@ export function factRow(group: KeyGroup): FactRow {
       confirmedAt: fact.confirmedAt,
     }))
   )?.fact
-  const ordered = [...values.values()].sort(
+  const ordered = valuesOf(group.current).sort(
     (a, b) => Number(lead && b.facts.includes(lead)) - Number(lead && a.facts.includes(lead))
   )
   const states = new Set(group.current.map(f => f.state))
@@ -105,6 +145,7 @@ export function factRow(group: KeyGroup): FactRow {
         ? 'unconfirmed'
         : null,
     confirmed: ordered[0]?.facts.some(f => f.confirmedAt !== null) ?? false,
+    setBy: states.has('conflicting') ? null : decidedOf(lead, group.history),
     documents: documentsOf(shown),
     seen: newestOf(shown),
   }

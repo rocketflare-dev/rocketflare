@@ -61,7 +61,7 @@ import type { HostSlice } from '@rocketflare/kit-core/platform/host'
 import type { Platform } from '@rocketflare/kit-core/platform/types'
 import type { Realtime } from '@rocketflare/kit-core/realtime/internal/realtime'
 import { tenants } from '@rocketflare/kit-core/schema'
-import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm'
+import { and, asc, eq, inArray, isNull, ne, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import type { AiConfig } from '../../../config'
 import { AiNotConfiguredError } from '../../../models/internal/errors'
@@ -478,6 +478,8 @@ async function decidedFactsOf(
       and(
         eq(knowledgeFacts.tenantId, tenantId),
         eq(knowledgeFacts.documentId, documentId),
+        // A value a person set is not the document's: no reading repeats, refreshes or removes it.
+        ne(knowledgeFacts.sourceKind, 'person'),
         decidedSql
       )
     )
@@ -1428,7 +1430,9 @@ async function judgeValues(
           entity: { type: ref.type, label: p.reg.label, name: p.entity.name },
           key: p.key,
           meaning: keyMeaning(p.reg, p.key),
-          a: { value: h.valueText, quote: h.quote, document: h.title },
+          a: h.quote
+            ? { value: h.valueText, quote: h.quote, document: h.title }
+            : { value: h.valueText, quote: h.valueText, document: 'set by a person' },
           b: {
             value: valueText(p.value),
             quote: section.text.slice(p.located.start, p.located.end),

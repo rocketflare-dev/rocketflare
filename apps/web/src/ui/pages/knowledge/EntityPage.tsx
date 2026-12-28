@@ -174,7 +174,7 @@ function EntityView({
           />
         </SectionPanel>
       ) : (
-        <FactOverview groups={groups} />
+        <FactOverview groups={groups} fields={card.fields} />
       )}
 
       {staging && open && entity.promotable && (

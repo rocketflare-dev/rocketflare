@@ -16,7 +16,7 @@ import {
   entityFactsJsonSchema,
 } from '@rocketflare/kit-contracts/ai/knowledge-facts'
 import { hashToken } from '@rocketflare/kit-core/crypto/internal/hash'
-import { and, count, eq, gt, isNotNull, type SQL, sql } from 'drizzle-orm'
+import { and, count, eq, gt, isNotNull, ne, type SQL, sql } from 'drizzle-orm'
 import { documents, knowledgeFacts } from '../../schema'
 import type { AiKnowledgeDatabase } from '../internal/database'
 
@@ -235,7 +235,13 @@ export async function redateDocument(
     await tx
       .update(knowledgeFacts)
       .set({ observedAt: writtenAt })
-      .where(and(eq(knowledgeFacts.tenantId, tenantId), eq(knowledgeFacts.documentId, documentId)))
+      .where(
+        and(
+          eq(knowledgeFacts.tenantId, tenantId),
+          eq(knowledgeFacts.documentId, documentId),
+          ne(knowledgeFacts.sourceKind, 'person')
+        )
+      )
   })
 }
 

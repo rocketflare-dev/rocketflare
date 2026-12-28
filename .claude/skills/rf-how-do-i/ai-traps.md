@@ -53,16 +53,14 @@ Event payloads are ids and what subscribers need; never log one. Models: `exampl
 ## Facts about their records
 
 "The knowledge base should know facts about my customers" is an **entity type**, not an extraction job, a
-prompt or a column the model fills in: the unit's `knowledgeEntityTypes`, type `<id>.<name>`. Copy
-`packages/plugin-example-feature/src/knowledge/entity-types.ts`. Settle with them:
+prompt or a column the model fills in: the unit's `knowledgeEntityTypes`. **Read
+`.claude/rules/kit/knowledge-facts.md` first**: it says which keys earn their place, how each is declared and
+described, and how to tell whether they work. Settle with them:
 
-- **The type and its table**: `table` and `labelColumn` when the rows exist; no table when the thing lives
-  only in documents. A mention matched by a number or code needs its own `resolve(name, scope)`, which must
-  filter by `scope.access.tenantId`.
-- **The fact keys**: snake_case, a zod schema each, and a `.describe()`, which is the extraction prompt for
-  that key. A date is `z.iso.date()`, never `z.date()`. A few sharp keys beat a mirror of every column.
-- **A fact never writes a domain column**: applying a value to the row is their own approval-gated action.
+- **Three to six questions** people ask of their documents, each with a real document that answers it. Those
+  are the keys
+- **Which things the facts are about**, and which of those the app already has rows for
+- **What a change should do.** A fact never writes a domain column: applying one is their own
+  approval-gated action
 - **Turning it on**: set `KNOWLEDGE_TENANT_DAILY_COST_USD` in both tomls first (one model call per section of
-  every changed document), then Settings → Facts, per organisation (`SETUP.md` §2.5).
-- **Tests**: a type with a table proves the resolver never finds another tenant's row
-  (`packages/plugin-example-feature/tests/api/knowledge-entity-type.test.ts`). Quality: `/rf-evals`.
+  every changed document), then the flag, and per organisation Settings → Facts (`SETUP.md` §2.5)

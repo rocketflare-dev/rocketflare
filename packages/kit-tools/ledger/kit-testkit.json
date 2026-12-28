@@ -221,7 +221,7 @@
     "kit-testkit/./fixtures/knowledge-facts#searchOrganisation": { "kind": "function", "tier": "public", "hash": "a29aea9ff02c", "refs": ["AiKnowledgeDatabase","TestEnv"] },
     "kit-testkit/./fixtures/knowledge-facts#seedDocument": { "kind": "function", "tier": "public", "hash": "36df0e1963f2", "refs": ["AiKnowledgeDatabase","DocumentOrigin","DocumentStatus","DomainAccess"] },
     "kit-testkit/./fixtures/knowledge-facts#seedEntity": { "kind": "function", "tier": "public", "hash": "19bdc129d82c", "refs": ["AiKnowledgeDatabase","EntityKind","PossibleMatchCandidate"] },
-    "kit-testkit/./fixtures/knowledge-facts#seedFact": { "kind": "function", "tier": "public", "hash": "705b32f7cb23", "refs": ["AiKnowledgeDatabase","EntityKind","FactState","SourceKind"] },
+    "kit-testkit/./fixtures/knowledge-facts#seedFact": { "kind": "function", "tier": "public", "hash": "2191859a8098", "refs": ["AiKnowledgeDatabase","EntityKind","FactDecision","FactState","SourceKind"] },
     "kit-testkit/./fixtures/knowledge-facts#useKnowledgeEntityTypes": { "kind": "function", "tier": "public", "hash": "dcf6f7d902f8", "refs": ["EntityTypeRegistration"] },
     "kit-testkit/./fixtures/mcp#McpToolCallResult": { "kind": "interface", "tier": "public", "hash": "7d198e387dec", "refs": [] },
     "kit-testkit/./fixtures/mcp#TEST_MCP_CLIENT_ID": { "kind": "const", "tier": "public", "hash": "12468c754cf4", "refs": [] },

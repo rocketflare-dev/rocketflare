@@ -15,6 +15,12 @@ import { ACCEPT_CONFIDENCE } from './state'
  */
 export const restoredStateSql = sql`case when ${knowledgeFacts.confirmedAt} is not null or ${knowledgeFacts.confidence} >= ${ACCEPT_CONFIDENCE} then 'accepted' else 'unconfirmed' end`
 
+/**
+ * A document every member may open. Read from the document, never from a fact's `visibility`, which
+ * is what it was when the fact was read.
+ */
+export const openToAllSql = sql`(${documents.visibility} = 'tenant' and ${documents.domain} = 'core')`
+
 const uuidArray = (ids: readonly string[]) =>
   sql`ARRAY[${sql.join(
     ids.map(id => sql`${id}`),
@@ -89,6 +95,25 @@ export async function removeDocumentFacts(
 }
 
 /**
+ * A value a person set is read through one of the documents they changed it from. Before that one
+ * goes, it moves to another fact of the same decision whose document stays, one everybody may open first.
+ */
+async function keepValuesPeopleSet(tx: AiKnowledgeDatabase, tenantId: string, going: string[]) {
+  const ids = uuidArray(going)
+  await tx.execute(sql`update knowledge_facts set document_id = o.document_id, visibility = o.visibility
+    from (
+      select distinct on (p.id) p.id, k.document_id, documents.visibility
+      from knowledge_facts p
+      inner join knowledge_facts k on k.tenant_id = p.tenant_id and k.entity_id = p.entity_id and k.key = p.key
+        and k.id <> p.id and k.decision->>'id' = p.decision->>'id' and k.document_id <> all(${ids})
+      inner join documents on documents.id = k.document_id and documents.tenant_id = k.tenant_id
+      where p.tenant_id = ${tenantId} and p.source_kind = 'person' and p.document_id = any(${ids})
+      order by p.id, ${openToAllSql} desc, k.id
+    ) o
+    where knowledge_facts.tenant_id = ${tenantId} and knowledge_facts.id = o.id`)
+}
+
+/**
  * Delete the tenant's documents matching every one of `conditions`, in one transaction with the repair their facts
  * need: the facts go through `removeFacts` first, so a fact one of them superseded or conflicted
  * with is current again, instead of the cascade leaving it superseded by nothing or conflicting
@@ -107,6 +132,7 @@ export async function deleteDocumentsWithFacts(
       .for('update')
     if (doomed.length === 0) return []
     const ids = doomed.map(d => d.id)
+    await keepValuesPeopleSet(tx, tenantId, ids)
     await removeFacts(tx, tenantId, inArray(knowledgeFacts.documentId, ids))
     return tx
       .delete(documents)

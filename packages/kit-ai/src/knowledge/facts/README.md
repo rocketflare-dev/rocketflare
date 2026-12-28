@@ -2,8 +2,8 @@
 
 Typed facts read from documents, attached to the app's rows or to staging entities, behind the
 organisation's `knowledge-facts` flag. Known gaps: `docs/CONCEPTS.md` §9. A new
-entity type is a unit's (`EntityTypeRegistration` in `types.ts` is the template), named
-`<unit id>.<name>`.
+entity type is a unit's (`EntityTypeRegistration` in `types.ts`); how to design one:
+`.claude/rules/kit/knowledge-facts.md`.
 
 ## Extraction
 
@@ -59,6 +59,13 @@ entity type is a unit's (`EntityTypeRegistration` in `types.ts` is the template)
 - The flag is checked first (404), from `auth.features`, then the ability, then the raw id
 - An action touches only facts its reviewer can see. The exception is `reject`, which unlinks the fact
   everywhere
+- **`change` never overwrites** (`fact-change.ts`): the typed value is a fact of its own (`source_kind`
+  `person`, no quote), and every current value the person can see is set aside. It is read through a
+  document it was changed from, so it is no wider seen than what it replaced
+- **A person's value is not its document's.** Whatever reads, counts, redates or removes the facts FROM a
+  document leaves out `source_kind = 'person'`; deleting that document moves the value first (`remove.ts`)
+- **Every action stamps `decision` on each fact it touches** (`decisionSql`, `setAside`): what it was, for
+  `undo`. A new action that forgets it cannot be undone
 - **`prefer` rejects the other side, it never supersedes it**: superseded means true for an earlier window,
   and would come back
 - **`replace` supersedes the other sides and stores no end on them**: `validToSql(scope)` reads it from the

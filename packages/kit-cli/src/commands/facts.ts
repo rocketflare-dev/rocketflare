@@ -1,7 +1,7 @@
 /**
- * The CLI's `facts review` and `facts confirm|reject|prefer <factId>` — the knowledge-facts
- * review items (`listKnowledgeReviewRoute`) and settling one fact (`reviewFactRoute`), through
- * their route contracts.
+ * The CLI's `facts review` and `facts confirm|reject|prefer|replace|change|undo <factId>` — the
+ * knowledge-facts review items (`listKnowledgeReviewRoute`) and settling one fact
+ * (`reviewFactRoute`), through their route contracts.
  *
  * `review` lists the items addressed to the key's user — everyone's for an admin unless `--mine`.
  * A possible match (two names that may be one entity) is listed with its candidates but settled in
@@ -93,7 +93,7 @@ export async function runFactsReview(
   ctx.out.text(formatPagination(data.pagination))
   if (!ctx.json && data.items.length > 0) {
     ctx.log.hint(
-      `Settle a fact: ${ctx.binName} facts confirm|reject|prefer|replace <id>. "same as?" items are settled in the web app.`
+      `Settle a fact: ${ctx.binName} facts confirm|reject|prefer|replace|change <id>. "same as?" items are settled in the web app.`
     )
   }
 }
@@ -102,12 +102,12 @@ export async function runFactsSettle(
   ctx: CommandContext,
   action: FactReviewAction,
   factId: string,
-  opts: { since?: string } = {}
+  opts: { since?: string; value?: string } = {}
 ): Promise<void> {
   if (!factId) throw new CliError('Give the id of the fact (from `facts review`)')
   const { data, raw } = await callRoute(requireClient(ctx), reviewFactRoute, {
     params: { id: factId },
-    body: { action, since: opts.since },
+    body: { action, since: opts.since, value: opts.value },
   }).catch(featureHint)
   const others = data.affected.length
   ctx.out.data(

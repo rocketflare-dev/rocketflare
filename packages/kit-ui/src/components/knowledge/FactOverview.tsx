@@ -2,7 +2,8 @@
  * What we know about an entity, at a glance: a line of counts, then one row per fact — its name,
  * the value, how many documents say so and when, and a mark only where it needs a person. The
  * evidence (documents, passages, the review buttons, past values) belongs to the selected row: in
- * a pane beside the list on a wide screen, in the kit's side panel on a narrow one.
+ * a pane beside the list on a wide screen, in the kit's side panel on a narrow one. There a person
+ * who may settle the fact changes it (`FactChange.tsx`); the list itself only says who set a value.
  *
  * `?fact=<key>` is the selection, so a row can be linked to. With none, a wide screen starts on
  * the first row that needs a look and stays there once it is settled; a narrow one starts closed.
@@ -13,17 +14,29 @@ import {
   DocumentTextIcon,
   ExclamationTriangleIcon,
 } from '@heroicons/react/24/outline'
-import type { Fact } from '@rocketflare/kit-contracts/ai/knowledge-facts'
-import { type KeyboardEvent, useId, useMemo, useState, useSyncExternalStore } from 'react'
+import type { Fact, FactField } from '@rocketflare/kit-contracts/ai/knowledge-facts'
+import {
+  type KeyboardEvent,
+  type ReactNode,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react'
 import { useSearchParams } from 'react-router'
 import { formatDate, timeAgoShort } from '../../display/format'
+import { useAuth } from '../../hooks/useAuth'
+import { usePermissions } from '../../hooks/usePermissions'
 import { Modal, SectionPanel, ShowMore } from '../shared'
+import { FACT_WAITING, FactActions, FactForm, FactSetBy, pastLabel } from './FactChange'
 import {
-  FactDoubt,
   FactEvidence,
   FactStateBadge,
   FactValue,
   factValueLabel,
+  useCanSettle,
   validityLabel,
 } from './FactParts'
 import { type FactRow, factRow, firstRow, type KeyGroup, summarise } from './fact-rows'
@@ -49,7 +62,14 @@ const DOUBT = { conflicting: 'Sources disagree', unconfirmed: 'Unconfirmed' } as
 const COLUMNS =
   'grid items-center gap-x-4 px-5 grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[9.5rem_minmax(0,1fr)_2.5rem_4.25rem]'
 
-export function FactOverview({ groups }: { groups: readonly KeyGroup[] }) {
+export function FactOverview({
+  groups,
+  fields = {},
+}: {
+  groups: readonly KeyGroup[]
+  /** How each key's value is typed (`EntityCard.fields`). */
+  fields?: Readonly<Record<string, FactField>>
+}) {
   const rows = useMemo(() => groups.map(factRow), [groups])
   const summary = useMemo(() => summarise(groups, rows), [groups, rows])
   const wide = useWide()
@@ -140,8 +160,12 @@ export function FactOverview({ groups }: { groups: readonly KeyGroup[] }) {
             aria-label={selected.label}
             className="surface-panel xl:sticky xl:top-18 xl:max-h-[calc(100dvh-6rem)] xl:overflow-y-auto"
           >
-            <h2 className="text-sm text-secondary">{selected.label}</h2>
-            <FactDetail key={selected.key} row={selected} />
+            <FactDetail
+              key={selected.key}
+              row={selected}
+              field={fields[selected.key]}
+              heading={<h2 className="text-sm text-secondary">{selected.label}</h2>}
+            />
           </section>
         )
       ) : (
@@ -151,7 +175,7 @@ export function FactOverview({ groups }: { groups: readonly KeyGroup[] }) {
           title={selected?.label}
           placement="end"
         >
-          {selected && <FactDetail row={selected} />}
+          {selected && <FactDetail row={selected} field={fields[selected.key]} />}
         </Modal>
       )}
     </div>
@@ -173,7 +197,10 @@ function RowCells({ row }: { row: FactRow }) {
         ) : (
           <span className="text-muted">No current value</span>
         )}
-        {row.confirmed && (
+        {row.setBy && (
+          <span className="shrink-0 text-xs text-muted max-sm:hidden">Set by {row.setBy.name}</span>
+        )}
+        {row.confirmed && !row.setBy && (
           <>
             <CheckCircleIcon className="h-4 w-4 shrink-0 text-success" aria-hidden="true" />
             <span className="sr-only">Confirmed by a person</span>
@@ -263,34 +290,130 @@ function SummaryStrip({ summary }: { summary: ReturnType<typeof summarise> }) {
   )
 }
 
-/** The selected row: each value with every document that says it, then what it used to be. */
-function FactDetail({ row }: { row: FactRow }) {
+/**
+ * The selected row: each value with every document that says it, then what it used to be. Whoever may
+ * settle it changes it here; sources that disagree ask at once, and are read inside the question.
+ */
+function FactDetail({
+  row,
+  field,
+  heading,
+}: {
+  row: FactRow
+  field: FactField | undefined
+  heading?: ReactNode
+}) {
+  const canSettle = useCanSettle()
+  const { user } = useAuth()
+  const { can } = usePermissions()
+  const [changing, setChanging] = useState(false)
+  const button = useRef<HTMLButtonElement>(null)
+  const wasChanging = useRef(false)
+  useEffect(() => {
+    if (wasChanging.current && !changing) button.current?.focus()
+    wasChanging.current = changing
+  }, [changing])
+
   const current = row.values.flatMap(value => value.facts)
+  // Every value a change would set aside must be theirs to settle, as the server has it.
+  const settled = current.length > 0 ? current : row.history.slice(0, 1)
+  const allowed = settled.every(f => canSettle(f.reviewerUserId))
+  const sides = row.values.filter(value => value.conflicting)
+  const asking = allowed && sides.length > 1
+  const standing = asking ? row.values.filter(value => !value.conflicting) : row.values
+  const [lead] = standing
+  // With nothing left to replace there is still a value to type: the last one is what it answers.
+  const last = row.history[0]
+  const replaced = lead
+    ? row.values
+    : last
+      ? [{ text: factValueLabel(last), facts: [last], conflicting: false }]
+      : []
+
   return (
     <div className="space-y-4">
-      {row.values.map((value, i) => (
-        <div
-          key={value.text}
-          className={i > 0 ? 'border-t border-[color:var(--border-subtle)] pt-4' : ''}
-        >
-          <p className={`font-semibold break-words ${i === 0 ? 'text-xl' : 'text-base'}`}>
-            {value.facts[0] && <FactValue fact={value.facts[0]} />}
-          </p>
-          <ul className="mt-2 space-y-3">
-            {value.facts.map(fact => (
-              <Reading key={fact.id} fact={fact} others={current} />
-            ))}
-          </ul>
+      {asking ? (
+        <div>
+          {heading}
+          <div className={heading ? 'mt-3' : ''}>
+            <FactForm
+              key={sides.map(s => s.facts[0]?.id).join()}
+              values={sides}
+              disagree
+              field={field}
+            />
+          </div>
         </div>
-      ))}
+      ) : (
+        <div>
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              {heading}
+              <p className="text-xl font-semibold break-words">
+                {lead?.facts[0] ? <FactValue fact={lead.facts[0]} /> : 'Not known'}
+              </p>
+            </div>
+            {allowed && !changing && (
+              <div className={heading ? 'mt-1' : ''}>
+                <FactActions
+                  facts={current}
+                  onChange={() => setChanging(true)}
+                  buttonRef={button}
+                />
+              </div>
+            )}
+          </div>
+          {row.setBy && (
+            <FactSetBy
+              decided={row.setBy}
+              mayUndo={
+                can('manage', 'KnowledgeFact') ||
+                (can('update', 'KnowledgeFact') && row.setBy.userId === user?.id)
+              }
+            />
+          )}
+          {changing && (
+            <div className="mt-4">
+              <FactForm
+                values={replaced}
+                disagree={false}
+                field={field}
+                unknown={!lead}
+                onDone={() => setChanging(false)}
+              />
+            </div>
+          )}
+          {row.doubt && !allowed && <p className="mt-1 text-xs text-muted">{FACT_WAITING}</p>}
+        </div>
+      )}
+      {!changing &&
+        standing.map((value, i) => (
+          <div
+            key={value.facts[0]?.id}
+            className={i > 0 || asking ? 'border-t border-[color:var(--border-subtle)] pt-4' : ''}
+          >
+            {(i > 0 || asking) && (
+              <p className="font-semibold break-words">
+                {value.facts[0] && <FactValue fact={value.facts[0]} />}
+              </p>
+            )}
+            <ul className="mt-2 space-y-3 empty:hidden">
+              {value.facts
+                .filter(fact => !fact.source.setBy || value.conflicting)
+                .map(fact => (
+                  <Reading key={fact.id} fact={fact} />
+                ))}
+            </ul>
+          </div>
+        ))}
       {row.history.length > 0 && (
         <div className="border-t border-[color:var(--border-subtle)] pt-3">
-          <h3 className="text-xs font-semibold text-muted">Past values</h3>
+          <h3 className="text-sm font-semibold">Before</h3>
           <ShowMore items={row.history} noun="past values">
             {shown => (
               <ul className="mt-1.5 space-y-2.5">
-                {shown.map(fact => (
-                  <Past key={fact.id} fact={fact} />
+                {shown.map((fact, i) => (
+                  <Past key={fact.id} fact={fact} after={shown[i - 1]} />
                 ))}
               </ul>
             )}
@@ -302,10 +425,9 @@ function FactDetail({ row }: { row: FactRow }) {
 }
 
 /** One document's say: its state only where it is not simply accepted. */
-function Reading({ fact, others }: { fact: Fact; others: readonly Fact[] }) {
-  const validity = validityLabel(fact)
+function Reading({ fact }: { fact: Fact }) {
   const notes = [
-    validity,
+    validityLabel(fact),
     fact.confirmedAt ? `confirmed ${formatDate(fact.confirmedAt)}` : null,
   ].filter(Boolean)
   return (
@@ -317,23 +439,16 @@ function Reading({ fact, others }: { fact: Fact; others: readonly Fact[] }) {
       )}
       <FactEvidence fact={fact} />
       {notes.length > 0 && <p className="mt-0.5 text-xs text-muted">{notes.join(' · ')}</p>}
-      <FactDoubt fact={fact} others={others} />
     </li>
   )
 }
 
-function Past({ fact }: { fact: Fact }) {
-  const validity = validityLabel(fact)
+/** A past value and its document; the value once, however many documents said it. */
+function Past({ fact, after }: { fact: Fact; after: Fact | undefined }) {
+  const says = (f: Fact) => `${factValueLabel(f)}, ${pastLabel(f)}`
   return (
     <li className="text-sm" data-fact={fact.id}>
-      <p className="text-secondary">
-        <span className="break-words">{factValueLabel(fact)}</span>
-        <span className="text-xs text-muted">
-          {' '}
-          · {fact.state === 'rejected' ? 'rejected' : 'replaced'}
-          {validity && ` · ${validity}`}
-        </span>
-      </p>
+      {(!after || says(after) !== says(fact)) && <p className="break-words">{says(fact)}</p>}
       <FactEvidence fact={fact} brief />
     </li>
   )

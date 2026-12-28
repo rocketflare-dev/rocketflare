@@ -61,7 +61,8 @@ export async function homeKnowledge(
                 knowledgeFacts.documentId,
                 recent.map(d => d.id)
               ),
-              ne(knowledgeFacts.state, 'rejected')
+              ne(knowledgeFacts.state, 'rejected'),
+              ne(knowledgeFacts.sourceKind, 'person')
             )
           )
           .groupBy(knowledgeFacts.documentId)

@@ -36,6 +36,7 @@ import {
   type ReadFact,
   refKey,
   selectFacts,
+  setByOf,
   viewState,
 } from './facts-read'
 import { type EntityTypeUnit, knowledgeEntityType, openEntityTypes } from './registry'
@@ -53,7 +54,7 @@ export const SEARCH_FACTS_MAX_FACTS = 24
 const MAX_SETTLED = 30
 
 export const FACTS_NOTE =
-  'Each fact has a `state`. accepted: state it, citing its document. unconfirmed: use it but say it is unconfirmed. conflicting: the sources disagree — give EVERY side for that key with its value and the document it came from, never just one; you may lead with the side marked `preferred`. superseded: it was true for the dates in its validity window, not now. `confirmed`: a person checked it. `settled` lists values that no longer stand though a document or a passage still says them (rejected: a person said it is not right; superseded: a later one replaced it): they are not a disagreement. Do not mention them, not even to say they were left out, unless the question is about them or the history.'
+  'Each fact has a `state`. accepted: state it, citing its document. unconfirmed: use it but say it is unconfirmed. conflicting: the sources disagree — give EVERY side for that key with its value and the document it came from, never just one; you may lead with the side marked `preferred`. superseded: it was true for the dates in its validity window, not now. `confirmed`: a person checked it. `setBy`: that person set the value by hand, so cite them and not `documentTitle`, which says something else. `settled` lists values that no longer stand though a document or a passage still says them (rejected: a person said it is not right; superseded: a later one replaced it): they are not a disagreement. Do not mention them, not even to say they were left out, unless the question is about them or the history.'
 
 export interface LookupFactsInput {
   entity?: string
@@ -189,6 +190,7 @@ async function toGroups(
       preferredFact(
         sides.map(s => ({ ...s, observedAt: s.row.observedAt, sourceKind: s.row.sourceKind }))
       )?.row.id === f.row.id
+    const setBy = setByOf(f)
     const hit: FactHit = {
       factId: f.row.id,
       entity,
@@ -203,6 +205,7 @@ async function toGroups(
       documentId: f.row.documentId,
       documentTitle: f.documentTitle,
       quote: f.row.quote,
+      ...(setBy !== null && { setBy }),
       validFrom: f.row.validFrom,
       validTo: f.row.validTo,
       observedAt: f.row.observedAt,
