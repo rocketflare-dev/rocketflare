@@ -398,6 +398,10 @@ export async function searchDocuments(
 ): Promise<SearchResponse> {
   const { db, cfg, platform, auth, defer } = deps
   assertCan(auth.ability, 'read', 'Document')
+  // Facts that are off do not exist here, so a search by one is refused, never quietly widened.
+  if (request.filters?.about && !hasFeature(auth, KNOWLEDGE_FACTS_FEATURE)) {
+    throw new NotFoundError('Not found', ERROR_CODES.featureDisabled)
+  }
   const { hits, lexical } = await searchKnowledgeChunks(db, cfg, platform, accessScopeOf(auth), {
     ...request,
     defer,

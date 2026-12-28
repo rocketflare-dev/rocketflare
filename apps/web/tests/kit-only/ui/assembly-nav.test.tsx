@@ -28,7 +28,6 @@ const KIT_NAV_LABELS = new Set([
   'Chat',
   'Agents',
   'Knowledge',
-  'Search',
   'Settings',
   'Activity',
   'Admin',
@@ -77,26 +76,18 @@ function navOutline(): string[] {
 }
 
 const ROLES: [string, SessionResponse, string[]][] = [
-  [
-    'an owner',
-    session('owner'),
-    ['—: Home, Chat, Knowledge, Search', 'Organisation: Settings, Activity'],
-  ],
-  [
-    'an admin',
-    session('admin'),
-    ['—: Home, Chat, Knowledge, Search', 'Organisation: Settings, Activity'],
-  ],
-  ['a member', session('member'), ['—: Home, Chat, Knowledge, Search']],
+  ['an owner', session('owner'), ['—: Home, Chat, Knowledge', 'Organisation: Settings, Activity']],
+  ['an admin', session('admin'), ['—: Home, Chat, Knowledge', 'Organisation: Settings, Activity']],
+  ['a member', session('member'), ['—: Home, Chat, Knowledge']],
   [
     'a support visitor',
     session('support'),
-    ['—: Home, Chat, Knowledge, Search', 'Organisation: Settings, Activity'],
+    ['—: Home, Chat, Knowledge', 'Organisation: Settings, Activity'],
   ],
   [
     'a global admin who owns the organisation',
     session('owner', { globalAdmin: true }),
-    ['—: Home, Chat, Knowledge, Search', 'Organisation: Settings, Activity', 'Platform: Admin'],
+    ['—: Home, Chat, Knowledge', 'Organisation: Settings, Activity', 'Platform: Admin'],
   ],
   [
     'a global admin with no organisation',
@@ -123,7 +114,7 @@ describe('the side nav the assembly composes', () => {
       session: session('member', { features: ['knowledge-facts', 'mcp'] }),
     })
     await screen.findByRole('link', { name: /^Home/ })
-    expect(navOutline()).toEqual(['—: Home, Chat, Knowledge, Search'])
+    expect(navOutline()).toEqual(['—: Home, Chat, Knowledge'])
   })
 })
 
@@ -207,7 +198,6 @@ describe("the kit's destinations", () => {
       'nav:/',
       'nav:/chat',
       'nav:/documents',
-      'nav:/search',
       'nav:/settings',
       'nav:/activity',
       'settings:general',
@@ -230,7 +220,6 @@ describe("the kit's destinations", () => {
       'nav:/',
       'nav:/chat',
       'nav:/documents',
-      'nav:/search',
       'link:/profile',
       'link:/notifications',
     ])

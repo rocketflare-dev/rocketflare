@@ -17,8 +17,8 @@ import { BRAND } from '@/brand'
 
 export const NAV: NavConfig = [
   {
-    // Agents is a section of Settings (`pages/settings/tabs.ts`).
-    items: [KIT_NAV.home, KIT_NAV.chat, KIT_NAV.knowledge, KIT_NAV.search],
+    // Search is the box in the top bar (`App.tsx`). Agents is a section of Settings (`pages/settings/tabs.ts`).
+    items: [KIT_NAV.home, KIT_NAV.chat, KIT_NAV.knowledge],
   },
   // The app's word for an organisation (`words` in `src/brand.ts`): a unit's group lands above it.
   {

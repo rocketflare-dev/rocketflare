@@ -101,6 +101,7 @@ interface ServerPlugin<S extends SharedPlugin = SharedPlugin>
 - `chatContexts?: readonly ChatContextDefinition[]` — What a chat on a page may be about (`defineChatContext`).
 - `mcpInstructions?: string` — A sentence or two the kit's MCP server adds to its instructions (what a client's model reads on connecting) while the unit is open to the caller.
 - `knowledgeEntityTypes?: readonly EntityTypeRegistration[]` — Knowledge entity types whose rows extraction may attach facts to — composed with every other unit's by `knowledgeEntityTypes()`.
+- `searchLists?: readonly SearchList[]` — The things this unit can find by name, shown under their own heading in the search box and on `/search`.
 - `integrations?: readonly IntegrationDefinition[]` — The outside services this unit connects the app to (`defineIntegration`, from `@rocketflare/kit-sdk/integrations`).
 - `scheduledTasks?: Readonly<Record<string, ScheduledTask[]>>` — Cron expression → tasks, read from `kit.units` on each tick (tasks on a cron the kit already runs are appended after the kit units').
 - `emailHandlers?: readonly EmailHandler[]` — Inbound email (Cloudflare Email Routing → the Worker's `email` handler), read from `kit.units` by `emailHandlersOf` in `@rocketflare/kit-core/email/internal/inbound` and matched on the recipient's local part (`receipts` takes `receipts@…` and `receipts+tag@…`; `*` is the catch-all).

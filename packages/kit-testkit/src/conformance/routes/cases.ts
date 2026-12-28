@@ -97,6 +97,7 @@ export const ROUTE_CASES: Readonly<Record<string, Readonly<Record<string, CaseGu
   'route:groups': { P1: P, P2: P, P3: B, P4: P, P5: P, P6: P, P7: P },
   'route:health': { H1: B },
   'route:home': { E1: B },
+  'route:search': { S1: B },
   'route:invitations': { I1: B, I2: P, I3: P, I4: P, I5: P, I6: B, I7: B, I8: A },
   'route:keys': { K1: B, K2: P, K3: P },
   'route:knowledge': { N1: P, N2: B, N3: B, N5: B, N6: B, N7: B, N8: B, N9: B },

@@ -276,6 +276,12 @@ A case id is a public name: a renamed case keeps its old key working for one rel
 | `route:notifications N2` | behaviour | with a reason | notifications.unread-count: the count parses |
 | `route:notifications N3` | behaviour | with a reason | notifications.read: every one marked read |
 
+## route:search
+
+| Key | Guards | Waivable | The test |
+|---|---|---|---|
+| `route:search S1` | behaviour | with a reason | search.everything: the owner’s and a member’s answers parse; no words is a 400 |
+
 ## route:tenant
 
 | Key | Guards | Waivable | The test |

@@ -34,6 +34,8 @@ export const SAMPLE_ARGS: Readonly<Record<string, readonly unknown[]>> = {
   'documents.content': ['doc-1', 20000],
   'documents.passages': ['doc-1', { q: 'x' }],
   'documents.card': ['doc-1'],
+  'search.names': [{ q: 'acme' }],
+  'search.documents': [{ query: 'acme' }],
   'knowledge.review': [{ mine: true }],
   'knowledge.entity': ['example.customer', 'ent-1'],
   'knowledge.mentioned': ['acme'],

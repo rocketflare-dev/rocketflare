@@ -164,7 +164,7 @@ export function useKeepEntitySeparate() {
 export function useMentionedFacts(q: string, enabled = true) {
   return useQuery({
     queryKey: queryKeys.knowledge.mentioned(q),
-    queryFn: () => callRoute(mentionedFactsRoute, { query: { q } }),
+    queryFn: ({ signal }) => callRoute(mentionedFactsRoute, { query: { q } }, { signal }),
     enabled: enabled && q.trim().length > 0,
   })
 }

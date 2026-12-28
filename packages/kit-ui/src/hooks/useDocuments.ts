@@ -415,7 +415,11 @@ export function useReembedDocuments() {
   })
 }
 
-/** `POST /api/ai/documents/search` — the hits are the mutation's `data`, ranked by fused score. */
+/**
+ * `POST /api/ai/documents/search` — the hits are the mutation's `data`, ranked by fused score.
+ *
+ * @deprecated Use `useDocumentMatches` (`hooks/useSearchEverything`): the same search, read as a query.
+ */
 export function useSearch() {
   return useMutation({
     mutationFn: (body: SearchRequest): Promise<SearchResponse> =>

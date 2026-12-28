@@ -52,6 +52,7 @@ import type { RoleGrant } from '@rocketflare/kit-core/permissions/internal/abili
 import type { VisibilityResource } from '@rocketflare/kit-core/permissions/internal/access'
 import type { AccessScope } from '@rocketflare/kit-core/permissions/internal/access-sql'
 import type { Tenant } from '@rocketflare/kit-core/schema'
+import type { SearchList } from '@rocketflare/kit-core/search/search'
 import type {
   AfterCommitContext,
   ExternalMemberAdmitted,
@@ -361,6 +362,14 @@ export interface ServerPlugin<S extends SharedPlugin = SharedPlugin> {
    * NOT write a fact into the plugin's columns: applying one is an approved action, never automatic.
    */
   knowledgeEntityTypes?: readonly EntityTypeRegistration[]
+  /**
+   * The things this unit can find by name, shown under their own heading in the search box and on
+   * `/search`. Each `kind` is `<unit id>.<name>`. `find` runs as the reader: filter by
+   * `ctx.tenantId` and by what they may see, escape patterns (`containsPattern`), and answer at most
+   * `limit`, best first. A list that fails or is slow is left out, and the rest still answers. Not
+   * asked for someone the unit is closed to, or without its `guard`.
+   */
+  searchLists?: readonly SearchList[]
   /**
    * The outside services this unit connects the app to (`defineIntegration`, from
    * `@rocketflare/kit-sdk/integrations`): the hosts calls may reach, how a connection proves

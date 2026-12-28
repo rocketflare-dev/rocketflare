@@ -150,7 +150,7 @@ export default function Layout({
       <div className="app-header-start flex min-w-0 items-center empty:hidden">{headerStart}</div>
       <EnvironmentBadge className="shrink-0" />
 
-      <div className="flex-1 flex justify-start min-w-0">{headerCenter}</div>
+      <div className="flex-1 flex justify-start min-w-0 max-sm:min-w-fit">{headerCenter}</div>
 
       {!sideNav && sidebarFooter && (
         <div className="app-header-footer hidden md:flex min-w-0 max-w-56 shrink items-center">

@@ -78,16 +78,8 @@ const FEATURES = {
         "'/api/knowledge'",
         'knowledgeRouter',
       ],
-      'apps/web/src/ui/App.tsx': [
-        'path="/documents',
-        'path="/search"',
-        'path="/knowledge/',
-        'DocumentsPage',
-      ],
-      'apps/web/src/ui/nav.ts': [
-        /items: \[[^\]]*KIT_NAV\.knowledge\b/,
-        /items: \[[^\]]*KIT_NAV\.search\b/,
-      ],
+      'apps/web/src/ui/App.tsx': ['path="/documents', 'path="/knowledge/', 'DocumentsPage'],
+      'apps/web/src/ui/nav.ts': [/items: \[[^\]]*KIT_NAV\.knowledge\b/],
       'apps/web/src/ui/pages/settings/tabs.ts': ["'knowledge'", 'BookOpenIcon'],
       'apps/web/src/ui/pages/settings/SettingsLayout.tsx': ['KnowledgeSettings'],
       'apps/web/src/ui/pages/home-sections.ts': ["id: 'knowledge'"],

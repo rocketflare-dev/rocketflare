@@ -193,7 +193,8 @@ React pages laid out from kit-ui's blocks and hooks. A theme is two token files;
 `ui/brand/`, overridable per deployment; its `words` name the organisation on the kit's screens, in the kit's emails and in
 the server's error messages. Home, the nav, settings tabs, the user menu and the header are data a unit
 adds to. "Deploy skew": a tab left open learns of a new build from `X-App-Build`, shows `UpdateBanner`, and reloads at
-its next navigation or first missing chunk.
+its next navigation or first missing chunk. "Search" is the top bar's box (⌘K) and `/search`: pages, commands, and
+every unit's `searchLists`, each reader seeing only what they may open.
 
 **Read**
 - Pages, components, data, guards, the bundle, "Design tokens": `.claude/rules/kit/ui.md`; the side nav,
@@ -201,7 +202,8 @@ its next navigation or first missing chunk.
 - The blocks and the reload rule: `packages/kit-ui/README.md`
 - The design conversation, `docs/design/` and trying a brand: `/rf-design`
 
-**Known gaps:** a form left open across a deploy stays on the old build, whose calls may fail; until `/api/health`
+**Known gaps:** search finds an app's own record only through a unit's `searchLists` or a fact about it, and a fact
+about an app's own row by its value, not the row's name; a form left open across a deploy stays on the old build, whose calls may fail; until `/api/health`
 answers the page shows the bundled name and mark; the tab's title and description are set at build from
 `wrangler.toml`, whatever the environment; one logo image serves every theme; no "system" theme; the brand step
 recolours one light and one dark theme only; a page's queries start when it renders; the built-in roles' labels cannot

@@ -35,6 +35,7 @@ import type { Actor } from '../permissions/internal/actor'
 import type { RoleMatrix } from '../permissions/roles'
 import type { Platform } from '../platform/types'
 import type { Realtime } from '../realtime/internal/realtime'
+import type { SearchList } from '../search/search'
 import { KIT_UNIT_IDS } from './internal/kit-unit-ids'
 import { KIT_HOURLY_CRON } from './kit-hourly-cron'
 
@@ -302,6 +303,8 @@ export interface CoreUnit {
   readonly deploymentFeatures?: (config: AppConfig) => readonly string[]
   /** The parts of the signed-in Home this unit answers (`home/home.ts`). */
   readonly homeSections?: HomeSections
+  /** The things this unit can find by name, for the search box (`search/search.ts`). */
+  readonly searchLists?: readonly SearchList[]
   /**
    * Upload targets in the kit's own shape (`files/upload-targets.ts`): the kit's units'
    * targets. A plugin's or domain's `uploadTargets` declaration is adapted to the same shape where

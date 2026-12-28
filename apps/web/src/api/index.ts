@@ -111,6 +111,7 @@ import { mcpSettingsRouter } from './routes/mcp-settings'
 import { meRouter } from './routes/me'
 import { membersRouter } from './routes/members'
 import { notificationsRouter } from './routes/notifications'
+import { searchRouter } from './routes/search'
 import { tenantRouter } from './routes/tenant'
 import { tenantsRouter } from './routes/tenants'
 import { tracesRouter } from './routes/traces'
@@ -290,6 +291,7 @@ export function createApp(units: readonly AppUnit[]): Hono<AppEnv> {
     ['/api/notifications', notificationsRouter],
     ['/api/activity', activityRouter],
     ['/api/home', homeRouter],
+    ['/api/search', searchRouter],
     ['/api/access-requests', accessRequestsRouter],
     ['/api/files', filesRouter],
     ['/api/uploads', uploadsRouter],

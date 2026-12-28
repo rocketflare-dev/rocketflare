@@ -41,6 +41,7 @@ Imports: `@rocketflare/kit-contracts`.
 | `permissions/` | the role matrix and abilities, actors, and row visibility as SQL |
 | `platform/` | the Platform interface the runtime implements, and what the host provides |
 | `realtime/` | realtime nudges and the WebSocket router |
+| `search/` | the search box: every unit’s `searchLists` asked at once, and matching a name |
 | `testing/` | neutral platform fakes other packages’ tests build on |
 | `units/` | what kit-core reads from a unit, and the unit hooks |
 

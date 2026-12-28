@@ -23,6 +23,7 @@ import { reembedAfterEmbeddingsChange } from './documents/reindex'
 import { releaseClaims } from './facts/unread'
 import { homeKnowledge } from './home-knowledge'
 import type { AiKnowledgeDatabase } from './internal/database'
+import { knowledgeSearchLists } from './knowledge-search'
 import { documents } from './tables/documents'
 
 /** The core job types the knowledge unit handles. */
@@ -92,6 +93,7 @@ export const kitKnowledgeUnit = {
   homeSections: {
     knowledge: ({ db, auth }) => homeKnowledge(db, auth),
   },
+  searchLists: knowledgeSearchLists,
   uploadTargetHandlers: [documentsUploadTarget],
   visibilityResources: [documentVisibility],
   // Platform documents (a plugin's guide): every organisation reads them and their chunks.

@@ -55,7 +55,7 @@ const READY = {
   rerank: { ready: false, source: 'none' },
 }
 
-function mount(routes: RouteTable, session = makeSession()) {
+function mount(routes: RouteTable, session = makeSession(), route = `/chat/${CONV}`) {
   const fetchMock = stubFetch({
     '/api/ai/config/readiness': READY,
     '/api/ai/config/readiness/chat': { ready: true },
@@ -66,7 +66,7 @@ function mount(routes: RouteTable, session = makeSession()) {
     <Routes>
       <Route path="/chat/:conversationId?" element={<ChatPage />} />
     </Routes>,
-    { route: `/chat/${CONV}`, session }
+    { route, session }
   )
   return fetchMock
 }
@@ -82,6 +82,32 @@ describe('Chat page', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
     localStorage.clear()
+  })
+
+  it('/chat?q= puts the words in the message box, and only the person sends them', async () => {
+    const fetchMock = mount(
+      {
+        'POST /api/chat/conversations': conversation,
+        [`/api/chat/conversations/${CONV}`]: { ...conversation, messages: [] },
+        [`POST /api/chat/conversations/${CONV}/messages`]: () => sseResponse(run({ text: ['Hi'] })),
+      },
+      makeSession(),
+      '/chat?q=when%20is%20it%20due'
+    )
+    const posts = () =>
+      fetchMock.mock.calls.filter(([, init]) => init?.method?.toUpperCase() === 'POST')
+    const composer = await screen.findByLabelText('Message')
+    expect(composer).toHaveValue('when is it due')
+    expect(composer).toHaveFocus()
+    await new Promise(resolve => setTimeout(resolve, 50))
+    expect(posts()).toEqual([])
+    fireEvent.change(composer, { target: { value: 'when is it due?' } })
+    fireEvent.keyDown(composer, { key: 'Enter' })
+    await waitFor(() =>
+      expect(requestBody(fetchMock, `POST /api/chat/conversations/${CONV}/messages`)).toMatchObject(
+        { content: 'when is it due?' }
+      )
+    )
   })
 
   it('streams the reply into an assistant bubble and shows usage only with Stats open', async () => {

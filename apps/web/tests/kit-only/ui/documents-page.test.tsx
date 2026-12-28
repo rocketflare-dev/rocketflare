@@ -7,7 +7,8 @@
  * viewer, offers a download link only for uploaded originals, and delete only on own rows (any row
  * for admin+); search, filters, order and page live in the URL; work in progress is counted over
  * every page and polled until it ends; a failed row offers Retry (owner or admin+), which posts, re-reads the
- * list and toasts only on an error. Search lives on `/search` (`search-page.test.tsx`).
+ * list and toasts only on an error; what the index still owes (a re-embed, a context) is said above the
+ * list. Search lives on `/search` (`search-page.test.tsx`).
  */
 import {
   DOCUMENT_UPLOAD_ACCEPT,
@@ -17,6 +18,7 @@ import { MAX_UPLOAD_BYTES } from '@rocketflare/kit-contracts/files'
 import {
   roleCan,
   roleThatCan,
+  roleThatCannot,
   roleWhere,
   tenantRoleKeys,
 } from '@rocketflare/kit-testkit/fixtures/roles'
@@ -102,6 +104,17 @@ const factsOn = () =>
     features: ['knowledge-facts'],
   })
 const NOBODY_MANAGES = 'no role of this app manages documents'
+const EVERYONE_MANAGES = 'every role of this app manages documents'
+
+const FACETS = {
+  total: 4,
+  sources: [],
+  contentTypes: [{ value: 'text/plain', count: 4 }],
+  oldest: now,
+  newest: now,
+  staleEmbeddings: 0,
+  withoutContext: 0,
+}
 /** Someone who deletes their own documents and nobody else's (a record-level rule). */
 const ownOnly = () =>
   roleWhere(
@@ -662,5 +675,113 @@ describe('Documents page', () => {
     mount({}, makeSession({ tenant: makeTenant({ role }) }))
     await screen.findByRole('table', { name: 'Documents' })
     expect(screen.queryByRole('button', { name: 'Retry Release notes' })).not.toBeInTheDocument()
+  })
+})
+
+describe('what the index still owes', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('stale embeddings: a reader who may not manage documents is told, with no button', async ({
+    skip,
+  }) => {
+    const role = roleThatCannot('manage', 'Document')
+    if (!role) return skip(EVERYONE_MANAGES)
+    mount(
+      { '/api/ai/documents/facets': { ...FACETS, staleEmbeddings: 3 } },
+      makeSession({ tenant: makeTenant({ role }) })
+    )
+    expect(
+      await screen.findByText(/3 documents were indexed with a different model/)
+    ).toHaveTextContent('An admin can re-index them.')
+    expect(screen.queryByRole('button', { name: /Re-index/ })).not.toBeInTheDocument()
+  })
+
+  it('stale embeddings: a document manager re-indexes, and the notice goes once nothing is stale', async ({
+    skip,
+  }) => {
+    const role = roleThatCan('manage', 'Document')
+    if (!role) return skip(NOBODY_MANAGES)
+    let stale = 2
+    const fetchMock = mount(
+      {
+        '/api/ai/documents/facets': () => ({ ...FACETS, staleEmbeddings: stale }),
+        'POST /api/ai/documents/reembed': () => {
+          stale = 0
+          return new Response(
+            JSON.stringify({
+              embeddingModel: '@cf/baai/bge-m3',
+              staleEmbeddings: 2,
+              staleChunks: 9,
+              enqueued: true,
+            }),
+            { status: 202, headers: { 'Content-Type': 'application/json' } }
+          )
+        },
+      },
+      makeSession({ tenant: makeTenant({ role }) })
+    )
+    fireEvent.click(await screen.findByRole('button', { name: 'Re-index now' }))
+    await waitFor(() =>
+      expect(
+        fetchMock.mock.calls.some(
+          ([input, init]) =>
+            String(input).includes('/api/ai/documents/reembed') && init?.method === 'POST'
+        )
+      ).toBe(true)
+    )
+    // The documents family is invalidated, the facets re-read, and the count reaching 0 ends it.
+    await waitFor(() =>
+      expect(screen.queryByText(/indexed with a different model/)).not.toBeInTheDocument()
+    )
+  })
+
+  it('missing context: a reader who may not manage documents is shown nothing — search still works for them', async ({
+    skip,
+  }) => {
+    const role = roleThatCannot('manage', 'Document')
+    if (!role) return skip(EVERYONE_MANAGES)
+    mount(
+      { '/api/ai/documents/facets': { ...FACETS, withoutContext: 3 } },
+      makeSession({ tenant: makeTenant({ role }) })
+    )
+    await screen.findByRole('link', { name: 'Onboarding guide' })
+    await waitFor(() => expect(screen.queryByText(/no search context yet/)).not.toBeInTheDocument())
+    expect(screen.queryByRole('button', { name: 'Add context' })).not.toBeInTheDocument()
+  })
+
+  it('missing context: a document manager adds it, calling again while documents remain, and the notice goes', async ({
+    skip,
+  }) => {
+    const role = roleThatCan('manage', 'Document')
+    if (!role) return skip(NOBODY_MANAGES)
+    let missing = 250
+    let calls = 0
+    const fetchMock = mount(
+      {
+        '/api/ai/documents/facets': () => ({ ...FACETS, withoutContext: missing }),
+        'POST /api/ai/documents/contextualize': () => {
+          calls += 1
+          const body =
+            calls === 1 ? { enqueued: 200, remaining: 50 } : { enqueued: 50, remaining: 0 }
+          if (calls === 2) missing = 0
+          return new Response(JSON.stringify(body), {
+            status: 202,
+            headers: { 'Content-Type': 'application/json' },
+          })
+        },
+      },
+      makeSession({ tenant: makeTenant({ role }) })
+    )
+    expect(await screen.findByText(/250 documents have no search context yet/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Add context' }))
+    await waitFor(() =>
+      expect(
+        fetchMock.mock.calls.filter(
+          ([input, init]) =>
+            String(input).includes('/api/ai/documents/contextualize') && init?.method === 'POST'
+        )
+      ).toHaveLength(2)
+    )
+    await waitFor(() => expect(screen.queryByText(/no search context yet/)).not.toBeInTheDocument())
   })
 })

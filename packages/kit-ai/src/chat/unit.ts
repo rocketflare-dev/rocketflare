@@ -11,6 +11,7 @@ import type { CoreJobType } from '@rocketflare/kit-contracts/registry/jobs'
 import type { JobHandler } from '@rocketflare/kit-core/jobs/internal/consumer'
 import { type CoreUnit, KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
 import { handleChatCompact } from './chat-compact'
+import { chatSearchList } from './chat-search'
 import { chatHomeSections } from './internal/home-sections'
 
 /** The core job types the chat unit handles. */
@@ -26,4 +27,5 @@ export const kitChatUnit = {
   dependsOn: [KIT_UNIT_IDS.ai],
   jobHandlers,
   homeSections: chatHomeSections,
+  searchLists: [chatSearchList],
 } as const satisfies CoreUnit

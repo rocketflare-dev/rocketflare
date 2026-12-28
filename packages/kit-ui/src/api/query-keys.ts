@@ -207,6 +207,15 @@ const CORE_QUERY_KEYS = {
     facets: ['documents', 'facets'] as const,
   },
   /**
+   * The search box and page: `GET /api/search`, and `POST /api/ai/documents/search` as a read. Its own
+   * root: under `documents`, every document indexed would search again.
+   */
+  search: {
+    all: ['search'] as const,
+    names: (query: object = {}) => ['search', 'names', query] as const,
+    documents: (request: object = {}) => ['search', 'documents', request] as const,
+  },
+  /**
    * `/api/knowledge/*` — knowledge facts: the review list, entity pages and the browse
    * views (the nav badge's count is `knowledgeReviewCount`, below). ONE root on purpose: every review action and every
    * extraction run nudges `entity.changed { entity: 'knowledge' }`, and `access.changed` names it

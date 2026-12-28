@@ -103,6 +103,7 @@
     "kit-testkit/./conformance/routes/me#describeMeRoutes": { "kind": "const", "tier": "public", "hash": "e582be956cf9", "refs": ["ConformanceSuite","RouteHost"] },
     "kit-testkit/./conformance/routes/members#describeMembersRoutes": { "kind": "const", "tier": "public", "hash": "e582be956cf9", "refs": ["ConformanceSuite","RouteHost"] },
     "kit-testkit/./conformance/routes/notifications#describeNotificationsRoutes": { "kind": "const", "tier": "public", "hash": "e582be956cf9", "refs": ["ConformanceSuite","RouteHost"] },
+    "kit-testkit/./conformance/routes/search#describeSearchRoutes": { "kind": "const", "tier": "public", "hash": "e582be956cf9", "refs": ["ConformanceSuite","RouteHost"] },
     "kit-testkit/./conformance/routes/tenant#describeTenantRoutes": { "kind": "const", "tier": "public", "hash": "e582be956cf9", "refs": ["ConformanceSuite","RouteHost"] },
     "kit-testkit/./conformance/routes/traces#describeTracesRoutes": { "kind": "const", "tier": "public", "hash": "e582be956cf9", "refs": ["ConformanceSuite","RouteHost"] },
     "kit-testkit/./conformance/routes/uploads#describeUploadsRoutes": { "kind": "const", "tier": "public", "hash": "e582be956cf9", "refs": ["ConformanceSuite","RouteHost"] },

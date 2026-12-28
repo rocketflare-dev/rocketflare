@@ -251,7 +251,7 @@ Where knowledge facts are on, an organisation's admin sees them in Settings, may
 - `lookup_facts` with `asOf` failed on the `postgres` driver.
 - A document has a date it was written (`documents.written_at`), and facts are dated by it. It is "Written" when uploading or pasting and on the document's own page, `writtenOn` on both routes, `PUT /api/ai/documents/:id/written`, `rf docs ingest --written`, and `writtenAt` for a plugin's `ingestDocument` and `ingestDocumentFile`. With none given it is the day the document arrived. A synced item whose text changed takes the new day; before, facts kept the day it was first added. Changing the date moves the document's facts and marks it as not up to date with them.
 - To review and a fact's page offer "It changed to this" on the later of two values that disagree, with the day it changed. The old value keeps its history and ends the day before, and comes back if the new one is rejected. It is the action `replace`, with an optional `since`, on `POST /api/knowledge/facts/:id/review`, and `rf facts replace <id> --since`.
-- Search no longer lists every document and every source as filters. A result's "Only this document" still narrows to one. The answer of `POST /api/ai/documents/search` carries `documents`, so the results name documents beyond the first page. `sourceOptions` is deprecated.
+- Search has no filter that lists every document or every source. The answer of `POST /api/ai/documents/search` carries `documents`, so the results name documents beyond the first page. `sourceOptions` is deprecated.
 
 ## How to apply
 

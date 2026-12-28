@@ -908,6 +908,7 @@ export const KIT_UI_ENTRIES = Object.freeze([
   'components/chat/ChatNotConfigured',
   'components/chat/ChatPanel',
   'components/chat/ChatThread',
+  'components/chat/NewChat',
   'components/chat/UnitChatCards',
   'hooks/useChat',
   'hooks/useChatPanel',
@@ -928,9 +929,16 @@ export const KIT_UI_ENTRIES = Object.freeze([
   'hooks/useKnowledge',
   'components/documents/knowledge-search',
 
+  // search: the box in the top bar, the page, and the commands a unit adds.
+  'components/search/SearchTrigger',
+  'components/search/SearchView',
+  'components/search/destinations',
+  'hooks/useSearchEverything',
+
   // documents: the upload and ingest forms and the document hooks.
   'components/documents/DocumentProgress',
   'components/documents/DocumentsList',
+  'components/documents/DocumentsMaintenance',
   'components/documents/DocumentWritten',
   'components/documents/IngestTextForm',
   'components/documents/documents-view',
@@ -988,6 +996,7 @@ const CONTRACTS_ENTRIES = Object.freeze([
   'org/domain-grants',
   'org/groups',
   'home',
+  'search',
   'notifications',
   'org/tenant-settings',
   'org/tenants',
@@ -1057,6 +1066,7 @@ const CONTRACTS_ENTRIES = Object.freeze([
   'routes/groups',
   'routes/health',
   'routes/home',
+  'routes/search',
   'routes/integrations',
   'routes/invitations',
   'routes/keys',
@@ -1171,6 +1181,8 @@ const CORE_ENTRIES = Object.freeze([
   // Services, what people see: activity, notifications, Home.
   'activity/activity',
   'home/home',
+  'search/match',
+  'search/search',
   'notifications/notifications',
   // Services, uploads: the upload service and its targets.
   'files/uploads',
@@ -1487,6 +1499,7 @@ const TESTKIT_ENTRIES = Object.freeze([
   'conformance/routes/groups',
   'conformance/routes/health',
   'conformance/routes/home',
+  'conformance/routes/search',
   'conformance/routes/host',
   'conformance/routes/integrations',
   'conformance/routes/invitations',

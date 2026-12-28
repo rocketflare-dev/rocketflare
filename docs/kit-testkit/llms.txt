@@ -104,6 +104,7 @@ describeMcpRoutes conformance/routes/mcp:9-15 const
 describeMeRoutes conformance/routes/me:9-15 const
 describeMembersRoutes conformance/routes/members:9-15 const
 describeNotificationsRoutes conformance/routes/notifications:9-15 const
+describeSearchRoutes conformance/routes/search:9-15 const
 describeTenantRoutes conformance/routes/tenant:9-15 const
 describeTracesRoutes conformance/routes/traces:9-15 const
 describeUploadsRoutes conformance/routes/uploads:9-15 const

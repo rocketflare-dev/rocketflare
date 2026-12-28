@@ -256,6 +256,15 @@ const searchFiltersSchema = z
     contentTypes: filterValues,
     createdFrom: z.iso.date().optional(),
     createdTo: z.iso.date().optional(),
+    /** The days the documents were written, both ends included. */
+    writtenFrom: z.iso.date().optional(),
+    writtenTo: z.iso.date().optional(),
+    /** Only documents a fact about this entity was read from. */
+    about: z.object({ type: z.string().min(1).max(200), id: z.uuid() }).optional(),
+  })
+  .refine(f => !f.writtenFrom || !f.writtenTo || f.writtenFrom <= f.writtenTo, {
+    message: 'The start date must be on or before the end date',
+    path: ['writtenTo'],
   })
   .refine(f => !f.createdFrom || !f.createdTo || f.createdFrom <= f.createdTo, {
     message: 'The start date must be on or before the end date',

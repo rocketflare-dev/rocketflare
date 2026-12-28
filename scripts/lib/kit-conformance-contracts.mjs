@@ -299,6 +299,10 @@ export const CONFORMANCE_CONTRACTS = Object.freeze({
       module: './routes/home',
       status: COVERED,
     }),
+    routes('route:search', 'the search box', [], ['kit-ui'], {
+      module: './routes/search',
+      status: COVERED,
+    }),
     routes(
       'route:integrations',
       'integrations: the overview, installations and connections',

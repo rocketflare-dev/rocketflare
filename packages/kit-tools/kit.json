@@ -410,20 +410,15 @@
           },
           {
             "file": "apps/web/src/ui/App.tsx",
-            "statements": ["DocumentsPage", "SearchPage", "DocumentViewPage", "EntityPage"]
+            "statements": ["DocumentsPage", "DocumentViewPage", "EntityPage"]
           },
           {
             "file": "apps/web/src/ui/App.tsx",
-            "routes": [
-              "/documents",
-              "/documents/:documentId",
-              "/knowledge/entities/:type/:id",
-              "/search"
-            ]
+            "routes": ["/documents", "/documents/:documentId", "/knowledge/entities/:type/:id"]
           },
           {
             "file": "apps/web/src/ui/nav.ts",
-            "entries": ["KIT_NAV.knowledge", "KIT_NAV.search"],
+            "entries": ["KIT_NAV.knowledge"],
             "in": "items"
           },
           {

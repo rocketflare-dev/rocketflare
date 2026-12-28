@@ -35,6 +35,7 @@ import { describeMeRoutes } from '../../src/conformance/routes/me'
 import { describeMembersRoutes } from '../../src/conformance/routes/members'
 import { describeNotificationsRoutes } from '../../src/conformance/routes/notifications'
 import { routeFeatureProblems } from '../../src/conformance/routes/route-features'
+import { describeSearchRoutes } from '../../src/conformance/routes/search'
 import { describeTenantRoutes } from '../../src/conformance/routes/tenant'
 import { describeTracesRoutes } from '../../src/conformance/routes/traces'
 import { describeUploadsRoutes } from '../../src/conformance/routes/uploads'
@@ -67,6 +68,7 @@ describeFeedbackRoutes(host)
 describeGroupsRoutes(host)
 describeHealthRoutes(host)
 describeHomeRoutes(host)
+describeSearchRoutes(host)
 describeIntegrationsRoutes(host)
 describeInvitationsRoutes(host)
 describeKeysRoutes(host)

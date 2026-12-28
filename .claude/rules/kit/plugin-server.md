@@ -137,6 +137,9 @@ Writing an agent: `.claude/rules/kit/agents.md`.
   open your unit; without it chat does not know your records are there
 - `knowledgeEntityTypes` are `<id>.<name>`, with schemas that render as JSON Schema (`z.iso.date()`,
   never `z.date()`); your own `resolve` filters by tenant
+- **Things people look up by name are `searchLists`**, shown in the search box and on `/search`: `kind` is
+  `<id>.<name>`, and `find(ctx, { q, limit, signal })` runs as the reader. Filter by `ctx.tenantId` and by what
+  they may see, and escape the pattern (`containsPattern`)
 
 ## Hooks
 

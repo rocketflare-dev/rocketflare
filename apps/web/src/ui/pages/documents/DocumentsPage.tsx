@@ -4,11 +4,12 @@
  * form above the list (`?tab=text|file`, so a link can open it): paste text → `POST
  * /api/ai/documents/ingest`, or a file (type/size checked client-side with the shared allowlist) →
  * the `documents` upload target (straight to storage). With knowledge facts on,
- * `?view=review|facts` are the page's other two views. Hybrid search is its own page, `/search`.
+ * `?view=review|facts` are the page's other two views. Search is its own page, `/search`.
  */
 
 import { ArrowUpTrayIcon, PencilSquareIcon, XMarkIcon } from '@heroicons/react/24/outline'
 import { DocumentsList } from '@rocketflare/kit-ui/components/documents/DocumentsList'
+import { DocumentsMaintenance } from '@rocketflare/kit-ui/components/documents/DocumentsMaintenance'
 import { DOCUMENTS_VIEW_PARAMS } from '@rocketflare/kit-ui/components/documents/documents-view'
 import { IngestTextForm } from '@rocketflare/kit-ui/components/documents/IngestTextForm'
 import { UploadDocumentForm } from '@rocketflare/kit-ui/components/documents/UploadDocumentForm'
@@ -132,6 +133,7 @@ export default function DocumentsPage() {
               {ADD_FORMS[adding].form}
             </SectionPanel>
           )}
+          <DocumentsMaintenance />
           <DocumentsList facts={facts} />
         </div>
       )}
