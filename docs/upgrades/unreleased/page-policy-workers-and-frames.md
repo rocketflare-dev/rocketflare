@@ -9,9 +9,9 @@ manual: false
 
 ## What changed
 
-Two porting steps 1.15.1 left out: the page policy it added in `apps/web/src/ui/public/_headers` stops a library that starts its worker from a `blob:` URL, and a frame of the app's own static pages.
+Four porting steps 1.15.1 left out: the page policy it added in `apps/web/src/ui/public/_headers` stops a library that starts its worker from a `blob:` URL, a frame of the app's own static pages, a picture shown from an object URL, and the scripts a tag manager loads.
 
-- Nothing changes in this release. Since 1.15.1 such a map or viewer stays empty and such a frame is refused, with an error only in the browser's console. No test fails, and `pnpm dev` does not send these headers
+- Nothing changes in this release. Since 1.15.1 such a map, viewer or picture stays empty, and such a frame or script is refused, with an error only in the browser's console. No test fails, and `pnpm dev` does not send these headers
 
 ## How to apply
 
@@ -25,6 +25,8 @@ Two porting steps 1.15.1 left out: the page policy it added in `apps/web/src/ui/
         X-Frame-Options: SAMEORIGIN
 
   <!-- applies: grep apps/web/src/** <iframe\b(?:=>|[^>])*?\ssrc=(?:["']|\{\s*["'`])/(?!/|api/) -->
+- Where a page shows a file from `URL.createObjectURL` as a picture (`<img src>`, a chosen photo's preview), `img-src` refuses `blob:`. Read the file as a `data:` URL instead (`FileReader.readAsDataURL`), which the policy allows. An object URL used only to save a file is not affected. <!-- applies: grep apps/web/src/** createObjectURL(?![\s\S]*\.download\b) -->
+- Where a page loads a tag manager, its own origin in `APP_CSP_SOURCES` is not enough: each script and frame its tags load needs an origin too. Ask whoever manages the tags for the list, and add those origins to `script-src` and `frame-src` on the pages that load it, in a rule of their own in `_headers` as above (`! Content-Security-Policy` first). A tag added later needs the same. <!-- applies: grep apps/web/src/** googletagmanager\.com -->
 
 ## Conflicts to expect
 
@@ -32,4 +34,4 @@ None.
 
 ## Verify
 
-- `pnpm build`, then `pnpm web exec vite preview`, which serves the built pages with `_headers`. Open each page named above and read the browser's console: no line says a worker or a frame was refused, and the map, viewer or frame draws. Build with the library's token set, or the map never loads and the check proves nothing
+- `pnpm build`, then `pnpm web exec vite preview`, which serves the built pages with `_headers`. Open each page named above and read the browser's console: no line says a worker, frame, picture or script was refused, and the map, viewer, frame or picture draws. Build with the library's token set, or the map never loads and the check proves nothing
