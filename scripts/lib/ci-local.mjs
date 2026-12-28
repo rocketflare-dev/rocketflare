@@ -104,7 +104,6 @@ export const EXPRESSIONS = {
         ? 'there are no CI plugins to install'
         : `${copyJobPaths(ctx, 'plugins')?.reason ?? 'no plugin path changed'}; \`--plugins\` runs it anyway`,
   },
-  "vars.RF_RUNNER || 'ubuntu-latest'": { why: 'runs-on: this machine', value: () => 'local' },
 }
 
 /**
