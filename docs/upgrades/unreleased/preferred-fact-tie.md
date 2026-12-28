@@ -13,7 +13,7 @@ When two facts that disagree have the same date and equally trusted sources, `lo
 
 ## How to apply
 
-Nothing.
+None.
 
 ## Conflicts to expect
 

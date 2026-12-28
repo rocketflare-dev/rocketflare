@@ -32,6 +32,7 @@ import path from 'node:path'
 import { pgErrorCode } from '@rocketflare/kit-core/db/client'
 import { APP_ROLE } from '@rocketflare/kit-core/db/internal/rls'
 import postgres from 'postgres'
+import { appendDataSteps } from '../src/database/data-steps.mjs'
 import {
   foreignKeyOrderIssues,
   orderForeignKeys,
@@ -45,6 +46,7 @@ import {
   newMigrationFiles,
   type SnapshotIndexes,
   scratchCheckRefusal,
+  scratchCreateFailure,
   scratchDatabaseName,
   unansweredGenerate,
   withDatabase,
@@ -70,8 +72,7 @@ async function scratchCheck(added: string[]): Promise<number> {
     try {
       await admin.unsafe(`CREATE DATABASE "${name}"`)
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error)
-      console.log(`· scratch check skipped: could not create a scratch database (${message}).`)
+      console.log(`· scratch check skipped: ${scratchCreateFailure(error)}.`)
       return 0
     }
     // Policies name the app role; it is cluster-wide, so it exists wherever `db:migrate` ran.
@@ -185,6 +186,19 @@ function orderForeignKeysIn(files: readonly string[]): void {
   }
 }
 
+/** The rows a kit release fills, after the columns this run added (`../src/database/data-steps.mjs`). */
+function appendDataStepsIn(files: readonly string[]): void {
+  for (const file of files) {
+    const p = path.join(MIGRATIONS, file)
+    const { sql, steps } = appendDataSteps(readFileSync(p, 'utf8'))
+    if (steps.length === 0) continue
+    writeFileSync(p, sql)
+    for (const s of steps) {
+      console.log(`· migrations/${file}: added the kit's ${s.version} data step: ${s.what}.`)
+    }
+  }
+}
+
 /**
  * Two schema objects with one SQL name, refused before drizzle-kit runs: it would keep one and
  * write a DROP TABLE for the other's old name (`duplicateTableNames`). The barrel is the file
@@ -241,6 +255,7 @@ async function main(argv: string[]): Promise<number> {
   }
   if (added.length === 0) return 0
   orderForeignKeysIn(added)
+  appendDataStepsIn(added)
   return orderCheck(added) || scratchCheck(added)
 }
 

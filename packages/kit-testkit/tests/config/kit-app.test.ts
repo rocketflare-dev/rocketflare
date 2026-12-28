@@ -39,15 +39,24 @@ describe('the fixture app', () => {
       .filter((v): v is PgTable => v instanceof PgTable)
       .map(t => getTableName(t))
       .sort()
-    const snapshots = readdirSync(path.join(MIGRATIONS, 'meta'))
-      .filter(f => f.endsWith('_snapshot.json'))
-      .sort()
-    const latest = JSON.parse(
-      readFileSync(path.join(MIGRATIONS, 'meta', snapshots.at(-1) as string), 'utf8')
-    ) as { tables: Record<string, { name: string }> }
-    const migrated = Object.values(latest.tables)
-      .map(t => t.name)
-      .sort()
+    // The SQL itself, in the journal's order: what a database migrated from this folder holds.
+    const journal = JSON.parse(
+      readFileSync(path.join(MIGRATIONS, 'meta/_journal.json'), 'utf8')
+    ) as { entries: { tag: string }[] }
+    const files = journal.entries.map(e => `${e.tag}.sql`)
+    expect(readdirSync(MIGRATIONS).filter(f => f.endsWith('.sql'))).toEqual(files)
+    const tables = new Set<string>()
+    const TABLE_DDL =
+      /^(?:(CREATE|DROP) TABLE (?:IF (?:NOT )?EXISTS )?"(\w+)"|ALTER TABLE "(\w+)" RENAME TO "(\w+)")/gm
+    for (const file of files) {
+      const ddl = readFileSync(path.join(MIGRATIONS, file), 'utf8')
+      for (const [, verb, name, from, to] of ddl.matchAll(TABLE_DDL)) {
+        if (verb === 'CREATE') tables.add(name as string)
+        else tables.delete((verb === 'DROP' ? name : from) as string)
+        if (to) tables.add(to)
+      }
+    }
+    const migrated = [...tables].sort()
     expect(declared.length).toBeGreaterThan(0)
     expect(migrated).toEqual(declared)
   })

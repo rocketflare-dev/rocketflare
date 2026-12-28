@@ -70,6 +70,13 @@ const TENANCY_MODE = process.env.TENANCY_MODE === 'single' ? 'single' : 'multi'
 /** The one dev origin: the UI, the API and `/ws` share it (a tunnel URL stays as it is). */
 const APP_URL = process.env.APP_URL || `http://localhost:${devPort().port}`
 const DEMO = process.argv.includes('--demo') || process.env.SEED_DEMO === '1'
+const USAGE = `pnpm seed: fill the development database. Safe to run again.
+
+  pnpm seed                                    an organisation, its people and one API key
+  pnpm seed --demo                             the same, and a workspace in use (or SEED_DEMO=1)
+  pnpm seed --feature <flag>[=on|off][@<slug>] set a feature flag for the seeded organisation, or
+                                               for the one with that slug (repeatable)
+  pnpm seed --help                             this text`
 // Parsed up front so a malformed `--feature` fails before anything is written.
 const FEATURE_REQUESTS = parseSeedFeatureArgs(process.argv.slice(2))
 
@@ -200,6 +207,10 @@ interface SeedExampleAgents {
  * WebSocket may never release the process.
  */
 export function runSeed(app: SeedApp): Promise<void> {
+  if (process.argv.includes('--help') || process.argv.includes('-h')) {
+    console.log(USAGE)
+    process.exit(0)
+  }
   return main(app)
     .catch(err => {
       console.error(err)

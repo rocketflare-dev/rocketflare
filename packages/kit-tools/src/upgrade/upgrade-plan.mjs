@@ -55,6 +55,7 @@ import {
   writeFileSync,
 } from 'node:fs'
 import path from 'node:path'
+import { DATA_STEPS } from '../database/data-steps.mjs'
 import {
   BIOME_CONFIG,
   kitTestsCommand,
@@ -2249,6 +2250,21 @@ export function ownCodeFiles(root) {
 }
 
 /**
+ * Where a file of one of the app's OWN plugin packages (`packages/plugin-<id>/src/` and `tests/`)
+ * would sit were that code in `apps/web/`: the path a `grep` over the app's code asks its glob
+ * about too, since an app may keep a domain's code in such a package. Null for any other file, a
+ * package installed from a release included: that code is its publisher's to change.
+ * `ownPackages` is `classifyPluginFolders(root).appOwned`.
+ */
+export function ownPluginCodePath(rel, ownPackages) {
+  const m = rel.match(/^packages\/([^/]+)\/((?:src|tests)\/.+)$/)
+  return m && ownPackages.includes(m[1]) ? `apps/web/${m[2]}` : null
+}
+
+/** Does the glob search a folder (`apps/web/src/**`, or the folder's bare name), not name files? */
+const searchesFolder = glob => glob.includes('**') || /^apps\/web\/(?:src|tests)\/?$/.test(glob)
+
+/**
  * The porting notes this upgrade crosses, each step's condition evaluated against the app once:
  * `{ evaluate, takeKit }`. `evaluate(condition)` is the memoised answer `noteSteps` reads;
  * `takeKit` maps each file a step whose condition holds says to take whole (`resolve: take-kit`)
@@ -2267,7 +2283,8 @@ export function ownCodeFiles(root) {
  * `grep <glob> <regex>` reads the app's own code (`ownCodeFiles`) and counts only what the app
  * wrote: every match in a file the base release did not ship, and in one it shipped, a match the
  * base release's file (rendered as above) does not have as often. Untouched kit scaffold never
- * makes a `grep` true. `present <glob> <regex>` counts that scaffold too. `absent <glob> <regex>` is true when no file under `<glob>` that the app
+ * makes a `grep` true. A glob that searches a folder of `apps/web/` searches the app's own plugin
+ * packages too (`ownPluginCodePath`). `present <glob> <regex>` counts that scaffold too. `absent <glob> <regex>` is true when no file under `<glob>` that the app
  * has (the same list, its whole text, kit scaffold included) matches.
  */
 function gateNotes({ root, base, target, format }) {
@@ -2365,11 +2382,20 @@ function gateNotes({ root, base, target, format }) {
     }
     return appText.get(rel)
   }
-  const matchesIn = (glob, regex) => {
+  let ownPackages = null
+  const inOwnPlugin = (rel, glob) => {
+    if (!searchesFolder(glob)) return false
+    ownPackages ??= classifyPluginFolders(root, {
+      kitIds: Object.keys(base.manifest.packages),
+    }).appOwned
+    const asApp = ownPluginCodePath(rel, ownPackages)
+    return asApp !== null && underGlob(asApp, glob)
+  }
+  const matchesIn = (glob, regex, { inPlugins = false } = {}) => {
     own ??= ownCodeFiles(root)
     const re = new RegExp(regex, 'm')
     return own.filter(rel => {
-      if (!underGlob(rel, glob)) return false
+      if (!underGlob(rel, glob) && !(inPlugins && inOwnPlugin(rel, glob))) return false
       const text = textOf(rel)
       return text !== null && re.test(text)
     })
@@ -2392,7 +2418,7 @@ function gateNotes({ root, base, target, format }) {
   const grepHits = new Map()
   for (const c of conditions) {
     if (c.kind !== 'grep' || grepHits.has(c.source)) continue
-    grepHits.set(c.source, matchesIn(c.glob, c.regex))
+    grepHits.set(c.source, matchesIn(c.glob, c.regex, { inPlugins: true }))
   }
   prepareBase(new Set([...grepHits.values()].flat().filter(shipped)))
 
@@ -2511,21 +2537,35 @@ const MIGRATE_STEP = /`pnpm db:migrate`/
  * migration the upgrade wrote holds every crossed release's tables, and a catch-up over several
  * releases would otherwise list one per release. Applying it still needs a database: when no step
  * left to do asks for `pnpm db:migrate` (the target release's own), the last one stays to do.
- * Released notes are never rewritten, so this is read from their text. `plan.porting` is redone.
+ * Released notes are never rewritten, so this is read from their text. A step that asks for SQL the
+ * upgrade appended to that migration is done too (`by: 'data-step'`). `plan.porting` is redone.
  */
 export function settleGeneratedSteps(plan) {
   const db = plan.database ?? {}
   if (!(db.generated?.length > 0) || (db.prompts ?? []).length > 0) return plan
   const settled = []
+  // The steps whose SQL the upgrade appended to the migration (`dataSteps`).
+  const appended = DATA_STEPS.filter(d => db.generated.some(g => g.dataSteps?.includes(d.id)))
+  let filled = false
   for (const n of plan.notes ?? []) {
     n.steps = (n.steps ?? []).map(step => {
+      if (
+        step.state === 'todo' &&
+        appended.some(d => d.version === n.version && d.step.test(step.text))
+      ) {
+        filled = true
+        return { ...step, state: 'done', by: 'data-step' }
+      }
       if (step.state !== 'todo' || !GENERATE_STEP.test(step.text.trim())) return step
       const done = { ...step, state: 'done', by: 'generated' }
       settled.push({ note: n, done, step })
       return done
     })
   }
-  if (settled.length === 0) return plan
+  if (settled.length === 0) {
+    if (filled) plan.porting = portingSummary(plan.notes)
+    return plan
+  }
   const migrateLeft = (plan.notes ?? []).some(n =>
     n.steps.some(s => s.state === 'todo' && MIGRATE_STEP.test(s.text))
   )

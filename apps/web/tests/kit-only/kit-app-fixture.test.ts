@@ -5,6 +5,7 @@
  * to a route, the assembly, the harness or a kit table shows here until the script runs again.
  */
 import { execFileSync } from 'node:child_process'
+import { existsSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 
@@ -24,5 +25,18 @@ describe('the fixture app snapshot', () => {
       said = `${err.stdout ?? ''}${err.stderr ?? ''}`
     }
     expect(said.trim()).toBe('kit-app fixture: current')
+  })
+
+  // One is the whole schema, about 13,000 lines, and drizzle-kit writes one a migration: every app
+  // takes what is under packages/, and none ever generates a migration there.
+  it('no drizzle snapshot is under packages/: the newest is kept in scripts/codemod/', () => {
+    const files = execFileSync(
+      'git',
+      ['ls-files', '--cached', '--others', '--exclude-standard', '--', 'packages'],
+      { cwd: REPO, encoding: 'utf8', maxBuffer: 1 << 26 }
+    ).split('\n')
+    expect(files.filter(f => /_snapshot\.json$/.test(f) && existsSync(path.join(REPO, f)))).toEqual(
+      []
+    )
   })
 })

@@ -582,7 +582,7 @@ useCitationSources ui-kit-2:218-225 function
 useFeature ui-kit-2:226-235 function — Is a feature on for this session? Reads `session.features` — the array the server resolved — and NEVER the ability.
 useGroups ui-kit-2:236-243 function
 useGroupTypes ui-kit-2:244-251 function
-useMyGroups ui-kit-2:252-261 function — Every member may read their OWN groups — the profile list, and what the picker offers them.
+useMyGroups ui-kit-2:252-261 function — A person's OWN groups — the profile list, and what the picker offers them.
 useNavigationEntries ui-kit-2:262-271 function — `navigationEntries` for the signed-in reader, over the app's assembly.
 usePermissions ui-kit-2:272-279 function
 useRoleContracts ui-kit-2:280-287 function

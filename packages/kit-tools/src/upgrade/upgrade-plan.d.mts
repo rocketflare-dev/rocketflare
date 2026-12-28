@@ -51,9 +51,10 @@ export interface NoteStep {
   /**
    * `edit`: an anchored edit (`anchored-edits.mjs`) the upgrade made did it; `present`: its done
    * test (`doneTest`) matched the tree the upgrade leaves (a clean merge carried the change in);
-   * `generated`: it only asked for the migration the upgrade generated (`settleGeneratedSteps`).
+   * `generated`: it only asked for the migration the upgrade generated (`settleGeneratedSteps`);
+   * `data-step`: the upgrade appended its SQL to that migration (`database/data-steps.mjs`).
    */
-  by?: 'edit' | 'present' | 'generated'
+  by?: 'edit' | 'present' | 'generated' | 'data-step'
   /**
    * With `by: 'present'`, what the upgrade did to the file that matched: `merged` (a clean merge
    * carried the change in), `replaced` / `added` (it wrote the release's file), `edited` (it made
@@ -189,7 +190,7 @@ export interface UpgradePlan {
     warnings: string[]
     migrations: { version: string; migration: string }[]
     /** The migrations `drizzle-kit generate` wrote (filled by `--apply`). */
-    generated: { path: string }[]
+    generated: { path: string; foreignKeysMoved?: string[]; dataSteps?: string[] }[]
     /** Their statements that are not plainly additive (`destructive-sql.mjs`). */
     destructive: { path: string; line: number; text: string; kind: string; why: string }[]
     /** Their additive statements a person should still read (`reviewStatements`). */
@@ -327,6 +328,7 @@ export function noteSteps(
 export type PresentHow = 'merged' | 'replaced' | 'added' | 'edited' | 'kept'
 export function portingSummary(notes: UpgradePlan['notes']): PortingSummary
 export function ownCodeFiles(root: string): string[]
+export function ownPluginCodePath(rel: string, ownPackages: readonly string[]): string | null
 export const NOT_OWN_CODE: readonly string[]
 export const RELEASED_EDITS_DIR: string
 /** Where a scaffold suggestion's diff and merge are written, under the report's folder. */

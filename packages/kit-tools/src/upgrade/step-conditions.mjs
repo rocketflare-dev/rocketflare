@@ -15,7 +15,9 @@
  * - `exists <path>`: the app has the file or folder;
  * - `grep <glob> <regex>`: the app wrote a match of `<regex>` (a JavaScript regular expression,
  *   everything after the glob, read with the `m` flag) in a file under `<glob>`: in a file the base
- *   release did not ship, or in one it shipped, a match the base release's file does not have;
+ *   release did not ship, or in one it shipped, a match the base release's file does not have.
+ *   A glob over a folder of `apps/web/` searches the app's own plugin packages as well, their
+ *   `src/` and `tests/` read as `apps/web/src/` and `apps/web/tests/`;
  * - `present <glob> <regex>`: a file the app has under `<glob>` matches `<regex>`, whoever wrote it:
  *   a decision about a line the kit shipped, which `grep` leaves out;
  * - `absent <glob> <regex>`: no file the app has under `<glob>` matches `<regex>`, whoever wrote

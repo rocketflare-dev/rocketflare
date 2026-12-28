@@ -236,6 +236,31 @@ describe("a step's applies comment", () => {
     }
   })
 
+  it('refuses a grep for a toml line the last release shipped, which grep never counts', () => {
+    const options = {
+      files: ['apps/web/wrangler.toml', 'apps/web/src/kit.ts'],
+      releasedText: (f: string) =>
+        f.endsWith('.toml') ? '[placement]\nmode = "smart"\n' : 'withCells(roles)\n',
+      file: 'docs/upgrades/unreleased/my-change.md',
+    }
+    const problems = (condition: string) =>
+      fragmentProblems(fragment({ apply: `- Do it. <!-- applies: ${condition} -->` }), options)
+    expect(problems('grep apps/web/wrangler*.toml ^mode\\s*=\\s*"smart"').join()).toMatch(
+      /step 1: 'grep' leaves out a line the kit shipped.*wrangler\.toml.*write 'present'/
+    )
+    for (const condition of [
+      'present apps/web/wrangler*.toml ^mode\\s*=\\s*"smart"',
+      'grep apps/web/wrangler*.toml ^mode\\s*=\\s*"off"',
+      // In code, the kit's own call is not the app's: grep is what leaves it out.
+      'grep apps/web/src/kit.ts withCells\\(',
+    ]) {
+      expect(problems(condition), condition).toEqual([])
+    }
+    // The real one: the last release's tomls, read from its tag.
+    const shipped = 'apps/web/wrangler.toml'
+    expect(fragmentCheckOptions(REPO_ROOT).releasedText?.(shipped)).toMatch(/^\[placement\]$/m)
+  })
+
   it('no released step is one no app can be shown', () => {
     const dir = path.join(REPO_ROOT, 'docs/upgrades')
     const { notRead } = fragmentCheckOptions(REPO_ROOT)

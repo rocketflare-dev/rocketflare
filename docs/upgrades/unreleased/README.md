@@ -90,11 +90,17 @@ the upgrader evaluates against the app before it lists the step
 | `edited <path>` | a file the BASE RELEASE shipped the app differs in the app: changed (a kit package file byte for byte, any other rendered into the app's names), or deleted by the app; `<path>/` is a folder, any such file in it. A file the base release did not ship (the app's own, a later release's) never counts, nor one gone because the app removed the example or feature owning it (`pnpm examples remove`: the base's surface whose anchor the app lacks) |
 | `exists <path>` | the app has the file or folder |
 | `grep <glob> <regex>` | the app WROTE a match of `<regex>` under `<glob>`: in a file the base release did not ship, or in one it shipped, a match the base release's file (rendered) does not have as often. Untouched kit scaffold never counts (JavaScript, `m` flag; everything after the glob, so it may hold spaces but no `;` and no `-->`: write `\x3b`) |
-| `present <glob> <regex>` | a file the app has under `<glob>` matches `<regex>`, whoever wrote it: a decision about a line the kit shipped, which `grep` leaves out |
+| `present <glob> <regex>` | a file the app has under `<glob>` matches `<regex>`, whoever wrote it: a decision about a line the kit shipped, which `grep` leaves out. `release-check` refuses a `grep` that the last release's own toml matches |
 | `absent <glob> <regex>` | no file the app has under `<glob>` matches `<regex>`, whoever wrote it (also true when it has no file there): a step for an app that lacks something, e.g. `absent apps/web/vite.config.ts uiBuildReport\(` |
 
 A `<glob>` reads `*` and `**` only. One with neither that names a folder covers every file in it (since 1.17; before,
 it matched nothing), and one with a wildcard is read as written: `apps/*` is the files directly in `apps/`.
+
+A `grep` whose glob holds `**`, or is `apps/web/src` or `apps/web/tests`, also searches the app's OWN plugin packages,
+reading `packages/plugin-<id>/src/` as `apps/web/src/` and its `tests/` as `apps/web/tests/`: write `apps/web/src/**`
+and both are covered. Own means `classifyPluginFolders(…).appOwned`: `.rocketflare.json` marks it `appOwned`, or it has
+neither a record there nor a `release.json`. A plugin installed from a release is its publisher's to change, so only a
+glob that names `packages/` or starts `**` reaches it.
 
 `grep`, `present` and `absent` read what git lists in the app's tree (tracked, and new files it does not
 ignore) less `node_modules`, `.upgrade/`, `docs/upgrades/`, the lockfile, build output, generated

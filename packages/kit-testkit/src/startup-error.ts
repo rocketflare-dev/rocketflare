@@ -26,7 +26,7 @@ export function plainStartupError(
     current = (current as { cause?: unknown }).cause
   }
   const hint = hasCode(error, [TEST_DB_DIVERGED])
-    ? "Test database setup failed (packages/kit-testkit/src/setup/setup.ts): the database is up, its migrations are not this checkout's."
+    ? 'Test database setup failed (packages/kit-testkit/src/setup/setup.ts): the database is up, but this checkout cannot use it.'
     : hasCode(error, ['42710', '42P07', '42P06'])
       ? 'Test database setup failed (packages/kit-testkit/src/setup/setup.ts): a migration found its object already there, so the database\'s migration history differs from this checkout\'s journal (a database left by another checkout, or migrated by hand). Drop it (`DROP DATABASE "<its name>"`, the name in DATABASE_URL) and run again: setup creates and migrates it.'
       : 'Test database setup failed (packages/kit-testkit/src/setup/setup.ts). Run the suite through `pnpm test` or a ' +

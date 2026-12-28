@@ -38,6 +38,7 @@ import {
   writeFileSync,
 } from 'node:fs'
 import path from 'node:path'
+import { appendDataSteps } from '../database/data-steps.mjs'
 import { orderForeignKeys } from '../database/internal/statement-order.mjs'
 import { formatJson } from '../repository/json-format.mjs'
 import { isKitRepository } from '../repository/kit-repository.mjs'
@@ -1012,6 +1013,12 @@ function readGenerated(root, plan, r, before) {
       }
       flagged = destructiveStatements(sql)
       review = reviewStatements(sql)
+      // Read before the kit's own `UPDATE`s join them (`../database/data-steps.mjs`).
+      const filled = appendDataSteps(sql)
+      if (filled.steps.length > 0) {
+        writeFileSync(path.join(root, rel), filled.sql)
+        entry.dataSteps = filled.steps.map(s => s.id)
+      }
     } catch (err) {
       flagged = [
         {

@@ -35,6 +35,7 @@ import { setMemberGroupsRoute } from '@rocketflare/kit-contracts/routes/members'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { queryKeys } from '../api/query-keys'
 import { callRoute } from '../api/route-call'
+import { usePermissions } from './usePermissions'
 
 /** `?force=1` when the caller has answered the 409; nothing otherwise. */
 const forceQuery = (force?: boolean) => ({ force: force ? '1' : undefined })
@@ -65,11 +66,16 @@ export function useGroup(id: string | null) {
   })
 }
 
-/** Every member may read their OWN groups — the profile list, and what the picker offers them. */
+/**
+ * A person's OWN groups — the profile list, and what the picker offers them. Not asked for without
+ * `read Group`, which every built-in role holds and an app's own may not: the server refuses it.
+ */
 export function useMyGroups() {
+  const { can } = usePermissions()
   return useQuery({
     queryKey: queryKeys.groups.mine,
     queryFn: () => callRoute(listMyGroupsRoute, {}),
+    enabled: can('read', 'Group'),
   })
 }
 

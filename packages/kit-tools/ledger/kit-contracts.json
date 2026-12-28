@@ -1293,7 +1293,7 @@
     "kit-contracts/./registry/roles#BUILT_IN_ROLE_KEYS": { "kind": "const", "tier": "public", "hash": "417c2d0b1e72", "refs": [] },
     "kit-contracts/./registry/roles#BuiltInRole": { "kind": "type", "tier": "public", "hash": "e833d2151525", "refs": ["BUILT_IN_ROLE_KEYS"] },
     "kit-contracts/./registry/roles#CONFINABLE_KIT_PREFIXES": { "kind": "const", "tier": "public", "hash": "f074fb711bac", "refs": [] },
-    "kit-contracts/./registry/roles#CONFINED_ROLE_SESSION_PATHS": { "kind": "const", "tier": "public", "hash": "f16193799526", "refs": [] },
+    "kit-contracts/./registry/roles#CONFINED_ROLE_SESSION_PATHS": { "kind": "const", "tier": "public", "hash": "f5c80a0ea158", "refs": [] },
     "kit-contracts/./registry/roles#ROLE_KEY_RE": { "kind": "const", "tier": "public", "hash": "8bed230ab167", "refs": [] },
     "kit-contracts/./registry/roles#RoleContract": { "kind": "interface", "tier": "public", "hash": "ed4dd4e1d5a9", "refs": ["BuiltInRole","RoleTone"] },
     "kit-contracts/./registry/roles#RoleContractOptions": { "kind": "interface", "tier": "public", "hash": "20c1948a5444", "refs": [] },

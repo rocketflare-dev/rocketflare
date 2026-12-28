@@ -34,7 +34,8 @@ A step is left out, or listed as done, when:
 | `info` | never an item: listed once under "New in this release" |
 | `edited <path>` | the app changed that file or folder. With `; resolve: take-kit` the kit's file is taken whole, and the app's is saved under `.upgrade/<version>/released-edits/` |
 | `exists <path>` | the app has it |
-| `grep <glob> <regex>` | the app wrote a match |
+| `grep <glob> <regex>` | the app wrote a match. `apps/web/src/**` also searches the `src/` of its own `packages/plugin-*`, not of a plugin installed from a release |
+| `present <glob> <regex>` | a file the app has matches, the kit's own lines included |
 | `absent <glob> <regex>` | no file matches |
 
 `; done: <glob> <regex>` after a condition names what shows that the change is already in. The exact grammar is
@@ -125,6 +126,9 @@ a catalogue:
 - **Give every step a condition**, so an untouched copy sees only what it must do (`node scripts/note-gates.mjs`)
 - **When the upgrader can make the change itself, write an anchored edit**
   (`packages/kit-tools/src/upgrade/anchored-edits.mjs`) instead of a step
+- **When a new column must be filled from the rows an app has**, add the kit migration's `UPDATE` to
+  `packages/kit-tools/src/database/data-steps.mjs`: `kit:upgrade` and `pnpm db:generate` append it to the
+  migration the app generates. An app generates no `UPDATE` by itself
 
 `pnpm kit:release <version>` folds the fragments into `X.Y.Z.md` and deletes them (`mergeNotes` in
 `scripts/release.mjs`). It joins every fragment's summary into the first paragraph, so tighten that in the note and in

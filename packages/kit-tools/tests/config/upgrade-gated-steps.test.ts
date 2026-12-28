@@ -215,6 +215,59 @@ describe('the upgrade, gated', () => {
     expect(json.porting.info).toBe(1)
   })
 
+  it('grep over the app’s code searches its own plugin packages, not one installed from a release', () => {
+    const { kit, copy } = scene()
+    const manifest = JSON.parse(copy.read('.rocketflare.json'))
+    const surface = (id: string, extra: object) => ({
+      id,
+      kind: 'plugin',
+      label: id,
+      package: `@acme/plugin-${id}`,
+      paths: [`packages/plugin-${id}/**`],
+      source: { repo: 'https://github.com/acme/plugins.git', version: '1.0.0', commit: null },
+      ...extra,
+    })
+    manifest.surfaces = [
+      ...(manifest.surfaces ?? []),
+      surface('converted', { appOwned: true }),
+      surface('bought', {}),
+    ]
+    copy.write('.rocketflare.json', `${JSON.stringify(manifest, null, 2)}\n`)
+    copy.write('packages/plugin-local/src/server/jobs.ts', 'localCall()\n')
+    copy.write('packages/plugin-local/src/kit.ts', 'localKitCall()\n')
+    copy.write('packages/plugin-local/tests/jobs.test.ts', 'localTestCall()\n')
+    copy.write('packages/plugin-converted/src/ui/Page.tsx', 'convertedCall()\n')
+    copy.write('packages/plugin-bought/src/server/jobs.ts', 'boughtCall()\n')
+    copy.commit('the app')
+    const cases: [condition: string, state: string][] = [
+      ['grep apps/web/src/** localCall', 'todo'],
+      ['grep apps/web/src localCall', 'todo'],
+      ['grep apps/web/src/**/*.ts localCall', 'todo'],
+      ['grep apps/**/*.ts localCall', 'todo'],
+      ['grep apps/web/tests/** localTestCall', 'todo'],
+      ['grep apps/web/src/ui/** convertedCall', 'todo'],
+      // Another folder, another extension and a file named exactly are not it.
+      ['grep apps/web/src/** localTestCall', 'not-applicable'],
+      ['grep apps/web/src/**/*.ts convertedCall', 'not-applicable'],
+      ['grep apps/cli/** localCall', 'not-applicable'],
+      ['grep apps/web/src/kit.ts localKitCall', 'not-applicable'],
+      // `present` and `absent` read the globs as written.
+      ['present apps/web/src/** localCall', 'not-applicable'],
+      ['absent apps/web/src/** localCall', 'todo'],
+      // Installed from a release: only a glob that reaches the package itself.
+      ['grep apps/web/src/** boughtCall', 'not-applicable'],
+      ['grep packages/plugin-*/src/** boughtCall', 'todo'],
+    ]
+    kit.release('1.0.1', {
+      'docs/upgrades/1.0.1.md': note(
+        cases.map(([c], i) => `- Step ${i}. <!-- applies: ${c} -->`).join('\n')
+      ),
+    })
+    const r = upgrade(copy, ['--to', '1.0.1'])
+    expect(r.exitCode, r.out).toBe(0)
+    expect(stepsOf(r).map((s, i) => [cases[i]?.[0], s.state])).toEqual(cases)
+  })
+
   it('edited reads only files the base release shipped: not the app own, not a removed example', () => {
     const { kit, copy } = scene()
     // The app removed the example (its anchor gone) and added files of its own.

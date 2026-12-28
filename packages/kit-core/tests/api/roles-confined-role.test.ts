@@ -9,7 +9,10 @@
  * - its own prefix and the session paths (`CONFINED_ROLE_SESSION_PATHS`) answer;
  * - an API key and an MCP token held in the role never resolve, even on its own prefix;
  * - `/ws` is refused, both for the organisation it is confined in and when the socket asked for is
- *   that organisation's while the session is another's.
+ *   that organisation's while the session is another's;
+ * - an upload is started, sent and confirmed on its own prefix, and on no other path: the kit's own
+ *   confirm route, the one path the session's fence leaves to the service, refuses it and deletes
+ *   the bytes.
  *
  * The role's declaration checks are `tests/config/added-role-refusals.test.ts`; a group's domain
  * grant never raising it, `tests/config/domain-roles.test.ts`.
@@ -18,13 +21,17 @@
 import { createApp } from '@kit-app/api/index'
 import { AGENTS } from '@kit-app/api/services/agents/registry'
 import { loadConfig } from '@kit-app/config'
+import { files, pendingUploads } from '@kit-app/db/schema'
 import { kit } from '@kit-app/kit'
 import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
 import type { SessionResponse } from '@rocketflare/kit-contracts/identity/auth'
 import { buildRoleContracts } from '@rocketflare/kit-contracts/registry/roles'
 import { resolveMcpMember } from '@rocketflare/kit-mcp/internal/caller'
 import { updateMcpSettings } from '@rocketflare/kit-mcp/internal/settings'
-import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import {
+  createTestEnv,
+  stubs,
+} from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { createRouter, requestCtx } from '@rocketflare/kit-sdk/http'
 import { memberCan } from '@rocketflare/kit-sdk/public'
 import {
@@ -38,7 +45,10 @@ import {
 } from '@rocketflare/kit-testkit/fixtures/auth'
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
+import { putUpload, ticketOf } from '@rocketflare/kit-testkit/internal/uploads'
+import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
+import { confirmUpload, createUpload } from '../../src/files/uploads'
 import { notify } from '../../src/notifications/notifications'
 import { checkMatrix, kitRoles, withAppRoles } from '../../src/permissions/internal'
 import { authRequester, runRequester } from '../../src/permissions/internal/member-ability'
@@ -70,6 +80,12 @@ const fixtureUnit = (id: string): CoreUnit => {
       202
     )
   )
+  // The unit's own upload path, over the kit's service: the kit's `/api/uploads` is shut to the role.
+  router.post('/uploads', async c => c.json(await createUpload(c, await c.req.json()), 201))
+  router.post('/uploads/:id/confirm', async c => {
+    const { status, body } = await confirmUpload(c, c.req.param('id'))
+    return c.json(body as object, status)
+  })
   return {
     id,
     kind: 'plugin',
@@ -142,6 +158,28 @@ describe('a confined role is shut by default', () => {
     expect((await call('/auth/logout', { method: 'POST', headers: o.cookie })).status).toBe(204)
   })
 
+  it("signs in through development's quick login, which no other environment has", async () => {
+    const o = await outsider()
+    const login = (APP_ENV: 'development' | 'staging' | 'production') =>
+      request(
+        '/auth/dev-login',
+        { method: 'POST', headers: o.cookie },
+        { app: app as never, env: createTestEnv({ APP_ENV }), json: { email: o.user.email } }
+      )
+    const signedIn = await login('development')
+    expect(signedIn.status).toBe(200)
+    expect((await json<SessionResponse>(signedIn)).tenant?.role).toBe('fixtureOutsider')
+    // The session it answers is as confined as any other of theirs.
+    const cookie = { Cookie: signedIn.headers.getSetCookie()[0]?.split(';')[0] ?? '' }
+    expect((await call(OWN, { headers: cookie })).status).toBe(200)
+    await refused(await call('/api/members', { headers: cookie }), 'the new session')
+    for (const deployed of ['staging', 'production'] as const) {
+      const res = await login(deployed)
+      expect(res.status, deployed).toBe(404)
+      expect(res.headers.getSetCookie(), deployed).toEqual([])
+    }
+  })
+
   it('never resolves an API key, even on its own prefix', async () => {
     const o = await outsider()
     const { key } = await createTestApiKey(db, o.tenant.id, o.user.id, { scopes: ['*'] })
@@ -187,6 +225,77 @@ describe('a confined role is shut by default', () => {
     // Their own organisation's socket is theirs: the request reaches the hub.
     const own = await call(`/ws?tenantId=${home.id}`, { headers: { ...homeCookie, ...UPGRADE } })
     expect(own.status).not.toBe(403)
+  })
+})
+
+describe('a confined role uploads on its own prefix alone', () => {
+  const TEXT = 'hello world'
+
+  /** An outsider with the bytes of an upload, started on their own prefix, already stored. */
+  async function sent() {
+    const o = await outsider()
+    const ticket = await ticketOf(
+      await call(
+        `${OWN}/uploads`,
+        { method: 'POST', headers: o.cookie },
+        {
+          json: {
+            target: 'uploads',
+            name: 'notes.txt',
+            contentType: 'text/plain',
+            size: TEXT.length,
+          },
+        }
+      )
+    )
+    expect((await putUpload(env, ticket, TEXT)).status).toBe(200)
+    const confirm = (prefix: string, headers = o.cookie) =>
+      call(`${prefix}/${ticket.uploadId}/confirm`, { method: 'POST', headers })
+    const state = async () => ({
+      stored: [...stubs(env).files.objects.keys()].filter(key => key.includes(o.tenant.id)).length,
+      recorded: (
+        await db.select({ id: files.id }).from(files).where(eq(files.tenantId, o.tenant.id))
+      ).length,
+      claimed: (
+        await db
+          .select({ at: pendingUploads.confirmedAt })
+          .from(pendingUploads)
+          .where(eq(pendingUploads.id, ticket.uploadId))
+      ).some(row => row.at !== null),
+    })
+    return { o, confirm, state }
+  }
+
+  it('confirms on its own prefix, once', async () => {
+    const { confirm, state } = await sent()
+    expect((await confirm(`${OWN}/uploads`)).status).toBe(201)
+    expect(await state()).toEqual({ stored: 1, recorded: 1, claimed: true })
+    expect((await confirm(`${OWN}/uploads`)).status).toBe(404)
+  })
+
+  it("is refused on the kit's confirm route, which deletes the bytes", async () => {
+    const { confirm, state } = await sent()
+    await refused(await confirm('/api/uploads'), 'the kit confirm route')
+    expect(await state()).toEqual({ stored: 0, recorded: 0, claimed: false })
+  })
+
+  it("is refused on another unit's path, and starts nothing on the kit's or that unit's", async () => {
+    const { o, confirm, state } = await sent()
+    await refused(await confirm(`${LATER}/uploads`), 'another unit')
+    // The fence refused it before the service ran: the upload is still theirs to confirm.
+    expect(await state()).toEqual({ stored: 1, recorded: 0, claimed: false })
+    for (const path of ['/api/uploads', `${LATER}/uploads`]) {
+      await refused(
+        await call(path, { method: 'POST', headers: o.cookie }, { json: { target: 'uploads' } }),
+        path
+      )
+    }
+  })
+
+  it("never confirms another person's upload on its own prefix", async () => {
+    const { o, confirm, state } = await sent()
+    expect((await confirm(`${OWN}/uploads`, o.memberCookie)).status).toBe(404)
+    expect(await state()).toEqual({ stored: 1, recorded: 0, claimed: false })
   })
 })
 
