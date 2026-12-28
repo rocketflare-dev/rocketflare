@@ -158,6 +158,28 @@ describe('a confined role is shut by default', () => {
     expect((await call('/auth/logout', { method: 'POST', headers: o.cookie })).status).toBe(204)
   })
 
+  it("signs in through development's quick login, which no other environment has", async () => {
+    const o = await outsider()
+    const login = (APP_ENV: 'development' | 'staging' | 'production') =>
+      request(
+        '/auth/dev-login',
+        { method: 'POST', headers: o.cookie },
+        { app: app as never, env: createTestEnv({ APP_ENV }), json: { email: o.user.email } }
+      )
+    const signedIn = await login('development')
+    expect(signedIn.status).toBe(200)
+    expect((await json<SessionResponse>(signedIn)).tenant?.role).toBe('fixtureOutsider')
+    // The session it answers is as confined as any other of theirs.
+    const cookie = { Cookie: signedIn.headers.getSetCookie()[0]?.split(';')[0] ?? '' }
+    expect((await call(OWN, { headers: cookie })).status).toBe(200)
+    await refused(await call('/api/members', { headers: cookie }), 'the new session')
+    for (const deployed of ['staging', 'production'] as const) {
+      const res = await login(deployed)
+      expect(res.status, deployed).toBe(404)
+      expect(res.headers.getSetCookie(), deployed).toEqual([])
+    }
+  })
+
   it('never resolves an API key, even on its own prefix', async () => {
     const o = await outsider()
     const { key } = await createTestApiKey(db, o.tenant.id, o.user.id, { scopes: ['*'] })

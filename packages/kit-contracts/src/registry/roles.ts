@@ -84,12 +84,13 @@ export interface AddedRole {
 
 /**
  * The paths a confined role's session always resolves on: who am I, switch organisation, sign out,
- * accept an invitation.
+ * accept an invitation, and development's quick login, which is 404 in every other environment.
  */
 export const CONFINED_ROLE_SESSION_PATHS = [
   '/auth/session',
   '/auth/select-tenant',
   '/auth/logout',
+  '/auth/dev-login',
   '/api/invite',
 ] as const
 

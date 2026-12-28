@@ -522,7 +522,7 @@
     "kit-contracts": {
       "name": "@rocketflare/kit-contracts",
       "version": "1.25.0",
-      "digest": "44bba1af6c6b940d551c65d6fe44123294d9bde593e46b9ae9397f08055124c1",
+      "digest": "194b76a57ead4f3bb335563b0e6c34c455e741425c6caa37305c09aaddc27846",
       "dependencies": {
         "@ag-ui/core": "1.0.4",
         "@casl/ability": "7.1.1",
@@ -592,7 +592,7 @@
         "src/registry/permissions.ts": "c8fb7f9880181d57f5e1aa674991bbfb2ee8ec2e97ac984a5a8e9aa1380e9fa0",
         "src/registry/realtime.ts": "b02015e0c03bf52e3a29102c5260bb3433ff09416fb14b76d82797d8ddb97d13",
         "src/registry/registry.ts": "20e55895fef3e6fbd23548f65c77d49c79b8180dfe4c33bab6beb22d592d9b13",
-        "src/registry/roles.ts": "7208d40e13cded4acf326b7644d1563fd4c7bb04351f4f6b11a64472b26c4b51",
+        "src/registry/roles.ts": "06994d47618207e66a9d8b45426e02b29cdcde76a0b4e0beae94e60d69c20589",
         "src/registry/subjects.ts": "50d18a1a3ec6eb9817aa9852ff49e94cc396af2d0f148c10b976e6b5c4d27b7a",
         "src/registry/units.ts": "9507b1c423087c028d8b95c9237f875edc16a175790b3e410ed62642ba13fab2",
         "src/routes/access.ts": "7c6978abbb1cda442f39960e031da2ea8753dcdfaa414c8343eb7d7f0a31b4f1",
@@ -657,7 +657,7 @@
     "kit-core": {
       "name": "@rocketflare/kit-core",
       "version": "1.25.0",
-      "digest": "f04928be418900f4cb268f2c0db13c794cf02f98948a53d3bff4ae0ed60a36c9",
+      "digest": "88692c7d02caf7420de9a4521dab9c979c12393be9a432f9706cf0cb1e67622c",
       "dependencies": {
         "@casl/ability": "7.1.1",
         "@hono/zod-validator": "0.9.1",
@@ -1005,7 +1005,7 @@
         "tests/api/roles-added-role.test.ts": "9b508e22bb8a2c79786c89a13c65d01915cb5982261993c37276870aad62f09e",
         "tests/api/roles-administer-without-reading.test.ts": "b39ddd51e69acf8d0c8a5dbf507437a5a00e663c8eda7dbadd35f55d1c752541",
         "tests/api/roles-ahead-of-rollout.test.ts": "c4909a9b12a653117c04f4d635b0e3171e4d41ead5af9a2fda833584728ba6a8",
-        "tests/api/roles-confined-role.test.ts": "5a299ac6bde640ebd387782e63f52200b5670574e3bd2a4775640e1737bb7ef6",
+        "tests/api/roles-confined-role.test.ts": "0d78d9fbd68ec1059693f743593bf63938bc66df0daae8f2b4303a75ec6fe940",
         "tests/api/roles-external-role.test.ts": "0cb7086ee4e697998194068100853818c3a8824eccda9f3669a1c118949f9109",
         "tests/api/roles-fixture-app.test.ts": "30edafe893aa80059b206944eea50462b76aa5ac05aa7bdd9826e4a777aadfe6",
         "tests/api/roles-surfaces.test.ts": "9fe3a49220c1431d39f7648b891ab300a4458139b7149a5d44253621c6fb5258",
@@ -2054,7 +2054,7 @@
     "kit-tools": {
       "name": "@rocketflare/kit-tools",
       "version": "1.25.0",
-      "digest": "b5e130ca931f58212efba7ce3705712bd2f76b0b1301a4f69f867e39dd0abf3f",
+      "digest": "740cccafd53cf33c50d4f0cb30a6f86b0266e6eb1a067b6d9614a8aec69a662c",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "oxc-parser": "0.160.0",
@@ -2124,7 +2124,7 @@
         "ledger/kit-agents.json": "4bbcff35106b7330971ccf73a5681a9e25525fc897a9232a19d99cf39900c0af",
         "ledger/kit-ai.json": "e49c55321fea90dc29c08dbac5d02dd2bd13dd6af4c00d9418024aa2745d48b8",
         "ledger/kit-cli.json": "544d4a457971ff58e6acffe585fe233065ac360e09e909c77fc609e1c8f9bea0",
-        "ledger/kit-contracts.json": "dbd1022d904333b169151a303ede669659f12a84ebdc1d928e7ffca7837b2cfc",
+        "ledger/kit-contracts.json": "effba41f6bf9e2c1958313196a329706da489c73a9eb3726bb4963e6f79cb0af",
         "ledger/kit-core.json": "e52ff23689b26e8f1ff23fa92e938e01c423bb96cfe9505d06324214f8b6c953",
         "ledger/kit-evals.json": "8951620e08a70e0eb212e3d5f3e89924c9faf02c4802a107a71947c90a18a607",
         "ledger/kit-examples.json": "6514d82f633601566571a93c777256520c3cd98723288e559e34dc2fe3d4c2aa",
