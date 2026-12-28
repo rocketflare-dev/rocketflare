@@ -539,7 +539,7 @@ Never edit one by hand. `pnpm kit:regen` runs the first five, in this order:
 |---|---|
 | `scripts/kit-boundaries-*baseline.txt`, `scripts/kit-conformance-baseline.txt`, `scripts/kit-actor-baseline.txt` | `pnpm kit:boundaries --update` |
 | `scripts/kit-thin-pages-baseline.txt` | `pnpm kit:thin-pages --update` |
-| `packages/kit-testkit/kit-app/`, `packages/kit-testkit/migrations/` | `node scripts/codemod/kit-app-fixture.mjs`, then `pnpm kit:regen` |
+| `packages/kit-testkit/kit-app/`, `packages/kit-testkit/migrations/`, `scripts/codemod/kit-app-snapshot.json` (drizzle's newest schema snapshot: it never ships) | `node scripts/codemod/kit-app-fixture.mjs`, then `pnpm kit:regen` |
 | `packages/kit-testkit/ROUTE-CASES.md` | `ROUTE_CASES_WRITE=1 pnpm test config packages/kit-testkit/tests/config/route-cases.test.ts`, then `pnpm kit:regen` |
 | `docs/roles-table.md` | `pnpm web roles:table` |
 | `apps/web/worker-configuration.d.ts` | `pnpm typecheck` |

@@ -16,6 +16,7 @@ packages/kit-tools/release.json linguist-generated
 # The test kit's fixture app, copied from the app
 packages/kit-testkit/kit-app/** linguist-generated
 packages/kit-testkit/migrations/** linguist-generated
+scripts/codemod/kit-app-snapshot.json linguist-generated
 packages/kit-testkit/ROUTE-CASES.md linguist-generated
 
 # `pnpm typecheck`
