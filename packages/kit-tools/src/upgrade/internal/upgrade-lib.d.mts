@@ -259,6 +259,8 @@ export interface NoteCheckOptions {
   /** What the kit ships, and what the upgrader never reads: for `deadConditions`. */
   files?: readonly string[] | null
   notRead?: readonly string[]
+  /** The last release's text of a file, or null: for `shippedLineConditions`. */
+  releasedText?: (file: string) => string | null
 }
 
 /**
@@ -293,6 +295,11 @@ export function fragmentProblems(
 export function deadConditions(
   howToApply: string,
   options?: { files?: readonly string[] | null; notRead?: readonly string[] }
+): string[]
+/** The `grep` steps about a toml line the last release shipped, which `grep` never counts. */
+export function shippedLineConditions(
+  howToApply: string,
+  options?: Pick<NoteCheckOptions, 'files' | 'releasedText'>
 ): string[]
 export function compareVersions(a: string, b: string): -1 | 0 | 1
 export const VERSION_RE: RegExp

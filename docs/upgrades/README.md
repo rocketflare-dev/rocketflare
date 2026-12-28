@@ -35,6 +35,7 @@ A step is left out, or listed as done, when:
 | `edited <path>` | the app changed that file or folder. With `; resolve: take-kit` the kit's file is taken whole, and the app's is saved under `.upgrade/<version>/released-edits/` |
 | `exists <path>` | the app has it |
 | `grep <glob> <regex>` | the app wrote a match |
+| `present <glob> <regex>` | a file the app has matches, the kit's own lines included |
 | `absent <glob> <regex>` | no file matches |
 
 `; done: <glob> <regex>` after a condition names what shows that the change is already in. The exact grammar is

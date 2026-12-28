@@ -35,7 +35,7 @@
  *
  * Exit 0 ok · 1 a check failed · 2 usage.
  */
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import { appendFileSync, existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -194,6 +194,19 @@ function shippedFiles(root, manifest) {
   }
 }
 
+/** Reads a file as the last release shipped it: `(path) => text`, null when it had none. */
+function releasedText(root) {
+  const texts = new Map()
+  return file => {
+    if (!texts.has(file)) {
+      const { version } = JSON.parse(read(root, 'package.json'))
+      const r = spawnSync('git', ['show', `${version}:${file}`], { cwd: root, encoding: 'utf8' })
+      texts.set(file, r.status === 0 ? r.stdout : null)
+    }
+    return texts.get(file)
+  }
+}
+
 /**
  * The checks a fragment is held to, with the surface ids from the KIT's manifest when there is
  * one (a plugin repository has none, and `surfaceIds: null` skips that check honestly).
@@ -203,7 +216,9 @@ export function fragmentCheckOptions(root = SCRIPT_ROOT) {
   const manifest = readTreeManifest(root)
   if (!manifest) return { surfaceIds: null }
   return {
-    ...(isKitRepository(root) ? { files: shippedFiles(root, manifest) } : {}),
+    ...(isKitRepository(root)
+      ? { files: shippedFiles(root, manifest), releasedText: releasedText(root) }
+      : {}),
     notRead: NOT_OWN_CODE,
     surfaceIds: (manifest.surfaces ?? []).map(s => s.id),
     retiredSurfaceIds: manifest.retiredSurfaces ?? {},

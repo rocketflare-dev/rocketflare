@@ -1172,6 +1172,30 @@ export function deadConditions(howToApply, { files = null, notRead = [] } = {}) 
 }
 
 /**
+ * Every `grep` step about a line the kit shipped in a toml, as `step <n>: <why>`. A toml is values
+ * an app keeps, and `grep` counts only what the app wrote: `mode = "smart"`, left as the kit shipped
+ * it, was reported "not applicable" to the very apps the step was for. In code the same match is
+ * the kit's own call, which `grep` is right to leave out. `releasedText(path)` is the last
+ * release's file, or null.
+ */
+export function shippedLineConditions(howToApply, { files = null, releasedText } = {}) {
+  if (!files || !releasedText) return []
+  return stepTexts(howToApply).flatMap((text, i) => {
+    const { condition } = splitStepCondition(text)
+    if (condition?.kind !== 'grep') return []
+    const regex = new RegExp(condition.regex, 'm')
+    const file = files.find(
+      f => f.endsWith('.toml') && underGlob(f, condition.glob) && regex.test(releasedText(f) ?? '')
+    )
+    return file
+      ? [
+          `step ${i + 1}: 'grep' leaves out a line the kit shipped, and the last release's ${file} matches '${condition.regex}': write 'present', or a regex the kit's line does not match`,
+        ]
+      : []
+  })
+}
+
+/**
  * Everything wrong with one fragment, as sentences — `noteProblems` (the note schema, so a
  * fragment's lists, booleans, migrations and surfaces obey exactly the rules a note's do) plus
  * what is particular to a fragment: no release fields, a valid `order`, exactly the four headings,
@@ -1226,6 +1250,9 @@ export function fragmentProblems(text, options = {}) {
   const { files, notRead } = options
   for (const p of deadConditions(sectionOf(body, '## How to apply') ?? '', { files, notRead })) {
     problems.push(say(`'## How to apply' ${p}, so the step would never be shown`))
+  }
+  for (const p of shippedLineConditions(sectionOf(body, '## How to apply') ?? '', options)) {
+    problems.push(say(`'## How to apply' ${p}`))
   }
   return [...new Set(problems)]
 }

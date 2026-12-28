@@ -15,7 +15,7 @@ manual: false
 
 ## How to apply
 
-Nothing.
+None.
 
 ## Conflicts to expect
 

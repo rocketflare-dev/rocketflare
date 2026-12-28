@@ -90,7 +90,7 @@ the upgrader evaluates against the app before it lists the step
 | `edited <path>` | a file the BASE RELEASE shipped the app differs in the app: changed (a kit package file byte for byte, any other rendered into the app's names), or deleted by the app; `<path>/` is a folder, any such file in it. A file the base release did not ship (the app's own, a later release's) never counts, nor one gone because the app removed the example or feature owning it (`pnpm examples remove`: the base's surface whose anchor the app lacks) |
 | `exists <path>` | the app has the file or folder |
 | `grep <glob> <regex>` | the app WROTE a match of `<regex>` under `<glob>`: in a file the base release did not ship, or in one it shipped, a match the base release's file (rendered) does not have as often. Untouched kit scaffold never counts (JavaScript, `m` flag; everything after the glob, so it may hold spaces but no `;` and no `-->`: write `\x3b`) |
-| `present <glob> <regex>` | a file the app has under `<glob>` matches `<regex>`, whoever wrote it: a decision about a line the kit shipped, which `grep` leaves out |
+| `present <glob> <regex>` | a file the app has under `<glob>` matches `<regex>`, whoever wrote it: a decision about a line the kit shipped, which `grep` leaves out. `release-check` refuses a `grep` that the last release's own toml matches |
 | `absent <glob> <regex>` | no file the app has under `<glob>` matches `<regex>`, whoever wrote it (also true when it has no file there): a step for an app that lacks something, e.g. `absent apps/web/vite.config.ts uiBuildReport\(` |
 
 A `<glob>` reads `*` and `**` only. One with neither that names a folder covers every file in it (since 1.17; before,

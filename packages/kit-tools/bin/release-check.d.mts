@@ -56,6 +56,8 @@ export function fragmentCheckOptions(root?: string): {
   retiredSurfaceIds?: Record<string, string>
   files?: readonly string[] | null
   notRead?: readonly string[]
+  /** The last release's text of a file, or null when it had none. */
+  releasedText?: (file: string) => string | null
   manifestFile?: string
 }
 /**
