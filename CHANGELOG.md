@@ -7,6 +7,11 @@ copy of the kit forward without recreating anything its owner deleted.
 If you are running a copy: `pnpm kit:upgrade` tells you which of these you are missing. The 0.x
 notes are on the [`0.52` branch](https://github.com/rocketflare-dev/rocketflare/tree/0.52/docs/upgrades).
 
+## 1.25.0 — 2026-12-28
+
+Search is part of the kit, one ⌘K box and one results page over everything a person may see, and a person can now change a fact the knowledge base got wrong, with undo, while an organisation's admin decides whether facts are collected at all.
+[Porting note](docs/upgrades/1.25.0.md).
+
 ## 1.24.0 — 2026-12-27
 
 Every integration is now set up and controlled in one way: an admin turns it on, chooses its options and sets each of its tools to Always allow, Needs approval or Off, and the organisation's account is no longer used for people without their own unless an admin allows it.
