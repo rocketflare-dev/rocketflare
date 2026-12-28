@@ -45,6 +45,7 @@ import {
   newMigrationFiles,
   type SnapshotIndexes,
   scratchCheckRefusal,
+  scratchCreateFailure,
   scratchDatabaseName,
   unansweredGenerate,
   withDatabase,
@@ -70,8 +71,7 @@ async function scratchCheck(added: string[]): Promise<number> {
     try {
       await admin.unsafe(`CREATE DATABASE "${name}"`)
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error)
-      console.log(`· scratch check skipped: could not create a scratch database (${message}).`)
+      console.log(`· scratch check skipped: ${scratchCreateFailure(error)}.`)
       return 0
     }
     // Policies name the app role; it is cluster-wide, so it exists wherever `db:migrate` ran.

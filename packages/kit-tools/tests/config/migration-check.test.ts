@@ -17,6 +17,7 @@ import {
   generatedColumnOrderIssues,
   newMigrationFiles,
   scratchCheckRefusal,
+  scratchCreateFailure,
   scratchDatabaseName,
   unansweredGenerate,
   withDatabase,
@@ -36,6 +37,26 @@ describe('migration-check', () => {
     expect(scratchCheckRefusal(undefined)).toMatch(/not set/)
     expect(scratchCheckRefusal('postgresql://u:p@ep-x-pooler.eu.aws.neon.tech/db')).toMatch(
       /not a local Postgres/
+    )
+  })
+
+  it('says why no scratch database was made, and how to start a dev database that is down', () => {
+    // What Node throws for `localhost` with nothing listening: no message of its own.
+    const refused = Object.assign(
+      new AggregateError([new Error('connect ECONNREFUSED ::1:5432')], ''),
+      { code: 'ECONNREFUSED' }
+    )
+    expect(scratchCreateFailure(refused)).toMatch(
+      /does not answer \(connect ECONNREFUSED ::1:5432\).*`pnpm dev:db:up`/
+    )
+    expect(scratchCreateFailure(Object.assign(new Error(''), { code: 'ECONNREFUSED' }))).toMatch(
+      /\(ECONNREFUSED\)/
+    )
+    const denied = Object.assign(new Error('permission denied to create database'), {
+      code: '42501',
+    })
+    expect(scratchCreateFailure(denied)).toBe(
+      'could not create a scratch database (permission denied to create database)'
     )
   })
 

@@ -55,6 +55,33 @@ export function scratchCheckRefusal(databaseUrl: string | undefined): string | n
   return null
 }
 
+/** What a connection that never reached Postgres reports: Node's codes, postgres.js's, and 57P03 (starting up). */
+const NOT_REACHED = [
+  'ECONNREFUSED',
+  'ECONNRESET',
+  'ETIMEDOUT',
+  'ENOTFOUND',
+  'EHOSTUNREACH',
+  'CONNECT_TIMEOUT',
+  'CONNECTION_CLOSED',
+  '57P03',
+]
+
+/**
+ * Why the scratch database could not be created, and what to run when nothing answered. `localhost`
+ * is two addresses, so Node reports a refused connection as an `AggregateError` with no message.
+ */
+export function scratchCreateFailure(error: unknown): string {
+  const e = (error ?? {}) as ErrorLike & { errors?: unknown }
+  const inner = Array.isArray(e.errors) ? (e.errors as ErrorLike[]) : []
+  const said = [e, ...inner].map(x => x.message).find(m => typeof m === 'string' && m !== '')
+  const code = [e, ...inner].map(x => x.code).find(c => typeof c === 'string')
+  const why = String(said ?? code ?? error)
+  return typeof code === 'string' && NOT_REACHED.includes(code)
+    ? `the dev database does not answer (${why}): start it with \`pnpm dev:db:up\`, then run \`pnpm db:generate --check\``
+    : `could not create a scratch database (${why})`
+}
+
 /** A database name nobody else uses: `<dev db>_gencheck_<suffix>`, kept within 63 bytes. */
 export function scratchDatabaseName(databaseUrl: string, suffix: string): string {
   const base = decodeURIComponent(new URL(databaseUrl).pathname.replace(/^\//, '')) || 'postgres'
