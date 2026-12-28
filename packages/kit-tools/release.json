@@ -162,7 +162,7 @@
     "kit-ai": {
       "name": "@rocketflare/kit-ai",
       "version": "1.25.0",
-      "digest": "a2f6e63410a0f9f055838c76b524f2c259b066a2b2ad0664fca2674a4d915dc2",
+      "digest": "751337b85299ef785136a2b28b3d097e8e3a2b19e512c7571990cf07e888ec96",
       "dependencies": {
         "@ag-ui/encoder": "1.0.4",
         "@anthropic-ai/sdk": "1.23.0",
@@ -238,7 +238,7 @@
         "src/knowledge/facts/internal/extract.ts": "16e4156938b55b108f6008cc7fe65ec586ccadfe64459d26802c25b372d71e54",
         "src/knowledge/facts/internal/facts-read.ts": "42c856e977790239c1808a795b8da4ceb495d8afd76c5d7f619e7793ac72c845",
         "src/knowledge/facts/internal/judge.ts": "9d5e0f620063a3f22c1c60b65b5653931812cb6017903fde6586868ba02bb070",
-        "src/knowledge/facts/internal/lookup.ts": "4af53cbb2a0687ceacb6abcc97b548b60eda17ad271e8b65b5c3053cc10805c4",
+        "src/knowledge/facts/internal/lookup.ts": "33185ccc120e929d598994316a0630f250109a8adfa298930933c0b69ebcc15b",
         "src/knowledge/facts/internal/notify.ts": "dfcf8cde9cf87bd6ddc4b9124bb555b75e69d4df333062a293d6e9f25fae69f6",
         "src/knowledge/facts/internal/registry.ts": "819f90cd775a2dd73703173d51b4f397bd1cedc6d8f0351a3dbb28257eda3856",
         "src/knowledge/facts/internal/resolve.ts": "948030525e6eb356f1ca63212505342043245b88678619d20f457535cba89778",
@@ -372,7 +372,7 @@
         "tests/api/knowledge-facts-visibility.test.ts": "30233dc7afbe2d615df7b06b6ff0a4b5cb5b8d602ba7e4ebfb7d1ffd1c445074",
         "tests/api/knowledge-filter.test.ts": "b652c33031c23572bb3d063ac0e0e806f5224cd59c3663ed5ac1693f7442da78",
         "tests/api/knowledge-promote.test.ts": "76d772e61c7abd2db42081ceb018ff31038ee9325c50440afa0a5d1e8a103ed3",
-        "tests/api/knowledge-references.test.ts": "cfcb0dee361802820d70dfd0861f929e3dd3ea3bf46733fce25e25d2ccbb3813",
+        "tests/api/knowledge-references.test.ts": "33135b4a70b86290cbf6d2ed47bdad502fea12cc8af359f0bbb2ef31ada1186f",
         "tests/api/knowledge-rerank.test.ts": "90bbc7c4232265364ebe1de82f4162dac97ede7639315cdea41b174b39f694aa",
         "tests/api/knowledge-review.test.ts": "e90ff829b6292b23ffcda999ad01ff8cc134f9e5248604c38c7837cfb7cfc100",
         "tests/api/knowledge-search-filters.test.ts": "fff8e84f17c1a5531cf1549882d562822e8fb34bed3743d95765112c1812d208",
