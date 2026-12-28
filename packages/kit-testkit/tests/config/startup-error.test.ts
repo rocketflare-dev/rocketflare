@@ -61,7 +61,7 @@ describe('plainStartupError', () => {
       }
     )
     const { written } = caught(refused)
-    expect(written).toMatch(/the database is up, its migrations are not this checkout's/)
+    expect(written).toMatch(/the database is up, but this checkout cannot use it/)
     expect(written).not.toMatch(/check the database is up/)
   })
 })

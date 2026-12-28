@@ -15,10 +15,12 @@ import {
   type KitDatabase,
   rows,
 } from '@rocketflare/kit-core/db/client'
+import { legacyRoleFromManifest } from '@rocketflare/kit-tools/database/db-roles'
 import { openScriptSql, waitForDatabase } from '@rocketflare/kit-tools/database/internal/sql'
 import { runMigrations } from '@rocketflare/kit-tools/database/migrate'
 import { historyDiverges } from '@rocketflare/kit-tools/gate/internal/test-db-history'
 import {
+  CHECKOUT_ROOT,
   checkoutComment,
   checkoutDatabaseName,
   checkoutPath,
@@ -109,7 +111,8 @@ function pooledHandle<D extends object>(open: () => D): D {
  * a new worktree needs no step of its own. Over TCP whatever the suite driver: the database is
  * local, and the Neon proxy can only reach a database that already exists. A database made for
  * this checkout is labelled with its path, which is what `pnpm test:db:prune` reads. Two runs
- * racing to create it are both fine: the loser sees `duplicate_database`. Never on a remote
+ * racing to create it are both fine: the loser sees `duplicate_database`. One this checkout made
+ * and can no longer migrate (`staleReason`) is dropped and made again. Never on a remote
  * target: a gate branch is the database.
  */
 export async function ensureTestDatabase(): Promise<void> {
@@ -129,20 +132,18 @@ export async function ensureTestDatabase(): Promise<void> {
       [name]
     )
     if (found.length > 0) {
-      const diverged = await divergedHistory(target.toString(), tcp)
-      if (!diverged) return
+      const stale = await staleReason(target.toString(), tcp)
+      if (!stale) return
       // Only this checkout's own database (its name and its label) is ever dropped.
       if (!isThisCheckouts(name, found[0]?.comment ?? null)) {
         throw Object.assign(
           new Error(
-            `the test database ${name} has a migration history other than this checkout's journal (${diverged.why}). It is not labelled as this checkout's, so it is left alone: drop it (DROP DATABASE ${ident}) and run again.`
+            `the test database ${name} is not one this checkout can use: ${stale}. It is not labelled as this checkout's, so it is left alone: drop it (DROP DATABASE ${ident}) and run again.`
           ),
           { code: TEST_DB_DIVERGED }
         )
       }
-      process.stderr.write(
-        `test database ${name}: its migrations are not this checkout's (${diverged.why}); dropping and creating it again\n`
-      )
+      process.stderr.write(`test database ${name}: ${stale}; dropping and creating it again\n`)
       await sql.query(`DROP DATABASE ${ident} WITH (FORCE)`)
     }
     try {
@@ -196,6 +197,30 @@ function isThisCheckouts(name: string, comment: string | null): boolean {
     name === checkoutDatabaseName(base, realPath, databaseSuffix()) &&
     parseCheckoutComment(comment) === realPath
   )
+}
+
+/**
+ * Why the existing database at `url` cannot be migrated to this checkout's schema, or null: another
+ * migration history, or policies left on the role a replanted app had before its replant. The
+ * replant renames the role inside the applied migrations, so the history reads the same.
+ */
+async function staleReason(url: string, env: Record<string, string>): Promise<string | null> {
+  const diverged = await divergedHistory(url, env)
+  if (diverged) return `its migrations are not this checkout's (${diverged.why})`
+  const legacyRole = legacyRoleFromManifest(CHECKOUT_ROOT)
+  if (!legacyRole) return null
+  const sql = openScriptSql(url, env)
+  try {
+    const [row] = await sql.query<{ n: number }>(
+      'SELECT count(*)::int AS n FROM pg_policies WHERE $1::name = ANY (roles)',
+      [legacyRole]
+    )
+    return row?.n
+      ? `${row.n} of its policies name '${legacyRole}', the app's database role before its replant`
+      : null
+  } finally {
+    await sql.end()
+  }
 }
 
 /**
