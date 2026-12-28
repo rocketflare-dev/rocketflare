@@ -31,7 +31,7 @@ function searchOrganisation( db: AiKnowledgeDatabase, env: TestEnv, tenantId: st
 function.
 
 ```ts
-async function seedDocument( db: AiKnowledgeDatabase, input: { tenantId: string title: string ownerUserId?: string | null groupIds?: string[] createdAt?: Date } )
+async function seedDocument( db: AiKnowledgeDatabase, input: { tenantId: string title: string ownerUserId?: string | null groupIds?: string[] /** When it was added, and written. */ createdAt?: Date } )
 ```
 
 ## seedEntity
@@ -47,7 +47,7 @@ async function seedEntity( db: AiKnowledgeDatabase, input: { tenantId: string na
 function.
 
 ```ts
-async function seedFact( db: AiKnowledgeDatabase, input: { tenantId: string entityId: string documentId: string key?: string value: unknown state?: FactState confidence?: number sourceKind?: SourceKind observedAt?: Date reviewerUserId?: string | null entityKind?: 'staging' | 'domain' entityType?: string validFrom?: Date | null validTo?: Date | null quote?: string } )
+async function seedFact( db: AiKnowledgeDatabase, input: { tenantId: string entityId: string documentId: string key?: string value: unknown /** The entity the value names, as `<kind>:<type>:<id>` (`valueRefOf`). */ valueRef?: string | null state?: FactState confidence?: number sourceKind?: SourceKind observedAt?: Date reviewerUserId?: string | null entityKind?: 'staging' | 'domain' entityType?: string validFrom?: Date | null validTo?: Date | null quote?: string } )
 ```
 
 ## useKnowledgeEntityTypes

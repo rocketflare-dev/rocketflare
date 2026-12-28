@@ -9,6 +9,7 @@
  * - `GET /entities/:type/:id` — the entity card.
  * - `GET /mentioned?q=` — the facts about the entities a search query names (the Search page).
  * - `GET /documents/:id/facts` — the facts read from one document (the document viewer).
+ * - `POST /documents/:id/facts/read` — read them again (whoever may edit the document).
  * - `GET /entities` — entities with current facts, counts and filters (the Knowledge Facts view).
  * - `POST /entities/:id/merge` `{ into }` · `/promote` `{ id }` · `/keep-separate`.
  * - `GET /entities/:id/promote-candidates?q=` — the Promote picker (the type's rows matching `q`).
@@ -22,13 +23,16 @@
 import {
   documentFactsAs,
   entityCardAs,
+  entityConnectionsAs,
   keepEntitySeparateAs,
+  knowledgeMapAs,
   listKnowledgeEntitiesAs,
   listReviewItemsAs,
   mentionedFactsAs,
   mergeEntityAs,
   promoteCandidatesAs,
   promoteEntityAs,
+  readDocumentAgainAs,
   reviewFactAs,
 } from '@rocketflare/kit-ai/knowledge/facts/facts-admin'
 import {
@@ -36,6 +40,7 @@ import {
   factReviewRequestSchema,
   type KnowledgeEntityList,
   knowledgeEntityListQuerySchema,
+  knowledgeMapQuerySchema,
   knowledgeReviewQuerySchema,
   type MentionedFactsResponse,
   mentionedFactsQuerySchema,
@@ -43,6 +48,7 @@ import {
   promoteCandidatesQuerySchema,
   promoteEntityRequestSchema,
 } from '@rocketflare/kit-contracts/ai/knowledge-facts'
+import { platformOf } from '@rocketflare/kit-core/http/middleware/platform'
 import { unitsOf } from '@rocketflare/kit-core/http/middleware/units'
 import { paginated } from '@rocketflare/kit-core/http/pagination'
 import { withAuthAndDb } from '@rocketflare/kit-core/http/route-helpers'
@@ -61,7 +67,7 @@ knowledgeRouter.get('/review', validate('query', knowledgeReviewQuerySchema), as
 knowledgeRouter.post('/facts/:id/review', validate('json', factReviewRequestSchema), async c => {
   const { db, tenantId, auth, defer, realtime } = withAuthAndDb(c)
   const deps = { db, units: unitsOf(c), tenantId, auth, defer, realtime }
-  return c.json(await reviewFactAs(deps, c.req.param('id'), c.req.valid('json').action))
+  return c.json(await reviewFactAs(deps, c.req.param('id'), c.req.valid('json')))
 })
 
 knowledgeRouter.get('/mentioned', validate('query', mentionedFactsQuerySchema), async c => {
@@ -78,15 +84,29 @@ knowledgeRouter.get('/documents/:id/facts', async c => {
   return c.json(await documentFactsAs({ db, units: unitsOf(c), tenantId, auth }, c.req.param('id')))
 })
 
+knowledgeRouter.post('/documents/:id/facts/read', async c => {
+  const { db, cfg, tenantId, auth, defer } = withAuthAndDb(c)
+  const platform = platformOf(c)
+  const deps = { db, cfg, platform, jobs: platform.jobs, units: unitsOf(c), tenantId, auth, defer }
+  return c.json(await readDocumentAgainAs(deps, c.req.param('id')), 202)
+})
+
 knowledgeRouter.get('/entities', validate('query', knowledgeEntityListQuerySchema), async c => {
   const { db, tenantId, auth } = withAuthAndDb(c)
   const query = c.req.valid('query')
-  const { items, total, facets } = await listKnowledgeEntitiesAs(
+  const { items, total, columns, facets } = await listKnowledgeEntitiesAs(
     { db, units: unitsOf(c), tenantId, auth },
     query
   )
-  const body: KnowledgeEntityList = { ...paginated(items, total, query), facets }
+  const body: KnowledgeEntityList = { ...paginated(items, total, query), columns, facets }
   return c.json(body)
+})
+
+knowledgeRouter.get('/map', validate('query', knowledgeMapQuerySchema), async c => {
+  const { db, tenantId, auth } = withAuthAndDb(c)
+  return c.json(
+    await knowledgeMapAs({ db, units: unitsOf(c), tenantId, auth }, c.req.valid('query'))
+  )
 })
 
 // Before `/entities/:type/:id`, which would otherwise read this as type = id, id = the word.
@@ -110,6 +130,16 @@ knowledgeRouter.get('/entities/:type/:id', validate('param', entityCardParamSche
   const { type, id } = c.req.valid('param')
   return c.json(await entityCardAs({ db, units: unitsOf(c), tenantId, auth }, type, id))
 })
+
+knowledgeRouter.get(
+  '/entities/:type/:id/connections',
+  validate('param', entityCardParamSchema),
+  async c => {
+    const { db, tenantId, auth } = withAuthAndDb(c)
+    const { type, id } = c.req.valid('param')
+    return c.json(await entityConnectionsAs({ db, units: unitsOf(c), tenantId, auth }, type, id))
+  }
+)
 
 knowledgeRouter.post('/entities/:id/merge', validate('json', mergeEntityRequestSchema), async c => {
   const { db, tenantId, auth, defer, realtime } = withAuthAndDb(c)

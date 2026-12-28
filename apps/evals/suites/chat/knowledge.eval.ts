@@ -41,6 +41,7 @@ for (const corpus of listCorpora().map(name => loadCorpus(name))) {
       { ...FaithfulnessJudge(), appliesTo: c => !(c.expected.tools?.length === 0) },
       RubricJudge(),
     ],
-    cases: corpus.chat,
+    // `references` needs the facts, which this suite runs without: `conflicts.eval.ts` runs those.
+    cases: corpus.chat.filter(c => !c.tags.includes('references')),
   })
 }

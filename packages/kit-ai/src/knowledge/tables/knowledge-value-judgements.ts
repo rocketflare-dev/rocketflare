@@ -10,7 +10,7 @@
  *
  * Only a CONFIDENT `same` / `compatible` changes anything (`decideFactState`): every other answer
  * is stored as `different` — today's literal rule — so a weak model can only remove false alarms,
- * never hide a real disagreement. `method` says whether the answer was calibrated (`typesafe`) or
+ * never hide a real disagreement. `method` says whether the answer came from a decision model (`typesafe`, `clef`) or
  * a chat model's own estimate (`llm_self_report`).
  */
 import { DECISION_METHODS } from '@rocketflare/kit-contracts/ai/internal/decisions'

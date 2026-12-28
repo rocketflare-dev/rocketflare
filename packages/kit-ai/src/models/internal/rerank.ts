@@ -12,7 +12,8 @@
  * - **Workers AI** (`createWorkersAiRerankClient`): `@cf/baai/bge-reranker-base` through
  *   `platform.ai.run({ query, contexts: [{ text }] })` → `{ response: [{ id, score }] }`. The model's
  *   scores are logits ("mapped to [0, 1] by a sigmoid", its catalog entry says), so a batch with
- *   any score outside [0, 1] is sigmoided whole. `ai.run` cannot be aborted, so the call is
+ *   any score outside [0, 1] is sigmoided whole. It reads 512 tokens and ignores the rest, so a
+ *   longer passage is scored in parts (`splitForRerank`) and keeps its best part's score. `ai.run` cannot be aborted, so the call is
  *   raced against a deadline like every other Workers AI call.
  * - **Cohere-style HTTP** (`createRerankClient`): `POST {base}/rerank` behind a bearer key, the
  *   dialect from the base URL's HOST (`rerankDialect`):
@@ -235,6 +236,28 @@ export function createRerankClient(opts: RerankClientOptions): RerankClient {
   }
 }
 
+/**
+ * The longest part Workers AI's reranker is given. `bge-reranker-base` reads 512 tokens, the query
+ * included, and silently ignores the rest: an answer at the end of a whole passage scored the same
+ * as no answer.
+ */
+export const WORKERS_AI_RERANK_PART_CHARS = 1600
+
+/** `text` in equal parts of at most `max` characters, cut at a space where there is one. */
+export function splitForRerank(text: string, max = WORKERS_AI_RERANK_PART_CHARS): string[] {
+  const parts: string[] = []
+  let rest = text
+  while (rest.length > max) {
+    const size = Math.ceil(rest.length / Math.ceil(rest.length / max))
+    const space = rest.lastIndexOf(' ', size)
+    const cut = space > size / 2 ? space : size
+    parts.push(rest.slice(0, cut))
+    rest = rest.slice(cut).trimStart()
+  }
+  parts.push(rest)
+  return parts
+}
+
 /** Workers AI answers `{ response: [{ id, score }] }`; read into the shared shape. */
 export function parseWorkersAiRerank(out: unknown, count: number): RerankResult {
   const response = (out as { response?: unknown } | null)?.response
@@ -256,6 +279,7 @@ export function parseWorkersAiRerank(out: unknown, count: number): RerankResult 
  * Workers AI's reranker through the binding. `ai.run` takes no signal, so the call is raced
  * against `timeoutMs` (and the caller's signal) — waiting stops, the call itself runs on.
  * Workers AI reports no tokens: `inputTokens` is null and the meter estimates from the text.
+ * A document is scored in parts the model can read whole, and keeps its best part's score.
  */
 export function createWorkersAiRerankClient(opts: {
   ai: ModelRuntime | null
@@ -270,12 +294,18 @@ export function createWorkersAiRerankClient(opts: {
     model,
     async rerank(query, documents, options = {}) {
       if (documents.length === 0) return { results: [], inputTokens: 0 }
+      const parts = documents.flatMap((text, index) =>
+        splitForRerank(text).map(part => ({ index, part }))
+      )
       const inputs: Record<string, unknown> = {
         query,
         // The schema refuses an empty context (`minLength: 1`).
-        contexts: documents.map(text => ({ text: text || ' ' })),
+        contexts: parts.map(({ part }) => ({ text: part || ' ' })),
       }
-      if (options.topN !== undefined) inputs.top_k = options.topN
+      // `top_k` counts parts: with a split document it could drop another, so it is applied below.
+      if (options.topN !== undefined && parts.length === documents.length) {
+        inputs.top_k = options.topN
+      }
       let out: unknown
       try {
         out = await withDeadline(ai.run(model, inputs), timeoutMs, options.signal)
@@ -283,7 +313,13 @@ export function createWorkersAiRerankClient(opts: {
         if (options.signal?.aborted) throw err
         throw new RerankError('unavailable', 'Workers AI did not rerank')
       }
-      return { ...parseWorkersAiRerank(out, documents.length), inputTokens: null }
+      const best = new Map<number, RerankScore>()
+      // Best first, so a document's first part seen is its best.
+      for (const { index: at, score } of parseWorkersAiRerank(out, parts.length).results) {
+        const index = parts[at]?.index
+        if (index !== undefined && !best.has(index)) best.set(index, { index, score })
+      }
+      return { results: [...best.values()].slice(0, options.topN), inputTokens: null }
     },
   }
 }

@@ -60,7 +60,7 @@ interface AgentContext<Input = unknown>
 - `steering(): Promise<AgentSteeringNote[]>` — Notes a person has sent to this run and that this run has not seen yet — delivered **exactly once** across every attempt (`agent_run_effects`, keyed by the note's event id), so a step retry never replays them.
 - `artifact(input: AgentArtifactInput): Promise<AgentArtifact>` — Record something the run PRODUCED that a person opens — a draft, a table, the document it wrote.
 - `approvals: ReadonlyMap<string, ToolApproval>` — Answers to this run's gated TOOL calls, keyed by `toolCallId` — hand it to `runToolLoop` as `approvals`.
-- `decide: AgentDecide` — Ask typed questions about a state and get probabilities back — `ctx.decide(key, { state, questions })`, or the shapes `ctx.decide.sift(key, …)` (the same yes/no of every item, one request) and `ctx.decide.pick(key, …)` (one item, or none).
+- `decide: AgentDecide` — Ask typed questions about a state and get probabilities back — `ctx.decide(key, { state, questions })`, or the shapes `ctx.decide.sift(key, …)` (the same yes/no of every item, one decision) and `ctx.decide.pick(key, …)` (one item, or none).
 - `prompt(vars?: Record<string, string | undefined>, promptKey?: RegistryPromptKey): Promise<string>` — `resolvePrompt(meta.promptKey, vars)` with `appName`/`tenantName` pre-filled.
 - `step( key: string, label: string, status: 'running' | 'done' | 'error', detail?: string ): Promise<void>` — Shortcut for a `step` event.
 - `scope(prefix: string): AgentContext<Input>` — This context with every keyed primitive — `once`, `decide`, `interrupt`, `artifact`, `step` — namespaced under `prefix`, so the same code can run for many items without their keys colliding.

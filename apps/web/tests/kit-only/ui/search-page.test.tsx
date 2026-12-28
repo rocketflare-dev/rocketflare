@@ -207,23 +207,21 @@ describe('Search page', () => {
     )
   })
 
-  it('preselects the document filter from ?documentId and sends it', async () => {
+  it('names the one document a search is held to, and lets go of it', async () => {
     const fetchMock = mount(
-      { 'POST /api/ai/documents/search': { query: 'x', hits: [], lexical: 'used' } },
-      `/search?documentId=${DOC_B}`
+      {
+        'POST /api/ai/documents/search': { query: 'x', hits: [], lexical: 'used' },
+        [`/api/ai/documents/${DOC_B}`]: DOCS.items.find(d => d.id === DOC_B),
+      },
+      `/search?q=x&documentId=${DOC_B}`
     )
-    await screen.findByRole('option', { name: 'Release notes' })
-    expect(screen.getByLabelText('Restrict to document')).toHaveValue(DOC_B)
-    fireEvent.change(screen.getByLabelText('Search query'), { target: { value: 'x' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Search' }))
-    await waitFor(() =>
-      expect(requestBody(fetchMock, 'POST /api/ai/documents/search')).toEqual({
-        query: 'x',
-        limit: 10,
-        documentId: DOC_B,
-      })
-    )
-    expect(await screen.findByText(/No matches for/)).toBeInTheDocument()
+    const filters = await screen.findByRole('complementary', { name: 'Search filters' })
+    expect(await within(filters).findByText('Release notes')).toBeInTheDocument()
+    // Never a list of documents to choose from: there may be thousands.
+    expect(within(filters).queryByRole('combobox')).not.toBeInTheDocument()
+    fireEvent.click(within(filters).getByRole('button', { name: 'Search all documents' }))
+    await waitFor(() => expect(searchBodies(fetchMock).at(-1)).toEqual({ query: 'x', limit: 10 }))
+    expect(screen.getByTestId('location')).toHaveTextContent(/^\/search\?q=x$/)
   })
 
   it('with no documents shows an empty state linking to /documents', async () => {
@@ -237,20 +235,12 @@ describe('Search page', () => {
       '/search?q=pallets'
     )
     const filters = await screen.findByRole('complementary', { name: 'Search filters' })
-    await within(filters).findByLabelText(/Uploaded or pasted/)
-    expect(within(filters).getByLabelText(/Weekly digest agent/)).not.toBeChecked()
     // The two Excel media types are ONE option, counted together.
-    const excel = within(filters).getByLabelText(/Excel/)
+    const excel = await within(filters).findByLabelText(/Excel/)
+    // An upload's source is its file name, so sources are no list to choose from either.
+    expect(within(filters).queryByText('Source')).not.toBeInTheDocument()
     expect(excel.closest('label')).toHaveTextContent('Excel2')
 
-    fireEvent.click(within(filters).getByLabelText(/Uploaded or pasted/))
-    await waitFor(() =>
-      expect(searchBodies(fetchMock).at(-1)).toEqual({
-        query: 'pallets',
-        limit: 10,
-        filters: { sources: ['upload'] },
-      })
-    )
     fireEvent.click(excel)
     fireEvent.change(within(filters).getByLabelText('Added from'), {
       target: { value: '2025-01-01' },
@@ -263,7 +253,6 @@ describe('Search page', () => {
         query: 'pallets',
         limit: 10,
         filters: {
-          sources: ['upload'],
           contentTypes: [
             'application/vnd.ms-excel',
             'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
@@ -274,7 +263,6 @@ describe('Search page', () => {
       })
     )
     const search = new URLSearchParams(screen.getByTestId('location').textContent?.split('?')[1])
-    expect(search.getAll('source')).toEqual(['upload'])
     expect(search.getAll('type')).toHaveLength(2)
     expect(search.get('from')).toBe('2025-01-01')
     expect(search.get('to')).toBe('2025-03-31')
@@ -292,10 +280,10 @@ describe('Search page', () => {
   it('a URL filter value the facets do not list is still shown, checked, so it can be cleared', async () => {
     mount(
       { 'POST /api/ai/documents/search': { query: 'x', hits: [], lexical: 'used' } },
-      '/search?q=x&source=m365%3Amail'
+      '/search?q=x&type=application%2Fpdf'
     )
     const filters = await screen.findByRole('complementary', { name: 'Search filters' })
-    expect(await within(filters).findByLabelText(/m365:mail/)).toBeChecked()
+    expect(await within(filters).findByLabelText(/PDF/)).toBeChecked()
     // Nothing matched under a filter: the empty state offers to clear them.
     expect(await screen.findByText('No matches for “x”')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Clear filters' })).toBeInTheDocument()
@@ -319,6 +307,7 @@ describe('Search page', () => {
           query: 'pallets',
           lexical: 'used',
           hits: [hit(1, { text: 'Stack the pallets two high.' })],
+          documents: [doc()],
         },
       },
       '/search?q=pallets'

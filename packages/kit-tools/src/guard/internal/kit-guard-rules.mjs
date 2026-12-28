@@ -224,6 +224,7 @@ export const GUARD_RULES = [
       'apps/web/src/api/routes/ai-agent-models.ts',
       'apps/web/src/api/routes/ai-config.ts',
       'apps/web/src/api/routes/ai-documents.ts',
+      'apps/web/src/api/routes/ai-knowledge.ts',
       'apps/web/src/api/routes/ai-prompts.ts',
       'apps/web/src/api/routes/ai-usage.ts',
       'apps/web/src/api/routes/budget-overrides.ts',

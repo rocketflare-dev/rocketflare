@@ -898,6 +898,7 @@ export const KIT_UI_ENTRIES = Object.freeze([
   'hooks/useAiConfig',
   'hooks/useAiConfigForm',
   'hooks/useAiUsage',
+  'hooks/useKnowledgeSettings',
   'hooks/useFeedback',
   'hooks/usePrompts',
 
@@ -916,14 +917,23 @@ export const KIT_UI_ENTRIES = Object.freeze([
 
   // knowledge: facts and entities, their review, and search.
   'components/knowledge/EntityFactsCard',
+  'components/knowledge/EntityConnections',
+  'components/knowledge/KindsMap',
+  'components/knowledge/FactOverview',
   'components/knowledge/FactParts',
   'components/knowledge/PossibleMatch',
   'components/knowledge/ReviewItem',
+  'components/knowledge/kinds-layout',
+  'components/knowledge/fact-rows',
   'hooks/useKnowledge',
   'components/documents/knowledge-search',
 
   // documents: the upload and ingest forms and the document hooks.
+  'components/documents/DocumentProgress',
+  'components/documents/DocumentsList',
+  'components/documents/DocumentWritten',
   'components/documents/IngestTextForm',
+  'components/documents/documents-view',
   'components/documents/UploadDocumentForm',
   'hooks/useDocuments',
 
@@ -1002,6 +1012,7 @@ const CONTRACTS_ENTRIES = Object.freeze([
   'ai/embeddings',
   'ai/evals',
   'ai/knowledge-facts',
+  'ai/knowledge-settings',
   'ai/pricing',
   'ai/prompts',
   'ai/usage',
@@ -1201,6 +1212,8 @@ const AI_ENTRIES = Object.freeze([
   'knowledge/documents/ingest',
   // Knowledge facts: review and entity types.
   'knowledge/facts/facts-admin',
+  // Settings → Knowledge.
+  'knowledge/settings',
   'knowledge/facts/types',
   // Models and prompts: provider configs, per-prompt models, prompt overrides.
   'models/configs',
@@ -1564,7 +1577,7 @@ const EXAMPLES_ENTRIES = Object.freeze([
 ])
 
 /** kit-evals' public modules: what the app's eval suites import. */
-const EVALS_ENTRIES = Object.freeze(['.', 'conflict-chat', 'facts'])
+const EVALS_ENTRIES = Object.freeze(['.', 'conflict-chat', 'decisions', 'facts'])
 
 /**
  * Each package's public modules, as future subpaths: an app's shell, its domains and its plugins
@@ -1832,12 +1845,14 @@ export const INTERNAL_ENTRIES = Object.freeze({
     'knowledge/documents/internal/platform-documents',
     'knowledge/internal/retrieval',
     'knowledge/facts/internal/extract',
+    'knowledge/facts/internal/judge',
     'knowledge/facts/internal/registry',
     // Reached from outside only through kit-sdk's re-exports (the used set, C2): kit-internal.
     'knowledge/facts/internal/resolve',
     // What the kit's own tests reach across packages, and the app's conformance and scaffold
     // tests: kit-internal rather than private, never public (tests in their packages).
     'chat/internal/home-sections',
+    'decisions/internal/ask-each',
     'decisions/internal/llm',
     'knowledge/documents/internal/convert',
     'knowledge/documents/internal/upload-target',

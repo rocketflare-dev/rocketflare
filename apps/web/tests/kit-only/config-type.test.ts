@@ -141,6 +141,7 @@ interface AppConfigBefore {
   /** Unset follows `TENANCY_MODE` (`tenantScopeMode`). */
   TENANT_SCOPE_MODE?: 'off' | 'enforce' | undefined
   TYPESAFE_API_KEY?: string | undefined
+  PLATFORM_DECISIONS_ENGINE: 'clef' | 'chat'
   ORG_WORD: string
   ORG_WORDS: string
 }

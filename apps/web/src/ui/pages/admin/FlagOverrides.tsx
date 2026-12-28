@@ -51,8 +51,15 @@ export function FlagOverrides({ flag }: { flag: FeatureFlag }) {
                   <td>{o.tenantName}</td>
                   <td>
                     <span className={`status-badge ${o.enabled ? 'badge-success' : 'badge-ghost'}`}>
-                      {o.enabled ? 'Forced on' : 'Forced off'}
+                      {o.source === 'organisation'
+                        ? 'Turned off'
+                        : o.enabled
+                          ? 'Forced on'
+                          : 'Forced off'}
                     </span>
+                    {o.source === 'organisation' && (
+                      <span className="ml-2 text-xs text-muted">by its own admins</span>
+                    )}
                   </td>
                   <td className="text-right">
                     <button

@@ -162,6 +162,8 @@ export const LAYOUT = Object.freeze({
     },
     single: {},
     added: {
+      'ai/knowledge-settings.ts':
+        'the knowledge page of Settings on the wire: whether facts are on, who decides, what about and the cost, public: its route validates it and kit-ui parses it',
       'ai/internal/approval-card.ts':
         'the card a gated tool writes for the person, and its bounds, kit-internal: kit-ai makes it, kit-sdk/ai publishes its types',
       'app-build.ts':
@@ -442,6 +444,8 @@ export const LAYOUT = Object.freeze({
       home: 'Home is a page every package adds a section to; this is the summary that gathers them, where a reader looks for "home"',
     },
     added: {
+      'features/organisation-choices.ts':
+        'private: the one flag write that names no organisation, on its own so the cross-tenant exception covers nothing else',
       'units/kit-hourly-cron.ts':
         "the kit's hourly cron expression alone, private to kit-core: the unit list moves kit units' hourly tasks with it and the dispatcher keys them by it, neither importing the other",
       'units/internal/kit-unit-ids.ts':
@@ -574,7 +578,7 @@ export const LAYOUT = Object.freeze({
         'which model a tenant gets: providers, resolution, the client adapters and what wraps a call; chat, embedding and rerank models (context: inference)',
       prompts: 'the prompt registry, its overrides and who may read a prompt (context: inference)',
       decisions:
-        'the decision engines behind `ctx.decide`: TypeSafe’s Jev and the chat-model fallback (context: inference)',
+        'the decision engines behind `ctx.decide`: TypeSafe’s Jev, Cloudflare’s Clef and the chat-model fallback (context: inference)',
       'tool-loop':
         'the loop that calls tools, and what it checks before each call: the tool context, egress, autonomy tiers and limits, surfaces (context: inference). The tools themselves live with what they serve (knowledge/tools/, a domain, a plugin)',
       knowledge:
@@ -719,9 +723,27 @@ export const LAYOUT = Object.freeze({
       [`${SC}/conversations.ts`, 'chat/tables/conversations.ts'],
       [`${SC}/messages.ts`, 'chat/tables/messages.ts'],
     ],
-    large: {},
+    large: {
+      'knowledge/facts':
+        'one subsystem, a module per step from a document to a fact (read, judge, resolve, store, review): its README is the map',
+    },
     single: {},
     added: {
+      'knowledge/facts/facts-map.ts':
+        'private: the kinds of thing known and what links them, and what one entity is joined to',
+      'knowledge/facts/unread.ts':
+        'private: which stored documents facts were not read from, and the claim a request to read them takes',
+      'knowledge/facts/reader.ts':
+        'private: the model and fact types that would read a document now, asked by the settings, the request and the job',
+      'knowledge/facts/knowledge-backfill.ts':
+        'the knowledge.backfill job: queues the reading of the stored documents an admin asked for',
+      'decisions/clef.ts': "private: Cloudflare's Clef behind the decision seam",
+      'decisions/system-one.ts': 'private: the answer format Jev and Clef share',
+      'decisions/internal/ask-each.ts':
+        'one decision asked as several requests: the agent runtime splits a sift with it',
+      'models/map-limited.ts': 'private: a bounded parallel map',
+      'knowledge/settings.ts':
+        'new in 1.x: Settings → Knowledge, the organisation’s own switch for facts and what they cost',
       'chat/unit.ts':
         'chat and knowledge are units of their own, so an app can leave either out: the chat unit',
       'chat/schema.ts': "the chat unit's schema slice",
@@ -1222,8 +1244,26 @@ export const LAYOUT = Object.freeze({
         'the output view a unit registers for its agent (`agentOutputs`): the twin of `forms/`, named as it is',
     },
     added: {
+      'components/knowledge/EntityConnections.tsx':
+        'one entity with what it names and what names it, on its page',
+      'components/knowledge/KindsMap.tsx':
+        'the kinds of thing known and what links them, over the Facts view’s table',
+      'components/knowledge/kinds-layout.ts': 'pure: the layout of that picture',
+      'components/documents/DocumentsList.tsx':
+        'the documents list: its filters, the work under way, and what can be done to a document',
+      'components/documents/DocumentsTable.tsx': 'the rows of `DocumentsList`, private',
+      'components/documents/DocumentProgress.tsx':
+        'indexing and reading facts, said the same in the list and on the document page',
+      'components/documents/DocumentWritten.tsx': 'the day a document was written, on its page',
+      'components/documents/documents-view.ts':
+        'pure: the list’s state in the URL, and the request it asks for',
+      'components/knowledge/FactOverview.tsx':
+        'the entity page’s facts: one row per fact, the evidence in a pane',
+      'components/knowledge/fact-rows.ts': 'pure: facts folded into those rows',
       'streams/refresher.ts':
         'invalidates for a burst of realtime events without cancelling the refetch under way; private: the socket’s provider calls it',
+      'hooks/useKnowledgeSettings.ts':
+        'Settings → Knowledge: whether facts are on, the switch, and the cost, public: the app’s page reads it',
       'hooks/useChatPanel.ts':
         'which chat panel is open, and what a page’s own button asks of it: light, so a page imports it without the chat',
       'components/chat/ChatThread.tsx':
@@ -1915,6 +1955,9 @@ export const LAYOUT = Object.freeze({
     rules: [['apps/evals/kit/', '']],
     large: {},
     single: {},
+    added: {
+      'decisions.ts': 'the facts judge on labelled pairs, public: a suite runs it',
+    },
   },
 })
 

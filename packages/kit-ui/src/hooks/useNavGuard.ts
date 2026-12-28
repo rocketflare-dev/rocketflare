@@ -28,6 +28,11 @@ export type NavGuard =
    */
   | { feature: string }
   /**
+   * A feature the platform has on here, even where the organisation's own admins turned it off
+   * (`session.featuresOptedOut`): the guard of the settings page that turns it on again.
+   */
+  | { featureOffered: string }
+  /**
    * A unit (app domain or plugin) the reader may open here: satisfied by `session.domains`, never
    * by the ability — so a global admin's `manage all` does not open a unit restricted to groups or
    * turned off. The UI assembly ANDs it into every door a unit's UI offers (`createKitUi`,
@@ -58,6 +63,7 @@ export function useNavGuard(): (guard: NavGuard | undefined) => boolean {
 
   const hasTenant = tenant !== null
   const features = session?.features ?? []
+  const optedOut = session?.featuresOptedOut
   const domains = session?.domains
 
   return useCallback(
@@ -67,6 +73,10 @@ export function useNavGuard(): (guard: NavGuard | undefined) => boolean {
       if (typeof guard === 'object' && 'any' in guard) return guard.any.some(check)
       // Before the tenant check: a feature that is off is off for everyone, membership or not.
       if (typeof guard === 'object' && 'feature' in guard) return features.includes(guard.feature)
+      if (typeof guard === 'object' && 'featureOffered' in guard) {
+        const key = guard.featureOffered
+        return features.includes(key) || !!optedOut?.includes(key)
+      }
       if (typeof guard === 'object' && 'domain' in guard) {
         return hasTenant && (domains === undefined || domains.includes(guard.domain))
       }
@@ -79,6 +89,6 @@ export function useNavGuard(): (guard: NavGuard | undefined) => boolean {
       if (guard === 'admin') return ability.can('manage', 'TenantMember')
       return ability.can(guard.action as Actions, guard.subject as Subjects)
     },
-    [ability, domains, features, hasTenant, isGlobalAdmin]
+    [ability, domains, features, hasTenant, isGlobalAdmin, optedOut]
   )
 }

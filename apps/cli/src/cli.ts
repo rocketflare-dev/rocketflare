@@ -412,6 +412,7 @@ docs
   .description('add a text file (.txt, .md, .csv…) to the knowledge base, shared with everyone')
   .option('--title <title>', 'document title (default: the file name)')
   .option('--source <source>', 'where it came from (default: upload)')
+  .option('--written <date>', 'when it was written, YYYY-MM-DD (default: today)')
   .action(action((ctx, cmd) => runDocsIngest(ctx, cmd.args[0] ?? '', cmd.opts())))
 docs
   .command('retry <id>')
@@ -439,6 +440,11 @@ for (const [verb, help] of [
     .description(help)
     .action(action((ctx, cmd) => runFactsSettle(ctx, verb, cmd.args[0] ?? '')))
 }
+facts
+  .command('replace <factId>')
+  .description('it changed: this side is true now, the others were until then')
+  .option('--since <date>', 'the first day it was true, YYYY-MM-DD (default: what its source says)')
+  .action(action((ctx, cmd) => runFactsSettle(ctx, 'replace', cmd.args[0] ?? '', cmd.opts())))
 
 const feedback = program
   .command('feedback')

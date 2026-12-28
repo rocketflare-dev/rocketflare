@@ -20,6 +20,7 @@ import { handleDocumentReembed } from './documents/document-reembed'
 import { documentVisibility } from './documents/document-visibility'
 import { documentsUploadTarget } from './documents/internal/upload-target'
 import { reembedAfterEmbeddingsChange } from './documents/reindex'
+import { releaseClaims } from './facts/unread'
 import { homeKnowledge } from './home-knowledge'
 import type { AiKnowledgeDatabase } from './internal/database'
 import { documents } from './tables/documents'
@@ -32,6 +33,7 @@ type KitKnowledgeJobType = Extract<
   | 'document.reembed'
   | 'document.contextualize'
   | 'knowledge.extract'
+  | 'knowledge.backfill'
 >
 
 /** The extractor reaches no route, so it loads with its first job, not at Worker startup. */
@@ -40,19 +42,30 @@ const handleKnowledgeExtract = lazyHandler(
   'handleKnowledgeExtract'
 )
 
+const handleKnowledgeBackfill = lazyHandler(
+  () => import('./facts/knowledge-backfill'),
+  'handleKnowledgeBackfill'
+)
+
 const jobHandlers: { [T in KitKnowledgeJobType]: JobHandler<T> } = {
   'document.index': handleDocumentIndex,
   'document.convert': handleDocumentConvert,
   'document.reembed': handleDocumentReembed,
   'knowledge.extract': handleKnowledgeExtract,
+  'knowledge.backfill': handleKnowledgeBackfill,
   'document.contextualize': handleDocumentContextualize,
 }
 
 /**
  * A dropped index or conversion leaves its document `failed` rather than `pending` for ever, so
  * the document's Retry picks it up once the tenant is active again. Only a `pending` row moves.
+ * A dropped reading lets go of its claim, so the documents can be asked for again.
  */
 async function documentJobDropped(db: AiKnowledgeDatabase, job: JobEnvelope): Promise<void> {
+  if (job.type === 'knowledge.extract') {
+    return releaseClaims(db, job.payload.tenantId, job.payload.documentId)
+  }
+  if (job.type === 'knowledge.backfill') return releaseClaims(db, job.payload.tenantId)
   if (job.type !== 'document.index' && job.type !== 'document.convert') return
   const { tenantId, documentId } = job.payload
   await db

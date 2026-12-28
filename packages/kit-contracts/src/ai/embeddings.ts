@@ -7,10 +7,18 @@
  */
 import { z } from 'zod'
 import { groupRefSchema, resourceVisibilitySchema } from '../org/groups'
-import { paginationQuerySchema } from '../pagination'
+import { paginatedResponse, paginationQuerySchema } from '../pagination'
 
 const documentStatusSchema = z.enum(['pending', 'indexed', 'failed'])
 export type DocumentStatus = z.infer<typeof documentStatusSchema>
+
+/**
+ * The day a document was written (`YYYY-MM-DD`), as a person or a caller gives it. Tomorrow is let
+ * through: it may already be that day where they are.
+ */
+export const writtenOnSchema = z.iso
+  .date()
+  .refine(day => Date.parse(day) <= Date.now() + 24 * 60 * 60 * 1000, 'This date is in the future')
 
 export const documentSchema = z.object({
   id: z.string().uuid(),
@@ -33,8 +41,52 @@ export const documentSchema = z.object({
   groups: z.array(groupRefSchema),
   createdAt: z.coerce.date(),
   updatedAt: z.coerce.date(),
+  /**
+   * When it was written: what its author, its source or a person said, else when this text was added.
+   * Facts read from it count as learned then. Absent: an older server.
+   */
+  writtenAt: z.coerce.date().optional(),
 })
 export type Document = z.infer<typeof documentSchema>
+
+/** Where reading facts from a document stands, for the person asking. */
+export const documentFactsStatusSchema = z.object({
+  /**
+   * `outdated`: read once, but its text, the model or the fact types changed since; its facts stand.
+   * `unfinished`: somebody asked for it to be read again, and that reading ended without an answer.
+   */
+  state: z.enum(['read', 'waiting', 'unread', 'outdated', 'unfinished']),
+  /** The current facts read from it: not a replaced or rejected one. */
+  count: z.number().int().nonnegative(),
+  /** How many of them a person still has to check. */
+  review: z.number().int().nonnegative(),
+})
+export type DocumentFactsStatus = z.infer<typeof documentFactsStatusSchema>
+
+/** Who added a document. */
+const documentOwnerSchema = z.object({
+  id: z.string().uuid(),
+  name: z.string(),
+  avatarUrl: z.string().nullable(),
+})
+export type DocumentOwner = z.infer<typeof documentOwnerSchema>
+
+/** A document in the list. `facts` is absent while facts are off, and until it is indexed. */
+export const documentListItemSchema = documentSchema.extend({
+  facts: documentFactsStatusSchema.optional(),
+  /**
+   * The person who added it; null when an agent or an integration did, or the person is gone.
+   * Absent: an older server.
+   */
+  owner: documentOwnerSchema.nullable().optional(),
+})
+export type DocumentListItem = z.infer<typeof documentListItemSchema>
+
+/** One document (`GET /:id`), with how reading facts from it stands; absent as in the list. */
+export const documentDetailSchema = documentSchema.extend({
+  facts: documentFactsStatusSchema.optional(),
+})
+export type DocumentDetail = z.infer<typeof documentDetailSchema>
 
 /**
  * What `POST /ingest` and `POST /upload` answer: the document, and whether it is one that ALREADY
@@ -112,16 +164,74 @@ export const ingestTextRequestSchema = z.object({
   title: z.string().trim().min(1).max(200),
   text: z.string().min(1).max(INGEST_TEXT_MAX_CHARS),
   source: z.string().trim().min(1).max(200).optional(),
+  /** When it was written; today unless given. */
+  writtenOn: writtenOnSchema.optional(),
   /** Defaults to `tenant`, so an ingest that says nothing is shared with the organisation. */
   visibility: resourceVisibilitySchema.optional(),
   groupIds: z.array(z.string().uuid()).max(200).optional(),
 })
 export type IngestTextRequest = z.infer<typeof ingestTextRequestSchema>
 
+/** `PUT /api/ai/documents/:id/written`: correct when it was written. */
+export const setDocumentWrittenRequestSchema = z.object({ writtenOn: writtenOnSchema })
+export type SetDocumentWrittenRequest = z.infer<typeof setDocumentWrittenRequestSchema>
+
+/** A comma-separated query value (`a,b`) as its de-duplicated, non-blank parts. */
+const csv = z
+  .string()
+  .max(4000)
+  .transform(v => [
+    ...new Set(
+      v
+        .split(',')
+        .map(part => part.trim())
+        .filter(Boolean)
+    ),
+  ])
+
+/** An `owner` filter value: the documents no person added (`owner: null` in the list). */
+export const NO_DOCUMENT_OWNER = 'none'
+
+export const DOCUMENT_SORTS = ['-createdAt', 'createdAt', 'title', '-title'] as const
+export type DocumentSort = (typeof DOCUMENT_SORTS)[number]
+
+/**
+ * `review`: a fact read from it waits for a person. `unread`: every other state but
+ * `read`: never read, `outdated` or `unfinished`. `waiting`: being read now.
+ */
+const documentFactsFilterSchema = z.enum(['review', 'unread', 'waiting'])
+export type DocumentFactsFilter = z.infer<typeof documentFactsFilterSchema>
+
+/**
+ * `GET /api/ai/documents`: every filter only narrows what the reader may see. `q` matches the title
+ * or the source (an upload's file name); `owner` takes people's ids and `none`, `type` media types,
+ * both comma-separated; `facts` answers nothing while facts are off. Newest first unless `sort`.
+ */
 export const documentListQuerySchema = paginationQuerySchema.extend({
   status: documentStatusSchema.optional(),
+  q: z.string().trim().min(1).max(200).optional(),
+  owner: csv
+    .pipe(z.array(z.union([z.string().uuid(), z.literal(NO_DOCUMENT_OWNER)])).max(50))
+    .optional(),
+  type: csv.pipe(z.array(z.string().max(200)).max(50)).optional(),
+  facts: documentFactsFilterSchema.optional(),
+  sort: z.enum(DOCUMENT_SORTS).optional(),
 })
 export type DocumentListQuery = z.infer<typeof documentListQuerySchema>
+
+/** The work under way over every document the reader may see, whatever the filters and the page. */
+const documentsProgressSchema = z.object({
+  indexing: z.number().int().nonnegative(),
+  /** Being read for facts, or waiting to be; 0 while facts are off. */
+  reading: z.number().int().nonnegative(),
+})
+export type DocumentsProgress = z.infer<typeof documentsProgressSchema>
+
+export const documentListResponseSchema = paginatedResponse(documentListItemSchema).extend({
+  /** Absent: an older server. */
+  progress: documentsProgressSchema.optional(),
+})
+export type DocumentListResponse = z.infer<typeof documentListResponseSchema>
 
 export const SEARCH_MAX_LIMIT = 20
 
@@ -192,22 +302,42 @@ export const documentFacetsSchema = z.object({
    * `POST /contextualize` would fill. 0 unless the tenant has the `knowledge-context` flag.
    */
   withoutContext: z.number().int().nonnegative(),
+  /**
+   * What the documents list can filter by: over EVERY document the reader may see, not only the
+   * indexed ones. `owners` most documents first; `unowned` counts what no person added. Absent: an
+   * older server.
+   */
+  list: z
+    .object({
+      owners: z.array(documentOwnerSchema.extend({ count: z.number().int().nonnegative() })),
+      unowned: z.number().int().nonnegative(),
+      contentTypes: z.array(documentFacetValueSchema),
+    })
+    .optional(),
 })
 export type DocumentFacets = z.infer<typeof documentFacetsSchema>
 
 /**
  * A `documents.source` as a person reads it: `upload` → "Uploaded or pasted", `text` → "Pasted",
- * `agent:<key>` → "<Key in words> agent" ("Summarize text agent"), anything else as it is (a
- * plugin's `m365:mail`, a URL).
+ * `agent:<key>` → "<Key in words> agent" ("Summarize text agent"), a plugin's `<id>:<kind>` → its
+ * kind in words, then the id (`m365:mail` → "Mail (m365)"), anything else as it is (a file name, a
+ * URL).
  */
 export function documentSourceLabel(source: string): string {
   if (source === 'upload') return 'Uploaded or pasted'
   if (source === 'text') return 'Pasted'
   if (source.startsWith('agent:')) {
-    const words = source.slice('agent:'.length).replace(/[-_]+/g, ' ').trim()
-    return words ? `${words.charAt(0).toUpperCase()}${words.slice(1)} agent` : 'Agent'
+    const words = inWords(source.slice('agent:'.length))
+    return words ? `${words} agent` : 'Agent'
   }
-  return source
+  const [, unit, kind] = /^([a-z][a-z0-9-]*):([a-z][a-z0-9_-]*)$/i.exec(source) ?? []
+  return unit && kind ? `${inWords(kind)} (${unit})` : source
+}
+
+/** `summarize-text` → "Summarize text". */
+function inWords(key: string): string {
+  const words = key.replace(/[-_]+/g, ' ').trim()
+  return words.charAt(0).toUpperCase() + words.slice(1)
 }
 
 const searchHitSchema = z.object({
@@ -255,6 +385,8 @@ export const searchResponseSchema = z.object({
   query: z.string(),
   hits: z.array(searchHitSchema),
   lexical: searchLexicalSchema,
+  /** The documents the hits are from, each once. Absent: an older server. */
+  documents: z.array(documentSchema).optional(),
 })
 export type SearchResponse = z.infer<typeof searchResponseSchema>
 
@@ -370,6 +502,8 @@ export const uploadDocumentFieldsSchema = z.object({
   title: z.string().trim().min(1).max(200).optional(),
   /** Defaults to the sanitised filename. */
   source: z.string().trim().min(1).max(200).optional(),
+  /** When it was written; today unless given. */
+  writtenOn: writtenOnSchema.optional(),
   visibility: resourceVisibilitySchema.optional(),
   groupIds: z.array(z.string().uuid()).max(200).optional(),
 })
@@ -586,7 +720,10 @@ const factGroupsShape = z.array(
     facts: z.array(z.object({ documentId: z.string().uuid(), documentTitle: z.string() })),
   })
 )
-const factsToolResultShape = z.object({ entities: factGroupsShape })
+const factsToolResultShape = z.object({
+  entities: factGroupsShape,
+  referencedBy: factGroupsShape.optional(),
+})
 const searchFactsShape = z.object({ facts: factGroupsShape })
 
 const listToolResultShape = z.object({
@@ -678,7 +815,7 @@ export function documentCardsFromToolResult(toolName: string, result: unknown): 
   } else if (toolName === KNOWLEDGE_TOOLS.facts) {
     const result = factsToolResultShape.safeParse(parsed)
     if (!result.success) return []
-    for (const group of result.data.entities) {
+    for (const group of [...result.data.entities, ...(result.data.referencedBy ?? [])]) {
       for (const f of group.facts)
         cards.push(cardFromTool({ id: f.documentId, title: f.documentTitle }))
     }

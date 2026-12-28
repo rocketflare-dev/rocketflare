@@ -197,12 +197,13 @@ describe('a cost cap and a model the price table cannot cost', () => {
 })
 
 describe("ctx.decide's chat fallback under the run meter", () => {
-  // No tenant config and no TypeSafe key anywhere: decisions fall back to the platform chat model
+  // No tenant config, no TypeSafe key and Clef turned off: decisions fall back to the platform chat model
   // (Workers AI here), which the deployment pays for — under a cost cap.
   const env = () =>
     createTestEnv({
       ANTHROPIC_API_KEY: undefined,
       TYPESAFE_API_KEY: undefined,
+      PLATFORM_DECISIONS_ENGINE: 'chat',
       AGENT_RUN_MAX_COST_USD: '1',
     })
   const UNPRICED_WORKERS_MODEL = '@cf/example/unpriced-model'

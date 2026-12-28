@@ -1,6 +1,6 @@
 /**
- * Settings → AI: readiness for `chat`, `embeddings`, `decisions` (TypeSafe's Jev
- * behind `ctx.decide`; without one the chat model answers, uncalibrated) and `rerank` (optional —
+ * Settings → AI: readiness for `chat`, `embeddings`, `decisions` (Jev or Clef
+ * behind `ctx.decide`; without either the chat model answers, uncalibrated) and `rerank` (optional —
  * "Off" rather than a warning, because search works without one) — what the resolver WOULD pick, with
  * its source), then one table per scope — label, provider, model, default and credential badges,
  * and for `manage AiConfig` holders: set default, test, edit, delete. Members (`read`) see the
@@ -286,7 +286,7 @@ function ScopeSection({
           message={`No ${SCOPE_NOUN[scope]} providers configured`}
           description={
             scope === 'decisions'
-              ? 'The platform TypeSafe key answers if one is set; otherwise the chat model does.'
+              ? 'The platform TypeSafe key answers if one is set, then Cloudflare’s Clef when the AI binding is on, then the chat model.'
               : scope === 'rerank'
                 ? 'Workers AI bge-reranker-base reranks when the AI binding is on; otherwise search keeps its fused order.'
                 : canManage

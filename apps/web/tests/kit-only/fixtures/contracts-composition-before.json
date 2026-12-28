@@ -47,6 +47,7 @@
     "tenant.purge",
     "event.deliver",
     "knowledge.extract",
+    "knowledge.backfill",
     "document.contextualize",
     "integrations.inbox",
     "integrations.outbound",
@@ -71,10 +72,11 @@
   "flags": {
     "knowledge-facts": {
       "label": "Knowledge facts",
-      "description": "Extract typed facts about the registered entity types (customers, suppliers, …) from every new or changed document, with conflicts and doubtful facts flagged for review. Costs one model call per document section, metered as knowledge.extraction.",
+      "description": "Extract typed facts about the registered entity types (customers, suppliers, …) from every new or changed document, with conflicts and doubtful facts flagged for review. Costs one model call per document section, metered as knowledge.extraction. An organisation's admins may turn it off in Settings → Facts.",
       "defaultState": "off",
       "defaultRolloutUnit": "tenant",
-      "environmentGated": false
+      "environmentGated": false,
+      "organisationMayOptOut": true
     },
     "knowledge-context": {
       "label": "Contextual search",

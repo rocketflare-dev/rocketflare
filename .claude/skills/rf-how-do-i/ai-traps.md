@@ -13,7 +13,8 @@ threshold they can test. Copy `packages/kit-examples/src/example-agents/web/serv
 
 - The decision key must be stable across attempts: a reused key with different questions fails the run.
 - Freeze the items behind `ctx.once` first.
-- Without a TypeSafe key the chat model answers, uncalibrated: say so before they tune a threshold.
+- Which engine answers (Jev, Clef or the chat model) is in the run's decision record as `method`. A threshold
+  tuned on one does not hold on another, and the chat model's (`llm_self_report`) is uncalibrated.
 
 ## Reasoning
 
@@ -62,6 +63,6 @@ prompt or a column the model fills in: the unit's `knowledgeEntityTypes`, type `
   that key. A date is `z.iso.date()`, never `z.date()`. A few sharp keys beat a mirror of every column.
 - **A fact never writes a domain column**: applying a value to the row is their own approval-gated action.
 - **Turning it on**: set `KNOWLEDGE_TENANT_DAILY_COST_USD` in both tomls first (one model call per section of
-  every changed document), then the `knowledge-facts` flag per tenant (`SETUP.md` §2.5).
+  every changed document), then Settings → Facts, per organisation (`SETUP.md` §2.5).
 - **Tests**: a type with a table proves the resolver never finds another tenant's row
   (`packages/plugin-example-feature/tests/api/knowledge-entity-type.test.ts`). Quality: `/rf-evals`.

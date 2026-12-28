@@ -1,19 +1,19 @@
 /**
  * `/search`: hybrid search over the tenant knowledge base — `POST /api/ai/documents/search` with
- * `{ query, limit, documentId?, filters? }`. The page is the kit's list layout (`max-w-6xl`): the
+ * `{ query, limit, documentId?, filters? }`. The page is the kit's list layout: the
  * query box across the top, a filter column on the left (below `lg`, folded behind a "Filters"
  * button above the results) and the results beside it.
  *
- * **The URL is the state.** `?q=` is the query, `?documentId=` one document, `?source=` / `?type=`
- * (repeatable) the documents' source and content type, `?from=` / `?to=` the date added (UTC days,
+ * **The URL is the state.** `?q=` is the query, `?documentId=` one document, `?type=` (repeatable)
+ * the documents' content type, `?from=` / `?to=` the date added (UTC days,
  * inclusive). Whatever the URL says is run — on arrival, on a submit, on any filter change — once
  * per distinct request (`lastRun` stops StrictMode and the URL write repeating it). Every write is
  * `replace`, so a result page can be shared or reloaded without filling the history.
  *
  * The filters offer what `GET /facets` says the reader can see; a value in the URL that is not
- * (any more) among them is still listed, checked, so it can be cleared. Hits are GROUPED under a
- * `DocumentCard` built client-side from the documents list the page already fetches for its
- * document select (no request per hit), with the document's source and date under it. With
+ * (any more) among them is still listed, checked, so it can be cleared. One document is chosen from a
+ * result ("Only this document"), never from a list: there may be thousands. Hits are GROUPED under a
+ * `DocumentCard` of the document the search answered with them, its source and date under it. With
  * `KNOWLEDGE_FACTS_GUARD` the facts about the entities the query names sit above the results
  * (`GET /api/knowledge/mentioned`). Hits are the search mutation's data, never cached as server
  * state; a failed search toasts (the mutation's default) and leaves a neutral "try again". A
@@ -30,9 +30,9 @@ import {
   InformationCircleIcon,
   MagnifyingGlassIcon,
   SparklesIcon,
+  XMarkIcon,
 } from '@heroicons/react/24/outline'
 import {
-  type Document,
   type DocumentFacetValue,
   documentPath,
   documentSourceLabel,
@@ -50,7 +50,6 @@ import {
   type SearchUrlState,
   searchRequestInput,
   searchStateFromParams,
-  sourceOptions,
   tooCommonMessage,
   typeOptions,
 } from '@rocketflare/kit-ui/components/documents/knowledge-search'
@@ -66,6 +65,7 @@ import {
 import { formatDate } from '@rocketflare/kit-ui/display/format'
 import {
   useContextualizeDocuments,
+  useDocument,
   useDocumentFacets,
   useDocuments,
   useReembedDocuments,
@@ -79,14 +79,15 @@ import { type FormEvent, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 
 /** The URL parameters this page owns besides `q`. */
-const FILTER_PARAMS = ['documentId', 'source', 'type', 'from', 'to'] as const
+const FILTER_PARAMS = ['documentId', 'type', 'from', 'to'] as const
 
 export default function SearchPage() {
   const [params, setParams] = useSearchParams()
-  const state = searchStateFromParams(params)
+  // An old link's `?source=` is dropped: nothing here would show it, or clear it.
+  const state = { ...searchStateFromParams(params), sources: [] }
   const search = useSearch()
   const { mutate: runSearch } = search
-  const documents = useDocuments({ pageSize: 100 })
+  const documents = useDocuments({ pageSize: 1 })
   // Set once this reader starts a re-index; the facets poll until nothing is stale.
   const [reindexing, setReindexing] = useState(false)
   // Set once this reader starts the context backfill; the facets poll until every document has one.
@@ -144,13 +145,12 @@ export default function SearchPage() {
       for (const name of FILTER_PARAMS) next.delete(name)
     })
 
-  const options = documents.data?.items ?? []
   const filtersSet = activeFilterCount(state)
   const factsOn = canAccess(KNOWLEDGE_FACTS_GUARD)
-  const emptyBase = documents.data !== undefined && options.length === 0 && !filtersSet
+  const emptyBase = documents.data?.pagination.total === 0 && !filtersSet
 
   return (
-    <div className="max-w-6xl">
+    <div>
       <PageHeader title="Search" description="Ask the knowledge base a question." />
       <form onSubmit={submit} className="surface-panel mb-4" role="search" noValidate>
         <div className="flex gap-2">
@@ -200,8 +200,6 @@ export default function SearchPage() {
         <div className="grid grid-cols-1 lg:grid-cols-[16rem_minmax(0,1fr)] gap-4 items-start">
           <SearchFilters
             state={state}
-            documents={options}
-            sources={facets.data?.sources ?? []}
             contentTypes={facets.data?.contentTypes ?? []}
             activeCount={filtersSet}
             issue={filterIssue}
@@ -212,7 +210,6 @@ export default function SearchPage() {
             {factsOn && search.data && <MentionedFacts query={search.data.query} />}
             <SearchResults
               search={search}
-              documents={options}
               filtersSet={filtersSet}
               onClearFilters={clearFilters}
               onRetry={() => request && runSearch(request)}
@@ -229,8 +226,6 @@ export default function SearchPage() {
 
 interface SearchFiltersProps {
   state: SearchUrlState
-  documents: Document[]
-  sources: DocumentFacetValue[]
   contentTypes: DocumentFacetValue[]
   activeCount: number
   issue?: string
@@ -242,8 +237,6 @@ const LEGEND = 'text-sm font-semibold text-secondary mb-1.5'
 
 function SearchFilters({
   state,
-  documents,
-  sources,
   contentTypes,
   activeCount,
   issue,
@@ -252,11 +245,11 @@ function SearchFilters({
 }: SearchFiltersProps) {
   // Below `lg` the column stacks above the results, so it starts folded behind one button.
   const [open, setOpen] = useState(false)
-  const toggle = (name: 'source' | 'type', option: FilterOption, on: boolean) =>
+  const toggle = (option: FilterOption, on: boolean) =>
     update(next => {
-      const kept = next.getAll(name).filter(v => !option.values.includes(v))
-      next.delete(name)
-      for (const v of on ? [...kept, ...option.values] : kept) next.append(name, v)
+      const kept = next.getAll('type').filter(v => !option.values.includes(v))
+      next.delete('type')
+      for (const v of on ? [...kept, ...option.values] : kept) next.append('type', v)
     })
   const setOne = (name: 'documentId' | 'from' | 'to', value: string) =>
     update(next => {
@@ -294,40 +287,14 @@ function SearchFilters({
           }
         >
           <div className="space-y-5">
-            <fieldset>
-              <legend className={LEGEND}>Document</legend>
-              <label htmlFor="search-document" className="sr-only">
-                Restrict to document
-              </label>
-              <select
-                id="search-document"
-                className="select select-sm w-full"
-                value={state.documentId}
-                onChange={e => setOne('documentId', e.target.value)}
-              >
-                <option value="">All documents</option>
-                {documents.map(doc => (
-                  <option key={doc.id} value={doc.id}>
-                    {doc.title}
-                  </option>
-                ))}
-                {state.documentId && !documents.some(d => d.id === state.documentId) && (
-                  <option value={state.documentId}>Document {state.documentId.slice(0, 8)}</option>
-                )}
-              </select>
-            </fieldset>
-
-            <CheckboxGroup
-              legend="Source"
-              options={sourceOptions(sources, state.sources)}
-              selected={state.sources}
-              onToggle={(option, on) => toggle('source', option, on)}
-            />
+            {state.documentId && (
+              <OnlyDocument id={state.documentId} onClear={() => setOne('documentId', '')} />
+            )}
             <CheckboxGroup
               legend="Type"
               options={typeOptions(contentTypes, state.contentTypes)}
               selected={state.contentTypes}
-              onToggle={(option, on) => toggle('type', option, on)}
+              onToggle={toggle}
             />
 
             <fieldset className="space-y-2">
@@ -360,6 +327,30 @@ function SearchFilters({
         </SectionPanel>
       </div>
     </aside>
+  )
+}
+
+/** The one document the search is held to, and the way back to all of them. */
+function OnlyDocument({ id, onClear }: { id: string; onClear: () => void }) {
+  const document = useDocument(id)
+  const title = document.data?.title ?? (document.isLoading ? 'One document' : 'Unknown document')
+  return (
+    <div>
+      <p className={LEGEND}>Only in</p>
+      <div className="flex items-center gap-1">
+        <span className="min-w-0 flex-1 truncate text-sm" title={title}>
+          {title}
+        </span>
+        <button
+          type="button"
+          className="btn btn-ghost btn-xs btn-square touch-target"
+          aria-label="Search all documents"
+          onClick={onClear}
+        >
+          <XMarkIcon className="w-4 h-4" aria-hidden="true" />
+        </button>
+      </div>
+    </div>
   )
 }
 
@@ -404,14 +395,12 @@ function CheckboxGroup({
 
 function SearchResults({
   search,
-  documents,
   filtersSet,
   onClearFilters,
   onRetry,
   onPickDocument,
 }: {
   search: ReturnType<typeof useSearch>
-  documents: Document[]
   filtersSet: number
   onClearFilters: () => void
   onRetry: () => void
@@ -447,7 +436,7 @@ function SearchResults({
           icon={MagnifyingGlassIcon}
           size="sm"
           message="Search the knowledge base"
-          description="Ask a question or type a few keywords. Narrow by document, source, type or date added."
+          description="Ask a question or type a few keywords. Narrow by type or date added."
         />
       </SectionPanel>
     )
@@ -484,7 +473,7 @@ function SearchResults({
         {groups.length === 1 ? 'document' : 'documents'} for “{data.query}”
       </p>
       {groups.map(group => {
-        const doc = documents.find(d => d.id === group.documentId)
+        const doc = data.documents?.find(d => d.id === group.documentId)
         const card = cardFor(group, doc)
         return (
           // One panel per document: the document, then its passages set into it as insets —

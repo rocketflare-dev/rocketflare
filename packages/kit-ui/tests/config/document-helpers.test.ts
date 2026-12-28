@@ -14,6 +14,7 @@ import {
   documentCardsFromToolResult,
   documentExcerpt,
   documentPath,
+  documentSourceLabel,
   KNOWLEDGE_TOOLS,
   windowStart,
 } from '@rocketflare/kit-contracts/ai/embeddings'
@@ -23,6 +24,7 @@ import {
   looksLikeMarkdown,
   stripMarkdown,
 } from '../../src/components/documents/highlight'
+import { documentsPollInterval } from '../../src/hooks/useDocuments'
 
 const DOC = '55555555-5555-4555-8555-555555555555'
 
@@ -271,5 +273,31 @@ describe('facetsPollInterval', () => {
     expect(facetsPollInterval(false, 0, true, 0)).toBe(false)
     expect(facetsPollInterval(false, 0, false, 4)).toBe(false)
     expect(facetsPollInterval(true, 2, true, 0)).toBe(REEMBED_POLL_MS)
+  })
+})
+
+describe('documentSourceLabel', () => {
+  it.each([
+    ['upload', 'Uploaded or pasted'],
+    ['agent:summarize-text', 'Summarize text agent'],
+    ['m365:mail', 'Mail (m365)'],
+    ['acme-crm:call_notes', 'Call notes (acme-crm)'],
+    ['https://example.test/a', 'https://example.test/a'],
+    ['Plan: 2026.pdf', 'Plan: 2026.pdf'],
+    ['', ''],
+  ])('reads %j as %j', (source, label) => {
+    expect(documentSourceLabel(source)).toBe(label)
+  })
+})
+
+describe('documentsPollInterval', () => {
+  it('asks often while work moves, seldom once it has stuck, and stops soon after it ends', () => {
+    expect(documentsPollInterval(true, 0)).toBe(2000)
+    // A reading the daily limit put off waits a day: not every two seconds of it.
+    expect(documentsPollInterval(true, 3 * 60_000)).toBe(15_000)
+    // Indexed, and not yet claimed for its facts.
+    expect(documentsPollInterval(false, 1000)).toBe(2000)
+    expect(documentsPollInterval(false, 10_000)).toBe(false)
+    expect(documentsPollInterval(false, Date.now())).toBe(false)
   })
 })

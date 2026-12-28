@@ -54,6 +54,8 @@ export interface AuthContext {
   isGlobalAdmin: boolean
   /** Feature flags on for the active tenant → `can('access', 'Feature:<f>')`. */
   features: string[]
+  /** Features the platform has on here and the organisation's own admins turned off. */
+  featuresOptedOut?: string[]
   /**
    * The groups this person belongs to IN THE ACTIVE TENANT — empty without a membership.
    * Read it through `accessScopeOf(auth)` (`permissions/internal/access.ts`) rather than directly:

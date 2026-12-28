@@ -97,6 +97,7 @@
     "OTEL_EXPORTER_OTLP_ENDPOINT",
     "OTEL_EXPORTER_OTLP_HEADERS",
     "OTEL_EXPORTER_OTLP_PROTOCOL",
+    "PLATFORM_DECISIONS_ENGINE",
     "PREVIEW_DATABASE_URL",
     "PUBLIC_BODY_MAX_BYTES",
     "PUBLIC_SITE_ANY_EMAIL_HOSTS",
@@ -179,6 +180,7 @@
     "OIDC_TRUST_EMAIL": false,
     "ORG_WORD": "organisation",
     "ORG_WORDS": "organisations",
+    "PLATFORM_DECISIONS_ENGINE": "clef",
     "PUBLIC_BODY_MAX_BYTES": 10485760,
     "PUBLIC_SITE_ANY_EMAIL_HOSTS": [],
     "REGISTRATION_EMAILS_PER_TENANT_PER_DAY": 200,
@@ -388,6 +390,7 @@
       "OTEL_EXPORTER_OTLP_ENDPOINT": "https://otel.example.org",
       "OTEL_EXPORTER_OTLP_HEADERS": "x-a=1,x-b=2",
       "OTEL_EXPORTER_OTLP_PROTOCOL": "http/protobuf",
+      "PLATFORM_DECISIONS_ENGINE": "chat",
       "PREVIEW_DATABASE_URL": "postgres://u:p@preview.example.org/app",
       "PUBLIC_BODY_MAX_BYTES": 20971520,
       "PUBLIC_SITE_ANY_EMAIL_HOSTS": ["partners.acme.com", "docs.acme.com"],
@@ -493,6 +496,7 @@
         "OIDC_TRUST_EMAIL": false,
         "ORG_WORD": "organisation",
         "ORG_WORDS": "organisations",
+        "PLATFORM_DECISIONS_ENGINE": "clef",
         "PUBLIC_BODY_MAX_BYTES": 10485760,
         "PUBLIC_SITE_ANY_EMAIL_HOSTS": [],
         "R2_ACCOUNT_ID": {
@@ -577,6 +581,7 @@
         "OIDC_TRUST_EMAIL": false,
         "ORG_WORD": "organisation",
         "ORG_WORDS": "organisations",
+        "PLATFORM_DECISIONS_ENGINE": "clef",
         "PREVIEW_DATABASE_URL": "postgres://u:p@preview.example.org/app",
         "PUBLIC_BODY_MAX_BYTES": 10485760,
         "PUBLIC_SITE_ANY_EMAIL_HOSTS": [],
@@ -676,6 +681,7 @@
         "OIDC_TRUST_EMAIL": false,
         "ORG_WORD": "organisation",
         "ORG_WORDS": "organisations",
+        "PLATFORM_DECISIONS_ENGINE": "clef",
         "PUBLIC_BODY_MAX_BYTES": 10485760,
         "PUBLIC_SITE_ANY_EMAIL_HOSTS": [],
         "R2_ACCOUNT_ID": {
@@ -760,6 +766,7 @@
         "OIDC_TRUST_EMAIL": false,
         "ORG_WORD": "organisation",
         "ORG_WORDS": "organisations",
+        "PLATFORM_DECISIONS_ENGINE": "clef",
         "PREVIEW_DATABASE_URL": "postgres://u:p@preview.example.org/app",
         "PUBLIC_BODY_MAX_BYTES": 10485760,
         "PUBLIC_SITE_ANY_EMAIL_HOSTS": [],
@@ -846,6 +853,7 @@
       "OIDC_TRUST_EMAIL": false,
       "ORG_WORD": "organisation",
       "ORG_WORDS": "organisations",
+      "PLATFORM_DECISIONS_ENGINE": "clef",
       "PUBLIC_BODY_MAX_BYTES": 10485760,
       "PUBLIC_SITE_ANY_EMAIL_HOSTS": [],
       "REGISTRATION_EMAILS_PER_TENANT_PER_DAY": 200,
@@ -1339,6 +1347,11 @@
     "OTEL_EXPORTER_OTLP_PROTOCOL": {
       "ok": {
         "OTEL_EXPORTER_OTLP_PROTOCOL": "http/protobuf"
+      }
+    },
+    "PLATFORM_DECISIONS_ENGINE": {
+      "ok": {
+        "PLATFORM_DECISIONS_ENGINE": "chat"
       }
     },
     "PREVIEW_DATABASE_URL": {
@@ -2559,6 +2572,12 @@
         }
       }
     },
+    "PLATFORM_DECISIONS_ENGINE=''": {
+      "ok": {}
+    },
+    "PLATFORM_DECISIONS_ENGINE='  '": {
+      "ok": {}
+    },
     "PREVIEW_DATABASE_URL=''": {
       "ok": {
         "PREVIEW_DATABASE_URL": {
@@ -2869,6 +2888,7 @@
         "OIDC_TRUST_EMAIL": false,
         "ORG_WORD": "organisation",
         "ORG_WORDS": "organisations",
+        "PLATFORM_DECISIONS_ENGINE": "clef",
         "PUBLIC_BODY_MAX_BYTES": 10485760,
         "PUBLIC_SITE_ANY_EMAIL_HOSTS": [],
         "REGISTRATION_EMAILS_PER_TENANT_PER_DAY": 200,
@@ -2944,6 +2964,7 @@
         "OIDC_TRUST_EMAIL": false,
         "ORG_WORD": "organisation",
         "ORG_WORDS": "organisations",
+        "PLATFORM_DECISIONS_ENGINE": "clef",
         "PUBLIC_BODY_MAX_BYTES": 10485760,
         "PUBLIC_SITE_ANY_EMAIL_HOSTS": [],
         "REGISTRATION_EMAILS_PER_TENANT_PER_DAY": 200,
@@ -3864,6 +3885,7 @@
         "OIDC_TRUST_EMAIL": false,
         "ORG_WORD": "organisation",
         "ORG_WORDS": "organisations",
+        "PLATFORM_DECISIONS_ENGINE": "clef",
         "PUBLIC_BODY_MAX_BYTES": 10485760,
         "PUBLIC_SITE_ANY_EMAIL_HOSTS": [],
         "REGISTRATION_EMAILS_PER_TENANT_PER_DAY": 200,
@@ -4082,6 +4104,7 @@
         "OIDC_TRUST_EMAIL": false,
         "ORG_WORD": "organisation",
         "ORG_WORDS": "organisations",
+        "PLATFORM_DECISIONS_ENGINE": "clef",
         "PUBLIC_BODY_MAX_BYTES": 10485760,
         "PUBLIC_SITE_ANY_EMAIL_HOSTS": [],
         "REGISTRATION_EMAILS_PER_TENANT_PER_DAY": 200,
@@ -4157,6 +4180,7 @@
         "OIDC_TRUST_EMAIL": false,
         "ORG_WORD": "organisation",
         "ORG_WORDS": "organisations",
+        "PLATFORM_DECISIONS_ENGINE": "clef",
         "PUBLIC_BODY_MAX_BYTES": 10485760,
         "PUBLIC_SITE_ANY_EMAIL_HOSTS": [],
         "REGISTRATION_EMAILS_PER_TENANT_PER_DAY": 200,
@@ -5714,6 +5738,7 @@
         "OIDC_TRUST_EMAIL": false,
         "ORG_WORD": "organisation",
         "ORG_WORDS": "organisations",
+        "PLATFORM_DECISIONS_ENGINE": "clef",
         "PUBLIC_BODY_MAX_BYTES": 10485760,
         "PUBLIC_SITE_ANY_EMAIL_HOSTS": [],
         "REGISTRATION_EMAILS_PER_TENANT_PER_DAY": 200,
@@ -5789,6 +5814,7 @@
         "OIDC_TRUST_EMAIL": false,
         "ORG_WORD": "organisation",
         "ORG_WORDS": "organisations",
+        "PLATFORM_DECISIONS_ENGINE": "clef",
         "PUBLIC_BODY_MAX_BYTES": 10485760,
         "PUBLIC_SITE_ANY_EMAIL_HOSTS": [],
         "REGISTRATION_EMAILS_PER_TENANT_PER_DAY": 200,
@@ -6033,6 +6059,7 @@
         "OIDC_TRUST_EMAIL": false,
         "ORG_WORD": "organisation",
         "ORG_WORDS": "organisations",
+        "PLATFORM_DECISIONS_ENGINE": "clef",
         "PUBLIC_BODY_MAX_BYTES": 10485760,
         "PUBLIC_SITE_ANY_EMAIL_HOSTS": [],
         "REGISTRATION_EMAILS_PER_TENANT_PER_DAY": 200,
@@ -6108,6 +6135,7 @@
         "OIDC_TRUST_EMAIL": false,
         "ORG_WORD": "organisation",
         "ORG_WORDS": "organisations",
+        "PLATFORM_DECISIONS_ENGINE": "clef",
         "PUBLIC_BODY_MAX_BYTES": 10485760,
         "PUBLIC_SITE_ANY_EMAIL_HOSTS": [],
         "REGISTRATION_EMAILS_PER_TENANT_PER_DAY": 200,
@@ -6222,6 +6250,7 @@
         "OIDC_TRUST_EMAIL": false,
         "ORG_WORD": "organisation",
         "ORG_WORDS": "organisations",
+        "PLATFORM_DECISIONS_ENGINE": "clef",
         "PUBLIC_BODY_MAX_BYTES": 10485760,
         "PUBLIC_SITE_ANY_EMAIL_HOSTS": [],
         "REGISTRATION_EMAILS_PER_TENANT_PER_DAY": 200,
@@ -6297,6 +6326,7 @@
         "OIDC_TRUST_EMAIL": false,
         "ORG_WORD": "organisation",
         "ORG_WORDS": "organisations",
+        "PLATFORM_DECISIONS_ENGINE": "clef",
         "PUBLIC_BODY_MAX_BYTES": 10485760,
         "PUBLIC_SITE_ANY_EMAIL_HOSTS": [],
         "REGISTRATION_EMAILS_PER_TENANT_PER_DAY": 200,
@@ -6684,6 +6714,7 @@
         "OIDC_TRUST_EMAIL": false,
         "ORG_WORD": "organisation",
         "ORG_WORDS": "organisations",
+        "PLATFORM_DECISIONS_ENGINE": "clef",
         "PUBLIC_BODY_MAX_BYTES": 10485760,
         "PUBLIC_SITE_ANY_EMAIL_HOSTS": [],
         "REGISTRATION_EMAILS_PER_TENANT_PER_DAY": 200,
@@ -6954,6 +6985,7 @@
         "OIDC_TRUST_EMAIL": false,
         "ORG_WORD": "organisation",
         "ORG_WORDS": "organisations",
+        "PLATFORM_DECISIONS_ENGINE": "clef",
         "PUBLIC_BODY_MAX_BYTES": 10485760,
         "PUBLIC_SITE_ANY_EMAIL_HOSTS": [],
         "REGISTRATION_EMAILS_PER_TENANT_PER_DAY": 200,
@@ -7029,6 +7061,7 @@
         "OIDC_TRUST_EMAIL": true,
         "ORG_WORD": "organisation",
         "ORG_WORDS": "organisations",
+        "PLATFORM_DECISIONS_ENGINE": "clef",
         "PUBLIC_BODY_MAX_BYTES": 10485760,
         "PUBLIC_SITE_ANY_EMAIL_HOSTS": [],
         "REGISTRATION_EMAILS_PER_TENANT_PER_DAY": 200,
@@ -7192,6 +7225,45 @@
             "path": ["OTEL_EXPORTER_OTLP_PROTOCOL"],
             "code": "invalid_value",
             "message": "Invalid option: expected one of \"http/json\"|\"http/protobuf\""
+          }
+        ]
+      }
+    },
+    "PLATFORM_DECISIONS_ENGINE=<number 0>": {
+      "error": {
+        "name": "ConfigError",
+        "message": "Invalid environment configuration:\n  - PLATFORM_DECISIONS_ENGINE: Invalid option: expected one of \"clef\"|\"chat\"",
+        "issues": [
+          {
+            "path": ["PLATFORM_DECISIONS_ENGINE"],
+            "code": "invalid_value",
+            "message": "Invalid option: expected one of \"clef\"|\"chat\""
+          }
+        ]
+      }
+    },
+    "PLATFORM_DECISIONS_ENGINE=<object>": {
+      "error": {
+        "name": "ConfigError",
+        "message": "Invalid environment configuration:\n  - PLATFORM_DECISIONS_ENGINE: Invalid option: expected one of \"clef\"|\"chat\"",
+        "issues": [
+          {
+            "path": ["PLATFORM_DECISIONS_ENGINE"],
+            "code": "invalid_value",
+            "message": "Invalid option: expected one of \"clef\"|\"chat\""
+          }
+        ]
+      }
+    },
+    "PLATFORM_DECISIONS_ENGINE=\"jev\"": {
+      "error": {
+        "name": "ConfigError",
+        "message": "Invalid environment configuration:\n  - PLATFORM_DECISIONS_ENGINE: Invalid option: expected one of \"clef\"|\"chat\"",
+        "issues": [
+          {
+            "path": ["PLATFORM_DECISIONS_ENGINE"],
+            "code": "invalid_value",
+            "message": "Invalid option: expected one of \"clef\"|\"chat\""
           }
         ]
       }
@@ -7572,6 +7644,7 @@
         "OIDC_TRUST_EMAIL": false,
         "ORG_WORD": "organisation",
         "ORG_WORDS": "organisations",
+        "PLATFORM_DECISIONS_ENGINE": "clef",
         "PUBLIC_BODY_MAX_BYTES": 10485760,
         "PUBLIC_SITE_ANY_EMAIL_HOSTS": [],
         "REGISTRATION_EMAILS_PER_TENANT_PER_DAY": 200,

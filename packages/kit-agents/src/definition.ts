@@ -280,8 +280,8 @@ export interface AgentContext<Input = unknown> {
   /**
    * Ask typed questions about a state and get probabilities back — `ctx.decide(key, { state,
    * questions })`, or the shapes `ctx.decide.sift(key, …)` (the same yes/no of every item, one
-   * request) and `ctx.decide.pick(key, …)` (one item, or none). Answered by the tenant's decisions
-   * engine — TypeSafe's Jev when configured, else the chat model (`llm_self_report`, uncalibrated)
+   * decision) and `ctx.decide.pick(key, …)` (one item, or none). Answered by the tenant's decisions
+   * engine — TypeSafe's Jev when configured, else Clef, else the chat model (`llm_self_report`, uncalibrated)
    * — and recorded in `agent_run_decisions`.
    *
    * **`key` is yours and must be stable across attempts**, exactly like `once` and `interrupt`: a

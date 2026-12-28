@@ -6,10 +6,12 @@
  */
 
 import { loadConfig } from '@kit-app/config'
+import { agentModelsListResponseSchema } from '@rocketflare/kit-contracts/ai/agent-models'
 import {
   aiConfigSchema,
   DEFAULT_MODELS,
   WORKERS_AI_CHAT_MODEL,
+  WORKERS_AI_FACTS_MODEL,
 } from '@rocketflare/kit-contracts/ai/config'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import {
@@ -63,6 +65,27 @@ describe('platformModel on the platform tier (F87)', () => {
     expect(promptPlatformModel(units, 'chat')).toBeUndefined()
     expect(promptPlatformModel(units, undefined)).toBeUndefined()
     expect(promptPlatformModel(units, 'toString')).toBeUndefined()
+  })
+
+  it('facts are read by their own model on Workers AI, and the settings list says so', async () => {
+    const a = await admin()
+    const own = promptPlatformModel([], 'knowledge-extract')
+    expect(own).toEqual({ provider: 'workers_ai', model: WORKERS_AI_FACTS_MODEL })
+    for (const [env, model] of [
+      [unkeyed, WORKERS_AI_FACTS_MODEL],
+      [keyed, (await resolve(keyed, a.tenant.id)).model],
+    ] as const) {
+      const listed = agentModelsListResponseSchema.parse(
+        await json(await request('/api/ai/agent-models', { headers: a.cookie }, { env }))
+      )
+      const entry = listed.items.find(i => i.promptKey === 'knowledge-extract')
+      expect(entry?.effective).toMatchObject({ source: 'platform', model })
+      const used = await resolveChat(db, loadConfig(env), testPlatform(env), a.tenant.id, {
+        promptKey: 'knowledge-extract',
+        platformModel: own,
+      })
+      expect(used.model).toBe(model)
+    }
   })
 
   it('the platform key runs the unit’s model; without one, the platform’s own', async () => {

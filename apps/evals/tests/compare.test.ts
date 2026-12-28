@@ -121,7 +121,10 @@ describe('parseArgs', () => {
       filters: ['retrieval'],
       rerank: 'fireworks',
     })
-    expect(() => parseArgs(['--rerank', 'cohere'])).toThrow('--rerank is one of none, fireworks')
+    expect(parseArgs(['--rerank', 'workers-ai'])).toMatchObject({ rerank: 'workers-ai' })
+    expect(() => parseArgs(['--rerank', 'cohere'])).toThrow(
+      '--rerank is one of none, fireworks, workers-ai'
+    )
     expect(parseArgs(['retrieval', '--context'])).toMatchObject({
       filters: ['retrieval'],
       context: true,

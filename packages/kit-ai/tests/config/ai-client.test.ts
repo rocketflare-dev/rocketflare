@@ -1281,9 +1281,9 @@ describe('Workers AI chat client', () => {
       tools,
       toolChoice: { type: 'tool' as const, name: 'x' },
     }
-    // Verified against `wrangler ai models schema`: glm and nemotron declare `tool_choice`,
+    // Verified against `wrangler ai models schema`: GLM and DeepSeek declare `tool_choice`,
     // llama-3.3 does not. A model on the list is CONSTRAINED…
-    for (const model of ['@cf/zai-org/glm-4.7-flash', '@cf/nvidia/nemotron-3-120b-a12b']) {
+    for (const model of ['@cf/zai-org/glm-4.7-flash', '@cf/deepseek-ai/deepseek-v4.1-flash-1214']) {
       expect(workersAiSupportsToolChoice(model)).toBe(true)
       const inputs = workersAiChatInputs({ ...forced, model }, false)
       expect(inputs.tool_choice).toEqual({ type: 'function', function: { name: 'x' } })
@@ -1305,7 +1305,7 @@ describe('Workers AI chat client', () => {
     expect(forcedToolInstruction({ ...forced, model: legacy })).toContain('"x"')
   })
 
-  it('sends GLM 5.3 the level as reasoning_effort, and every other model nothing', () => {
+  it('sends a model that takes one the level as reasoning_effort, and every other nothing', () => {
     const effort = (
       model: string,
       reasoning?: ChatParams['reasoning'],
@@ -1317,6 +1317,7 @@ describe('Workers AI chat client', () => {
         false,
         defaults
       ).reasoning_effort
+    expect(effort('@cf/deepseek-ai/deepseek-v4.1-flash-1214', 'light')).toBe('low')
     const glm = '@cf/zai-org/glm-5.3'
     expect(effort(glm, 'light')).toBe('low')
     expect(effort(glm, 'standard')).toBe('high')
@@ -1326,7 +1327,7 @@ describe('Workers AI chat client', () => {
     // It cannot stop: "off", and no setting at all, leave Cloudflare's default.
     expect(effort(glm, 'off')).toBeUndefined()
     expect(effort(glm)).toBeUndefined()
-    for (const other of ['@cf/zai-org/glm-4.7-flash', '@cf/zai-org/glm-5.2']) {
+    for (const other of ['@cf/zai-org/glm-4.7-flash', '@cf/qwen/qwen3.8-27b']) {
       expect(effort(other, 'light', { thinking: { enabled: true, level: 'max' } })).toBeUndefined()
     }
   })

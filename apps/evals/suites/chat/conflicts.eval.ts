@@ -45,7 +45,12 @@ if (corpora.length === 0 || !evalEmbeddings()) {
         },
       }),
       judges: [RubricJudge()],
-      cases: conflictChatCases(corpus),
+      // With facts on, a `references` question can be answered by one backwards lookup; `chat ·
+      // knowledge` asks the same ones with facts off.
+      cases: [
+        ...conflictChatCases(corpus),
+        ...corpus.chat.filter(c => c.tags.includes('references')),
+      ],
     })
   }
 }

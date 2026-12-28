@@ -19,6 +19,11 @@ import {
   upsertAiConfigRequestSchema,
 } from '../ai/config'
 import {
+  knowledgeSettingsSchema,
+  readStoredDocumentsRequestSchema,
+  updateKnowledgeFactsRequestSchema,
+} from '../ai/knowledge-settings'
+import {
   promptListResponseSchema,
   promptWithResolvedSchema,
   updatePromptRequestSchema,
@@ -161,4 +166,55 @@ export const aiUsageSummaryRoute = defineRoute({
   query: aiUsageSummaryQuerySchema,
   response: aiUsageSummarySchema,
   errors: [ADMIN_ONLY],
+})
+
+const FACTS_NOT_OFFERED = {
+  status: 404,
+  code: 'feature_disabled',
+  when: 'facts are off for the organisation in Admin, or this deployment does not have them',
+} as const
+
+/** `GET /api/ai/knowledge`: whether facts are on, what they are collected about, what they cost. */
+export const knowledgeSettingsRoute = defineRoute({
+  id: 'ai.knowledge.get',
+  method: 'GET',
+  path: '/api/ai/knowledge',
+  response: knowledgeSettingsSchema,
+  errors: [ADMIN_ONLY, FACTS_NOT_OFFERED],
+})
+
+/**
+ * `POST /api/ai/knowledge/facts/read` → 202: read facts from the stored documents not read yet,
+ * or with `again` from every one. Asking again while they wait adds nothing.
+ */
+export const readStoredDocumentsRoute = defineRoute({
+  id: 'ai.knowledge.facts.read',
+  method: 'POST',
+  path: '/api/ai/knowledge/facts/read',
+  body: readStoredDocumentsRequestSchema,
+  response: knowledgeSettingsSchema,
+  status: [202],
+  errors: [
+    ADMIN_ONLY,
+    { status: 404, code: 'feature_disabled', when: 'the organisation does not have facts on' },
+    { status: 503, code: 'ai_not_configured', when: 'no chat model answers for the organisation' },
+  ],
+})
+
+/** `PUT /api/ai/knowledge/facts`: the organisation's own choice, where it is theirs to make. */
+export const updateKnowledgeFactsRoute = defineRoute({
+  id: 'ai.knowledge.facts',
+  method: 'PUT',
+  path: '/api/ai/knowledge/facts',
+  body: updateKnowledgeFactsRequestSchema,
+  response: knowledgeSettingsSchema,
+  errors: [
+    ADMIN_ONLY,
+    FACTS_NOT_OFFERED,
+    {
+      status: 409,
+      code: 'feature_not_yours_to_set',
+      when: 'a global admin turned facts on for this organisation',
+    },
+  ],
 })

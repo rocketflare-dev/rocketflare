@@ -5,8 +5,9 @@
  *   embeddings: tenant default `ai_configs(scope='embeddings')` → `workers_ai` if `platform.ai` →
  *               `EMBEDDINGS_API_KEY` (OpenAI) → 503
  *   decisions:  tenant default `ai_configs(scope='decisions')` (TypeSafe) → platform
- *               `TYPESAFE_API_KEY` → the chat model on prompt key `agent-decide` (the
- *               uncalibrated `llm_self_report` fallback) → 503 from `resolveChat`
+ *               `TYPESAFE_API_KEY` → Clef if `platform.ai` (`clefAnswers`) → the chat model on
+ *               prompt key `agent-decide` (the uncalibrated `llm_self_report` fallback) → 503 from
+ *               `resolveChat`
  *   rerank:     tenant default `ai_configs(scope='rerank')` (a Cohere-style `/rerank` endpoint
  *               as `openai_compatible`, or `workers_ai`) → `workers_ai` bge-reranker-base if
  *               `platform.ai` → null = no reranking (never a 503: search answers in fused order)
@@ -29,6 +30,7 @@ import type {
 import {
   DEFAULT_MODELS,
   WORKERS_AI_CHAT_MODEL,
+  WORKERS_AI_DECISION_MODEL,
   WORKERS_AI_RERANK_MODEL,
 } from '@rocketflare/kit-contracts/ai/config'
 import type { DecisionMethod } from '@rocketflare/kit-contracts/ai/internal/decisions'
@@ -46,6 +48,7 @@ import {
 import type { Platform } from '@rocketflare/kit-core/platform/types'
 import { and, eq } from 'drizzle-orm'
 import { type AiConfig, platformChatModel } from '../../config'
+import { createClefClient } from '../../decisions/clef'
 import { createLlmDecisionClient } from '../../decisions/internal/llm'
 import type { DecisionClient } from '../../decisions/types'
 import { createTypesafeClient } from '../../decisions/typesafe'
@@ -82,7 +85,7 @@ export interface ResolvedDecisions {
   provider: AiProvider
   model: string
   method: DecisionMethod
-  /** `fallback` = no TypeSafe key anywhere, so the chat model answers (uncalibrated). */
+  /** `fallback` = no decision model, so the chat model answers (uncalibrated). */
   source: 'tenant' | 'platform' | 'fallback'
   configId?: string
 }
@@ -262,6 +265,35 @@ export async function planChat(
     ? await findChatConfigById(db, tenantId, assignment.aiConfigId)
     : defaultConfig
   return { assignment, config, model: assignment?.model ?? undefined }
+}
+
+/**
+ * The provider and model `resolveChat` would use, building no client; null when nothing answers.
+ * `platformModel` as in `ResolveOptions`.
+ */
+export async function plannedChatModel(
+  db: AiInferenceDatabase,
+  cfg: AiConfig,
+  platform: Pick<Platform, 'ai'>,
+  tenantId: string,
+  options: Pick<ResolveOptions, 'promptKey' | 'platformModel'>
+): Promise<{ provider: AiProvider; model: string } | null> {
+  const { config, model } = await planChat(db, tenantId, options.promptKey)
+  if (config) return { provider: config.provider, model: model ?? config.model }
+  const fallback = platformChat(cfg, platform)
+  if (!fallback) return null
+  return {
+    provider: fallback.provider,
+    model: model ?? platformTierModel(fallback, options.platformModel),
+  }
+}
+
+/** The platform tier's model for one prompt: its own choice on this provider, else the tier's. */
+export function platformTierModel(
+  tier: Pick<PlatformChat, 'provider' | 'model'>,
+  own: ResolveOptions['platformModel']
+): string {
+  return own?.provider === tier.provider ? own.model : tier.model
 }
 
 /** Decrypt a row's credential (null for key-less providers). The ONLY place `apiKeyEnc` is read. */
@@ -473,6 +505,23 @@ export type ResolveDecisionsOptions = ResolveOptions & {
   ) => ChatClient
 }
 
+/**
+ * May Clef answer? Never where the call asks for what the platform's Workers AI is not: a model the
+ * organisation configured (`requireConfigured`), or strict privacy, which chat refuses it for too.
+ */
+function clefAnswers(
+  cfg: AiConfig,
+  platform: Pick<Platform, 'ai'>,
+  options: Pick<ResolveOptions, 'requireConfigured' | 'privacy'> = {}
+): boolean {
+  return (
+    platform.ai !== null &&
+    cfg.PLATFORM_DECISIONS_ENGINE === 'clef' &&
+    !options.requireConfigured &&
+    options.privacy !== 'strict'
+  )
+}
+
 async function resolveDecisionsFromConfig(
   db: AiInferenceDatabase,
   cfg: AiConfig,
@@ -501,8 +550,23 @@ async function resolveDecisionsFromConfig(
       source: 'platform',
     }
   }
+  const promptKey = options.fallbackPromptKey ?? DECISIONS_FALLBACK_PROMPT_KEY
+  // A model the organisation assigned to this prompt is its own choice, so it beats Clef.
+  if (
+    platform.ai &&
+    clefAnswers(cfg, platform, options) &&
+    !(await findAgentModel(db, tenantId, promptKey))
+  ) {
+    return {
+      client: createClefClient({ ai: platform.ai }),
+      provider: 'workers_ai',
+      model: WORKERS_AI_DECISION_MODEL,
+      method: 'clef',
+      source: 'platform',
+    }
+  }
   const chat = await resolveChatFromConfig(db, cfg, platform, tenantId, {
-    promptKey: options.fallbackPromptKey ?? DECISIONS_FALLBACK_PROMPT_KEY,
+    promptKey,
     fetch: options.fetch,
     requireConfigured: options.requireConfigured,
     privacy: options.privacy,
@@ -593,11 +657,7 @@ async function resolveChatFromConfig(
     if (options.privacy === 'strict' && fallback.provider === 'workers_ai') {
       throw new AiNotConfiguredError('chat', 'strict_privacy')
     }
-    const unitChoice =
-      options.platformModel?.provider === fallback.provider
-        ? options.platformModel.model
-        : undefined
-    const model = override ?? unitChoice ?? fallback.model
+    const model = override ?? platformTierModel(fallback, options.platformModel)
     assertChatPriced(
       cfg,
       { provider: fallback.provider, model, billedToPlatform: true },
@@ -792,9 +852,16 @@ export async function readiness(
     ? { ready: true, source: 'tenant', provider: decisionsRow.provider, model: decisionsRow.model }
     : cfg.TYPESAFE_API_KEY
       ? { ready: true, source: 'platform', provider: 'typesafe', model: DEFAULT_MODELS.typesafe }
-      : chat.ready
-        ? { ready: true, source: 'fallback', provider: chat.provider, model: chat.model }
-        : none
+      : clefAnswers(cfg, platform)
+        ? {
+            ready: true,
+            source: 'platform',
+            provider: 'workers_ai',
+            model: WORKERS_AI_DECISION_MODEL,
+          }
+        : chat.ready
+          ? { ready: true, source: 'fallback', provider: chat.provider, model: chat.model }
+          : none
   const rerank: AiScopeReadiness = rerankRow
     ? { ready: true, source: 'tenant', provider: rerankRow.provider, model: rerankRow.model }
     : platform.ai

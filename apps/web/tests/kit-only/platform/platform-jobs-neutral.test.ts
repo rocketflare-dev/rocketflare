@@ -32,6 +32,7 @@ const NEUTRAL_FILES = [
     'kit-ai/knowledge/documents/document-convert',
     'kit-ai/knowledge/documents/document-index',
     'kit-ai/knowledge/documents/document-reembed',
+    'kit-ai/knowledge/facts/knowledge-backfill',
     'kit-ai/knowledge/facts/knowledge-extract',
   ].map(key => kitFile(key)),
   kitFile('kit-core/jobs/internal/producer'),

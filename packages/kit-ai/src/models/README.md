@@ -9,12 +9,16 @@ Which model an organisation gets, and the adapters that call one. The engines be
   uses.** Outside them only the settings services read `ai_configs` and `agent_models`. Never rebuild the
   chain in a route. The order for chat:
   the prompt's assigned model, the organisation's default row, the platform's key, Workers AI. For
-  embeddings: the organisation's, Workers AI, `EMBEDDINGS_API_KEY`
+  embeddings: the organisation's, Workers AI, `EMBEDDINGS_API_KEY`. For decisions: the organisation's row,
+  `TYPESAFE_API_KEY`, the model it assigned to the call's fallback prompt, Clef, the chat chain
+- **Ask a decision model about one item at a time.** With several unrelated items in one state it mixes them
+  up and is confident about it: `askEach`, or the facts judge's one question a request
 - With no client it throws `AiNotConfiguredError` (503). Resolve before any row is written or any stream
   opens
 - **While a cost cap applies, a platform-billed model with no price is refused**: the cap could not count
   it
-- **A `privacy: 'strict'` call never falls through to a model that cannot offer it.** Workers AI cannot
+- **A `privacy: 'strict'` call never falls through to a model that cannot offer it.** Workers AI cannot, so
+  neither can Clef
 - To compare the embeddings model only, call `resolveEmbeddingsModel`, which decrypts nothing
 - A test answers it with `overrideResolveChatForTests` / `overrideResolveDecisionsForTests`, never
   `vi.mock`
@@ -58,6 +62,8 @@ Which model an organisation gets, and the adapters that call one. The engines be
 
 Every score is in [0, 1], best first: a batch with any score outside that range is logits and goes
 through `toUnitScores`. `applyRerank` never throws: a failure or a timeout leaves the list as it was.
+Workers AI's `bge-reranker-base` ignores what comes after its 512th token, so a longer passage is scored in parts
+and keeps its best.
 
 ## Settings (`configs.ts`, `agent-models.ts`)
 

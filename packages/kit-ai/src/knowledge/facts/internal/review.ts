@@ -13,6 +13,12 @@
  * the fact's OWN document keeps a decided fact and matches the new reading to it by entity, key
  * and value (`extract.ts`, step 2) — only a fact the new text no longer states goes.
  *
+ * **`replace` is the other way to settle a disagreement**: both were right, one after the other. The
+ * chosen fact gets a start (`valid_from`, marked as a person's) and the others are `superseded` by
+ * it. No end is written on them: it is worked out from the start of what replaced them
+ * (`validToSql`), so rejecting or deleting the replacement restores them whole. They are marked
+ * confirmed, which is what keeps them through a new reading of their documents.
+ *
  * **Only what the reviewer can see is touched by choice.** `prefer` rejects the conflicts the
  * reviewer can see; one from a document hidden from them stays linked, so the preferred fact
  * stays `conflicting` for the admins who can see both sides. `reject` unlinks the rejected fact
@@ -40,9 +46,10 @@
 import {
   type EntityActionResponse,
   type EntityTarget,
-  type FactReviewAction,
+  type FactReviewRequest,
   type FactReviewResponse,
   type FactState,
+  factStart,
   PROMOTE_CANDIDATES_MAX,
   type PromoteCandidatesResponse,
 } from '@rocketflare/kit-contracts/ai/knowledge-facts'
@@ -58,18 +65,24 @@ import type { AccessScope } from '@rocketflare/kit-core/permissions/internal/acc
 import type { Realtime } from '@rocketflare/kit-core/realtime/internal/realtime'
 import { and, asc, eq, getTableColumns, inArray, isNull, sql } from 'drizzle-orm'
 import type { AnyPgColumn } from 'drizzle-orm/pg-core'
-import { type KnowledgeEntityRow, knowledgeEntities, knowledgeFacts } from '../../../schema'
+import {
+  type KnowledgeEntityRow,
+  type KnowledgeFactRow,
+  knowledgeEntities,
+  knowledgeFacts,
+} from '../../../schema'
 import type { AiKnowledgeDatabase } from '../../internal/database'
 import { normaliseName } from '../entities'
 import { restoredStateSql } from '../facts-sql'
 import { loadJudged, moveJudgements } from '../judgements'
 import { decideFactState, type HeldFact } from '../state'
-import { factCompareKey } from '../values'
+import { factCompareKey, valueRefOf } from '../values'
 import {
   type EntityRef,
   type ReviewReader,
   readVisibleEntity,
   readVisibleFact,
+  refKey,
   selectFacts,
   toFact,
   toKnowledgeEntity,
@@ -90,13 +103,19 @@ async function nudgeAfter(
   realtime: Realtime | undefined,
   tenantId: string,
   id: string,
-  reviewers: { factIds?: readonly string[]; entity?: EntityRef; users?: (string | null)[] }
+  reviewers: {
+    factIds?: readonly string[]
+    entities?: readonly EntityRef[]
+    users?: (string | null)[]
+  }
 ) {
   // No hub, nobody to nudge: skip the reviewer reads too.
   if (!realtime?.hub) return
   const users = [...(reviewers.users ?? [])]
   if (reviewers.factIds) users.push(...(await reviewersOfFacts(db, tenantId, reviewers.factIds)))
-  if (reviewers.entity) users.push(...(await reviewersOfEntity(db, tenantId, reviewers.entity)))
+  for (const entity of reviewers.entities ?? []) {
+    users.push(...(await reviewersOfEntity(db, tenantId, entity)))
+  }
   nudgeKnowledgeChange(realtime, tenantId, users, id)
 }
 
@@ -108,7 +127,7 @@ function assertMayReview(reader: ReviewReader, reviewerUserId: string | null) {
 // ── Facts ─────────────────────────────────────────────────────────────────────────────────────
 
 /**
- * `prefer` rejects every visible conflict, so a reader who cannot manage may prefer only when
+ * `prefer` and `replace` set aside every visible conflict, so a reader who cannot manage may prefer only when
  * each of them is an item they could settle directly AND no other person has confirmed it. One
  * that fails is a 403 for the whole action (inside the transaction, so nothing is written): the
  * conflict stays for an admin, and the reader may still `reject` their own side.
@@ -141,19 +160,22 @@ async function assertMaySettleConflicts(
 }
 
 /**
- * Reject one fact inside `tx`: `rejected`, unlinked from every conflict; a fact left conflicting
- * with nothing, or superseded by it, returns to `accepted` / `unconfirmed`. Returns the ids whose
- * state or links changed (the fact itself included).
+ * Take one fact out of its disagreements inside `tx`, as `rejected` or as `superseded` by a later
+ * one: it leaves every conflict, and a fact left conflicting with nothing returns to `accepted` /
+ * `unconfirmed`. Returns the ids whose state or links changed (the fact itself included).
  */
-async function rejectFact(
+async function setAside(
   tx: AiKnowledgeDatabase,
   tenantId: string,
-  id: string
-): Promise<string[]> {
+  id: string,
+  as:
+    | { state: 'rejected' }
+    | { state: 'superseded'; supersededById: string; confirmedBy: string; confirmedAt: Date }
+): Promise<Set<string>> {
   const touched = new Set<string>([id])
   await tx
     .update(knowledgeFacts)
-    .set({ state: 'rejected', conflictsWith: [], updatedAt: new Date() })
+    .set({ ...as, conflictsWith: [], updatedAt: new Date() })
     .where(and(eq(knowledgeFacts.tenantId, tenantId), eq(knowledgeFacts.id, id)))
   const unlinked = await tx
     .update(knowledgeFacts)
@@ -185,6 +207,16 @@ async function rejectFact(
         )
       )
   }
+  return touched
+}
+
+/** Reject one fact inside `tx`; what it had superseded returns too. As {@link setAside}. */
+async function rejectFact(
+  tx: AiKnowledgeDatabase,
+  tenantId: string,
+  id: string
+): Promise<Set<string>> {
+  const touched = await setAside(tx, tenantId, id, { state: 'rejected' })
   const restored = await tx
     .update(knowledgeFacts)
     .set({ state: restoredStateSql, supersededById: null, updatedAt: new Date() })
@@ -197,19 +229,49 @@ async function rejectFact(
     )
     .returning({ id: knowledgeFacts.id })
   for (const r of restored) touched.add(r.id)
-  return [...touched]
+  return touched
+}
+
+/**
+ * The first day of the fact that replaced `others`: the reviewer's, else its own. It must leave
+ * each of them a day to have been true, and come before the fact's own end.
+ */
+async function replacementStart(
+  tx: AiKnowledgeDatabase,
+  tenantId: string,
+  fact: KnowledgeFactRow,
+  others: string[],
+  since: string | undefined
+): Promise<Date> {
+  const day = since ?? factStart(fact)
+  const start = new Date(`${day}T00:00:00Z`)
+  const starts = await tx
+    .select({ validFrom: knowledgeFacts.validFrom })
+    .from(knowledgeFacts)
+    .where(and(eq(knowledgeFacts.tenantId, tenantId), inArray(knowledgeFacts.id, others)))
+  if (
+    starts.some(o => o.validFrom && o.validFrom >= start) ||
+    (fact.validTo && fact.validTo < start)
+  ) {
+    throw new BadRequestError(
+      'That date does not fit the dates these facts already have: choose a day after the earlier one began',
+      ERROR_CODES.factSinceInvalid
+    )
+  }
+  return start
 }
 
 /**
  * `POST /api/knowledge/facts/:id/review`. The order is the contract: visible (else 404) → may
  * review (else 403) → reviewable (409 `fact_not_reviewable` for `rejected` / `superseded`;
- * `confirm` on a fact conflicting in the reader's view is 409 `fact_conflicting`) → write.
+ * `confirm` on a fact conflicting in the reader's view is 409 `fact_conflicting`; `replace` on one
+ * that is not, 409 `fact_not_conflicting`) → write.
  */
 export async function reviewFact(
   db: AiKnowledgeDatabase,
   reader: ReviewReader,
   factId: string,
-  action: FactReviewAction,
+  { action, since }: FactReviewRequest,
   realtime?: Realtime
 ): Promise<FactReviewResponse> {
   const { scope } = reader
@@ -230,6 +292,13 @@ export async function reviewFact(
     )
   }
 
+  if (action === 'replace' && before.visibleConflicts.length === 0) {
+    throw new ConflictError(
+      'No other source disagrees with this fact, so it replaces nothing',
+      ERROR_CODES.factNotConflicting
+    )
+  }
+
   const touched = await db.transaction(async tx => {
     const ids = new Set<string>([factId])
     if (action === 'reject') {
@@ -242,13 +311,25 @@ export async function reviewFact(
         for (const id of await rejectFact(tx, scope.tenantId, other)) ids.add(id)
       }
     }
-    // confirm, or the chosen side of a prefer: confirmed by this person; still `conflicting` only
+    let start: Date | undefined
+    if (action === 'replace') {
+      const others = before.visibleConflicts
+      await assertMaySettleConflicts(tx, reader, others)
+      start = await replacementStart(tx, scope.tenantId, before.row, others, since)
+      const settled = { confirmedBy: reader.userId, confirmedAt: new Date() }
+      for (const other of others) {
+        const as = { state: 'superseded' as const, supersededById: factId, ...settled }
+        for (const id of await setAside(tx, scope.tenantId, other, as)) ids.add(id)
+      }
+    }
+    // confirm, or the chosen side of a prefer or a replace: confirmed by this person; still `conflicting` only
     // while a conflict the reader could not see remains linked, and still `superseded` while the
     // later fact they could not see stands.
     await tx
       .update(knowledgeFacts)
       .set({
         state: sql`case when ${knowledgeFacts.state} = 'superseded' and ${knowledgeFacts.supersededById} is not null then 'superseded' when cardinality(${knowledgeFacts.conflictsWith}) > 0 then 'conflicting' else 'accepted' end`,
+        ...(start && { validFrom: start, validFromSet: true }),
         confirmedBy: reader.userId,
         confirmedAt: new Date(),
         updatedAt: new Date(),
@@ -382,13 +463,49 @@ async function answerableKeys(
   return new Set(rows.map(r => r.key))
 }
 
-/** Re-point every fact of `from` at `to`, then recompute the keys both held. */
+/**
+ * Re-point the facts that NAME `from` (`value_ref`) at `to`. Only a key that already held a fact
+ * naming `to` can change its answer, since those now agree: these are returned, to decide again.
+ */
+async function moveReferences(
+  tx: AiKnowledgeDatabase,
+  tenantId: string,
+  from: EntityRef,
+  to: EntityRef
+): Promise<{ ref: EntityRef; key: string }[]> {
+  const columns = {
+    kind: knowledgeFacts.entityKind,
+    type: knowledgeFacts.entityType,
+    id: knowledgeFacts.entityId,
+    key: knowledgeFacts.key,
+  }
+  const naming = (ref: EntityRef) =>
+    and(eq(knowledgeFacts.tenantId, tenantId), eq(knowledgeFacts.valueRef, valueRefOf(ref)))
+  const named = await tx.selectDistinct(columns).from(knowledgeFacts).where(naming(to))
+  const moved = await tx
+    .update(knowledgeFacts)
+    .set({ valueRef: valueRefOf(to), updatedAt: new Date() })
+    .where(naming(from))
+    .returning(columns)
+  const slot = (r: (typeof moved)[number]) => JSON.stringify([r.kind, r.type, r.id, r.key])
+  const movedSlots = new Set(moved.map(slot))
+  return named
+    .filter(r => movedSlots.has(slot(r)))
+    .map(({ key, ...ref }) => ({ ref, key }))
+    .sort((a, b) => (refKey(a.ref) + a.key < refKey(b.ref) + b.key ? -1 : 1))
+}
+
+/**
+ * Re-point every fact of `from`, and every fact that names it, at `to`; then recompute the keys
+ * both held and the keys whose sides now name one entity. `affected` holds the other entities
+ * whose facts were decided again.
+ */
 async function moveFacts(
   tx: AiKnowledgeDatabase,
   tenantId: string,
   from: EntityRef,
   to: EntityRef
-): Promise<{ moved: number; recomputedKeys: string[] }> {
+): Promise<{ moved: number; recomputedKeys: string[]; affected: EntityRef[] }> {
   const fromKeys = await answerableKeys(tx, tenantId, from)
   const toKeys = await answerableKeys(tx, tenantId, to)
   const moved = await tx
@@ -404,9 +521,16 @@ async function moveFacts(
     )
     .returning({ id: knowledgeFacts.id })
   await moveJudgements(tx, tenantId, from, to)
+  const renamed = await moveReferences(tx, tenantId, from, to)
   const both = [...fromKeys].filter(k => toKeys.has(k)).sort()
   for (const key of both) await recomputeKey(tx, tenantId, to, key)
-  return { moved: moved.length, recomputedKeys: both }
+  const affected = new Map<string, EntityRef>()
+  for (const { ref, key } of renamed) {
+    if (refKey(ref) === refKey(to) && both.includes(key)) continue
+    await recomputeKey(tx, tenantId, ref, key)
+    affected.set(refKey(ref), ref)
+  }
+  return { moved: moved.length, recomputedKeys: both, affected: [...affected.values()] }
 }
 
 // ── Entities ──────────────────────────────────────────────────────────────────────────────────
@@ -524,7 +648,7 @@ export async function promoteEntity(
   if (!(await domainRowExists(db, units, reader.scope, entity, domainId))) throw targetNotFound()
   const tenantId = reader.scope.tenantId
   const to: EntityRef = { kind: 'domain', type: entity.type, id: domainId }
-  const result = await db.transaction(async tx => {
+  const { response, affected } = await db.transaction(async tx => {
     const [row] = await tx
       .update(knowledgeEntities)
       .set({
@@ -547,19 +671,22 @@ export async function promoteEntity(
         'This entity was already merged or promoted',
         ERROR_CODES.entitySettled
       )
-    const { moved, recomputedKeys } = await moveFacts(
+    const { moved, recomputedKeys, affected } = await moveFacts(
       tx,
       tenantId,
       { kind: 'staging', type: entity.type, id: entity.id },
       to
     )
-    return { entity: toKnowledgeEntity(row), into: to, movedFacts: moved, recomputedKeys }
+    return {
+      response: { entity: toKnowledgeEntity(row), into: to, movedFacts: moved, recomputedKeys },
+      affected,
+    }
   })
   await nudgeAfter(db, realtime, tenantId, entity.id, {
-    entity: to,
+    entities: [to, ...affected],
     users: [entity.reviewerUserId],
   })
-  return result
+  return response
 }
 
 /**
@@ -591,7 +718,7 @@ export async function mergeEntity(
     target.promotedType && target.promotedId
       ? { kind: 'domain', type: target.promotedType, id: target.promotedId }
       : { kind: 'staging', type: target.type, id: target.id }
-  const result = await db.transaction(async tx => {
+  const { response, affected } = await db.transaction(async tx => {
     const [row] = await tx
       .update(knowledgeEntities)
       .set({ mergedInto: target.id, possibleMatches: null, updatedAt: new Date() })
@@ -622,19 +749,22 @@ export async function mergeEntity(
         .set({ aliases: [...target.aliases, ...fresh], updatedAt: new Date() })
         .where(and(eq(knowledgeEntities.tenantId, tenantId), eq(knowledgeEntities.id, target.id)))
     }
-    const { moved, recomputedKeys } = await moveFacts(
+    const { moved, recomputedKeys, affected } = await moveFacts(
       tx,
       tenantId,
       { kind: 'staging', type: entity.type, id: entity.id },
       to
     )
-    return { entity: toKnowledgeEntity(row), into: to, movedFacts: moved, recomputedKeys }
+    return {
+      response: { entity: toKnowledgeEntity(row), into: to, movedFacts: moved, recomputedKeys },
+      affected,
+    }
   })
   await nudgeAfter(db, realtime, tenantId, entity.id, {
-    entity: to,
+    entities: [to, ...affected],
     users: [entity.reviewerUserId],
   })
-  return result
+  return response
 }
 
 /** `POST /api/knowledge/entities/:id/keep-separate` — "not the same": the possible match is closed. */

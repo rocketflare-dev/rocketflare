@@ -187,7 +187,7 @@ export function corpusWorld(corpus: Corpus, promptKeys: readonly string[]): Prom
       const written = new Date(`${doc.date}T09:00:00Z`)
       await db
         .update(documents)
-        .set({ createdAt: written, updatedAt: written })
+        .set({ createdAt: written, updatedAt: written, writtenAt: written })
         .where(and(eq(documents.id, document.id), eq(documents.tenantId, tenant.id)))
       docIdOf.set(document.id, doc.id)
       documentIdOf.set(doc.id, document.id)

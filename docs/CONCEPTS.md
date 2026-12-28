@@ -252,7 +252,8 @@ facts" are typed facts read from them. Every call writes usage, a span and, for 
 
 **Known gaps**
 - **Models**: what each model accepts is parsed from its id and kept by hand; Haiku 5.5's price above 100k tokens is
-  not modelled; a decision on TypeSafe is unpriced
+  not modelled; a decision on TypeSafe is unpriced; Clef takes text only, and refuses a
+  question too long for it
 - **Chat**: no images and no frontend tools; a chat on a page has no model of its own and external people have none; Stop
   is seen between model calls and text, so a tool already running ends first; the history
   budget counts characters; a reloaded thread's past tool calls are not relabelled; no prompt versioning
@@ -271,8 +272,8 @@ facts" are typed facts read from them. Every call writes usage, a span and, for 
   two
 - **Replay**: strict only inside `AGENT_TRANSCRIPT_RETENTION_DAYS`
 - **Knowledge**: keyword search is English only; no page numbers; a scanned PDF has no text to search; Retry re-runs
-  the same input; no UI for a re-embed's health; two identical ingests at once can both create a row; the Workers AI
-  reranker is not measured
+  the same input; no UI for a re-embed's health; two identical ingests at once can both create a row; a fact is
+  followed to what names it one hop only, by `lookup_facts` alone, and no page shows it
 - **Facts**: about one flag in five is a false alarm on the kit's fixture, mostly a misread value; two extractions
   running at once can miss a conflict between them; a validity window on one side only counts as a conflict
 - **Tracing**: no per-organisation backend and no metrics export; the backend sees a run's root span only when the run

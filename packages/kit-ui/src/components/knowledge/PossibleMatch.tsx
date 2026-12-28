@@ -12,7 +12,7 @@ import {
 } from '@rocketflare/kit-contracts/ai/knowledge-facts'
 import { Link } from 'react-router'
 import { isStaleItem, useKeepEntitySeparate, useMergeEntity } from '../../hooks/useKnowledge'
-import { useCanSettle } from './FactParts'
+import { FACT_BUTTON, useCanSettle } from './FactParts'
 
 export interface PossibleMatchProps {
   entity: KnowledgeEntity
@@ -32,31 +32,35 @@ export function PossibleMatch({ entity, candidates, reviewerUserId }: PossibleMa
     (keep.isError && isStaleItem(keep.error) && keep.error)
 
   return (
-    <div data-possible-match={entity.id}>
-      <p className="text-sm text-secondary">
-        <span className="font-medium text-[color:var(--text-primary)]">{entity.name}</span> might be
-        the same as:
-      </p>
-      <ul className="mt-2 space-y-1.5">
+    <div className="@container" data-possible-match={entity.id}>
+      <ul
+        aria-label="Might be the same as"
+        className="divide-y divide-[color:var(--border-subtle)]"
+      >
         {candidates.map(c => (
-          <li key={`${c.kind}:${c.id}`} className="flex flex-wrap items-center gap-2 text-sm">
-            {c.kind === 'staging' ? (
-              <Link to={entityPath(entity.type, c.id)} className="link link-primary">
-                {c.label}
-              </Link>
-            ) : (
-              <span>{c.label}</span>
-            )}
-            <span className="badge badge-ghost badge-sm">
-              {c.kind === 'domain' ? 'existing record' : 'from documents'}
+          <li
+            key={`${c.kind}:${c.id}`}
+            className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 py-1 text-sm first:pt-0 @2xl:grid-cols-[minmax(0,1fr)_9rem_6rem_6.5rem]"
+          >
+            <span className="min-w-0 break-words font-medium @max-2xl:col-start-1">
+              {c.kind === 'staging' ? (
+                <Link to={entityPath(entity.type, c.id)} className="link link-primary">
+                  {c.label}
+                </Link>
+              ) : (
+                c.label
+              )}
             </span>
-            <span className="text-xs text-muted tabular-nums">
+            <span className="text-secondary @max-2xl:col-start-1 @max-2xl:text-xs">
+              {c.kind === 'domain' ? 'Existing record' : 'From documents'}
+            </span>
+            <span className="text-secondary tabular-nums @max-2xl:col-start-1 @max-2xl:text-xs">
               {Math.round(c.score * 100)}% alike
             </span>
             {canSettle && (
               <button
                 type="button"
-                className="btn btn-xs btn-outline"
+                className={`${FACT_BUTTON} btn-outline justify-self-end @max-2xl:col-start-2 @max-2xl:row-start-1 @max-2xl:row-span-3`}
                 disabled={busy}
                 aria-label={`Merge ${entity.name} into ${c.label}`}
                 onClick={() =>
@@ -69,7 +73,7 @@ export function PossibleMatch({ entity, candidates, reviewerUserId }: PossibleMa
                   })
                 }
               >
-                <ArrowsPointingInIcon className="w-3.5 h-3.5" />
+                <ArrowsPointingInIcon className="w-4 h-4" />
                 Merge
               </button>
             )}
@@ -77,16 +81,19 @@ export function PossibleMatch({ entity, candidates, reviewerUserId }: PossibleMa
         ))}
       </ul>
       {canSettle ? (
-        <button
-          type="button"
-          className="btn btn-xs btn-ghost mt-2"
-          disabled={busy}
-          onClick={() => keep.mutate({ entityId: entity.id })}
-        >
-          Keep separate
-        </button>
+        <div className="mt-1 flex flex-wrap items-center justify-between gap-x-6 gap-y-1 border-t border-[color:var(--border-subtle)] pt-1">
+          <span className="text-sm text-secondary">None of these?</span>
+          <button
+            type="button"
+            className={`${FACT_BUTTON} btn-ghost`}
+            disabled={busy}
+            onClick={() => keep.mutate({ entityId: entity.id })}
+          >
+            Keep separate
+          </button>
+        </div>
       ) : (
-        <p className="text-xs text-muted mt-2">
+        <p className="text-xs text-muted mt-1">
           Waiting for the person who added its document to decide.
         </p>
       )}

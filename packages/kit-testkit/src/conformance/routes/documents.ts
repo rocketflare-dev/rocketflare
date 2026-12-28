@@ -23,7 +23,9 @@
  *   reaches it while the organisation has not decided) by the organisation's override; on, an
  *   admin 202 and a member its declared 403.
  * - D12 PROMISED: `deleteDocumentRoute` answers 204, and its 404 for a document nobody can see.
- * - D13 PROMISED: D6 to D12's routes refuse a request with no credentials.
+ * - D14 PROMISED: `setDocumentWrittenRoute` answers the owner the document with its new date; an
+ *   unknown one is its 404.
+ * - D13 PROMISED: D6 to D12's and D14's routes refuse a request with no credentials.
  */
 import {
   contextualizeDocumentsRoute,
@@ -39,6 +41,7 @@ import {
   retryDocumentRoute,
   searchDocumentsRoute,
   setDocumentVisibilityRoute,
+  setDocumentWrittenRoute,
 } from '@rocketflare/kit-contracts/routes/documents'
 import { KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
 import { expect, it } from 'vitest'
@@ -188,6 +191,21 @@ export const describeDocumentsRoutes = conformance(
       )
     })
 
+    it('D14 documents.written: the owner sets the date; an unknown document is 404', async () => {
+      const { owner } = await org()
+      const body = { writtenOn: '2022-03-04' }
+      const res = await callAs(host, setDocumentWrittenRoute, owner, {
+        params: { id: await indexed() },
+        body,
+      })
+      const doc = (await expectAnswer(host, setDocumentWrittenRoute, res)) as { writtenAt?: Date }
+      expect(doc.writtenAt).toEqual(new Date('2022-03-04T00:00:00Z'))
+      await expectRefusal(
+        await callAs(host, setDocumentWrittenRoute, owner, { ...unknown, body }),
+        declared(setDocumentWrittenRoute, 404)
+      )
+    })
+
     it('D10 documents.reembed: 202 for an admin; a member 403', async () => {
       const { owner, member } = await org()
       await expectAnswer(
@@ -253,6 +271,10 @@ export const describeDocumentsRoutes = conformance(
     itRequiresSignIn(host, setDocumentVisibilityRoute, () => ({
       ...unknown,
       body: { visibility: 'tenant', groupIds: [] },
+    }))
+    itRequiresSignIn(host, setDocumentWrittenRoute, () => ({
+      ...unknown,
+      body: { writtenOn: '2022-03-04' },
     }))
     itRequiresSignIn(host, documentFacetsRoute)
     itRequiresSignIn(host, reembedDocumentsRoute)

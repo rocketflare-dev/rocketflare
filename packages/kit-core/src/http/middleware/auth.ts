@@ -60,6 +60,7 @@ import {
   buildAbility,
   declaredRole,
   type HeldDomainGrant,
+  optedOutFeatures,
   personActor,
   resolveDomainRoles,
   resolveFeatures,
@@ -203,16 +204,20 @@ async function resolveCookie(
     membership !== null &&
     !user.isGlobalAdmin &&
     confinementOf(units, membership.role)?.length === 0
-  const features = shut
-    ? []
-    : await resolveFeatures(c.get('config'), host, flagRows, {
-        tenantId: membership?.tenantId ?? null,
-        userId: user.id,
-        aheadOfRollout: runsAheadOfRolloutIn(
-          roleContractsOf(roleMatrixIfAny(units)),
-          membership?.role ?? null
-        ),
-      })
+  const subject = {
+    tenantId: membership?.tenantId ?? null,
+    userId: user.id,
+    aheadOfRollout: runsAheadOfRolloutIn(
+      roleContractsOf(roleMatrixIfAny(units)),
+      membership?.role ?? null
+    ),
+  }
+  const [features, featuresOptedOut] = shut
+    ? [[], []]
+    : await Promise.all([
+        resolveFeatures(c.get('config'), host, flagRows, subject),
+        optedOutFeatures(c.get('config'), host, flagRows, subject),
+      ])
   const domainRoles = resolveDomainRoles(
     membership?.role ?? null,
     membership?.domainGrants ?? [],
@@ -256,6 +261,7 @@ async function resolveCookie(
     actor,
     isGlobalAdmin: user.isGlobalAdmin,
     features,
+    featuresOptedOut,
     groups: membership?.groups ?? [],
     domainRoles,
     domains: open.domains,
@@ -365,11 +371,15 @@ export async function tenantAuthContext(
   // An API key and an MCP token are credentials a person mints for a program: a confined role has
   // no business with either, and one minted before the role changed stops working.
   refuseConfinedRole(input.units, input.role, input.isGlobalAdmin)
-  const features = await resolveFeatures(cfg, input, input.flagRows, {
+  const subject = {
     tenantId: input.tenant.id,
     userId: input.user.id,
     aheadOfRollout: runsAheadOfRolloutIn(roleContractsOf(roleMatrixOf(input.units)), input.role),
-  })
+  }
+  const [features, featuresOptedOut] = await Promise.all([
+    resolveFeatures(cfg, input, input.flagRows, subject),
+    optedOutFeatures(cfg, input, input.flagRows, subject),
+  ])
   const domainRoles = resolveDomainRoles(
     input.role,
     input.domainGrants,
@@ -410,6 +420,7 @@ export async function tenantAuthContext(
     actor,
     isGlobalAdmin: input.isGlobalAdmin,
     features,
+    featuresOptedOut,
     groups: input.groups,
     domainRoles,
     domains: open.domains,

@@ -101,3 +101,24 @@ export async function resolveFeatures(
     aheadOfRollout: subject.aheadOfRollout === true,
   })
 }
+
+/**
+ * The features the platform has on for this organisation and its own admins turned off: what
+ * Settings must still show, so they can turn it on again. Pure over the same rows.
+ */
+export async function optedOutFeatures(
+  cfg: CoreConfig,
+  host: HostSlice<'features'>,
+  rows: readonly FeatureFlagEvaluationBase[],
+  subject: FeatureSubjectContext
+): Promise<FeatureName[]> {
+  const own = rows.filter(row => row.override === false && row.overrideSource === 'organisation')
+  if (own.length === 0) return []
+  const offered = await resolveFeatures(
+    cfg,
+    host,
+    own.map(row => ({ ...row, override: null })),
+    subject
+  )
+  return offered.filter(key => own.some(row => row.key === key))
+}

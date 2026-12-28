@@ -56,7 +56,7 @@ export const ROUTE_CASES: Readonly<Record<string, Readonly<Record<string, CaseGu
     G17: B,
     G17b: B,
   },
-  'route:ai': { A1: B, A2: P, A3: P, A4: P, A5: P, A6: P },
+  'route:ai': { A1: B, A2: P, A3: P, A4: P, A5: P, A6: P, A7: P },
   'route:auth': {
     U1: A,
     U2: A,
@@ -88,6 +88,7 @@ export const ROUTE_CASES: Readonly<Record<string, Readonly<Record<string, CaseGu
     D10: P,
     D11: P,
     D12: B,
+    D14: B,
   },
   'route:domain-grants': { R1: P, R2: P, R3: P, R4: P },
   'route:evals': { E1: B, E2: B, E3: P },

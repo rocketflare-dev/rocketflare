@@ -253,7 +253,7 @@ describe('Chat page', () => {
           },
           facts: [
             fact({}),
-            fact({ factId: '78787878-7878-4787-8787-787878787878', valueText: '310' }),
+            fact({ factId: '78787878-7878-4787-8787-787878787878', value: 310, valueText: '310' }),
           ],
         },
       ],
@@ -293,7 +293,8 @@ describe('Chat page', () => {
     const link = await screen.findByRole('link', { name: 'Harbour View Dental' })
     expect(link).toHaveAttribute('href', `/knowledge/entities/crm.customer/${ENTITY}`)
     expect(screen.getByText('Looking up facts')).toBeInTheDocument()
-    expect(screen.getAllByText('Conflicting')).toHaveLength(2)
+    // One line for the key: both values, marked once.
+    expect(screen.getByText('Conflicting').parentElement).toHaveTextContent('£285£310')
 
     // Reloaded: the same card from the persisted `toolCalls`.
     cleanup()

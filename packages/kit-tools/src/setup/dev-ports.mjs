@@ -48,7 +48,7 @@ function pick(key, env, devVars) {
 /**
  * Pure: `{ port, notes }` from an environment and the parsed `.dev.vars` values. `DEV_PORT` wins
  * over the `DEV_UI_PORT` alias; `notes` are lines for the caller to print (the alias, a retired
- * `DEV_API_PORT`). Throws on a value that is not a port.
+ * `DEV_API_PORT`, an `APP_URL` left on another port). Throws on a value that is not a port.
  */
 export function resolveDevPort(env = {}, devVars = {}) {
   const notes = []
@@ -65,6 +65,12 @@ export function resolveDevPort(env = {}, devVars = {}) {
   if (pick('DEV_API_PORT', env, devVars) !== undefined) {
     notes.push(
       `DEV_API_PORT is retired and ignored: the Worker runs inside Vite on DEV_PORT (:${port}); remove it`
+    )
+  }
+  const app = URL.parse(pick('APP_URL', {}, devVars) ?? '')
+  if (app && LOOPBACK_HOSTS.has(app.hostname) && Number(app.port || 80) !== port) {
+    notes.push(
+      `APP_URL in .dev.vars names ${app.origin} and this app runs on :${port}: uploads and sign-in links go to the wrong address. Set it to http://localhost:${port}`
     )
   }
   return { port, notes }

@@ -40,13 +40,14 @@ import { and, eq } from 'drizzle-orm'
 import { resolveEmbeddings } from '../../../models/internal/resolve'
 import { documents } from '../../tables/documents'
 import { documentVisibility, visibleDocuments } from '../document-visibility'
-import { ConversionNotConfiguredError, ingestFile, toDocument } from '../ingest'
+import { ConversionNotConfiguredError, ingestFile, toDocument, writtenAtOf } from '../ingest'
 import { canConvert } from './convert'
 
 interface DocumentUploadState extends Record<string, unknown> {
   type: DocumentUploadType
   title?: string
   source?: string
+  writtenOn?: string
   visibility: 'tenant' | 'groups'
   groupIds: string[]
 }
@@ -123,6 +124,7 @@ export const documentsUploadTarget: UploadTarget = {
       type,
       title: fields.data.title,
       source: fields.data.source,
+      writtenOn: fields.data.writtenOn,
       visibility: access.visibility,
       groupIds: [...access.groupIds],
     }
@@ -160,6 +162,7 @@ export const documentsUploadTarget: UploadTarget = {
           type: state.type,
           title: state.title,
           source: state.source,
+          writtenAt: writtenAtOf(state.writtenOn),
           visibility: access.visibility,
           groupIds: [...access.groupIds],
         },

@@ -8,10 +8,13 @@ import {
   entityActionResponseSchema,
   entityCardParamSchema,
   entityCardSchema,
+  entityConnectionsSchema,
   factReviewRequestSchema,
   factReviewResponseSchema,
   knowledgeEntityListQuerySchema,
   knowledgeEntityListSchema,
+  knowledgeMapQuerySchema,
+  knowledgeMapSchema,
   knowledgeReviewListSchema,
   knowledgeReviewQuerySchema,
   mentionedFactsQuerySchema,
@@ -45,7 +48,7 @@ export const listKnowledgeReviewRoute = defineRoute({
   errors: [FEATURE_OFF],
 })
 
-/** `POST /api/knowledge/facts/:id/review`: confirm, reject or prefer one fact. */
+/** `POST /api/knowledge/facts/:id/review`: settle one fact. */
 export const reviewFactRoute = defineRoute({
   id: 'knowledge.facts.review',
   method: 'POST',
@@ -55,6 +58,11 @@ export const reviewFactRoute = defineRoute({
   errors: [
     FEATURE_OFF,
     { status: 404, code: 'not_found', when: 'the caller can see no fact with the id' },
+    {
+      status: 400,
+      code: 'fact_since_invalid',
+      when: '`replace` from a day that does not fit the dates the facts have',
+    },
     MOVED,
   ],
 })
@@ -72,6 +80,19 @@ export const entityCardRoute = defineRoute({
   ],
 })
 
+/** `GET /api/knowledge/entities/:type/:id/connections`: what it names and what names it. */
+export const entityConnectionsRoute = defineRoute({
+  id: 'knowledge.entities.connections',
+  method: 'GET',
+  path: '/api/knowledge/entities/:type/:id/connections',
+  params: entityCardParamSchema,
+  response: entityConnectionsSchema,
+  errors: [
+    FEATURE_OFF,
+    { status: 404, code: 'not_found', when: 'the caller can see no entity with the id' },
+  ],
+})
+
 /** `GET /api/knowledge/entities?type&sourceKind&needsLook&q&page&pageSize`: the Facts view. */
 export const listKnowledgeEntitiesRoute = defineRoute({
   id: 'knowledge.entities.list',
@@ -79,6 +100,16 @@ export const listKnowledgeEntitiesRoute = defineRoute({
   path: '/api/knowledge/entities',
   query: knowledgeEntityListQuerySchema,
   response: knowledgeEntityListSchema,
+  errors: [FEATURE_OFF],
+})
+
+/** `GET /api/knowledge/map?sourceKind&needsLook&q`: the kinds of entity, and what links them. */
+export const knowledgeMapRoute = defineRoute({
+  id: 'knowledge.map',
+  method: 'GET',
+  path: '/api/knowledge/map',
+  query: knowledgeMapQuerySchema,
+  response: knowledgeMapSchema,
   errors: [FEATURE_OFF],
 })
 
@@ -138,4 +169,28 @@ export const documentFactsRoute = defineRoute({
   path: '/api/knowledge/documents/:id/facts',
   response: documentFactsResponseSchema,
   errors: [FEATURE_OFF],
+})
+
+/**
+ * `POST /api/knowledge/documents/:id/facts/read` → 202: read this document's facts again, even with
+ * the text unchanged. What a person confirmed or rejected stays. Asking again while it waits adds
+ * nothing.
+ */
+export const readDocumentAgainRoute = defineRoute({
+  id: 'knowledge.documents.facts.read',
+  method: 'POST',
+  path: '/api/knowledge/documents/:id/facts/read',
+  response: documentFactsResponseSchema,
+  status: [202],
+  errors: [
+    FEATURE_OFF,
+    { status: 403, when: 'the caller may not edit the document' },
+    {
+      status: 404,
+      code: 'not_found',
+      when: 'no such document, or one the caller cannot see',
+    },
+    { status: 409, code: 'document_not_indexed', when: 'the document has no text to read yet' },
+    { status: 503, code: 'ai_not_configured', when: 'no chat model answers for the organisation' },
+  ],
 })

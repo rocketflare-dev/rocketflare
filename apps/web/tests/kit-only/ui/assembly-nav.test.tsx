@@ -40,6 +40,8 @@ const KIT_TAB_LABELS = new Set([
   'Domains',
   'API keys',
   'Providers',
+  'Agents',
+  'Facts',
   'Prompts',
   'Agent models',
   'Usage',
@@ -78,27 +80,23 @@ const ROLES: [string, SessionResponse, string[]][] = [
   [
     'an owner',
     session('owner'),
-    ['—: Home, Chat, Agents, Knowledge, Search', 'Organisation: Settings, Activity'],
+    ['—: Home, Chat, Knowledge, Search', 'Organisation: Settings, Activity'],
   ],
   [
     'an admin',
     session('admin'),
-    ['—: Home, Chat, Agents, Knowledge, Search', 'Organisation: Settings, Activity'],
+    ['—: Home, Chat, Knowledge, Search', 'Organisation: Settings, Activity'],
   ],
-  ['a member', session('member'), ['—: Home, Chat, Agents, Knowledge, Search']],
+  ['a member', session('member'), ['—: Home, Chat, Knowledge, Search']],
   [
     'a support visitor',
     session('support'),
-    ['—: Home, Chat, Agents, Knowledge, Search', 'Organisation: Settings, Activity'],
+    ['—: Home, Chat, Knowledge, Search', 'Organisation: Settings, Activity'],
   ],
   [
     'a global admin who owns the organisation',
     session('owner', { globalAdmin: true }),
-    [
-      '—: Home, Chat, Agents, Knowledge, Search',
-      'Organisation: Settings, Activity',
-      'Platform: Admin',
-    ],
+    ['—: Home, Chat, Knowledge, Search', 'Organisation: Settings, Activity', 'Platform: Admin'],
   ],
   [
     'a global admin with no organisation',
@@ -125,7 +123,7 @@ describe('the side nav the assembly composes', () => {
       session: session('member', { features: ['knowledge-facts', 'mcp'] }),
     })
     await screen.findByRole('link', { name: /^Home/ })
-    expect(navOutline()).toEqual(['—: Home, Chat, Agents, Knowledge, Search'])
+    expect(navOutline()).toEqual(['—: Home, Chat, Knowledge, Search'])
   })
 })
 
@@ -146,6 +144,7 @@ const OWNER_TABS = [
   'Groups',
   'Domains',
   'Providers',
+  'Agents',
   'Agent models',
   'Prompts',
   'Usage',
@@ -155,6 +154,11 @@ const OWNER_TABS = [
 describe('the settings tabs', () => {
   it('gives an owner every core tab but MCP, in order', async () => {
     expect(await tabs(session('owner'))).toEqual(OWNER_TABS)
+  })
+
+  it('gives an owner Facts, after Usage, only where Admin has facts on', async () => {
+    const on = await tabs(session('owner', { features: ['knowledge-facts'] }))
+    expect(on).toEqual(OWNER_TABS.flatMap(tab => (tab === 'Usage' ? [tab, 'Facts'] : [tab])))
   })
 
   it('adds MCP where the deployment ships it', async () => {
@@ -172,6 +176,7 @@ describe('the settings tabs', () => {
       'General',
       'People',
       'Providers',
+      'Agents',
       'Prompts',
       'API keys',
     ])
@@ -201,7 +206,6 @@ describe("the kit's destinations", () => {
     expect(await entries(session('owner'))).toEqual([
       'nav:/',
       'nav:/chat',
-      'nav:/agents',
       'nav:/documents',
       'nav:/search',
       'nav:/settings',
@@ -211,6 +215,7 @@ describe("the kit's destinations", () => {
       'settings:groups',
       'settings:domains',
       'settings:ai',
+      'settings:agents',
       'settings:agent-models',
       'settings:prompts',
       'settings:usage',
@@ -224,7 +229,6 @@ describe("the kit's destinations", () => {
     expect(await entries(session('member'))).toEqual([
       'nav:/',
       'nav:/chat',
-      'nav:/agents',
       'nav:/documents',
       'nav:/search',
       'link:/profile',

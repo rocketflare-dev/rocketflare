@@ -149,9 +149,9 @@
         },
         "decisions": {
           "ready": true,
-          "source": "fallback",
+          "source": "platform",
           "provider": "workers_ai",
-          "model": "@cf/zai-org/glm-4.7-flash"
+          "model": "@cf/cloudflare/clef"
         },
         "rerank": {
           "ready": true,
@@ -312,9 +312,9 @@
         },
         "decisions": {
           "ready": true,
-          "source": "fallback",
+          "source": "platform",
           "provider": "workers_ai",
-          "model": "@cf/zai-org/glm-4.7-flash"
+          "model": "@cf/cloudflare/clef"
         },
         "rerank": {
           "ready": true,
@@ -475,9 +475,9 @@
         },
         "decisions": {
           "ready": true,
-          "source": "fallback",
+          "source": "platform",
           "provider": "workers_ai",
-          "model": "@cf/zai-org/glm-4.7-flash"
+          "model": "@cf/cloudflare/clef"
         },
         "rerank": {
           "ready": true,
@@ -638,9 +638,9 @@
         },
         "decisions": {
           "ready": true,
-          "source": "fallback",
+          "source": "platform",
           "provider": "workers_ai",
-          "model": "@cf/zai-org/glm-4.7-flash"
+          "model": "@cf/cloudflare/clef"
         },
         "rerank": {
           "ready": true,
@@ -801,9 +801,9 @@
         },
         "decisions": {
           "ready": true,
-          "source": "fallback",
+          "source": "platform",
           "provider": "workers_ai",
-          "model": "@cf/zai-org/glm-4.7-flash"
+          "model": "@cf/cloudflare/clef"
         },
         "rerank": {
           "ready": true,
@@ -964,9 +964,9 @@
         },
         "decisions": {
           "ready": true,
-          "source": "fallback",
+          "source": "platform",
           "provider": "workers_ai",
-          "model": "@cf/zai-org/glm-4.7-flash"
+          "model": "@cf/cloudflare/clef"
         },
         "rerank": {
           "ready": true,
@@ -1127,9 +1127,9 @@
         },
         "decisions": {
           "ready": true,
-          "source": "fallback",
+          "source": "platform",
           "provider": "workers_ai",
-          "model": "@cf/zai-org/glm-4.7-flash"
+          "model": "@cf/cloudflare/clef"
         },
         "rerank": {
           "ready": true,
@@ -1290,9 +1290,9 @@
         },
         "decisions": {
           "ready": true,
-          "source": "fallback",
+          "source": "platform",
           "provider": "workers_ai",
-          "model": "@cf/zai-org/glm-4.7-flash"
+          "model": "@cf/cloudflare/clef"
         },
         "rerank": {
           "ready": true,
@@ -1453,9 +1453,9 @@
         },
         "decisions": {
           "ready": true,
-          "source": "fallback",
+          "source": "platform",
           "provider": "workers_ai",
-          "model": "@cf/zai-org/glm-4.7-flash"
+          "model": "@cf/cloudflare/clef"
         },
         "rerank": {
           "ready": true,
@@ -1616,9 +1616,9 @@
         },
         "decisions": {
           "ready": true,
-          "source": "fallback",
+          "source": "platform",
           "provider": "workers_ai",
-          "model": "@cf/zai-org/glm-4.7-flash"
+          "model": "@cf/cloudflare/clef"
         },
         "rerank": {
           "ready": true,

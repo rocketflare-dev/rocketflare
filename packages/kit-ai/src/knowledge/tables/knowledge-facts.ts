@@ -32,6 +32,7 @@ import { tenants } from '@rocketflare/kit-core/org/tables/tenants'
 import { sql } from 'drizzle-orm'
 import {
   type AnyPgColumn,
+  boolean,
   check,
   index,
   integer,
@@ -86,6 +87,8 @@ export const knowledgeFacts = pgTable(
     // time
     validFrom: timestamp('valid_from', { withTimezone: true }),
     validTo: timestamp('valid_to', { withTimezone: true }),
+    /** A person said since when (`replace`): reading the document again keeps `valid_from`. */
+    validFromSet: boolean('valid_from_set').notNull().default(false),
     observedAt: timestamp('observed_at', { withTimezone: true }).notNull().defaultNow(),
     confirmedBy: uuid('confirmed_by').references(() => users.id, { onDelete: 'set null' }),
     confirmedAt: timestamp('confirmed_at', { withTimezone: true }),
@@ -102,6 +105,10 @@ export const knowledgeFacts = pgTable(
       table.entityId
     ),
     index('knowledge_facts_tenant_document_idx').on(table.tenantId, table.documentId),
+    // The facts that name an entity: `lookup_facts`' `referencedBy`, a merge, an entity's visibility.
+    index('knowledge_facts_tenant_value_ref_idx')
+      .on(table.tenantId, table.valueRef)
+      .where(sql`${table.valueRef} is not null`),
     index('knowledge_facts_open_review_idx')
       .on(table.tenantId, table.reviewerUserId)
       .where(sql`${table.state} IN (${sql.raw(OPEN_STATE_LITERALS)})`),

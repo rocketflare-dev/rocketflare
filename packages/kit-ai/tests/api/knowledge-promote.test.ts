@@ -31,6 +31,7 @@ import {
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
 import {
+  linkConflict,
   seedDocument,
   seedEntity,
   seedFact,
@@ -183,6 +184,35 @@ describe('promote', () => {
       id: row.id,
     })
     expect(result.entities[0].facts).toHaveLength(2)
+  })
+
+  it('re-points the facts that name the promoted entity at the row', async () => {
+    const row = await teamRow(tenantId, groupTypeId, 'Northgate')
+    const staging = await seedEntity(db, { tenantId, type: 'crm.team', name: 'North Gate' })
+    const site = await seedEntity(db, { tenantId, name: 'Depot' })
+    const about = { tenantId, entityId: site.id, documentId: docId, key: 'looked_after_by' }
+    const ref = (kind: string, id: string) => `${kind}:crm.team:${id}`
+    const byRow = await seedFact(db, {
+      ...about,
+      value: 'Northgate',
+      valueRef: ref('domain', row.id),
+    })
+    const byStaging = await seedFact(db, {
+      ...about,
+      value: 'North Gate',
+      valueRef: ref('staging', staging.id),
+    })
+    await linkConflict(db, tenantId, byRow.id, byStaging.id)
+    expect(
+      (await post(`/api/knowledge/entities/${staging.id}/promote`, { id: row.id })).status
+    ).toBe(200)
+    const facts = await db.query.knowledgeFacts.findMany({
+      where: and(eq(knowledgeFacts.tenantId, tenantId), eq(knowledgeFacts.entityId, site.id)),
+    })
+    expect(facts.map(f => [f.valueRef, f.state, f.conflictsWith])).toEqual([
+      [ref('domain', row.id), 'accepted', []],
+      [ref('domain', row.id), 'accepted', []],
+    ])
   })
 
   it('merge into a domain row is a promote', async () => {

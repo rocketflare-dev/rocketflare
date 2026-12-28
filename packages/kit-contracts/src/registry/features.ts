@@ -37,6 +37,12 @@ export interface FeatureDefinition {
    * toml edit at all.
    */
   environmentGated: boolean
+  /**
+   * Where the platform has it on, an organisation's own admins may turn it off for their
+   * organisation, and on again, from the settings page that explains it. Off in Admin is off: the
+   * organisation cannot turn it on, and its page does not show.
+   */
+  organisationMayOptOut?: boolean
 }
 
 /**
@@ -74,10 +80,12 @@ export const CORE_FEATURE_FLAGS = {
     description:
       'Extract typed facts about the registered entity types (customers, suppliers, …) from ' +
       'every new or changed document, with conflicts and doubtful facts flagged for review. ' +
-      'Costs one model call per document section, metered as knowledge.extraction.',
+      'Costs one model call per document section, metered as knowledge.extraction. An ' +
+      "organisation's admins may turn it off in Settings → Facts.",
     defaultState: 'off',
     defaultRolloutUnit: 'tenant',
     environmentGated: false,
+    organisationMayOptOut: true,
   },
   /**
    * Contextual chunk prefixes (#148, Anthropic's Contextual Retrieval): after a document's text is
@@ -209,6 +217,11 @@ export function featureBucket(key: string, unitId: string): number {
 
 // ---- Evaluation ---------------------------------------------------------------------------------
 
+/** Who decided an override: a global admin (`/admin`), or the organisation's own admins. */
+export const FEATURE_OVERRIDE_SOURCES = ['platform', 'organisation'] as const
+const featureOverrideSourceSchema = z.enum(FEATURE_OVERRIDE_SOURCES)
+export type FeatureOverrideSource = z.infer<typeof featureOverrideSourceSchema>
+
 /** A flag's stored state, without its key: the platform row plus this tenant's override. */
 const featureFlagEvaluationFields = {
   state: featureFlagStateSchema,
@@ -216,6 +229,8 @@ const featureFlagEvaluationFields = {
   rolloutUnit: featureRolloutUnitSchema,
   /** `null` = no override row; the platform state decides. */
   override: z.boolean().nullable(),
+  /** Whose override it is. The evaluator does not ask: an organisation's own is only ever off. */
+  overrideSource: featureOverrideSourceSchema.nullish(),
 }
 
 /**
@@ -388,6 +403,7 @@ export function buildFeatureContracts<const U extends readonly ContractUnit[]>(u
     tenantName: z.string(),
     flagKey: featureNameSchema,
     enabled: z.boolean(),
+    source: featureOverrideSourceSchema.default('platform'),
     updatedAt: z.coerce.date(),
   })
 

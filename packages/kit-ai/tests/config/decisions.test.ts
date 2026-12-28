@@ -1,7 +1,8 @@
 /**
  * Decisions, the pure half: the shared contract and TypeSafe's confidence definitions, the
  * TypeSafe client against an injected `fetch` (request shape, error mapping, the 429/529 retry,
- * the derived noul confidence, redaction), the LLM fallback's schema/normalisation, and the
+ * the derived noul confidence, redaction), Clef over a fake binding (the split, the refusal of a
+ * state it would cut, the retry), the LLM fallback's schema/normalisation, and the
  * `sift` / `pick` request builders and the questions fingerprint. No database, no network.
  */
 
@@ -9,6 +10,7 @@ import {
   PICK_NONE,
   pickRequest,
   questionsHash,
+  siftParts,
   siftRequest,
 } from '@rocketflare/kit-agents/runtime/internal/decisions'
 import {
@@ -20,6 +22,7 @@ import {
 } from '@rocketflare/kit-contracts/ai/internal/decisions'
 import { FakeChatClient } from '@rocketflare/kit-testkit/fixtures/ai'
 import { describe, expect, it, vi } from 'vitest'
+import { CLEF_MAX_QUESTIONS, createClefClient } from '../../src/decisions/clef'
 import {
   createLlmDecisionClient,
   judgmentSchema,
@@ -104,6 +107,117 @@ function jsonResponse(body: unknown, status = 200) {
     headers: { 'content-type': 'application/json' },
   })
 }
+
+describe('Clef client', () => {
+  const model = '@cf/cloudflare/clef'
+  type Inputs = { model: string; state: unknown; questions: Record<string, unknown> }
+  const yes = (inputs: Inputs) => ({
+    model: 'clef',
+    answers: Object.fromEntries(
+      Object.keys(inputs.questions).map(id => [id, { type: 'noul', noul: 0.9 }])
+    ),
+    usage: { input_tokens: 100, output_tokens: 0 },
+  })
+  function clef(answer: (inputs: Inputs, call: number) => unknown) {
+    const calls: { id: string; inputs: Inputs }[] = []
+    const client = createClefClient({
+      sleep: async () => {},
+      ai: {
+        run: async (id, inputs) => {
+          calls.push({ id, inputs: inputs as unknown as Inputs })
+          return answer(inputs as unknown as Inputs, calls.length)
+        },
+      },
+    })
+    return { client, calls }
+  }
+  const questions = (n: number) =>
+    Object.fromEntries(Array.from({ length: n }, (_, i) => [`q_${i}`, noul]))
+
+  it('asks by the short name, and answers under the id the price table knows', async () => {
+    const { client, calls } = clef(yes)
+    const result = await client.ask({ state: { a: 1 }, questions: questions(1) }, { model })
+    expect(calls).toEqual([
+      { id: model, inputs: { model: 'clef', state: { a: 1 }, questions: questions(1) } },
+    ])
+    expect(result).toMatchObject({ model, usage: { inputTokens: 100, outputTokens: 0 } })
+    expect(result.answers.q_0?.confidence).toBeCloseTo(0.8)
+  })
+
+  it('splits more questions than one call takes, and counts every call', async () => {
+    const { client, calls } = clef(yes)
+    const result = await client.ask({ state: 's', questions: questions(100) }, { model })
+    expect(calls.map(c => Object.keys(c.inputs.questions).length)).toEqual([
+      CLEF_MAX_QUESTIONS,
+      100 - CLEF_MAX_QUESTIONS,
+    ])
+    expect(Object.keys(result.answers)).toEqual(Object.keys(questions(100)))
+    expect(result.usage.inputTokens).toBe(200)
+  })
+
+  it('refuses a state the model would silently cut, before any call', async () => {
+    const { client, calls } = clef(yes)
+    await expect(
+      client.ask({ state: 'x'.repeat(300_000), questions: questions(1) }, { model })
+    ).rejects.toMatchObject({ code: 'invalid_request' })
+    expect(calls).toEqual([])
+  })
+
+  it.each([
+    ['a missing answer', { answers: {} }],
+    ['another type of answer', { answers: { q_0: { type: 'score', score: 1 } } }],
+    ['no answers at all', { response: 'yes' }],
+  ])('%s is an error, never a partial result', async (_name, body) => {
+    const { client } = clef(() => body)
+    await expect(
+      client.ask({ state: 's', questions: questions(1) }, { model })
+    ).rejects.toBeInstanceOf(AiError)
+  })
+
+  it('retries a busy model once, and a bad request never', async () => {
+    const busy = clef((inputs, call) => {
+      if (call === 1) throw new Error('3040: Capacity temporarily exceeded, please try again.')
+      return yes(inputs)
+    })
+    await busy.client.ask({ state: 's', questions: questions(1) }, { model })
+    expect(busy.calls).toHaveLength(2)
+    const bad = clef(() => {
+      throw new Error('5006: must have required property')
+    })
+    await expect(
+      bad.client.ask({ state: 's', questions: questions(1) }, { model })
+    ).rejects.toBeInstanceOf(AiError)
+    expect(bad.calls).toHaveLength(1)
+  })
+})
+
+describe('siftParts', () => {
+  it('gives each item its own request, under the same question id', () => {
+    const request = siftRequest({
+      items: ['a', 'b'],
+      context: { topic: 't' },
+      instructions: 'relevant?',
+    })
+    expect(siftParts(request)).toEqual([
+      {
+        state: { context: { topic: 't' }, items: ['a'] },
+        questions: { item_0: { type: 'noul', instructions: 'About `items[0]`: relevant?' } },
+      },
+      {
+        state: { context: { topic: 't' }, items: ['b'] },
+        questions: { item_1: { type: 'noul', instructions: 'About `items[0]`: relevant?' } },
+      },
+    ])
+  })
+
+  it('leaves any other request whole', () => {
+    expect(siftParts({ state: { items: ['a', 'b'] }, questions: { item_0: noul } })).toBeNull()
+    expect(
+      siftParts({ state: { items: ['a', 'b'] }, questions: { item_0: noul, item_1: noul } })
+    ).toBeNull()
+    expect(siftParts({ state: 'text', questions: { item_0: noul } })).toBeNull()
+  })
+})
 
 describe('TypeSafe client', () => {
   const request = { state: { text: 'ping' }, questions: { greeting: noul, team: choice } }

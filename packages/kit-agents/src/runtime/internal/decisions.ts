@@ -1,6 +1,6 @@
 /**
  * `ctx.decide` — typed questions an agent asks about a state, answered with probabilities by
- * the tenant's decisions engine (TypeSafe's Jev, or the chat-model fallback) and recorded in
+ * the tenant's decisions engine (Jev, Clef, or the chat-model fallback) and recorded in
  * `agent_run_decisions`.
  *
  * **Once per `(run_id, key)`, like `ctx.once` and `ctx.interrupt`.** A retried or resumed
@@ -14,11 +14,11 @@
  * hits); a question that changed is not.
  *
  * Two shapes on top of the raw call, because they are what an agent reaches for first:
- * - `sift` — the same yes/no of every item in ONE request (TypeSafe answers the questions in
- *   parallel); keeps the items at or above `threshold`.
+ * - `sift` — the same yes/no of every item, one decision; keeps the items at or above `threshold`.
  * - `pick` — one `choice` over the items plus `none`; the item, or null.
  */
 
+import { askEach } from '@rocketflare/kit-ai/decisions/internal/ask-each'
 import type { ResolvedDecisions } from '@rocketflare/kit-ai/models/internal/resolve'
 import type { ModelCallOptions } from '@rocketflare/kit-ai/models/types'
 import { tightenModelCall } from '@rocketflare/kit-ai/tool-loop/agent-loop'
@@ -43,7 +43,7 @@ import { recordDecision } from '../../governance/audit'
 import type { AgentsDatabase } from '../../internal/database'
 import { type AgentRunDecisionRow, agentRunDecisions } from '../../schema'
 
-/** Most items one `sift` asks about — TypeSafe's per-request question budget, with headroom. */
+/** Most items one `sift` asks about. */
 export const SIFT_MAX_ITEMS = 100
 /** Most items one `pick` chooses between (TypeSafe allows 255 options; one is `none`). */
 export const PICK_MAX_ITEMS = 254
@@ -129,8 +129,8 @@ export interface DecideDeps {
   /** The agent's `meta.modelCall`, under every call's own options. */
   modelCall?: ModelCallOptions
   /**
-   * The run's meter: checked before every FRESH ask (a replayed answer costs nothing). A TypeSafe
-   * ask is written after it — one `ai_usage` row, `agent:<key>:decide`, carrying the run id; the
+   * The run's meter: checked before every FRESH ask (a replayed answer costs nothing). A decision
+   * model's ask is written after it — one `ai_usage` row, `agent:<key>:decide`, carrying the run id; the
    * chat fallback's client is metered per call by `resolve` instead, so it is not counted twice.
    */
   meter: RunMeter
@@ -210,7 +210,10 @@ export function createDecide(deps: DecideDeps): AgentDecide {
       },
       async () => {
         const startedAt = Date.now()
-        const result = await client.ask(parsed, { model, ...options })
+        const parts = method === 'llm_self_report' ? null : siftParts(parsed)
+        const result = parts
+          ? await askEach(parts, part => client.ask(part, { model, ...options }))
+          : await client.ask(parsed, { model, ...options })
         const latencyMs = Date.now() - startedAt
         const row = await insertDecision(deps.db, {
           tenantId: deps.tenantId,
@@ -227,7 +230,7 @@ export function createDecide(deps: DecideDeps): AgentDecide {
         })
         await recordDecision(deps.db, row, auditRun)
         // The chat fallback's calls are metered one by one inside the client (`resolve` wraps
-        // it), failed answers included; only TypeSafe is recorded here, once per ask.
+        // it), failed answers included; a decision model is recorded here, once per ask.
         if (method !== 'llm_self_report') {
           await deps.meter.record({
             feature: `agent:${deps.agentKey}:decide`,
@@ -323,6 +326,32 @@ export function siftRequest<T>(options: SiftOptions<T>): DecisionRequest {
     },
     questions,
   }
+}
+
+/**
+ * A `siftRequest` as one request per item, the same question ids; null for any other request. A
+ * decision model asked about `items[7]` of a long list often answers about another item, and one
+ * asked about its only item does not. The record keeps the whole request, so a replay is unchanged.
+ */
+export function siftParts(request: DecisionRequest): DecisionRequest[] | null {
+  const state = request.state as { items?: unknown } | null
+  const questions = Object.entries(request.questions)
+  if (typeof state !== 'object' || !Array.isArray(state?.items)) return null
+  const items: unknown[] = state.items
+  if (items.length < 2 || questions.length !== items.length) return null
+  const parts: DecisionRequest[] = []
+  for (const [i, item] of items.entries()) {
+    const question = request.questions[siftId(i)]
+    const about = `About \`items[${i}]\`: `
+    if (question?.type !== 'noul' || typeof question.instructions !== 'string') return null
+    if (!question.instructions.startsWith(about)) return null
+    const instructions = `About \`items[0]\`: ${question.instructions.slice(about.length)}`
+    parts.push({
+      state: { ...state, items: [item] },
+      questions: { [siftId(i)]: { ...question, instructions } },
+    })
+  }
+  return parts
 }
 
 export function pickRequest<T>(options: PickOptions<T>): {

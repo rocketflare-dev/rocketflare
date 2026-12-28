@@ -352,16 +352,16 @@ ListKnowledgeDocumentsInput knowledge:188-198 interface
 PlatformDocumentInput knowledge:199-211 interface
 PlatformDocumentResult knowledge:212-223 interface
 PlatformEmbeddingsError knowledge:224-235 class — 503 `platform_embeddings_not_configured`.
-PluginIngestFileInput knowledge:236-258 interface
-PluginIngestResult knowledge:259-273 interface — What an ingest answers.
-PluginIngestTextInput knowledge:274-297 interface
-prunePlatformDocuments knowledge:298-307 function — Delete the platform documents of `source` whose `externalId` is not in `keepExternalIds` — what a sync calls after ingesting the current set.
-readKnowledgeDocumentText knowledge:308-317 function — One document's whole text, read window by window through the kit's one reader under the caller's scope.
-searchKnowledge knowledge:318-327 function — The kit's hybrid knowledge search, for a plugin.
-SearchKnowledgeContext knowledge:328-343 type — What `searchKnowledge` reads of its context.
-SearchKnowledgeHit knowledge:344-366 interface
-SearchKnowledgeInput knowledge:367-381 interface
-SearchKnowledgeResult knowledge:382-392 interface
+PluginIngestFileInput knowledge:236-259 interface
+PluginIngestResult knowledge:260-274 interface — What an ingest answers.
+PluginIngestTextInput knowledge:275-299 interface
+prunePlatformDocuments knowledge:300-309 function — Delete the platform documents of `source` whose `externalId` is not in `keepExternalIds` — what a sync calls after ingesting the current set.
+readKnowledgeDocumentText knowledge:310-319 function — One document's whole text, read window by window through the kit's one reader under the caller's scope.
+searchKnowledge knowledge:320-329 function — The kit's hybrid knowledge search, for a plugin.
+SearchKnowledgeContext knowledge:330-345 type — What `searchKnowledge` reads of its context.
+SearchKnowledgeHit knowledge:346-368 interface
+SearchKnowledgeInput knowledge:369-383 interface
+SearchKnowledgeResult knowledge:384-394 interface
 AgentTraceContext observability:15-24 interface
 noopTracer observability:25-34 const — What a context carries when no sink is reachable (a unit test, a bare router).
 SpanKind observability:35-44 type — What a span IS — it picks the GenAI operation name and the backend's observation type.

@@ -43,14 +43,14 @@ import {
   type FactCandidate,
 } from '../../src/knowledge/facts/internal/extract'
 import type { ReviewReader } from '../../src/knowledge/facts/internal/facts-read'
-import { overrideKnowledgeEntityTypesForTests } from '../../src/knowledge/facts/internal/registry'
-import { reviewFact } from '../../src/knowledge/facts/internal/review'
 import type {
   EntityQuestion,
   JudgeAnswer,
   KnowledgeJudge,
   ValueQuestion,
-} from '../../src/knowledge/facts/judge'
+} from '../../src/knowledge/facts/internal/judge'
+import { overrideKnowledgeEntityTypesForTests } from '../../src/knowledge/facts/internal/registry'
+import { reviewFact } from '../../src/knowledge/facts/internal/review'
 import { handleKnowledgeExtract } from '../../src/knowledge/facts/knowledge-extract'
 import type { EntityTypeRegistration } from '../../src/knowledge/facts/types'
 import { valueKey } from '../../src/knowledge/facts/values'
@@ -185,7 +185,7 @@ async function addDoc(
     const at = new Date(`${options.date}T09:00:00Z`)
     await db
       .update(documents)
-      .set({ createdAt: at })
+      .set({ createdAt: at, writtenAt: at })
       .where(and(eq(documents.id, document.id), eq(documents.tenantId, w.tenantId)))
   }
   return document.id
@@ -707,7 +707,7 @@ describe('a person’s decision survives re-extracting its own document', () => 
     await extract(w, a)
     const [before] = await factsOf(w.tenantId, a)
     expect(before?.state).toBe('unconfirmed')
-    await reviewFact(db, reader(w), before?.id ?? '', 'confirm')
+    await reviewFact(db, reader(w), before?.id ?? '', { action: 'confirm' })
     const confirmedAt = (await factsOf(w.tenantId, a))[0]?.confirmedAt
 
     model([{ key: 'monthly_fee_gbp', value: 285, confidence: 0.4, quote: '£285 per month' }])
@@ -731,7 +731,7 @@ describe('a person’s decision survives re-extracting its own document', () => 
     model([{ key: 'primary_contact', value: 'Marcus Bell', quote: 'Main contact: Marcus Bell.' }])
     await extract(w, a)
     const [before] = await factsOf(w.tenantId, a)
-    await reviewFact(db, reader(w), before?.id ?? '', 'confirm')
+    await reviewFact(db, reader(w), before?.id ?? '', { action: 'confirm' })
     // A decision model already said these two readings are one value.
     const [x, y] = [valueKey('Marcus Bell'), valueKey('Mr M. Bell')].sort()
     await db.insert(knowledgeValueJudgements).values({
@@ -758,6 +758,39 @@ describe('a person’s decision survives re-extracting its own document', () => 
     })
   })
 
+  it('a replace survives re-reading either side: one was right until the other', async () => {
+    const w = await world()
+    const a = await addDoc(w, HVD, { date: '2026-02-03' })
+    const fee285 = { key: 'monthly_fee_gbp', value: 285, quote: 'Monthly Fee: £285' }
+    model([fee285])
+    await extract(w, a)
+    const b = await addDoc(w, 'Harbour View Dental now pay £310 a month.', { date: '2026-06-10' })
+    const fee310 = { key: 'monthly_fee_gbp', value: 310, quote: 'now pay £310 a month' }
+    model([fee310])
+    await extract(w, b)
+    const [now] = await factsOf(w.tenantId, b)
+    await reviewFact(db, reader(w), now?.id ?? '', { action: 'replace', since: '2026-06-01' })
+    const settled = async () => {
+      const [was] = await factsOf(w.tenantId, a)
+      const [is] = await factsOf(w.tenantId, b)
+      expect(was).toMatchObject({ state: 'superseded', supersededById: now?.id, conflictsWith: [] })
+      expect(is).toMatchObject({
+        id: now?.id,
+        state: 'accepted',
+        validFrom: new Date('2026-06-01T00:00:00Z'),
+        conflictsWith: [],
+      })
+    }
+    await settled()
+    // Neither text gives a date, so without the person's own the disagreement would be back.
+    model([fee285])
+    expect((await extract(w, a)).decisionsKept).toBe(1)
+    await settled()
+    model([fee310])
+    expect((await extract(w, b)).decisionsKept).toBe(1)
+    await settled()
+  })
+
   it('a prefer survives re-reading either side: the loser stays rejected, the winner confirmed', async () => {
     const w = await world()
     const a = await addDoc(w, HVD, { date: '2026-02-03' })
@@ -769,7 +802,7 @@ describe('a person’s decision survives re-extracting its own document', () => 
     model([fee310])
     await extract(w, b)
     const [winner] = await factsOf(w.tenantId, b)
-    await reviewFact(db, reader(w), winner?.id ?? '', 'prefer')
+    await reviewFact(db, reader(w), winner?.id ?? '', { action: 'prefer' })
     expect((await factsOf(w.tenantId, a))[0]?.state).toBe('rejected')
 
     // The loser's document again: without the carry-over it would come back `conflicting`.
@@ -795,7 +828,8 @@ describe('a person’s decision survives re-extracting its own document', () => 
     model([{ key: 'monthly_fee_gbp', value: 285, confidence: 0.5, quote: 'Monthly Fee: £285' }])
     await extract(w, a)
     const [fact] = await factsOf(w.tenantId, a)
-    await reviewFact(db, reader(w), fact?.id ?? '', 'reject')
+    await reviewFact(db, reader(w), fact?.id ?? '', { action: 'reject' })
+    await db.update(documents).set({ contentHash: 'new text' }).where(eq(documents.id, a))
     model([{ key: 'visit_day', value: 'Tuesday', quote: 'Routine visits take place on Tuesdays' }])
     const report = await extract(w, a)
     expect(report).toMatchObject({ decisionsKept: 0, replaced: 1 })
@@ -809,7 +843,7 @@ describe('a person’s decision survives re-extracting its own document', () => 
     model([{ key: 'monthly_fee_gbp', value: 285, confidence: 0.5, quote: 'Monthly Fee: £285' }])
     await extract(w, a)
     const [fact] = await factsOf(w.tenantId, a)
-    await reviewFact(db, reader(w), fact?.id ?? '', 'confirm')
+    await reviewFact(db, reader(w), fact?.id ?? '', { action: 'confirm' })
     state.client = new FakeChatClient([{ text: 'no tool call' }])
     const report = await extract(w, a)
     expect(report).toMatchObject({ failedSections: 1, replaced: 0, decisionsKept: 0 })

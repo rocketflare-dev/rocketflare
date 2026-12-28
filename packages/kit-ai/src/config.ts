@@ -125,6 +125,15 @@ export const aiConfig = configSlice({
   EMBEDDINGS_API_KEY: optionalString,
   /** Platform TypeSafe (Jev) key for `ctx.decide`; tenants may set their own in Settings → AI. */
   TYPESAFE_API_KEY: optionalString,
+  /**
+   * What answers a decision when no TypeSafe key does: `clef` (the default), Cloudflare's decision
+   * model on the Workers AI binding, or `chat`, the chat model's own estimate. Without the binding it
+   * is always the chat model.
+   */
+  PLATFORM_DECISIONS_ENGINE: z.preprocess(
+    value => (typeof value === 'string' && value.trim() === '' ? undefined : value),
+    z.enum(['clef', 'chat']).default('clef')
+  ),
 })
 
 /** This slice's keys alone, as they parse. */

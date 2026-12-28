@@ -1,7 +1,7 @@
 /**
  * Knowledge search's pure parts (`pages/documents/SearchPage.tsx`): what the URL asks for and the
  * request it means, the filter options from the facets, the words for a too-common query, and
- * hits grouped under their document with a card built from the list already fetched.
+ * hits grouped under their document, with its card.
  */
 import {
   type Document,
@@ -18,6 +18,7 @@ import {
 export interface SearchUrlState {
   query: string
   documentId: string
+  /** The kit's page sets none: an upload's source is its file name, so they are no list to pick from. */
   sources: string[]
   contentTypes: string[]
   from: string
@@ -70,7 +71,11 @@ export interface FilterOption {
   count: number | null
 }
 
-/** One option per source the reader can see, plus any the URL holds that the facets do not list. */
+/**
+ * One option per source the reader can see, plus any the URL holds that the facets do not list.
+ *
+ * @deprecated No replacement: one option per file name does not scale, so the Search page offers none.
+ */
 export function sourceOptions(facets: DocumentFacetValue[], selected: string[]): FilterOption[] {
   const out: FilterOption[] = facets.map(f => ({
     key: f.value,
@@ -134,9 +139,8 @@ export function groupHits(hits: SearchHit[]): HitGroup[] {
 }
 
 /**
- * The card for a group, built CLIENT-SIDE from the documents list this page already fetches for
- * its select — no request per hit. A document outside that page (the list is capped at 100)
- * degrades to what the hit itself carries, which is enough to render and to link.
+ * The card for a group, from the document the search answered with it. Without one (an older server)
+ * it has what the hit itself carries, which is enough to render and to link.
  */
 export function cardFor(group: HitGroup, doc: Document | undefined): DocumentCardData {
   if (doc) return documentCardFromDocument(doc)

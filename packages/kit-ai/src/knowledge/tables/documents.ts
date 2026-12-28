@@ -19,7 +19,16 @@ import { files } from '@rocketflare/kit-core/files/internal/tables/files'
 import { users } from '@rocketflare/kit-core/identity/tables/users'
 import { tenants } from '@rocketflare/kit-core/org/tables/tenants'
 import { relations, sql } from 'drizzle-orm'
-import { check, index, integer, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
+import {
+  check,
+  index,
+  integer,
+  pgTable,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from 'drizzle-orm/pg-core'
 
 export const DOCUMENT_STATUS_VALUES = [
   'pending',
@@ -73,6 +82,18 @@ export const documents = pgTable(
     contentHash: text('content_hash'),
     /** Which embeddings model produced this document's vectors (warn before mixing). */
     embeddingModel: text('embedding_model'),
+    /**
+     * The `content_hash` facts were last read from (`knowledge/facts/unread.ts`); `''` for a row
+     * that has none. Another value, or null, = not read.
+     */
+    factsReadHash: text('facts_read_hash'),
+    /**
+     * The model and fact types that read it (`readingWith`); other ones now = not read. Null = read
+     * before this was kept; `''` = somebody asked for it to be read again.
+     */
+    factsReadWith: text('facts_read_with'),
+    /** When somebody asked for this stored document to be read, until it is; a claim. */
+    factsQueuedAt: timestamp('facts_queued_at', { withTimezone: true }),
     status: text('status', { enum: DOCUMENT_STATUS_VALUES }).notNull().default('pending'),
     /**
      * Who may READ this document. Defaults to `tenant`, so every existing row and every
@@ -99,6 +120,12 @@ export const documents = pgTable(
      * connected it (the plugin names them); null = the owner, else the tenant's admins.
      */
     reviewerUserId: uuid('reviewer_user_id').references(() => users.id, { onDelete: 'set null' }),
+    /**
+     * When it was written: given by whoever added it, or its source; else when its text was last
+     * replaced. The facts read from it are dated by it (`observed_at`), and phrases such as "next
+     * month" resolve against it.
+     */
+    writtenAt: timestamp('written_at', { withTimezone: true }).notNull().defaultNow(),
     ...timestamps(),
   },
   table => [

@@ -82,6 +82,7 @@ import { agentsRouter } from './routes/agents'
 import { aiAgentModelsRouter } from './routes/ai-agent-models'
 import { aiConfigRouter } from './routes/ai-config'
 import { aiDocumentsRouter } from './routes/ai-documents'
+import { aiKnowledgeRouter } from './routes/ai-knowledge'
 import { aiPromptsRouter } from './routes/ai-prompts'
 import { aiUsageRouter } from './routes/ai-usage'
 import { authRouter } from './routes/auth/index'
@@ -297,6 +298,8 @@ export function createApp(units: readonly AppUnit[]): Hono<AppEnv> {
     ['/api/ai/usage', aiUsageRouter],
     ['/api/ai/agent-models', aiAgentModelsRouter],
     ['/api/ai/documents', aiDocumentsRouter],
+    // Settings → Knowledge. Outside `/api/knowledge`, which is dark while the facts are off.
+    ['/api/ai/knowledge', aiKnowledgeRouter],
     // Knowledge facts review (D43): dark unless the tenant has the flag — a 404 `feature_disabled`.
     ['/api/knowledge', knowledgeRouter, requireFeature('knowledge-facts')],
     // Integrations: the overview, installations and connections. Dark unless the deployment ships

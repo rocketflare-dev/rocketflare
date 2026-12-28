@@ -240,7 +240,7 @@ export const testAiConfigResponseSchema = z.object({
 })
 export type TestAiConfigResponse = z.infer<typeof testAiConfigResponseSchema>
 
-/** `fallback` (decisions only): no TypeSafe key, so `ctx.decide` asks the chat model instead. */
+/** `fallback` (decisions only): no decision model, so `ctx.decide` asks the chat model instead. */
 const aiReadinessSourceSchema = z.enum(['tenant', 'platform', 'fallback', 'none'])
 
 const aiScopeReadinessSchema = z.object({
@@ -256,7 +256,7 @@ export const aiReadinessSchema = z.object({
   chat: aiScopeReadinessSchema,
   embeddings: aiScopeReadinessSchema,
   /**
-   * `source: 'fallback'` = no TypeSafe key, so `ctx.decide` asks the chat model for its own
+   * `source: 'fallback'` = no decision model (Jev, Clef), so `ctx.decide` asks the chat model for its own
    * probabilities (uncalibrated); provider/model are then the chat model's. Ready iff chat is.
    */
   decisions: aiScopeReadinessSchema,
@@ -300,6 +300,12 @@ export const DEFAULT_MODELS: Record<AiProvider, string> = {
  */
 export const WORKERS_AI_CHAT_MODEL = '@cf/zai-org/glm-4.7-flash'
 
+/**
+ * What reads facts out of documents (`knowledge-extract`) on Workers AI when the organisation chose
+ * nothing. The chat floor above often finds none in a document that holds several.
+ */
+export const WORKERS_AI_FACTS_MODEL = '@cf/deepseek-ai/deepseek-v4.1-flash-1214'
+
 /** Chat defaults for providers whose `DEFAULT_MODELS` entry is an embeddings model. */
 const DEFAULT_CHAT_MODELS: Partial<Record<AiProvider, string>> = {
   openai: 'gpt-6-luna',
@@ -312,6 +318,12 @@ const DEFAULT_CHAT_MODELS: Partial<Record<AiProvider, string>> = {
  * reads on one scale.
  */
 export const WORKERS_AI_RERANK_MODEL = '@cf/baai/bge-reranker-base'
+
+/**
+ * The zero-key decision model behind `ctx.decide` and the facts judge. Clef and not Clef 2: on the
+ * kit's own questions (`pnpm eval decisions`) Clef 2 was the less accurate, and confidently wrong.
+ */
+export const WORKERS_AI_DECISION_MODEL = '@cf/cloudflare/clef'
 
 /** Rerank defaults per provider (an `openai_compatible` rerank row names its vendor's model). */
 const DEFAULT_RERANK_MODELS: Partial<Record<AiProvider, string>> = {
@@ -476,6 +488,29 @@ export const MODEL_RETIREMENTS: Partial<Record<AiProvider, Record<string, ModelR
     'o1-pro': { retires: '2026-10-23' },
     'o3-mini': { retires: '2026-10-23' },
     'o4-mini': { retires: '2026-10-23' },
+  },
+  // Cloudflare names no replacement: these are the kit's, the nearest it offers.
+  workers_ai: {
+    '@cf/zai-org/glm-5.3-flash': { retires: '2026-11-20', replacement: WORKERS_AI_FACTS_MODEL },
+    '@cf/deepseek-ai/deepseek-v4-flash-0731': {
+      retires: '2026-11-20',
+      replacement: WORKERS_AI_FACTS_MODEL,
+    },
+    '@cf/nvidia/nemotron-3-120b-a12b': {
+      retires: '2026-11-20',
+      replacement: WORKERS_AI_FACTS_MODEL,
+    },
+    '@cf/moonshotai/kimi-k2.6': { retires: '2026-11-20', replacement: '@cf/zai-org/glm-5.3' },
+    '@cf/moonshotai/kimi-k2.7-code': { retires: '2026-11-20', replacement: '@cf/zai-org/glm-5.3' },
+    '@cf/deepseek-ai/deepseek-v4-pro-0813': {
+      retires: '2026-11-20',
+      replacement: '@cf/zai-org/glm-5.3',
+    },
+    '@cf/zai-org/glm-5.2': { retires: '2026-11-20', replacement: '@cf/zai-org/glm-5.3' },
+    '@cf/deepseek-ai/deepseek-v4.1-flash-1017': {
+      retires: '2026-12-28',
+      replacement: WORKERS_AI_FACTS_MODEL,
+    },
   },
 }
 

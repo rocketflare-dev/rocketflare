@@ -27,74 +27,81 @@ export function ReviewList() {
   const list = useReviewItems({ page, kind, mine: manager && mine ? true : undefined })
   const items = withoutRepeatedConflicts(list.data?.items ?? [])
 
+  const filtered = kind !== '' || mine
+  const showAll = () => {
+    setKind('')
+    setMine(false)
+    setPage(1)
+  }
+
   return (
-    <SectionPanel
-      flush
-      title="To review"
-      description={
-        manager
-          ? 'Facts read from documents that need a person: everyone’s, or only yours.'
-          : 'Facts read from your documents that need you: confirm them, or say they are not right.'
-      }
-      actions={
-        <>
-          {manager && (
-            <label className="label text-xs gap-1.5 cursor-pointer">
-              <input
-                type="checkbox"
-                className="checkbox checkbox-xs"
-                checked={mine}
-                onChange={e => {
-                  setMine(e.target.checked)
-                  setPage(1)
-                }}
-              />
-              Only mine
-            </label>
-          )}
-          <label htmlFor="review-kind" className="sr-only">
-            Kind
+    <SectionPanel flush>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-[color:var(--border-subtle)] px-5 py-3">
+        <label htmlFor="review-kind" className="sr-only">
+          Kind
+        </label>
+        <select
+          id="review-kind"
+          className="select select-sm w-auto pointer-coarse:min-h-11"
+          value={kind}
+          onChange={e => {
+            setKind(e.target.value as ReviewFilters['kind'])
+            setPage(1)
+          }}
+        >
+          <option value="">Everything</option>
+          <option value="fact">Facts</option>
+          <option value="possibleMatch">Possible matches</option>
+        </select>
+        {manager && (
+          <label className="flex items-center gap-2 text-sm cursor-pointer pointer-coarse:min-h-11">
+            <input
+              type="checkbox"
+              className="checkbox checkbox-sm"
+              checked={mine}
+              onChange={e => {
+                setMine(e.target.checked)
+                setPage(1)
+              }}
+            />
+            Only mine
           </label>
-          <select
-            id="review-kind"
-            className="select select-xs"
-            value={kind}
-            onChange={e => {
-              setKind(e.target.value as ReviewFilters['kind'])
-              setPage(1)
-            }}
-          >
-            <option value="">Everything</option>
-            <option value="fact">Facts</option>
-            <option value="possibleMatch">Possible matches</option>
-          </select>
-        </>
-      }
-    >
+        )}
+      </div>
       {list.isLoading ? (
-        <div className="p-4">
-          <SkeletonRows rows={3} />
+        <div className="p-5">
+          <SkeletonRows rows={6} />
         </div>
       ) : list.isError ? (
-        <p className="p-4 text-sm text-error" role="alert">
+        <p className="p-5 text-sm text-error" role="alert">
           The review list could not be loaded.
         </p>
       ) : items.length === 0 ? (
         <EmptyState
           icon={CheckBadgeIcon}
-          size="sm"
-          message="Nothing to review"
-          description="When a document is read and a fact looks doubtful, or two documents disagree, it shows up here."
+          message={filtered ? 'Nothing here to review' : 'Nothing to review'}
+          description={
+            filtered
+              ? undefined
+              : 'A fact that looks doubtful, or two documents that disagree, will wait here for you.'
+          }
+          action={
+            filtered ? (
+              <button type="button" className="btn btn-sm" onClick={showAll}>
+                Show everything
+              </button>
+            ) : undefined
+          }
         />
       ) : (
         <>
-          <ul className="divide-y divide-[color:var(--border-subtle)]" aria-label="Review items">
+          <ul className="divide-y divide-[color:var(--border-default)]" aria-label="Review items">
             {items.map(item => (
               <ReviewItem key={item.kind === 'fact' ? item.fact.id : item.entity.id} item={item} />
             ))}
           </ul>
           {list.data && (
-            <div className="px-5 pb-4">
+            <div className="px-5 pb-5">
               <PaginationControls
                 pagination={list.data.pagination}
                 onPageChange={setPage}

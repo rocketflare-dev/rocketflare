@@ -46,7 +46,7 @@ import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { and, eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { buildAgentTools } from '../../src/knowledge/tools'
+import { buildAgentTools, toolsFor } from '../../src/knowledge/tools'
 import type { SearchKnowledgeResult } from '../../src/knowledge/tools/search-knowledge'
 import { knowledgeFacts } from '../../src/schema'
 
@@ -217,6 +217,49 @@ describe('a possible match whose every candidate is hidden', () => {
   })
 })
 
+describe('a value a hidden document replaced', () => {
+  it('has not ended for a reader who cannot open it, on any day; an admin sees when it did', async () => {
+    const entity = await seedEntity(db, { tenantId, name: 'Fernhill Dairy' })
+    const open = await seedDocument(db, { tenantId, title: 'Old terms' })
+    const [hidden] = await db
+      .select({ documentId: knowledgeFacts.documentId })
+      .from(knowledgeFacts)
+      .where(eq(knowledgeFacts.id, secretFee))
+    const about = { tenantId, entityId: entity.id }
+    const was = await seedFact(db, { ...about, documentId: open.id, value: 1 })
+    const is = await seedFact(db, { ...about, documentId: hidden?.documentId ?? '', value: 2 })
+    await linkConflict(db, tenantId, was.id, is.id)
+    const res = await request(
+      `/api/knowledge/facts/${is.id}/review`,
+      { method: 'POST', headers: admin.cookie },
+      { env, json: { action: 'replace', since: '2026-03-01' } }
+    )
+    expect(res.status).toBe(200)
+    const seenBy = async (who: Reader) => {
+      const card = entityCardSchema.parse(
+        await json(await get(`/api/knowledge/entities/crm.customer/${entity.id}`, who))
+      )
+      const later = (await tool(who, 'lookup_facts', {
+        entity: 'Fernhill Dairy',
+        asOf: '2026-04-01',
+      })) as { entities: { facts: { value: unknown }[] }[] }
+      return {
+        old: card.facts.find(f => f.id === was.id),
+        later: later.entities.flatMap(g => g.facts.map(f => f.value)),
+      }
+    }
+    const outside = await seenBy(outsider)
+    expect(outside.old).toMatchObject({ state: 'accepted', validTo: null, supersededById: null })
+    expect(outside.later).toEqual([1])
+    const inside = await seenBy(admin)
+    expect(inside.old).toMatchObject({
+      state: 'superseded',
+      validTo: new Date('2026-02-28T00:00:00Z'),
+    })
+    expect(inside.later).toEqual([2])
+  })
+})
+
 describe('a review action on a hidden fact', () => {
   it('is the 404 an absent fact is — never a 403, even for its named reviewer', async () => {
     const res = await request(
@@ -264,6 +307,26 @@ describe('the entity card', () => {
 })
 
 describe('lookup_facts', () => {
+  it.each(['chat', 'agents', 'mcp'] as const)('rides on the flag on %s', async surface => {
+    const names = async (features: string[]) =>
+      (
+        await toolsFor(surface, {
+          actor: PUBLIC_ACTOR,
+          units: testHost.units,
+          contracts: testHost.contracts,
+          db,
+          cfg,
+          env,
+          platform: testPlatform(env),
+          scope: outsider.scope,
+          features,
+        })
+      ).map(t => t.name)
+    expect(await names([])).not.toContain('lookup_facts')
+    expect(await names([])).toContain('search_knowledge')
+    expect(await names(['knowledge-facts'])).toContain('lookup_facts')
+  })
+
   it('is offered only with the flag', async () => {
     const off = await buildAgentTools({
       actor: PUBLIC_ACTOR,

@@ -4,7 +4,7 @@
 
 What the route conformance suites (`@testkit/conformance/routes/<area>`) run against, and the rules every one of them applies.
 
-**Functions:** [`callAs`](#callas) · [`closedHere`](#closedhere) · [`cookiesOf`](#cookiesof) · [`declared`](#declared) · [`expectAnswer`](#expectanswer) · [`expectCookies`](#expectcookies) · [`expectRefusal`](#expectrefusal) · [`expectStream`](#expectstream) · [`itRefusesApiKeys`](#itrefusesapikeys) · [`itRequiresSignIn`](#itrequiressignin) · [`once`](#once) · [`pathFor`](#pathfor) · [`required`](#required) · [`runsAheadOfRollout`](#runsaheadofrollout) · [`tenancyModeOf`](#tenancymodeof)
+**Functions:** [`callAs`](#callas) · [`closedHere`](#closedhere) · [`cookiesOf`](#cookiesof) · [`declared`](#declared) · [`expectAnswer`](#expectanswer) · [`expectCookies`](#expectcookies) · [`expectRefusal`](#expectrefusal) · [`expectStream`](#expectstream) · [`expectUnauthenticated`](#expectunauthenticated) · [`itRefusesApiKeys`](#itrefusesapikeys) · [`itRequiresSignIn`](#itrequiressignin) · [`once`](#once) · [`pathFor`](#pathfor) · [`required`](#required) · [`runsAheadOfRollout`](#runsaheadofrollout) · [`tenancyModeOf`](#tenancymodeof)
 
 **Constants:** [`NO_SUCH_ID`](#no_such_id)
 
@@ -127,6 +127,16 @@ The stream rule (`answer: 'sse'`).
 
 ```ts
 async function expectStream( host: RouteHost, route: AnyRouteContract, res: Response ): Promise<Array<{ type: string } & Record<string, unknown>>>
+```
+
+## expectUnauthenticated
+
+function.
+
+Refused without the credential the route takes.
+
+```ts
+async function expectUnauthenticated( host: RouteHost, route: AnyRouteContract, res: Response, when: string ): Promise<void>
 ```
 
 ## HostRequest

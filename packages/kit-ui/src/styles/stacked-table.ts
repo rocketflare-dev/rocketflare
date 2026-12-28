@@ -20,3 +20,8 @@ export const STACK_LEAD = `${STACK_CELL} max-sm:w-full`
 export const STACK_HIDE = 'max-sm:hidden!'
 /** A cell pushed to the end of its line (a row's actions). */
 export const STACK_END = `${STACK_CELL} max-sm:ml-auto`
+/**
+ * A flush panel's table lined up with the panel's own `px-5` toolbar and pagination: its first and
+ * last cells take that inset instead of the table's 14px.
+ */
+export const EDGE_TABLE = '[&_tr>:first-child]:pl-5 [&_tr>:last-child]:pr-5'

@@ -93,7 +93,7 @@ export async function runFactsReview(
   ctx.out.text(formatPagination(data.pagination))
   if (!ctx.json && data.items.length > 0) {
     ctx.log.hint(
-      `Settle a fact: ${ctx.binName} facts confirm|reject|prefer <id>. "same as?" items are settled in the web app.`
+      `Settle a fact: ${ctx.binName} facts confirm|reject|prefer|replace <id>. "same as?" items are settled in the web app.`
     )
   }
 }
@@ -101,12 +101,13 @@ export async function runFactsReview(
 export async function runFactsSettle(
   ctx: CommandContext,
   action: FactReviewAction,
-  factId: string
+  factId: string,
+  opts: { since?: string } = {}
 ): Promise<void> {
   if (!factId) throw new CliError('Give the id of the fact (from `facts review`)')
   const { data, raw } = await callRoute(requireClient(ctx), reviewFactRoute, {
     params: { id: factId },
-    body: { action },
+    body: { action, since: opts.since },
   }).catch(featureHint)
   const others = data.affected.length
   ctx.out.data(

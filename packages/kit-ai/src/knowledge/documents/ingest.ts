@@ -73,6 +73,7 @@ import {
 } from '../../schema'
 import { embedCounted, recordKnowledgeUsage } from '../../spend/usage'
 import { deleteDocumentsWithFacts } from '../facts/remove'
+import { redateDocument } from '../facts/unread'
 import type { AiKnowledgeDatabase } from '../internal/database'
 import {
   chunkText,
@@ -82,6 +83,13 @@ import {
   type TextChunk,
 } from './internal/chunking'
 import { ConversionFailedError, canConvert, convertToText, decodeText } from './internal/convert'
+
+/** A given day as an instant. Today is now, so it still sorts after what was added this morning. */
+export function writtenAtOf(day: string | undefined): Date | undefined {
+  if (day === undefined) return undefined
+  const now = new Date()
+  return day >= now.toISOString().slice(0, 10) ? now : new Date(`${day}T00:00:00Z`)
+}
 
 /** Documents with more chunks than this are indexed by the `document.index` job. */
 export const INLINE_CHUNK_LIMIT = 50
@@ -120,6 +128,10 @@ interface IngestTextInput {
   origin?: DocumentOrigin
   /** Who reviews the doubtful facts read from it — the person who connected the integration. */
   reviewerUserId?: string | null
+  /**
+   * When it was written. Absent: now, or for a text already stored the date it has.
+   */
+  writtenAt?: Date
 }
 
 interface IngestDeps {
@@ -163,7 +175,7 @@ function documentTenantId(row: Pick<DocumentRow, 'id' | 'tenantId'>): string {
 }
 
 /** `groups` comes from `grantsForResources` — the row alone cannot know it. */
-export function toDocument(row: DocumentRow, groups: GroupRef[] = []): Document {
+export function toDocument(row: Omit<DocumentRow, 'content'>, groups: GroupRef[] = []): Document {
   return {
     id: row.id,
     tenantId: documentTenantId(row),
@@ -180,6 +192,7 @@ export function toDocument(row: DocumentRow, groups: GroupRef[] = []): Document 
     groups,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
+    writtenAt: row.writtenAt,
   }
 }
 
@@ -608,10 +621,11 @@ async function touchUnchanged(
   tenantId: string,
   previous: DocumentRow,
   values: Pick<DocumentRow, 'title' | 'ownerUserId' | 'visibility' | 'contentType' | 'domain'> &
-    Partial<Pick<DocumentRow, 'reviewerUserId'>>,
+    Partial<Pick<DocumentRow, 'reviewerUserId'>> & { writtenAt: Date | undefined },
   groupIds: readonly string[] | undefined
 ): Promise<DocumentRow> {
   return db.transaction(async tx => {
+    if (values.writtenAt) await redateDocument(tx, tenantId, previous.id, values.writtenAt)
     const [row] = await tx
       .update(documents)
       // Named, not spread: a caller's wider `values` (content, status…) must never reach the row.
@@ -670,7 +684,13 @@ export async function ingestText(
     !previous.fileId &&
     (await isUnchanged(db, input.tenantId, previous, hash, embeddings.model))
   ) {
-    const document = await touchUnchanged(db, input.tenantId, previous, values, input.groupIds)
+    const document = await touchUnchanged(
+      db,
+      input.tenantId,
+      previous,
+      { ...values, writtenAt: input.writtenAt },
+      input.groupIds
+    )
     return { document, mode: 'unchanged', deduplicated: false }
   }
   if (!external) {
@@ -685,14 +705,15 @@ export async function ingestText(
     if (duplicate) return { document: duplicate, mode: 'unchanged', deduplicated: true }
   }
   const pieces = chunkText(text)
+  const dated = { ...values, writtenAt: dateOf(input.writtenAt, previous, hash) }
   const row = external
     ? await upsertExternal(
         db,
         input.tenantId,
-        { ...values, externalId: external.externalId },
+        { ...dated, externalId: external.externalId },
         input.groupIds
       )
-    : (await db.insert(documents).values(values).returning())[0]
+    : (await db.insert(documents).values(dated).returning())[0]
   if (!row) throw new Error('documents: insert returned no row')
   if (!external) await grantDocumentGroups(db, input.tenantId, row, input.groupIds)
   // A re-sync of an item that USED to be a file and is now text leaves its old object behind.
@@ -743,6 +764,11 @@ async function findExternal(
     ),
   })
 }
+
+/** The date a new or replaced text gets: the one given, the one the same text has, or now. */
+const dateOf = (given: Date | undefined, previous: DocumentRow | undefined, hash: string | null) =>
+  given ??
+  (previous && hash !== null && previous.contentHash === hash ? previous.writtenAt : new Date())
 
 /**
  * Insert, or overwrite the row this `(tenant, source, externalId)` already has — ONE statement, so
@@ -839,6 +865,8 @@ interface IngestFileInput {
   /** As `IngestTextInput`. */
   origin?: DocumentOrigin
   reviewerUserId?: string | null
+  /** As `IngestTextInput`. A converted type's text is not known yet, so absent is now. */
+  writtenAt?: Date
 }
 
 /** An object already in storage under the tenant's prefix — a confirmed direct upload. */
@@ -922,6 +950,7 @@ export async function ingestFile(
             domain: input.domain ?? 'core',
             contentType: input.type.contentType,
             reviewerUserId: input.reviewerUserId ?? null,
+            writtenAt: input.writtenAt,
           },
           input.groupIds
         )
@@ -985,16 +1014,17 @@ export async function ingestFile(
     }
     const external = externalKey(input)
     previous = external ? await findExternal(db, input.tenantId, external) : undefined
+    const dated = { ...values, writtenAt: dateOf(input.writtenAt, previous, hash) }
     ;[row] = external
       ? [
           await upsertExternal(
             db,
             input.tenantId,
-            { ...values, externalId: external.externalId },
+            { ...dated, externalId: external.externalId },
             input.groupIds
           ),
         ]
-      : await db.insert(documents).values(values).returning()
+      : await db.insert(documents).values(dated).returning()
     if (!row) throw new Error('documents: insert returned no row')
     if (!external) await grantDocumentGroups(db, input.tenantId, row, input.groupIds)
   } catch (err) {

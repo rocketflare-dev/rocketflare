@@ -4,7 +4,7 @@
  *
  * - `list [--status]` — `GET /` (paginated, newest first; only what the key's user may see).
  * - `search <query> [--limit] [--document]` — `POST /search`: the same hybrid search chat uses.
- * - `ingest <file> [--title] [--source]` — `POST /ingest` with the file's TEXT (UTF-8, up to
+ * - `ingest <file> [--title] [--source] [--written]` — `POST /ingest` with the file's TEXT (UTF-8, up to
  *   `INGEST_TEXT_MAX_CHARS`); tenant-wide, as an ingest that names no groups is. A PDF or Word file
  *   goes through the web upload, which converts it; this command refuses one rather than sending
  *   its bytes as text.
@@ -133,6 +133,8 @@ export async function runDocsSearch(
 interface DocsIngestOptions {
   title?: string
   source?: string
+  /** `YYYY-MM-DD`. */
+  written?: string
 }
 
 export async function runDocsIngest(
@@ -161,7 +163,12 @@ export async function runDocsIngest(
   }
   const title = (options.title ?? basename(path, extname(path))).trim().slice(0, 200)
   const { data, raw } = await callRoute(requireClient(ctx), ingestDocumentRoute, {
-    body: { title, text, ...(options.source ? { source: options.source } : {}) },
+    body: {
+      title,
+      text,
+      ...(options.source ? { source: options.source } : {}),
+      writtenOn: options.written,
+    },
   })
   ctx.out.data(raw, () =>
     data.deduplicated

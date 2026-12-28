@@ -206,8 +206,14 @@ export const ERROR_CODES = {
    * reviews it, it has no reviewer, or another person confirmed it. An admin decides the conflict.
    */
   factConflictNeedsAdmin: 'fact_conflict_needs_admin',
+  /** 409: `replace` on a fact nothing disagrees with. */
+  factNotConflicting: 'fact_not_conflicting',
+  /** 400: `replace` from a day that does not fit the dates the facts have. */
+  factSinceInvalid: 'fact_since_invalid',
   /** 409: the fact is `rejected` or `superseded` — history, nothing left to review. */
   factNotReviewable: 'fact_not_reviewable',
+  /** 409: an organisation may not turn this feature on or off: whoever runs the app decides it. */
+  featureNotYoursToSet: 'feature_not_yours_to_set',
   /** 409: the staging entity was already merged or promoted, so it cannot be merged or promoted again. */
   entitySettled: 'entity_settled',
   /** 400: a merge or promote target that does not exist in this tenant (or is not of the same type). */

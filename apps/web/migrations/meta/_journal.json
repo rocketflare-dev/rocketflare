@@ -610,6 +610,20 @@
       "when": 1798367624760,
       "tag": "0086_integration_connection_place",
       "breakpoints": true
+    },
+    {
+      "idx": 87,
+      "version": "7",
+      "when": 1798398652867,
+      "tag": "0087_kit-knowledge-facts",
+      "breakpoints": true
+    },
+    {
+      "idx": 88,
+      "version": "7",
+      "when": 1798431195551,
+      "tag": "0088_kit-document-dates",
+      "breakpoints": true
     }
   ]
 }

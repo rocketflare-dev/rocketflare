@@ -93,6 +93,7 @@ const Notifications = lazyPage(() => import('@/ui/pages/Notifications'))
 const Activity = lazyPage(() => import('@/ui/pages/Activity'))
 const IntegrationsLanding = lazyPage(() => import('@/ui/pages/settings/IntegrationsLanding'))
 const SettingsLayout = lazyPage(() => import('@/ui/pages/settings/SettingsLayout'))
+const SettingsFrame = lazyPage(() => import('@/ui/pages/settings/SettingsFrame'))
 // Its own chunk — the markdown renderer must not ride in the main bundle.
 const ChatPage = lazyPage(() => import('@/ui/pages/chat/ChatPage'))
 // Also carries the markdown renderer (run transcripts) — lazy for the same reason.
@@ -280,39 +281,42 @@ const SHELL_ROUTES = (
     {/* The list and the run are two pages. A run is something a person is
         asked to ACT on, arrives at from a notification and comes back to — so it has its own
         route and its own lazy chunk, not a modal over the list. */}
-    <Route
-      path="/agents"
-      element={
-        <RequireGuard guard={AGENTS_GUARD}>
-          <AgentsPage />
-        </RequireGuard>
-      }
-    />
-    {/* `runs` is a static segment, so it outranks `:agentKey` — no agent may be keyed `runs`. */}
-    <Route
-      path="/agents/runs"
-      element={
-        <RequireGuard guard={AGENTS_GUARD}>
-          <AllRunsPage />
-        </RequireGuard>
-      }
-    />
-    <Route
-      path="/agents/:agentKey"
-      element={
-        <RequireGuard guard={AGENTS_GUARD}>
-          <AgentPage />
-        </RequireGuard>
-      }
-    />
-    <Route
-      path="/agents/runs/:runId"
-      element={
-        <RequireGuard guard={AGENTS_GUARD}>
-          <RunPage />
-        </RequireGuard>
-      }
-    />
+    {/* Agents is a section of Settings that keeps its own addresses. */}
+    <Route element={<SettingsFrame />}>
+      <Route
+        path="/agents"
+        element={
+          <RequireGuard guard={AGENTS_GUARD}>
+            <AgentsPage />
+          </RequireGuard>
+        }
+      />
+      {/* `runs` is a static segment, so it outranks `:agentKey` — no agent may be keyed `runs`. */}
+      <Route
+        path="/agents/runs"
+        element={
+          <RequireGuard guard={AGENTS_GUARD}>
+            <AllRunsPage />
+          </RequireGuard>
+        }
+      />
+      <Route
+        path="/agents/:agentKey"
+        element={
+          <RequireGuard guard={AGENTS_GUARD}>
+            <AgentPage />
+          </RequireGuard>
+        }
+      />
+      <Route
+        path="/agents/runs/:runId"
+        element={
+          <RequireGuard guard={AGENTS_GUARD}>
+            <RunPage />
+          </RequireGuard>
+        }
+      />
+    </Route>
     <Route
       path="/documents"
       element={

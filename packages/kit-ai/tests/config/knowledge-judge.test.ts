@@ -13,7 +13,7 @@ import {
   type EntityQuestion,
   JUDGE_MIN_PROBABILITY,
   type ValueQuestion,
-} from '../../src/knowledge/facts/judge'
+} from '../../src/knowledge/facts/internal/judge'
 import { decideFactState, type HeldFact } from '../../src/knowledge/facts/state'
 import type { ResolvedDecisions } from '../../src/models/internal/resolve'
 
@@ -66,11 +66,14 @@ const pair = (a: string, b: string): ValueQuestion => ({
 
 describe('createKnowledgeJudge — values', () => {
   it('acts on a confident same / more_specific, and answers null for different or unsure', async () => {
+    const verdicts = [
+      { choice: 'same', p: 0.95 },
+      { choice: 'more_specific', p: 0.9 },
+      { choice: 'different', p: 0.99 },
+      { choice: 'same', p: JUDGE_MIN_PROBABILITY - 0.05 },
+    ]
     const { resolved, requests } = engine(() => ({
-      pair_0: { choice: 'same', p: 0.95 },
-      pair_1: { choice: 'more_specific', p: 0.9 },
-      pair_2: { choice: 'different', p: 0.99 },
-      pair_3: { choice: 'same', p: JUDGE_MIN_PROBABILITY - 0.05 },
+      answer: verdicts[requests.length - 1] ?? { choice: 'different', p: 1 },
     }))
     const judge = createKnowledgeJudge({
       db,
@@ -86,14 +89,10 @@ describe('createKnowledgeJudge — values', () => {
     ])
     expect(out.map(a => a?.answer ?? a)).toEqual(['same', 'compatible', null, null])
     expect(out[0]).toMatchObject({ method: 'llm_self_report', model: 'claude-haiku-5-5' })
-    // One request, one choice question per pair, the passages in the state as written.
-    expect(requests).toHaveLength(1)
-    expect(Object.keys(requests[0]?.questions ?? {})).toEqual([
-      'pair_0',
-      'pair_1',
-      'pair_2',
-      'pair_3',
-    ])
+    // One request a pair, holding that pair alone: with several in one state the models mix them up.
+    expect(requests).toHaveLength(4)
+    expect(requests.map(r => Object.keys(r.questions).length)).toEqual([1, 1, 1, 1])
+    expect(JSON.stringify(requests[0]?.state)).not.toContain('Marcus')
     expect(JSON.stringify(requests[0]?.state)).toContain('per call-out')
   })
 
@@ -139,7 +138,7 @@ describe('createKnowledgeJudge — entities', () => {
   }
 
   it('maps the chosen option back to the candidate id, or new', async () => {
-    const picks = engine(() => ({ mention_0: { choice: 'known_1', p: 0.9 } }))
+    const picks = engine(() => ({ answer: { choice: 'known_1', p: 0.9 } }))
     const judge = createKnowledgeJudge({
       db,
       tenantId: 't',
@@ -147,13 +146,13 @@ describe('createKnowledgeJudge — entities', () => {
       resolve: async () => picks.resolved,
     })
     expect((await judge.entities([question]))[0]?.answer).toBe('e-2')
-    const asked = picks.requests[0]?.questions.mention_0 as
+    const asked = picks.requests[0]?.questions.answer as
       | { criteria: Record<string, unknown> }
       | undefined
     const options = Object.keys(asked?.criteria ?? {})
     expect(options).toEqual(['known_0', 'known_1', 'new'])
 
-    const fresh = engine(() => ({ mention_0: { choice: 'new', p: 0.85 } }))
+    const fresh = engine(() => ({ answer: { choice: 'new', p: 0.85 } }))
     const judge2 = createKnowledgeJudge({
       db,
       tenantId: 't',
@@ -164,7 +163,7 @@ describe('createKnowledgeJudge — entities', () => {
   })
 
   it('an unsure pick is null: the caller keeps its review item', async () => {
-    const unsure = engine(() => ({ mention_0: { choice: 'known_1', p: 0.6 } }))
+    const unsure = engine(() => ({ answer: { choice: 'known_1', p: 0.6 } }))
     const judge = createKnowledgeJudge({
       db,
       tenantId: 't',

@@ -30,7 +30,8 @@
  * organisation by hand), the same; and for `ORG_WORD` / `ORG_WORDS` (the app's word for an
  * organisation), the same; and for `CHAT_APPROVAL_TTL_SECONDS` (how long a chat approval waits),
  * the same; and for `PUBLIC_SITE_ANY_EMAIL_HOSTS`, `REGISTRATION_EMAILS_PER_TENANT_PER_DAY` and
- * `EXTERNAL_INVITATION_EMAILS_PER_*_PER_DAY` (external people on a public site), the same.
+ * `EXTERNAL_INVITATION_EMAILS_PER_*_PER_DAY` (external people on a public site), the same; and for
+ * `PLATFORM_DECISIONS_ENGINE` (what answers a decision without a TypeSafe key), the same.
  */
 import { readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
@@ -189,6 +190,7 @@ const VALID: Record<string, string> = {
   AI_PLATFORM_CHAT_MODEL: ' claude-sonnet-5-5 ',
   EMBEDDINGS_API_KEY: 'emb',
   TYPESAFE_API_KEY: 'ts',
+  PLATFORM_DECISIONS_ENGINE: 'chat',
   LANGFUSE_PUBLIC_KEY: 'pk-lf',
   LANGFUSE_SECRET_KEY: 'sk-lf',
   OTEL_EXPORTER_OTLP_HEADERS: 'x-a=1,x-b=2',
@@ -261,6 +263,7 @@ const INVALID_STRINGS: Record<string, string[]> = {
   KNOWLEDGE_TENANT_DAILY_COST_USD: ['0'],
   RERANK_CANDIDATES: ['4', '101', '7.5'],
   RERANK_MIN_SCORE: ['1.5', '-0.1'],
+  PLATFORM_DECISIONS_ENGINE: ['jev'],
   AI_PLATFORM_CHAT_MODEL: ['claude-sonet-5-5', 'gpt-5'],
   OIDC_ISSUER: ['issuer'],
   OIDC_ROLE_MAP: ['owner:root', 'owner', 'a:admin:x', 'a:admin,b:boss'],

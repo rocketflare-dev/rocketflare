@@ -13,7 +13,11 @@ import {
   DOCUMENT_WINDOW_CHARS,
   type DocumentCard,
   type DocumentContent,
+  type DocumentFactsFilter,
+  type DocumentListResponse,
+  type DocumentSort,
   type DocumentStatus,
+  type DocumentsProgress,
   type IngestDocumentResponse,
   type IngestTextRequest,
   ingestDocumentResponseSchema,
@@ -40,14 +44,17 @@ import {
   reembedDocumentsRoute,
   retryDocumentRoute,
   searchDocumentsRoute,
+  setDocumentWrittenRoute,
 } from '@rocketflare/kit-contracts/routes/documents'
 import {
   keepPreviousData,
   queryOptions,
+  useIsMutating,
   useMutation,
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query'
+import { useEffect, useRef } from 'react'
 import type { z } from 'zod'
 import { api } from '../api/api-client'
 import { cleanFilters, queryKeys } from '../api/query-keys'
@@ -56,8 +63,8 @@ import { callRoute } from '../api/route-call'
 /** `GET /api/ai/documents`: a page — the contract's answer (`listDocumentsRoute`). */
 export const documentsResponseSchema = listDocumentsRoute.response
 
-/** A `pending` document is still being indexed by the queue — re-read the list while any is. */
-export const DOCUMENT_POLL_MS = 5000
+/** A `pending` document is still being indexed by the queue — re-read it while it is. */
+export const DOCUMENT_POLL_MS = 2000
 
 /**
  * The pure polling decision, so it can be tested without fake timers: a document is still owed an
@@ -72,12 +79,25 @@ export interface DocumentsFilters {
   page?: number
   pageSize?: number
   status?: DocumentStatus | ''
+  /** In the title or the file name. */
+  q?: string
+  /** People's ids, or `NO_DOCUMENT_OWNER`. */
+  owners?: string[]
+  /** Media types. */
+  types?: string[]
+  facts?: DocumentFactsFilter | ''
+  sort?: DocumentSort | ''
+}
+
+/** The filters as the query string carries them: lists comma-joined, what is empty left out. */
+function listParams({ owners, types, ...rest }: DocumentsFilters) {
+  return cleanFilters({ ...rest, owner: owners?.join(','), type: types?.join(',') })
 }
 
 export function documentsQueryOptions(filters: DocumentsFilters = {}) {
   return queryOptions({
-    queryKey: queryKeys.documents.list(cleanFilters(filters)),
-    queryFn: () => callRoute(listDocumentsRoute, { query: filters }),
+    queryKey: queryKeys.documents.list(listParams(filters)),
+    queryFn: () => callRoute(listDocumentsRoute, { query: listParams(filters) }),
     placeholderData: keepPreviousData,
   })
 }
@@ -89,20 +109,91 @@ export function documentQueryOptions(id: string) {
   })
 }
 
+/** The list while something is indexing or being read. */
+export const DOCUMENTS_POLL_MS = 2000
+/** The same once nothing has moved for a while: a reading the daily limit put off waits a day. */
+const DOCUMENTS_SLOW_POLL_MS = 15_000
+const DOCUMENTS_SLOW_AFTER_MS = 2 * 60_000
+/** Looked at a little longer once done: a document is indexed a moment before it waits for facts. */
+const DOCUMENTS_SETTLE_MS = 6000
+
+/**
+ * The pure polling decision for the list: the server's counts are over every page, so work on
+ * another page keeps it going too. `quietMs` is how long those counts have not moved.
+ */
+export function documentsPollInterval(busy: boolean, quietMs: number): number | false {
+  if (busy) return quietMs < DOCUMENTS_SLOW_AFTER_MS ? DOCUMENTS_POLL_MS : DOCUMENTS_SLOW_POLL_MS
+  return quietMs < DOCUMENTS_SETTLE_MS ? DOCUMENTS_POLL_MS : false
+}
+
+/** The work under way: the server's count, or an older server's by the rows on this page. */
+export function documentsProgressOf(list: DocumentListResponse | undefined): DocumentsProgress {
+  return (
+    list?.progress ?? {
+      indexing: list?.items.filter(d => d.status === 'pending').length ?? 0,
+      reading: list?.items.filter(d => d.facts?.state === 'waiting').length ?? 0,
+    }
+  )
+}
+
+/** A paste or an upload under way: its row is there, indexing, before the request is answered. */
+const ADD_DOCUMENT = ['documents', 'add'] as const
+
 export function useDocuments(filters: DocumentsFilters = {}) {
+  const adding = useIsMutating({ mutationKey: ADD_DOCUMENT }) > 0
+  // Since when the counts read so. It starts at "nothing, for ever": an idle list never polls.
+  const moved = useRef({ counts: '0/0', at: 0 })
   return useQuery({
     ...documentsQueryOptions(filters),
-    refetchInterval: q =>
-      q.state.data?.items.some(d => d.status === 'pending') ? DOCUMENT_POLL_MS : false,
+    refetchInterval: q => {
+      const { indexing, reading } = documentsProgressOf(q.state.data)
+      const counts = `${indexing}/${reading}`
+      if (q.state.data && counts !== moved.current.counts) {
+        moved.current = { counts, at: Date.now() }
+      }
+      if (adding) return DOCUMENTS_POLL_MS
+      return documentsPollInterval(indexing + reading > 0, Date.now() - moved.current.at)
+    },
   })
 }
 
+/**
+ * One document, asked again while it is indexing or being read. When its indexing ends, whatever
+ * was read of its text before there was any (a 409, no passages) is read again; when a reading of
+ * its facts starts or ends, the facts are.
+ */
 export function useDocument(id: string | undefined) {
-  return useQuery({
+  const queryClient = useQueryClient()
+  // Since when it has been indexed, to notice a reading that starts a moment later.
+  const indexedAt = useRef(0)
+  const query = useQuery({
     ...documentQueryOptions(id ?? ''),
     enabled: Boolean(id),
-    refetchInterval: q => documentPollInterval(q.state.data?.status),
+    refetchInterval: q => {
+      if (q.state.data?.status === 'pending') indexedAt.current = Date.now()
+      if (q.state.data?.facts?.state === 'waiting') return DOCUMENT_POLL_MS
+      if (Date.now() - indexedAt.current < DOCUMENTS_SETTLE_MS) return DOCUMENT_POLL_MS
+      return documentPollInterval(q.state.data?.status)
+    },
   })
+  const status = query.data?.status
+  const reading = query.data?.facts?.state === 'waiting'
+  const seen = useRef<{ id?: string; status?: DocumentStatus; reading: boolean }>({
+    reading: false,
+  })
+  useEffect(() => {
+    const before = seen.current
+    seen.current = { id, status, reading }
+    if (!id || before.id !== id) return
+    if (before.status === 'pending' && status !== 'pending') {
+      void queryClient.invalidateQueries({ queryKey: ['documents', 'content', id] })
+      void queryClient.invalidateQueries({ queryKey: ['documents', 'passages', id] })
+    }
+    if (before.reading !== reading) {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.knowledge.documentFacts(id) })
+    }
+  }, [id, status, reading, queryClient])
+  return query
 }
 
 /** `GET /api/ai/documents/:id/passages`: a page — the contract's answer. */
@@ -172,6 +263,7 @@ export function useDocumentCard(id: string | undefined) {
 export function useIngestText() {
   const queryClient = useQueryClient()
   return useMutation({
+    mutationKey: ADD_DOCUMENT,
     mutationFn: (body: IngestTextRequest): Promise<IngestDocumentResponse> =>
       callRoute(ingestDocumentRoute, { body }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.documents.all }),
@@ -194,6 +286,7 @@ export interface UploadDocumentInput extends UploadDocumentFields {
 export function useUploadDocument() {
   const queryClient = useQueryClient()
   return useMutation({
+    mutationKey: ADD_DOCUMENT,
     mutationFn: ({ file, ...fields }: UploadDocumentInput) =>
       api.upload<IngestDocumentResponse>('documents', file, {
         fields,
@@ -225,6 +318,20 @@ export function useRetryDocument() {
     mutationFn: (id: string): Promise<RetryDocumentResponse> =>
       callRoute(retryDocumentRoute, { params: { id } }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.documents.all }),
+  })
+}
+
+/** `PUT /api/ai/documents/:id/written`: the facts read from it are dated by it, so they refetch. */
+export function useSetDocumentWritten() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, writtenOn }: { id: string; writtenOn: string }) =>
+      callRoute(setDocumentWrittenRoute, { params: { id }, body: { writtenOn } }),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: queryKeys.documents.all }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.knowledge.all }),
+      ]),
   })
 }
 

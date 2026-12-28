@@ -110,6 +110,11 @@ interface IngestCommon {
    * tenant's admins. Facts from a plugin's sync always carry `integration` trust.
    */
   reviewerUserId?: string | null
+  /**
+   * When the item was written upstream: an email's sent date, a file's last change. Its facts are
+   * dated by it, so pass it, or a year-old email counts as today's. Absent: when this text arrived.
+   */
+  writtenAt?: Date
 }
 
 export interface PluginIngestTextInput extends IngestCommon {
@@ -228,6 +233,7 @@ export async function ingestDocument(
       ...(input.domain !== undefined && { domain: input.domain }),
       origin: 'integration',
       reviewerUserId: input.reviewerUserId ?? null,
+      writtenAt: input.writtenAt,
     },
     {
       units: ctx.units,
@@ -286,6 +292,7 @@ export async function ingestDocumentFile(
         ...(input.domain !== undefined && { domain: input.domain }),
         origin: 'integration',
         reviewerUserId: input.reviewerUserId ?? null,
+        writtenAt: input.writtenAt,
       },
       { units: ctx.units, contracts: ctx.contracts, jobs: ctx.platform.jobs, storage }
     )

@@ -8,8 +8,10 @@ import {
   documentCardSchema,
   documentContentQuerySchema,
   documentContentSchema,
+  documentDetailSchema,
   documentFacetsSchema,
   documentListQuerySchema,
+  documentListResponseSchema,
   documentPassageSchema,
   documentSchema,
   ingestDocumentResponseSchema,
@@ -18,6 +20,7 @@ import {
   retryDocumentResponseSchema,
   searchRequestSchema,
   searchResponseSchema,
+  setDocumentWrittenRequestSchema,
 } from '../ai/embeddings'
 import { setVisibilityRequestSchema } from '../org/groups'
 import { paginatedResponse, paginationQuerySchema } from '../pagination'
@@ -41,13 +44,13 @@ const NO_EMBEDDINGS = {
   when: 'no embeddings provider resolves for the organisation',
 }
 
-/** `GET /api/ai/documents?status&page&pageSize`: the documents the caller may see, newest first. */
+/** `GET /api/ai/documents?q&owner&type&status&facts&sort&page&pageSize`: what the caller may see. */
 export const listDocumentsRoute = defineRoute({
   id: 'documents.list',
   method: 'GET',
   path: '/api/ai/documents',
   query: documentListQuerySchema,
-  response: paginatedResponse(documentSchema),
+  response: documentListResponseSchema,
 })
 
 /** `POST /api/ai/documents/search`: the hybrid search chat uses, over what the caller may see. */
@@ -89,7 +92,7 @@ export const getDocumentRoute = defineRoute({
   id: 'documents.get',
   method: 'GET',
   path: '/api/ai/documents/:id',
-  response: documentSchema,
+  response: documentDetailSchema,
   errors: [NO_DOCUMENT],
 })
 
@@ -161,6 +164,19 @@ export const setDocumentVisibilityRoute = defineRoute({
   method: 'PUT',
   path: '/api/ai/documents/:id/visibility',
   body: setVisibilityRequestSchema,
+  response: documentSchema,
+  errors: [NO_DOCUMENT],
+})
+
+/**
+ * `PUT /api/ai/documents/:id/written`: when it was written. Its owner, or an admin. The facts read
+ * from it move to that date, and it can be read again for the dates its text only implies.
+ */
+export const setDocumentWrittenRoute = defineRoute({
+  id: 'documents.written',
+  method: 'PUT',
+  path: '/api/ai/documents/:id/written',
+  body: setDocumentWrittenRequestSchema,
   response: documentSchema,
   errors: [NO_DOCUMENT],
 })

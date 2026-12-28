@@ -63,6 +63,7 @@ const FEATURES = {
       'document.convert',
       'document.reembed',
       'document.contextualize',
+      'knowledge.backfill',
       'knowledge.extract',
     ],
     uploadTargets: ['documents'],
@@ -71,7 +72,12 @@ const FEATURES = {
     prompts: ['knowledge-extract', 'knowledge-context', 'knowledge-decide'],
     home: ['knowledge'],
     files: {
-      'apps/web/src/api/index.ts': ["'/api/ai/documents'", "'/api/knowledge'", 'knowledgeRouter'],
+      'apps/web/src/api/index.ts': [
+        "'/api/ai/documents'",
+        "'/api/ai/knowledge'",
+        "'/api/knowledge'",
+        'knowledgeRouter',
+      ],
       'apps/web/src/ui/App.tsx': [
         'path="/documents',
         'path="/search"',
@@ -82,6 +88,8 @@ const FEATURES = {
         /items: \[[^\]]*KIT_NAV\.knowledge\b/,
         /items: \[[^\]]*KIT_NAV\.search\b/,
       ],
+      'apps/web/src/ui/pages/settings/tabs.ts': ["'knowledge'", 'BookOpenIcon'],
+      'apps/web/src/ui/pages/settings/SettingsLayout.tsx': ['KnowledgeSettings'],
       'apps/web/src/ui/pages/home-sections.ts': ["id: 'knowledge'"],
       'apps/web/src/kit.ts': ['kitKnowledgeUnit'],
       'apps/web/src/db/schema/index.ts': ['kit-ai/knowledge/schema'],

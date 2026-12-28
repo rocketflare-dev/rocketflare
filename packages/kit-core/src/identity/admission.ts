@@ -566,6 +566,7 @@ export async function buildSessionResponse(
     tenants: summaries,
     permissions: packRules(auth.ability),
     features: auth.features,
+    featuresOptedOut: auth.featuresOptedOut ?? [],
     domains: auth.domains,
     accessRequest,
     ...suspendedTenantField(summaries, options.suspendedTenantId),

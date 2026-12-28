@@ -33,6 +33,7 @@ import {
   recordDelivery,
 } from '@rocketflare/kit-core/testing/internal/jobs-queue'
 import {
+  decisionAnswer,
   defaultChatAnswer,
   rerankAnswer,
   workersAiChatAnswer,
@@ -602,11 +603,13 @@ export class RecordingAi {
    * `data: [DONE]`); an embeddings call (`inputs.text`) gets deterministic 1024-dim vectors, and a
    * rerank call (`inputs.contexts`, `@cf/baai/bge-reranker-base`) scores the contexts in the order
    * given — descending, inside [0, 1], at most `top_k` — so the stub reranker never changes a
-   * search's order. A test that needs a real reordering overrides `respond`.
+   * search's order. A test that needs a real reordering overrides `respond`. A decision call
+   * (`inputs.questions`) is answered undecided (`decisionAnswer`).
    */
   respond: (model: string, inputs: Record<string, unknown>) => unknown = (_model, inputs) => {
     if (Array.isArray(inputs.messages)) return defaultChatAnswer(inputs)
     if (Array.isArray(inputs.contexts)) return rerankAnswer(inputs)
+    if (inputs.questions) return decisionAnswer(inputs)
     const text = inputs.text
     const texts = Array.isArray(text) ? text : [String(text ?? '')]
     return {

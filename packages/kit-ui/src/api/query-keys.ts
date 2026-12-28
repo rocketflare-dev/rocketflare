@@ -138,6 +138,8 @@ const CORE_QUERY_KEYS = {
       all: ['ai', 'usage'] as const,
       summary: (filters: object = {}) => ['ai', 'usage', 'summary', filters] as const,
     },
+    /** `/api/ai/knowledge`: whether facts are on, what about, and their cost */
+    knowledge: ['ai', 'knowledge'] as const,
     /** `/api/budget-overrides` — each unit's and agent's caps, overrides and spend today */
     budgets: ['ai', 'budgets'] as const,
     /** `/api/ai/agent-models` — every prompt key with its assignment + effective model */
@@ -223,6 +225,10 @@ const CORE_QUERY_KEYS = {
       ['knowledge', 'promote-candidates', entityId, q] as const,
     /** The Facts view's entity list (`GET /entities`). */
     entities: (filters: object = {}) => ['knowledge', 'entities', filters] as const,
+    /** What an entity names and is named by (`GET /entities/:type/:id/connections`). */
+    connections: (type: string, id: string) => ['knowledge', 'connections', type, id] as const,
+    /** The Facts view's kinds and what links them (`GET /map`). */
+    map: (filters: object = {}) => ['knowledge', 'map', filters] as const,
   },
   /**
    * The "for me" count on the Knowledge nav item (`GET /api/knowledge/review?mine=true&pageSize=1`

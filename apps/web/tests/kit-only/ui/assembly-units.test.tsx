@@ -123,7 +123,7 @@ describe('where a unit’s nav lands', () => {
   it('joins unlabelled groups to the first group, a labelled one before its anchor', async () => {
     open('/', session('owner', { globalAdmin: true }))
     expect(await navOutline()).toEqual([
-      '—: Home, Chat, Agents, Knowledge, Search, Alpha, Delta',
+      '—: Home, Chat, Knowledge, Search, Alpha, Delta',
       'Organisation: Settings, Activity',
       'Beta group: Beta',
       'Platform: Admin',
@@ -132,7 +132,7 @@ describe('where a unit’s nav lands', () => {
 
   it('hides a unit item whose own guard fails, beside the domain gate', async () => {
     open('/', session('member'))
-    expect(await navOutline()).toEqual(['—: Home, Chat, Agents, Knowledge, Search, Alpha, Delta'])
+    expect(await navOutline()).toEqual(['—: Home, Chat, Knowledge, Search, Alpha, Delta'])
   })
 })
 
@@ -169,7 +169,7 @@ describe('the domain gate', () => {
   it('applies to a global admin too: manage all opens no unit', async () => {
     open('/', session('owner', { globalAdmin: true, domains: ['beta'] }))
     expect(await navOutline()).toEqual([
-      '—: Home, Chat, Agents, Knowledge, Search',
+      '—: Home, Chat, Knowledge, Search',
       'Organisation: Settings, Activity',
       'Beta group: Beta',
       'Platform: Admin',
@@ -227,7 +227,6 @@ describe('the domain gate', () => {
 /** Each kit page, and the roles whose nav shows its item. */
 const KIT_PAGES: [string, MembershipRole[]][] = [
   ['/chat', ['owner', 'admin', 'member', 'support']],
-  ['/agents', ['owner', 'admin', 'member', 'support']],
   ['/documents', ['owner', 'admin', 'member', 'support']],
   ['/search', ['owner', 'admin', 'member', 'support']],
   ['/settings', ['owner', 'admin', 'support']],
@@ -255,6 +254,14 @@ describe('a kit page opens exactly where its nav item shows', () => {
       })
     }
   }
+
+  // Agents has no nav item (it is in Settings), and a member still opens their own runs.
+  it.each(['owner', 'admin', 'member', 'support'] as const)('/agents opens for %s', async role => {
+    open('/agents', session(role))
+    await mainNav()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Agents' })).toBeInTheDocument()
+    expect(window.location.pathname).toBe('/agents')
+  })
 
   it('/admin opens for a global admin', async () => {
     open('/admin/tenants', session('member', { globalAdmin: true }))

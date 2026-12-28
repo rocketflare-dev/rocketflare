@@ -255,6 +255,7 @@ Inherited from `IngestCommon` (`packages/kit-sdk/src/knowledge.ts`):
 - `groupIds?: readonly string[]` — Only with `visibility: 'groups'`; each must be a group of `tenantId`.
 - `domain?: string` — Put the document in this UNIT's collection rather than the organisation's.
 - `reviewerUserId?: string | null` — The person who connected the integration.
+- `writtenAt?: Date` — When the item was written upstream.
 
 ## PluginIngestResult
 
@@ -294,6 +295,7 @@ Inherited from `IngestCommon` (`packages/kit-sdk/src/knowledge.ts`):
 - `groupIds?: readonly string[]` — Only with `visibility: 'groups'`; each must be a group of `tenantId`.
 - `domain?: string` — Put the document in this UNIT's collection rather than the organisation's.
 - `reviewerUserId?: string | null` — The person who connected the integration.
+- `writtenAt?: Date` — When the item was written upstream.
 
 ## prunePlatformDocuments
 

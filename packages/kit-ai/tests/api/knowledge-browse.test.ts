@@ -14,7 +14,9 @@ import { groupMembers, groups, groupTypes } from '@kit-app/db/schema'
 import { contracts } from '@kit-app/shared/contracts'
 import {
   documentFactsResponseSchema,
+  entityConnectionsSchema,
   knowledgeEntityListSchema,
+  knowledgeMapSchema,
 } from '@rocketflare/kit-contracts/ai/knowledge-facts'
 import { setTenantOverride } from '@rocketflare/kit-core/features/internal/features'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
@@ -264,8 +266,8 @@ describe('GET /api/knowledge/entities', () => {
   it('facets count entities over every visible current fact', async () => {
     const { facets } = await entities(outsider, '?type=crm.supplier')
     expect(facets.types).toEqual([
-      { value: 'crm.customer', label: 'crm.customer', count: 1 },
-      { value: 'crm.supplier', label: 'crm.supplier', count: 1 },
+      { value: 'crm.customer', label: 'Customer', count: 1 },
+      { value: 'crm.supplier', label: 'Supplier', count: 1 },
     ])
     expect(facets.sourceKinds.map(k => [k.value, k.count])).toEqual(
       [
@@ -287,5 +289,154 @@ describe('GET /api/knowledge/entities', () => {
 
   it('400s an unknown source kind', async () => {
     expect((await get('/api/knowledge/entities?sourceKind=fax', outsider)).status).toBe(400)
+  })
+})
+
+describe('the key facts of a listed entity', () => {
+  const keysFor = async (who: Person) =>
+    byName(await entities(who))['Acme Logistics']?.keyFacts.map(f => f.key) ?? []
+
+  it('never show a fact from a document the reader cannot open', async () => {
+    expect(await keysFor(inGroup)).toContain('credit_limit')
+    const seen = await keysFor(outsider)
+    expect(seen.length).toBeGreaterThan(0)
+    expect(seen).not.toContain('credit_limit')
+  })
+})
+
+describe('the columns of a list of one type', () => {
+  it('are that type’s keys, counted over visible facts, and every row carries them', async () => {
+    const mine = await entities(inGroup, '?type=crm.customer')
+    const count = Object.fromEntries(mine.columns.map(c => [c.key, c.count]))
+    expect(count).toEqual({ plan: 2, fee: 1, credit_limit: 1 })
+    expect(
+      byName(mine)
+        ['Acme Logistics']?.keyFacts.map(f => f.key)
+        .sort()
+    ).toEqual(['credit_limit', 'fee', 'plan'])
+    const theirs = await entities(outsider, '?type=crm.customer')
+    expect(theirs.columns.map(c => c.key).sort()).toEqual(['fee', 'plan'])
+  })
+
+  it('are left out where several types are listed', async () => {
+    expect((await entities(inGroup)).columns).toEqual([])
+  })
+})
+
+describe('GET /api/knowledge/map', () => {
+  const map = async (who: Person, query = '') => {
+    const res = await get(`/api/knowledge/map${query}`, who)
+    expect(res.status).toBe(200)
+    return knowledgeMapSchema.parse(await json(res))
+  }
+  const ref = (key: string, type = 'crm.customer') => `staging:${type}:${entity[key]}`
+
+  beforeAll(async () => {
+    // Acme's carrier is Beta; only the restricted file says Hidden Haulage is another.
+    for (const [value, documentId, to] of [
+      ['Beta', openDoc, ref('beta', 'crm.supplier')],
+      ['Hidden', secretDoc, ref('hidden')],
+    ] as const) {
+      await seedFact(db, {
+        tenantId,
+        entityId: entity.acme as string,
+        documentId,
+        key: 'carrier',
+        value,
+        valueRef: to,
+      })
+    }
+  })
+
+  const kinds = (m: Awaited<ReturnType<typeof map>>) => m.types.map(t => [t.label, t.total])
+
+  it('counts each kind, and how often one names another, over visible facts alone', async () => {
+    const seen = await map(outsider)
+    expect(kinds(seen)).toEqual([
+      ['Customer', 1],
+      ['Supplier', 1],
+    ])
+    expect(seen.links).toEqual([
+      { from: 'crm.customer', to: 'crm.supplier', key: 'carrier', count: 1 },
+    ])
+    // The restricted file adds an entity, and a link from one customer to another.
+    const mine = await map(inGroup)
+    expect(kinds(mine)).toEqual([
+      ['Customer', 2],
+      ['Supplier', 1],
+    ])
+    expect(mine.links).toContainEqual({
+      from: 'crm.customer',
+      to: 'crm.customer',
+      key: 'carrier',
+      count: 1,
+    })
+  })
+
+  it('follows the filters, with no link to a kind they leave out', async () => {
+    expect(await map(outsider, '?q=beta')).toEqual({
+      types: [{ type: 'crm.supplier', label: 'Supplier', total: 1 }],
+      links: [],
+    })
+    expect(kinds(await map(outsider, '?needsLook=true'))).toEqual([['Supplier', 1]])
+    expect(await map(outsider, '?q=hidden')).toEqual({ types: [], links: [] })
+  })
+
+  it('counts another organisation’s own only', async () => {
+    const seen = await map(stranger)
+    expect(kinds(seen)).toEqual([['Customer', 1]])
+    expect(seen.links).toEqual([])
+  })
+
+  describe('one entity’s connections', () => {
+    const path = (key: string, type = 'crm.customer') =>
+      `/api/knowledge/entities/${type}/${entity[key]}/connections`
+    const groups = async (who: Person, key: string, type?: string) =>
+      entityConnectionsSchema
+        .parse(await json(await get(path(key, type), who)))
+        .groups.map(g => [
+          g.direction,
+          g.key,
+          g.typeLabel,
+          g.total,
+          g.items.map(i => i.entity.name),
+        ])
+
+    it('says what it names, and from the other end what names it', async () => {
+      expect(await groups(outsider, 'acme')).toEqual([
+        ['out', 'carrier', 'Supplier', 1, ['Beta Freight']],
+      ])
+      expect(await groups(outsider, 'beta', 'crm.supplier')).toEqual([
+        ['in', 'carrier', 'Customer', 1, ['Acme Logistics']],
+      ])
+    })
+
+    it('gives each the fact most of them have, from visible documents', async () => {
+      const [group] = entityConnectionsSchema.parse(
+        await json(await get(path('beta', 'crm.supplier'), outsider))
+      ).groups
+      expect(['fee', 'plan']).toContain(group?.column)
+      expect(group?.items[0]?.fact?.key).toBe(group?.column)
+    })
+
+    it('leaves no trace of what only a restricted document says', async () => {
+      expect(await groups(inGroup, 'acme')).toHaveLength(2)
+      const text = JSON.stringify(await groups(outsider, 'acme'))
+      expect(text).not.toContain('Hidden')
+      expect((await get(path('hidden'), outsider)).status).toBe(404)
+      expect(await groups(inGroup, 'hidden')).toEqual([
+        ['in', 'carrier', 'Customer', 1, ['Acme Logistics']],
+      ])
+    })
+
+    it('is a 404 to another organisation', async () => {
+      expect((await get(path('acme'), stranger)).status).toBe(404)
+    })
+  })
+
+  it('is the 404 feature_disabled without the flag', async () => {
+    const res = await get('/api/knowledge/map', unflagged)
+    expect(res.status).toBe(404)
+    expect(await json(res)).toMatchObject({ code: 'feature_disabled' })
   })
 })

@@ -35,6 +35,7 @@ import {
   sessionCookieHeader,
 } from '@rocketflare/kit-testkit/fixtures/auth'
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
 import {
   linkConflict,
   seedDocument,
@@ -44,6 +45,8 @@ import {
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { and, eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
+import { lookupFacts } from '../../src/knowledge/facts/internal/lookup'
+import { valueRefOf } from '../../src/knowledge/facts/values'
 import { knowledgeEntities, knowledgeFacts } from '../../src/schema'
 
 const db = setupTestDatabase()
@@ -352,6 +355,104 @@ describe('POST /api/knowledge/facts/:id/review', () => {
     })
   })
 
+  describe('replace: it changed', () => {
+    /** Two sides of one disagreement, the reviewer's: £1 in the 2025 contract, £2 in the 2026 email. */
+    async function changed(name: string, older: { validFrom?: Date } = {}) {
+      const e = await fresh(name)
+      const side = { tenantId, entityId: e.id, reviewerUserId: reviewer.userId }
+      const was = await seedFact(db, { ...side, documentId: docId, value: 1, ...older })
+      const is = await seedFact(db, {
+        ...side,
+        documentId: docB,
+        value: 2,
+        observedAt: new Date('2026-02-01T09:00:00Z'),
+      })
+      await linkConflict(db, tenantId, was.id, is.id)
+      return { entity: e, was, is }
+    }
+    const settle = (id: string, body: unknown, who = reviewer) =>
+      post(`/api/knowledge/facts/${id}/review`, who, body)
+
+    it('the new value holds from its document’s date, the old one until the day before', async () => {
+      const { was, is } = await changed('Changed Co')
+      const res = await settle(is.id, { action: 'replace' })
+      expect(res.status).toBe(200)
+      const body = factReviewResponseSchema.parse(await json(res))
+      expect(body.fact).toMatchObject({
+        state: 'accepted',
+        confirmedBy: reviewer.userId,
+        conflictsWith: [],
+        validFrom: new Date('2026-02-01T00:00:00Z'),
+      })
+      expect(body.affected).toMatchObject([
+        {
+          id: was.id,
+          state: 'superseded',
+          supersededById: is.id,
+          validTo: new Date('2026-01-31T00:00:00Z'),
+        },
+      ])
+    })
+
+    it('takes the reviewer’s own date, and answers each day with what was true then', async () => {
+      const { entity, is } = await changed('Since Co')
+      expect((await settle(is.id, { action: 'replace', since: '2025-11-01' })).status).toBe(200)
+      const scope = { tenantId, userId: admin.userId, groupIds: [], bypass: true }
+      const on = async (asOf: string) => {
+        const found = await lookupFacts(db, testHost.units, scope, { entity: entity.name, asOf })
+        return found.entities.flatMap(g => g.facts.map(f => f.value))
+      }
+      expect(await on('2025-10-31')).toEqual([1])
+      expect(await on('2025-11-01')).toEqual([2])
+    })
+
+    it('rejecting the new value gives the old one back whole', async () => {
+      const { entity, was, is } = await changed('Undone Co')
+      await settle(is.id, { action: 'replace' })
+      expect((await settle(is.id, { action: 'reject' })).status).toBe(200)
+      const card = entityCardSchema.parse(
+        await json(await get(`/api/knowledge/entities/crm.customer/${entity.id}`, reviewer))
+      )
+      expect(card.facts.find(f => f.id === was.id)).toMatchObject({
+        state: 'accepted',
+        validTo: null,
+        supersededById: null,
+      })
+    })
+
+    it('refuses a day the old value had not begun by, and changes nothing', async () => {
+      const { was, is } = await changed('Too Early Co', { validFrom: new Date('2026-01-01') })
+      const res = await settle(is.id, { action: 'replace', since: '2026-01-01' })
+      expect(res.status).toBe(400)
+      expect(await json(res)).toMatchObject({ code: 'fact_since_invalid' })
+      expect(await stateOf(was.id)).toBe('conflicting')
+      expect(await stateOf(is.id)).toBe('conflicting')
+    })
+
+    it('needs a disagreement (409), and takes a date for nothing else (400)', async () => {
+      const e = await fresh('Alone Co')
+      const f = await seedFact(db, { tenantId, entityId: e.id, documentId: docId, value: 1 })
+      const res = await settle(f.id, { action: 'replace' }, admin)
+      expect(res.status).toBe(409)
+      expect(await json(res)).toMatchObject({ code: 'fact_not_conflicting' })
+      expect((await settle(f.id, { action: 'confirm', since: '2026-01-01' }, admin)).status).toBe(
+        400
+      )
+    })
+
+    it('sets aside only what the reviewer may settle: another person’s side is a 403', async () => {
+      const { was, is } = await changed('Theirs Co')
+      await db
+        .update(knowledgeFacts)
+        .set({ reviewerUserId: bystander.userId })
+        .where(eq(knowledgeFacts.id, was.id))
+      const res = await settle(is.id, { action: 'replace' })
+      expect(res.status).toBe(403)
+      expect(await json(res)).toMatchObject({ code: 'fact_conflict_needs_admin' })
+      expect(await stateOf(was.id)).toBe('conflicting')
+    })
+  })
+
   it('is a 403 for a member who is not the reviewer, and the envelope says so', async () => {
     const e = await fresh('Not Yours Co')
     const f = await seedFact(db, {
@@ -577,6 +678,77 @@ describe('merge and keep-separate', () => {
     })
     expect(again.status).toBe(409)
     expect(await json(again)).toMatchObject({ code: 'entity_settled' })
+  })
+
+  it('re-points the facts that NAME the merged entity, and decides their keys again', async () => {
+    const people = async (tenant: string) => {
+      const short = await seedEntity(db, {
+        tenantId: tenant,
+        name: 'Marcus',
+        type: 'crm.person',
+        reviewerUserId: reviewer.userId,
+      })
+      const full = await seedEntity(db, {
+        tenantId: tenant,
+        name: 'Marcus Bell',
+        type: 'crm.person',
+      })
+      const other = await seedEntity(db, { tenantId: tenant, name: 'Sophie', type: 'crm.person' })
+      return { short, full, other }
+    }
+    const ref = (id: string) => valueRefOf({ kind: 'staging', type: 'crm.person', id })
+    const { short, full, other } = await people(tenantId)
+    const manager = (entityId: string, value: string, id: string, documentId: string) =>
+      seedFact(db, {
+        tenantId,
+        entityId,
+        documentId,
+        key: 'account_manager',
+        value,
+        valueRef: ref(id),
+      })
+    // One customer's two sources name the same person two ways; another's really disagree.
+    const agrees = await seedEntity(db, { tenantId, name: 'Quayside' })
+    const a1 = await manager(agrees.id, 'Marcus Bell', full.id, docId)
+    const a2 = await manager(agrees.id, 'Marcus', short.id, docB)
+    await linkConflict(db, tenantId, a1.id, a2.id)
+    const differs = await seedEntity(db, { tenantId, name: 'Riverside' })
+    const b1 = await manager(differs.id, 'Sophie', other.id, docId)
+    const b2 = await manager(differs.id, 'Marcus', short.id, docB)
+    await linkConflict(db, tenantId, b1.id, b2.id)
+    // Another organisation's fact holding the same reference text is never touched.
+    const foreignDoc = await seedDocument(db, { tenantId: otherTenantId, title: 'Theirs' })
+    const foreignCustomer = await seedEntity(db, { tenantId: otherTenantId, name: 'Theirs' })
+    const foreign = await seedFact(db, {
+      tenantId: otherTenantId,
+      entityId: foreignCustomer.id,
+      documentId: foreignDoc.id,
+      key: 'account_manager',
+      value: 'Marcus',
+      valueRef: ref(short.id),
+    })
+
+    const res = await post(`/api/knowledge/entities/${short.id}/merge`, reviewer, {
+      into: { kind: 'staging', id: full.id },
+    })
+    expect(res.status).toBe(200)
+
+    const factOf = (id: string) =>
+      db.query.knowledgeFacts.findFirst({ where: eq(knowledgeFacts.id, id) })
+    expect(await factOf(a1.id)).toMatchObject({ state: 'accepted', conflictsWith: [] })
+    expect(await factOf(a2.id)).toMatchObject({
+      state: 'accepted',
+      conflictsWith: [],
+      value: 'Marcus',
+      valueRef: ref(full.id),
+    })
+    expect(await factOf(b1.id)).toMatchObject({ state: 'conflicting', conflictsWith: [b2.id] })
+    expect(await factOf(b2.id)).toMatchObject({
+      state: 'conflicting',
+      conflictsWith: [b1.id],
+      valueRef: ref(full.id),
+    })
+    expect((await factOf(foreign.id))?.valueRef).toBe(ref(short.id))
   })
 
   it('refuses another type, itself, another tenant’s target, and a non-reviewer', async () => {

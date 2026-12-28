@@ -1,17 +1,23 @@
 /**
  * `/knowledge/entities/:type/:id` (D43): the entity's facts grouped by key — current first, with
  * value, state, validity, source link and quote; superseded and rejected as the key's history —
- * both sides of a conflict with their own "Use this one"; the inline doubt calling the right
+ * the evidence of the selected row, both sides of a conflict with their own "Use this one"; the inline doubt calling the right
  * endpoint for Confirm / Not right / Use this one and refetching with no success toast; a reader
  * who is neither the reviewer nor a manager sees a sentence instead of buttons; the possible
  * match's Merge / Keep separate; Promote only where the type is promotable; a 404 empty state.
  */
 
+import {
+  factRow,
+  firstRow,
+  groupFactsByKey,
+  summarise,
+} from '@rocketflare/kit-ui/components/knowledge/fact-rows'
 import { useToastStore } from '@rocketflare/kit-ui/components/shared'
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import EntityPage, { groupFactsByKey } from '@/ui/pages/knowledge/EntityPage'
+import EntityPage from '@/ui/pages/knowledge/EntityPage'
 import {
   errorResponse,
   IDS,
@@ -91,6 +97,7 @@ const CARD = {
     }),
     fact(F_A, { state: 'conflicting', conflictsWith: [F_B] }),
     fact(F_B, {
+      value: 310,
       valueText: '310',
       state: 'conflicting',
       conflictsWith: [F_A],
@@ -118,6 +125,7 @@ const NO_MATCH = paged([])
 function mount(routes: RouteTable = {}, session = makeSession({ features: ['knowledge-facts'] })) {
   const fetchMock = stubFetch({
     [`/api/knowledge/entities/crm.customer/${ENTITY}`]: CARD,
+    [`/api/knowledge/entities/crm.customer/${ENTITY}/connections`]: { groups: [] },
     '/api/knowledge/review': NO_MATCH,
     ...routes,
   })
@@ -129,6 +137,9 @@ function mount(routes: RouteTable = {}, session = makeSession({ features: ['know
   )
   return fetchMock
 }
+
+/** Select a fact's row by its name, so its evidence and actions are in the pane. */
+const pick = (name: RegExp) => fireEvent.click(screen.getByRole('tab', { name }))
 
 const factEl = (id: string) => document.querySelector(`[data-fact="${id}"]`) as HTMLElement
 
@@ -152,13 +163,99 @@ describe('groupFactsByKey', () => {
   })
 })
 
+describe('factRow', () => {
+  const at = (id: string, over: Record<string, unknown>) => ({
+    ...fact(id, { state: 'accepted', ...over }),
+    observedAt: new Date((over.observedAt as string) ?? '2025-01-10T09:00:00Z'),
+    updatedAt: new Date('2025-01-10T09:00:00Z'),
+  })
+  const rowOf = (...facts: unknown[]) => {
+    const groups = groupFactsByKey(facts as never)
+    const rows = groups.map(factRow)
+    return { rows, row: rows[0], summary: summarise(groups, rows) }
+  }
+
+  it('folds equal values into one with its documents, and marks nothing on an ordinary row', () => {
+    const due = { key: 'due_date', value: '2027-03-14', valueText: '2027-03-14' }
+    const other = { ...fact(F_B).source, documentId: DOC_B }
+    const { row, summary } = rowOf(at(F_A, due), at(F_B, { ...due, source: other }))
+    expect(row?.values.map(v => [v.text, v.facts.length])).toEqual([['14 Mar 2027', 2]])
+    expect(row).toMatchObject({ documents: 2, doubt: null, confirmed: false })
+    expect(summary).toMatchObject({ facts: 1, documents: 2, needsLook: 0 })
+  })
+
+  it('writes an amount in its currency and a yes or no in words', () => {
+    const { rows } = rowOf(at(F_A, {}), at(F_B, { key: 'signed', value: true, valueText: 'true' }))
+    expect(rows.map(r => [r.label, r.values[0]?.text])).toEqual([
+      ['Monthly fee', '£285'],
+      ['Signed', 'Yes'],
+    ])
+  })
+
+  it('starts on the first row that needs a person, else the first', () => {
+    const plain = at(F_A, {})
+    const open = at(F_B, { key: 'visit_day', state: 'unconfirmed' })
+    expect(firstRow(rowOf(plain, open).rows)).toBe('visit_day')
+    expect(firstRow(rowOf(plain).rows)).toBe('monthly_fee_gbp')
+  })
+})
+
 describe('Entity page', () => {
+  it('moves through the facts with the arrow keys, and keeps the row once it is settled', async () => {
+    let settled = false
+    mount({
+      [`/api/knowledge/entities/crm.customer/${ENTITY}`]: () =>
+        settled
+          ? {
+              ...CARD,
+              facts: [
+                fact(F_B, { valueText: '310', value: 310, state: 'accepted' }),
+                CARD.facts[3],
+              ],
+            }
+          : CARD,
+      [`POST /api/knowledge/facts/${F_B}/review`]: () => {
+        settled = true
+        return { fact: fact(F_B, { state: 'accepted' }), affected: [] }
+      },
+    })
+    const fee = await screen.findByRole('tab', { name: /Monthly fee/ })
+    fireEvent.click(within(factEl(F_B)).getByRole('button', { name: 'Use this one' }))
+    await waitFor(() => expect(fee).not.toHaveTextContent('Sources disagree'))
+    expect(fee).toHaveAttribute('aria-selected', 'true')
+    fireEvent.keyDown(fee, { key: 'ArrowDown' })
+    const day = screen.getByRole('tab', { name: /Visit day/ })
+    expect(day).toHaveAttribute('aria-selected', 'true')
+    expect(day).toHaveFocus()
+    expect(screen.getByRole('tabpanel', { name: 'Visit day' })).toBeInTheDocument()
+  })
+
+  it('on a narrow screen a row opens its evidence in a panel', async () => {
+    vi.stubGlobal('matchMedia', () => ({
+      matches: false,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }))
+    mount()
+    const row = await screen.findByRole('button', { name: /Monthly fee/ })
+    expect(factEl(F_A)).toBeNull()
+    fireEvent.click(row)
+    const panel = await screen.findByRole('dialog', { name: 'Monthly fee' })
+    expect(within(panel).getByText('Monthly Fee: £285')).toBeInTheDocument()
+  })
+
   it('shows the entity, facts grouped by key with source, quote, validity and history', async () => {
     mount()
     expect(await screen.findByRole('heading', { name: 'Harbour View Dental' })).toBeInTheDocument()
     expect(screen.getByText('Customer')).toBeInTheDocument()
     expect(screen.getByText('Also called HVD')).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Monthly fee gbp' })).toBeInTheDocument()
+    // One row per key: the leading value first (the server's rule), the other side beside it.
+    const rows = screen.getAllByRole('tab')
+    expect(rows).toHaveLength(2)
+    expect(rows[0]).toHaveTextContent(/Monthly fee£310or £2851 pastSources disagree2/)
+    expect(rows[1]).toHaveTextContent(/Visit dayTuesday1 pastUnconfirmed1/)
+    // The first row that needs a look is selected, so the pane is never empty.
+    expect(rows[0]).toHaveAttribute('aria-selected', 'true')
     // Both sides of the conflict, each with its source document and quote.
     const a = factEl(F_A)
     expect(within(a).getByRole('link', { name: 'Contract 2025' })).toHaveAttribute(
@@ -167,14 +264,73 @@ describe('Entity page', () => {
     )
     expect(within(a).getByText('Monthly Fee: £285')).toBeInTheDocument()
     expect(within(factEl(F_B)).getByText('now pay £310 a month')).toBeInTheDocument()
-    expect(screen.getByText(/Sources disagree/)).toBeInTheDocument()
-    // Validity and history.
-    expect(within(factEl(F_DOUBT)).getByText(/^from /)).toBeInTheDocument()
-    expect(screen.getAllByText('History (1)', { selector: 'summary' })).toHaveLength(2)
-    expect(within(factEl(F_OLD)).getByText('Superseded')).toBeInTheDocument()
-    expect(within(factEl(F_REJECTED)).getByText('Rejected')).toBeInTheDocument()
-    // History and accepted facts carry no doubt.
+    expect(within(factEl(F_OLD)).getByText(/replaced/)).toBeInTheDocument()
     expect(within(factEl(F_OLD)).queryByText('Is this still right?')).not.toBeInTheDocument()
+    expect(document.querySelector('details')).toBeNull()
+    // The other row brings its own evidence, its validity and its past values.
+    pick(/Visit day/)
+    expect(factEl(F_A)).toBeNull()
+    expect(within(factEl(F_DOUBT)).getByText(/^from /)).toBeInTheDocument()
+    expect(within(factEl(F_REJECTED)).getByText(/rejected/)).toBeInTheDocument()
+    expect(within(factEl(F_REJECTED)).queryByText('Is this still right?')).not.toBeInTheDocument()
+  })
+
+  it('shows what it names and what names it, and the next page knows the way back', async () => {
+    const other = (id: string, type: string, name: string, typeLabel: string) => ({
+      entity: { kind: 'staging', type, id, name, typeLabel },
+      needsLook: false,
+      fact: null,
+    })
+    const group = { column: null, total: 1 }
+    mount({
+      [`/api/knowledge/entities/crm.customer/${ENTITY}/connections`]: {
+        groups: [
+          {
+            ...group,
+            direction: 'out',
+            key: 'carrier',
+            type: 'crm.supplier',
+            typeLabel: 'Supplier',
+            items: [other(DOC_A, 'crm.supplier', 'Beta Freight', 'Supplier')],
+          },
+          {
+            ...group,
+            direction: 'in',
+            key: 'parent',
+            type: 'crm.customer',
+            typeLabel: 'Customer',
+            total: 60,
+            column: 'monthly_fee_gbp',
+            items: [
+              {
+                ...other(TWIN, 'crm.customer', 'Harbour Kids', 'Customer'),
+                fact: { key: 'monthly_fee_gbp', value: 90, valueText: '90', state: 'accepted' },
+              },
+            ],
+          },
+        ],
+      },
+      [`/api/knowledge/entities/crm.customer/${TWIN}`]: {
+        entity: { ...CARD.entity, id: TWIN, name: 'Harbour Kids' },
+        facts: [],
+      },
+      [`/api/knowledge/entities/crm.customer/${TWIN}/connections`]: { groups: [] },
+    })
+    const region = await screen.findByRole('region', {
+      name: 'Connections of Harbour View Dental',
+    })
+    expect(within(region).getByRole('list', { name: 'Carrier' })).toHaveTextContent('Beta Freight')
+    expect(within(region).getByRole('list', { name: 'Parent of' })).toHaveTextContent(
+      'Harbour Kids£90'
+    )
+    expect(region).toHaveTextContent('The first 1 of 60')
+    fireEvent.click(within(region).getByRole('link', { name: /Harbour Kids/ }))
+    await screen.findByRole('heading', { name: 'Harbour Kids' })
+    expect(
+      within(screen.getByRole('navigation', { name: 'Breadcrumb' })).getByRole('link', {
+        name: 'Harbour View Dental',
+      })
+    ).toHaveAttribute('href', `/knowledge/entities/crm.customer/${ENTITY}`)
   })
 
   it('a conflicting fact offers Use this one (prefer); an unconfirmed one Confirm and Not right', async () => {
@@ -192,6 +348,19 @@ describe('Entity page', () => {
     fireEvent.click(within(factEl(F_B)).getByRole('button', { name: 'Use this one' }))
     await waitFor(() => expect(calls).toEqual([{ id: F_B, body: { action: 'prefer' } }]))
 
+    // The later side may have replaced the earlier one, never the other way round.
+    const changed = { name: 'It changed to this' }
+    expect(within(factEl(F_A)).queryByRole('button', changed)).not.toBeInTheDocument()
+    fireEvent.click(within(factEl(F_B)).getByRole('button', changed))
+    fireEvent.change(within(factEl(F_B)).getByLabelText('Since'), {
+      target: { value: '2026-03-01' },
+    })
+    fireEvent.click(within(factEl(F_B)).getByRole('button', { name: 'Save' }))
+    await waitFor(() =>
+      expect(calls.at(-1)).toEqual({ id: F_B, body: { action: 'replace', since: '2026-03-01' } })
+    )
+
+    pick(/Visit day/)
     fireEvent.click(within(factEl(F_DOUBT)).getByRole('button', { name: 'Confirm' }))
     await waitFor(() => expect(calls.at(-1)).toEqual({ id: F_DOUBT, body: { action: 'confirm' } }))
     fireEvent.click(within(factEl(F_DOUBT)).getByRole('button', { name: 'Not right' }))
@@ -216,6 +385,7 @@ describe('Entity page', () => {
         ),
     })
     await screen.findByRole('heading', { name: 'Harbour View Dental' })
+    pick(/Visit day/)
     fireEvent.click(within(factEl(F_DOUBT)).getByRole('button', { name: 'Confirm' }))
     expect(await screen.findByRole('status')).toHaveTextContent(/nothing left to review/)
     expect(useToastStore.getState().toasts).toEqual([])
@@ -232,8 +402,9 @@ describe('Entity page', () => {
       makeSession({ tenant: makeTenant({ role: 'member' }), features: ['knowledge-facts'] })
     )
     await screen.findByRole('heading', { name: 'Harbour View Dental' })
-    expect(screen.queryByRole('button', { name: 'Confirm' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Use this one' })).not.toBeInTheDocument()
+    pick(/Visit day/)
+    expect(screen.queryByRole('button', { name: 'Confirm' })).not.toBeInTheDocument()
     expect(within(factEl(F_DOUBT)).getByText(/Waiting for the person/)).toBeInTheDocument()
   })
 
@@ -317,7 +488,7 @@ describe('Entity page', () => {
   it('offers no Promote for a type that cannot be promoted', async () => {
     const fetchMock = mount()
     await screen.findByRole('heading', { name: 'Harbour View Dental' })
-    expect(screen.queryByLabelText(/Find a/)).not.toBeInTheDocument()
+    expect(screen.queryByLabelText(/Find an existing/)).not.toBeInTheDocument()
     expect(fetchMock.mock.calls.some(([u]) => String(u).includes('/promote-candidates'))).toBe(
       false
     )

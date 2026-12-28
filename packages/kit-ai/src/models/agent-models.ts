@@ -25,6 +25,7 @@ import { and, eq } from 'drizzle-orm'
 import type { AiConfig } from '../config'
 import {
   type PromptUnit,
+  promptPlatformModel,
   promptRegistry,
   type RegistryPromptKey,
 } from '../prompts/internal/registry'
@@ -36,6 +37,7 @@ import {
   forgetAiResolution,
   planChat,
   platformChat,
+  platformTierModel,
   unpricedUnderCap,
 } from './internal/resolve'
 import { type AgentModelRow, agentModels } from './tables/agent-models'
@@ -85,7 +87,7 @@ export async function listAgentModelsAs(
           ? {
               source: assignment ? 'assignment' : 'platform',
               provider: platform.provider,
-              model: model ?? platform.model,
+              model: model ?? platformTierModel(platform, promptPlatformModel(units, key)),
             }
           : { source: 'none' },
     })

@@ -23,7 +23,7 @@ not this package.
 | `spend/` | the usage ledger, the budget engine, the token estimate (context: spend) |
 | `models/` | which model a tenant gets: providers, resolution, the client adapters and what wraps a call; chat, embedding and rerank models (context: inference) |
 | `prompts/` | the prompt registry, its overrides and who may read a prompt (context: inference) |
-| `decisions/` | the decision engines behind `ctx.decide`: TypeSafe’s Jev and the chat-model fallback (context: inference) |
+| `decisions/` | the decision engines behind `ctx.decide`: TypeSafe’s Jev, Cloudflare’s Clef and the chat-model fallback (context: inference) |
 | `tool-loop/` | the loop that calls tools, and what it checks before each call: the tool context, egress, autonomy tiers and limits, surfaces (context: inference). The tools themselves live with what they serve (knowledge/tools/, a domain, a plugin) |
 | `knowledge/` | the knowledge base: retrieval, the Home part, the context database view (context: knowledge) |
 | `chat/` | chat: the turn, history, compaction, stats, conversations, the AG-UI transport and endpoint (context: conversation) |

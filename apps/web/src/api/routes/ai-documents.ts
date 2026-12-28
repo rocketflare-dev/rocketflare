@@ -30,12 +30,14 @@ import {
   retryDocument,
   searchDocuments,
   setDocumentVisibility,
+  setDocumentWritten,
 } from '@rocketflare/kit-ai/knowledge/documents/documents'
 import {
   documentContentQuerySchema,
   documentListQuerySchema,
   ingestTextRequestSchema,
   searchRequestSchema,
+  setDocumentWrittenRequestSchema,
 } from '@rocketflare/kit-contracts/ai/embeddings'
 import { setVisibilityRequestSchema } from '@rocketflare/kit-contracts/org/groups'
 import { paginationQuerySchema } from '@rocketflare/kit-contracts/pagination'
@@ -73,10 +75,11 @@ aiDocumentsRouter.post('/ingest', validate('json', ingestTextRequestSchema), asy
 // ---- GET /api/ai/documents ------------------------------------------------------------------------
 
 aiDocumentsRouter.get('/', validate('query', documentListQuerySchema), async c => {
-  const { db, tenantId, auth } = withAuthAndDb(c)
+  const { db, tenantId, cfg, auth } = withAuthAndDb(c)
   const query = c.req.valid('query')
-  const { items, total } = await listDocuments({ db, tenantId, auth }, query)
-  return c.json(paginated(items, total, query))
+  const reading = { cfg, platform: platformOf(c), units: hostOf(c).units }
+  const { items, total, progress } = await listDocuments({ db, tenantId, auth, reading }, query)
+  return c.json({ ...paginated(items, total, query), progress })
 })
 
 // ---- POST /api/ai/documents/search ----------------------------------------------------------------
@@ -136,8 +139,9 @@ aiDocumentsRouter.post('/contextualize', async c => {
 // ---- GET /api/ai/documents/:id --------------------------------------------------------------------
 
 aiDocumentsRouter.get('/:id', async c => {
-  const { db, tenantId, auth } = withAuthAndDb(c)
-  return c.json(await getDocument({ db, tenantId, auth }, c.req.param('id')))
+  const { db, tenantId, cfg, auth } = withAuthAndDb(c)
+  const reading = { cfg, platform: platformOf(c), units: hostOf(c).units }
+  return c.json(await getDocument({ db, tenantId, auth, reading }, c.req.param('id')))
 })
 
 // ---- GET /api/ai/documents/:id/content ------------------------------------------------------------
@@ -204,3 +208,21 @@ aiDocumentsRouter.put('/:id/visibility', validate('json', setVisibilityRequestSc
     )
   )
 })
+
+// ---- PUT /api/ai/documents/:id/written -------------------------------------------------------
+
+/** When it was written: its OWNER or `manage Document` (admin+). */
+aiDocumentsRouter.put(
+  '/:id/written',
+  validate('json', setDocumentWrittenRequestSchema),
+  async c => {
+    const { db, tenantId, auth, realtime, defer } = withAuthAndDb(c)
+    return c.json(
+      await setDocumentWritten(
+        { db, tenantId, auth, defer, realtime },
+        c.req.param('id'),
+        c.req.valid('json')
+      )
+    )
+  }
+)

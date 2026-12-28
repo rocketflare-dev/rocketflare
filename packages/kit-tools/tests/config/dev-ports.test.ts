@@ -18,6 +18,15 @@ import {
 } from '../../src/setup/dev-ports.mjs'
 
 describe('resolveDevPort', () => {
+  it('says when APP_URL was left on another port, and only for an address on this machine', () => {
+    const notes = (APP_URL: string, env = {}) => resolveDevPort(env, { APP_URL }).notes
+    expect(notes('http://localhost:3000', { DEV_PORT: '3217' })).toEqual([
+      expect.stringContaining('http://localhost:3217'),
+    ])
+    expect(notes('http://localhost:3000')).toEqual([])
+    expect(notes('https://app.example.com', { DEV_PORT: '3217' })).toEqual([])
+  })
+
   it('defaults to :3000 with nothing to say', () => {
     expect(resolveDevPort({}, {})).toEqual({ port: 3000, notes: [] })
     expect(resolveDevPort()).toEqual({ port: 3000, notes: [] })

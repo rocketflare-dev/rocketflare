@@ -23,6 +23,7 @@
     "./ai/internal/traces": "./src/ai/internal/traces.ts",
     "./ai/interrupts": "./src/ai/interrupts.ts",
     "./ai/knowledge-facts": "./src/ai/knowledge-facts.ts",
+    "./ai/knowledge-settings": "./src/ai/knowledge-settings.ts",
     "./ai/pricing": "./src/ai/pricing.ts",
     "./ai/prompts": "./src/ai/prompts.ts",
     "./ai/usage": "./src/ai/usage.ts",
