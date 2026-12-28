@@ -36,6 +36,7 @@ Search is part of the kit: a box in the top bar (⌘K) and one results page find
 - A unit adds its own things with `searchLists` on its server half and commands with the UI extension `search.commands`.
 - `POST /api/ai/documents/search` takes three more filters: `writtenFrom`, `writtenTo`, and `about`, the documents a fact about one thing was read from. With facts off, `about` is a 404.
 - `/chat?q=` opens a new chat with the words in the message box, unsent.
+- An app that changed its search page keeps it at `/search`, and it goes on working; the box in the top bar leads to it. Moving to the kit's page can wait.
 - The two notices about documents that need indexing again moved from the Search page to Knowledge.
 - The `global-search` plugin is deprecated. Installed, it keeps its own box and the kit hides its own, so nothing changes until you remove it.
 
@@ -48,12 +49,14 @@ Search is part of the kit: a box in the top bar (⌘K) and one results page find
 - After `pnpm plugin remove global-search`, generate the migration that drops `global_search_settings`. It deletes the saved re-ranker choices and keys. <!-- applies: exists apps/web/src/plugins/global-search -->
 - Point the app's own links to `/search/all?q=` at `/search?q=`. <!-- applies: exists apps/web/src/plugins/global-search -->
 - In the app's edited `apps/web/src/api/index.ts`, mount `['/api/search', searchRouter]` from `./routes/search`. <!-- applies: edited apps/web/src/api/index.ts; done: apps/web/src/api/index.ts searchRouter -->
-- In the app's edited `apps/web/src/ui/App.tsx`, render `<SearchTrigger />` in `headerCenter`, and route `/search` to `@/ui/pages/SearchPage` without a guard. <!-- applies: edited apps/web/src/ui/App.tsx; done: apps/web/src/ui/App.tsx SearchTrigger -->
+- In the app's edited `apps/web/src/ui/App.tsx`, render `<SearchTrigger />` in `headerCenter`, and, unless the app keeps its own search page, route `/search` to `@/ui/pages/SearchPage` without a guard. <!-- applies: edited apps/web/src/ui/App.tsx; done: apps/web/src/ui/App.tsx SearchTrigger -->
+- Keep the app's own search page: in `apps/web/src/ui/App.tsx`, `SearchPage` is imported from `@/ui/pages/documents/SearchPage` and its `/search` route is inside `<RequireGuard guard={KNOWLEDGE_GUARD}>`. <!-- applies: edited apps/web/src/ui/pages/documents/SearchPage.tsx; done: apps/web/src/ui/App.tsx ui/pages/documents/SearchPage' -->
+- Move from the app's own search page when it suits you, not in this upgrade. Tell the person what the kit's page adds: people, records, facts, agents and chats beside documents, a filter for when a document was written, and later improvements. To try it, import `SearchPage` from `@/ui/pages/SearchPage` in `apps/web/src/ui/App.tsx`. To move, bring over what the app changed (its own things as `searchLists`), then delete `apps/web/src/ui/pages/documents/SearchPage.tsx`. <!-- applies: info -->
 - To keep Search in the side nav, put `KIT_NAV.search` back in `apps/web/src/ui/nav.ts`. <!-- applies: info -->
 
 ## Conflicts to expect
 
-- `apps/web/src/ui/pages/documents/SearchPage.tsx` → deleted; `apps/web/src/ui/pages/SearchPage.tsx` replaces it → re-make the app's edit there, or keep the old page and its route.
+- `apps/web/src/ui/pages/documents/SearchPage.tsx` → no longer shipped → an edited one stays, at `/search`; an unedited one is deleted, and `apps/web/src/ui/pages/SearchPage.tsx` takes its place.
 
 ## Verify
 

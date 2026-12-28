@@ -14,6 +14,7 @@ import {
   integrationsConfigSlice,
   kitAiAppPrompts,
   kitIntegrationsUnit,
+  ownSearchPage,
   ownTenantScopeMode,
   testkitIntegrationsAlias,
   workerFirstInternal,
@@ -433,6 +434,73 @@ describe('1.16.0’s TENANT_SCOPE_MODE line', () => {
     expect(ownTenantScopeMode('[vars]\nA = "1"\n', { before: `[vars]\n${OFF}\n` })).toEqual({
       state: 'applied',
       text: `[vars]\n${OFF}\nA = "1"\n`,
+    })
+  })
+})
+
+describe('1.25.0’s search page', () => {
+  const APP = 'apps/web/src/ui/App.tsx'
+  const OWN = 'apps/web/src/ui/pages/documents/SearchPage.tsx'
+  const NEW = 'apps/web/src/ui/pages/SearchPage.tsx'
+  const page = (name: string) => `export default function SearchPage() {\n  return '${name}'\n}\n`
+  const guarded = (path: string, element: string) =>
+    `    <Route\n      path="${path}"\n      element={\n        <RequireGuard guard={KNOWLEDGE_GUARD}>\n          <${element} />\n        </RequireGuard>\n      }\n    />\n`
+  const app = (from: string, search: string) =>
+    `const HomePage = lazyPage(() => import('@/ui/pages/HomePage'))\n// one\n// two\n// three\nconst SearchPage = lazyPage(() => import('${from}'))\n\nconst ROUTES = (\n  <>\n${guarded('/documents', 'DocumentsPage')}${search}  </>\n)\n`
+  const before = app('@/ui/pages/documents/SearchPage', guarded('/search', 'SearchPage'))
+  const after = app(
+    '@/ui/pages/SearchPage',
+    '    <Route path="/search" element={<SearchPage />} />\n'
+  )
+
+  function upgraded(edits: Record<string, (text: string) => string>) {
+    const kit = kitRepo({ [APP]: before, [OWN]: page('the old one') })
+    kit.release('1.24.0')
+    const copy = renamedCopy(kit, '1.24.0')
+    made.push(copy, kit)
+    for (const [file, edit] of Object.entries(edits)) copy.write(file, edit(copy.read(file)))
+    copy.commit('the app')
+    kit.release('1.25.0', {
+      [APP]: after,
+      [NEW]: page('the kit’s'),
+      [OWN]: null,
+      'docs/upgrades/1.25.0.md': note('1.25.0', '1.24.0', [
+        `1. Keep the app's own search page. <!-- applies: edited ${OWN} -->`,
+      ]),
+    })
+    const r = upgrade(copy, ['--to', '1.25.0', '--apply'])
+    expect(r.exitCode, r.out).toBe(0)
+    const steps = r.plan.items.filter((i: { kind: string }) => i.kind === 'porting-note')
+    return { copy, steps }
+  }
+  const mine = (text: string) => text.replace('the old one', 'mine')
+
+  it.each([
+    ['an App.tsx the app never edited', {}],
+    ['one that merges', { [APP]: (t: string) => t.replace("HomePage'))", "OwnHome'))") }],
+  ])('an edited page stays at /search, guard and all, with %s', (_, edits) => {
+    const { copy, steps } = upgraded({ [OWN]: mine, ...edits })
+    expect(copy.read(OWN)).toContain('mine')
+    expect(copy.read(APP)).toContain("import('@/ui/pages/documents/SearchPage')")
+    expect(copy.read(APP)).toContain(guarded('/search', 'SearchPage'))
+    expect(copy.read(APP)).not.toContain("import('@/ui/pages/SearchPage')")
+    // The kit's page is there to move to, and nothing is left for a person to do now.
+    expect(copy.read(NEW)).toContain('the kit’s')
+    expect(steps).toEqual([])
+  })
+
+  it('an app that never touched its page gets the kit’s', () => {
+    const { copy, steps } = upgraded({})
+    expect(copy.read(APP)).toBe(after)
+    expect(copy.exists(OWN)).toBe(false)
+    expect(steps).toEqual([])
+  })
+
+  it('leaves a route of the app’s own alone, with why', () => {
+    const kept = new Set([OWN])
+    expect(ownSearchPage(before, { kept })).toEqual({ state: 'present' })
+    expect(ownSearchPage(after.replace('path="/search"', 'path="/find"'), { kept })).toMatchObject({
+      state: 'differs',
     })
   })
 })

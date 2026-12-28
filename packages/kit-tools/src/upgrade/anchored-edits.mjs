@@ -8,7 +8,8 @@
  * An edit is `{ id, version, step, files, what, apply }`: `step` matches the text of the step in
  * release `version`'s "How to apply" that the edit does; `apply(text, ctx)` answers
  * `{ state: 'applied', text }`, `{ state: 'present' }` (the app has it already) or
- * `{ state: 'differs', why }`; `ctx.path` is the file's, `ctx.before` the app's text before the upgrade.
+ * `{ state: 'differs', why }`; `ctx.path` is the file's, `ctx.before` the app's text before the upgrade, `ctx.kept` the files the
+ * app changed and the release no longer ships, which stay.
  * An edit with `keeps` puts back something of the app's, so it runs on a file the plan writes whole
  * too. Only an exact anchored edit belongs here;
  * anything that reads the app's intent is a person's step.
@@ -257,6 +258,51 @@ export function ownTenantScopeMode(text, ctx = {}) {
   return { state: 'differs', why: 'it has no `[vars]` table to keep `TENANT_SCOPE_MODE` in' }
 }
 
+const OWN_SEARCH_PAGE = 'apps/web/src/ui/pages/documents/SearchPage.tsx'
+const SEARCH_IMPORT = "const SearchPage = lazyPage(() => import('@/ui/pages/SearchPage'))\n"
+const SEARCH_ROUTE = '    <Route path="/search" element={<SearchPage />} />\n'
+
+/**
+ * An edited `pages/documents/SearchPage.tsx` stays the page at `/search` (1.25.0). The release has a
+ * page of its own at that address, and its `App.tsx` merges without a conflict: the app's page would
+ * stay on disk with nothing routing to it. Its guard comes back with it.
+ */
+export function ownSearchPage(text, ctx = {}) {
+  if (!ctx.kept?.has(OWN_SEARCH_PAGE)) return { state: 'present' }
+  if (text.includes("'@/ui/pages/documents/SearchPage'") && !text.includes(SEARCH_IMPORT)) {
+    return { state: 'present' }
+  }
+  if (count(text, SEARCH_IMPORT) !== 1 || count(text, SEARCH_ROUTE) !== 1) {
+    return { state: 'differs', why: "its `/search` route is not the kit's" }
+  }
+  if (!text.includes('<RequireGuard guard={KNOWLEDGE_GUARD}>')) {
+    return { state: 'differs', why: 'it has no `KNOWLEDGE_GUARD` route to copy the guard from' }
+  }
+  return {
+    state: 'applied',
+    text: text
+      .replace(
+        SEARCH_IMPORT,
+        () =>
+          "// This app's own search page, kept by the upgrade to 1.25.0. The kit's is `@/ui/pages/SearchPage`.\n" +
+          "const SearchPage = lazyPage(() => import('@/ui/pages/documents/SearchPage'))\n"
+      )
+      .replace(SEARCH_ROUTE, () =>
+        [
+          '    <Route',
+          '      path="/search"',
+          '      element={',
+          '        <RequireGuard guard={KNOWLEDGE_GUARD}>',
+          '          <SearchPage />',
+          '        </RequireGuard>',
+          '      }',
+          '    />',
+          '',
+        ].join('\n')
+      ),
+  }
+}
+
 export const ANCHORED_EDITS = Object.freeze([
   {
     id: 'worker-first-internal',
@@ -323,5 +369,14 @@ export const ANCHORED_EDITS = Object.freeze([
     keeps: true,
     what: "the app's own `TENANT_SCOPE_MODE` line kept: row-level security changes only when the app changes it",
     apply: ownTenantScopeMode,
+  },
+  {
+    id: 'own-search-page',
+    version: '1.25.0',
+    step: /Keep the app's own search page/,
+    files: ['apps/web/src/ui/App.tsx'],
+    keeps: true,
+    what: "`/search` still opens the app's own `pages/documents/SearchPage.tsx`, which it had changed",
+    apply: ownSearchPage,
   },
 ])

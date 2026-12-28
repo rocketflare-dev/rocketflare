@@ -12,6 +12,8 @@ export interface AnchoredEditContext {
   path?: string
   /** The app's text of the file before the upgrade, for an edit that keeps something of the app's. */
   before?: string
+  /** Files the app changed and the release no longer ships: they stay. */
+  kept?: ReadonlySet<string>
 }
 
 export interface AnchoredEdit {
@@ -34,3 +36,4 @@ export function integrationsConfigSlice(text: string): AnchoredEditOutcome
 export function featuresDisabledVar(text: string, ctx?: AnchoredEditContext): AnchoredEditOutcome
 export function testkitIntegrationsAlias(text: string): AnchoredEditOutcome
 export function ownTenantScopeMode(text: string, ctx?: AnchoredEditContext): AnchoredEditOutcome
+export function ownSearchPage(text: string, ctx?: AnchoredEditContext): AnchoredEditOutcome
