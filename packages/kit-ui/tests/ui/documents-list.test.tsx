@@ -1,6 +1,7 @@
 /**
  * `DocumentsList` for a reader by what they may do: the empty list tells only a person who may
- * `create Document` to add one.
+ * `create Document` to add one, and a person who may not `read Group` sends no request for their
+ * groups (`useMyGroups`), which the server would refuse.
  */
 import {
   makeSession,
@@ -9,7 +10,7 @@ import {
   renderWithProviders,
   stubFetch,
 } from '@rocketflare/kit-testkit/integration'
-import { screen } from '@testing-library/react'
+import { screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { DocumentsList } from '../../src/components/documents/DocumentsList'
 
@@ -41,5 +42,24 @@ describe('the empty list', () => {
     expect(await screen.findByText('No documents yet')).toBeInTheDocument()
     expect(screen.queryByText(/Paste text or upload a file/)).not.toBeInTheDocument()
     expect(screen.getByText(/^Once there are some/)).toBeInTheDocument()
+  })
+})
+
+describe('the groups to share with', () => {
+  const asked = (fetchMock: ReturnType<typeof mount>) =>
+    fetchMock.mock.calls.map(([url]) => String(url)).filter(url => url.includes('/api/groups'))
+
+  it('are asked for when the person may read their groups', async () => {
+    const fetchMock = mount([
+      ['read', 'Document'],
+      ['read', 'Group'],
+    ])
+    await waitFor(() => expect(asked(fetchMock)).toEqual(['/api/groups/mine']))
+  })
+
+  it('are not asked for when they may not', async () => {
+    const fetchMock = mount([['read', 'Document']])
+    await screen.findByText('No documents yet')
+    expect(asked(fetchMock)).toEqual([])
   })
 })

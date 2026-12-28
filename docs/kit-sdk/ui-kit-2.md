@@ -253,7 +253,7 @@ function useGroupTypes(enabled = true)
 
 function. Declared in `packages/kit-ui/src/hooks/useGroups.ts`.
 
-Every member may read their OWN groups — the profile list, and what the picker offers them.
+A person's OWN groups — the profile list, and what the picker offers them.
 
 ```ts
 function useMyGroups()
