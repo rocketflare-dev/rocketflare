@@ -131,9 +131,8 @@ DATABASE_URL=… node scripts/load-test/load.mjs clean
 | Job | Tree |
 |---|---|
 | `kit-checks` | this one: porting note, generated files, boundaries, the plugin check |
-| `renamed` | renamed to `my-app` |
-| `examples-removed` | renamed, every example removed |
-| `exit` | renamed, a kit-core file edited; every kit package's tests run |
+| `renamed` | renamed to `my-app`; then every example removed |
+| `exit` | renamed, a kit-core file edited; every kit package's tests run. Only for a change to the test kit, the test runner or the rename, and on every release |
 | `plugins` | this one with the CI plugins installed |
 
 **CI first.** Push on a green `pnpm gate` and let the pull request run these jobs: GitHub gives each its own machine,
@@ -142,7 +141,7 @@ and here they share one. Never push a red gate for CI to judge. Run a job here f
 | The change | Run first |
 |---|---|
 | the rename, `kitOnly`, or a test or script that reads the app's name, ports or paths | `pnpm ci:local renamed` |
-| an example, its recipe or `pnpm examples` | `pnpm ci:local examples-removed` |
+| an example, its recipe or `pnpm examples` | `pnpm ci:local renamed` |
 | what an app may edit in a kit package: `kit:verify`, the manifest, the upgrader's merge | `pnpm ci:local exit` |
 | a plugin entry (`docs/plugin-api.md`), a plugin slot, the plugin commands | `pnpm ci:local plugins` |
 | `.github/workflows/`, the copy jobs, the gate or the test runner | `pnpm ci:local` |
@@ -253,16 +252,17 @@ Maintainers only, from an up-to-date `main`, with `gh` logged in and Docker runn
    | a malformed fragment | fix the fragment |
    | an untracked file under `packages/kit-*` or `packages/plugin-*` | commit or delete it |
    | a file renamed by case only | give it a different name: an app on macOS or Windows cannot take a case-only rename |
-   | `pnpm ci:local plugins`, then `pnpm kit:divergent` | fix the kit, then run the release again |
+   | a published plugin whose `kit` range does not admit X.Y.Z | release the plugin with a wider range |
+   | `pnpm ci:local plugins exit`, then `pnpm kit:divergent` | fix the kit, then run the release again |
+   | the plugin matrix on `main`: a plugin that fails, no verdict in time, no `gh`, or local commits a plugin can reach | decide whether the plugin or the kit is fixed first, push, then run the release again |
 
+   Nothing tests the tag afterwards, so `--skip-matrix "<reason>"` is only for a release that cannot wait for a plugin.
    `--skip-plugin-check`, `--skip-plugins-gate "<reason>"` and `--skip-divergent "<reason>"` are for a rehearsal's
    scratch release, never a real one.
 2. **Read its warnings.** They do not stop it:
    - changes that touch authentication, tenancy, row-level security, the identity or plugin seams, or the tools given to a
      model: run `/rf-security standard <previous>..HEAD`
      before you tag, once its budget is agreed (`.claude/skills/rf-security/guide.md`, "Cadence")
-   - `⚠ <plugin> fails on main`: from the plugin matrix, which tests `main` as pushed, not your local commits. Decide
-     whether the plugin or the kit is fixed first. Without `gh` the matrix is not checked
    - a summary of several sentences: cut it to one, in the note and in `CHANGELOG.md`
    - a note over 150 lines: fold each additive feature into one block (`docs/upgrades/README.md`, "Writing one")
 3. **Verify**: `node packages/kit-tools/bin/release-check.mjs --tag X.Y.Z && pnpm gate`.
@@ -275,8 +275,8 @@ Maintainers only, from an up-to-date `main`, with `gh` logged in and Docker runn
    ```
 
    The note is a new file, so `commit -a` alone leaves it out of the tag. **Never move a pushed tag**: every app's
-   upgrade refuses the release. The tag runs `plugin-matrix.yml` against itself; read its summary. `deploy.yml` skips
-   the kit.
+   upgrade refuses the release. The tag tests nothing again: the
+   release did. `deploy.yml` skips the kit.
 5. **Publish the GitHub Release**, with the note as its body and without the front matter:
 
    ```bash
@@ -351,7 +351,7 @@ To add or repin one:
 
 Two other workflows test plugins. `plugin-ci.yml` is the one a plugin repository calls (`.claude/skills/rf-plugin/reference.md`,
 "CI in a plugin's own repository"): **an input renamed or removed there breaks every plugin's CI**, because callers use `@main`.
-`plugin-matrix.yml` tests the newest release of every published plugin against one kit ref, on each tag and by hand:
+`plugin-matrix.yml` tests the newest release of every published plugin against one kit ref, before each release and by hand:
 `gh workflow run plugin-matrix.yml -f kit_ref=<ref> -f plugins=<id,…>`.
 
 ### <a name="kit-boundaries"></a> Package boundaries (`pnpm kit:boundaries`)

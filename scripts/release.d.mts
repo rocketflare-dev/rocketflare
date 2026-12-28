@@ -105,9 +105,9 @@ export interface ToolResult {
 export type ToolRunner = (cmd: string, args: string[], options?: { cwd?: string }) => ToolResult
 /** `spawnSync` as a result object; a missing binary is status -1, never a throw. */
 export function runTool(cmd: string, args: string[], options?: { cwd?: string }): ToolResult
-/** What runs kit.yml's `plugins` job locally (`pnpm ci:local plugins`). */
+/** What runs kit.yml's jobs locally (`pnpm ci:local`). */
 export const PLUGINS_GATE_SCRIPT: string
-/** Run kit.yml's `plugins` job in `root` before a release writes anything; `ok: false` stops it. */
+/** Run kit.yml's `plugins` and `exit` jobs in `root` before a release writes anything; `ok: false` stops it. */
 export function runPluginsGate(options: {
   root: string
   dryRun?: boolean
@@ -136,15 +136,17 @@ export function runDivergentGate(options: {
 }): { ok: boolean; lines: string[] }
 export type MatrixHandle =
   | { skipped: string; requestId?: undefined }
-  | { requestId: string; sha: string; unpushed: boolean; skipped?: undefined }
-/** Dispatch the matrix against origin/main; `{ skipped }` with the reason when it cannot. */
+  | { requestId: string; sha: string; unpushed: boolean; reused: boolean; skipped?: undefined }
+/** Dispatch the matrix against origin/main, or take a release's run on it; `{ skipped }` says why neither. */
 export function dispatchPluginMatrix(options: {
   version: string
   root: string
   run?: ToolRunner
   now?: () => number
+  /** The files between two commits; null when it cannot say. */
+  changed?: (from: string, to: string) => string[] | null
 }): MatrixHandle
-/** Wait for the dispatched run (bounded) and return the lines to print. */
+/** Wait for the run (bounded): `ok` only when every plugin job passed. */
 export function awaitPluginMatrix(
   handle: MatrixHandle,
   options?: {
@@ -155,11 +157,16 @@ export function awaitPluginMatrix(
     timeoutMs?: number
     pollMs?: number
   }
-): string[]
-/** `✔` for an all-green run, else one `⚠ <plugin> fails on main: <step>, <url>` per red job. */
-export function pluginMatrixLines(
+): { ok: boolean; lines: string[] }
+/** The verdict of one finished run, naming each red plugin with its step. */
+export function pluginMatrixVerdict(
   verdicts: ReadonlyArray<{ plugin: string; ok: boolean; conclusion: string; step: string | null; url: string | null }>,
-  url: string
+  run: { url: string; conclusion?: string | null }
+): { ok: boolean; lines: string[] }
+/** The published plugins whose own `kit` range does not admit `version`, one line each. */
+export function kitRangeProblems(
+  version: string,
+  plugins: ReadonlyArray<{ id: string; version: string | null; kit: string | null }>
 ): string[]
 
 /**

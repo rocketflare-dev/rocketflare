@@ -65,6 +65,8 @@ export function latestPlugins(
   readAt: (tag: string) => PublishedPlugin[],
   options?: { current?: string[] | null }
 ): { lockstep: string | null; plugins: PublishedPlugin[] }
+/** Every published plugin at its latest release (a bare clone of `repo`). */
+export function publishedPlugins(repo?: string): { lockstep: string | null; plugins: PublishedPlugin[] }
 export function parseFailures(log: string): { gateSteps: string[]; tests: string[] }
 export function countWarnings(checkJson: string | null, id: string): number | null
 export function failingStep(steps: StepsContext | null | undefined, gateSteps?: readonly string[]): string | null

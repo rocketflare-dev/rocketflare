@@ -1,5 +1,5 @@
 /** Hand-written types for `job-paths.mjs` (no `allowJs`). */
-export type CopyJob = 'renamed' | 'examples-removed' | 'exit' | 'plugins'
+export type CopyJob = 'renamed' | 'exit' | 'plugins'
 export type PathEntry = { glob: string; why: string } | { kitOnly: true; why: string }
 export interface JobPathRule {
   proves: string

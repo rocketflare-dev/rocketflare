@@ -6,9 +6,10 @@ name: Plugin matrix
 # installed together, because a collision between two plugins is a fault of neither alone. Never
 # older plugin releases, never older kits, never an app.
 #
-# It runs on every kit tag (against that tag), on `workflow_dispatch` (scripts/release.mjs
-# dispatches it against `main` before a release and prints the verdicts) and as a reusable workflow
-# for a plugin repository's own release.
+# It runs on `workflow_dispatch` (scripts/release.mjs dispatches it against `main` before a kit
+# release and writes nothing unless it passes) and as a reusable workflow for a plugin repository's
+# own release. Never on the kit's tag: the tag is that `main` plus the version, and whether each
+# plugin's `kit` range admits the version is release.mjs's own check.
 #
 # **It reports through the run and nothing else**: a failing plugin fails its job and so the run,
 # and the summary job writes one row per plugin — pass/fail, the failing step, the value-check
@@ -28,8 +29,6 @@ run-name: >-
   Plugin matrix ${{ inputs.kit_ref || github.ref_name }}${{ inputs.request_id && format(' [{0}]', inputs.request_id) || '' }}
 
 on:
-  push:
-    tags: ['[0-9]+.[0-9]+.[0-9]+']
   workflow_dispatch:
     inputs:
       kit_ref:
@@ -128,16 +127,14 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: tools/.nvmrc
-      # A kit tag proves that tag; otherwise the input, else the newest kit release. Only the KIT's
-      # own tag push: a plugin repository's release calls this from ITS tag push, and its tag
-      # (`3.15.0`) names no kit — or, worse, an unrelated one.
+      # The input, else the newest kit release. Never the pushed tag: a plugin repository's release
+      # calls this from ITS tag push, and its tag (`3.15.0`) names no kit, or an unrelated one.
       - id: kit
         env:
           INPUT_REF: ${{ inputs.kit_ref }}
-          TAG: ${{ github.repository == 'rocketflare-dev/rocketflare' && github.event_name == 'push' && github.ref_name || '' }}
         run: |
           set -euo pipefail
-          ref="${INPUT_REF:-$TAG}"
+          ref="$INPUT_REF"
           if [ -z "$ref" ]; then
             ref=$(git ls-remote --tags --refs --sort=version:refname "https://github.com/$KIT_REPOSITORY.git" \
               | sed 's#.*refs/tags/##' | { grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' || true; } | tail -n 1)
@@ -149,8 +146,7 @@ jobs:
         env:
           PLUGINS: ${{ inputs.plugins }}
           PLUGINS_REF: ${{ inputs.plugins_ref }}
-          # The kit's tag push has no inputs: the full house runs. A caller passes its own.
-          FULL_HOUSE: ${{ (github.repository == 'rocketflare-dev/rocketflare' && github.event_name == 'push') || inputs.full_house }}
+          FULL_HOUSE: ${{ inputs.full_house }}
         run: |
           set -euo pipefail
           args=(resolve --plugins-repo "$PLUGINS_REPO" --github-output)

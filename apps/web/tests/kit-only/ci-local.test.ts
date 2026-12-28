@@ -102,7 +102,7 @@ describe('the copy jobs run when kit-checks says their paths changed, as CI runs
   const { runnable } = planWorkflows(WORKFLOWS)
 
   it('each copy job but plugins reads its own path verdict, and runs when it has none', () => {
-    for (const id of ['renamed', 'examples-removed', 'exit']) {
+    for (const id of ['renamed', 'exit']) {
       const job = runnable.find(j => j.id === id)
       expect(job?.if, id).toBe(`needs.kit-checks.outputs.${id} != 'false'`)
       if (!job) continue
@@ -223,7 +223,7 @@ describe('ci:local --failed', () => {
   const testRecord = { steps: [{ files: ['apps/web/tests/api/a.test.ts'] }, { files: [] }] }
 
   it('finds the gate step in every job that has one, as the re-run rewrites it', () => {
-    for (const id of ['gate', 'renamed', 'examples-removed', 'exit', 'plugins']) {
+    for (const id of ['gate', 'renamed', 'exit', 'plugins']) {
       const gate = job(id).steps.filter(runsGate)
       expect(gate, id).toHaveLength(1)
       const rewritten = rerunSteps(job(id)).filter(s => s.seedRecord)
@@ -275,19 +275,18 @@ describe('ci:local --failed', () => {
           gateFailed: null,
           testRecord: null,
         },
-        'examples-removed': {
+        plugins: {
           status: 'failed',
           failedStep: 'pnpm gate',
           gateFailed: ['test'],
           testRecord: null,
         },
         'kit-checks': { status: 'passed', failedStep: null, gateFailed: null, testRecord: null },
-        plugins: { status: 'skipped', failedStep: null, gateFailed: null, testRecord: null },
       },
     }
     const plan = planRerun(record, runnable)
     if ('error' in plan) throw new Error(plan.error)
-    expect(plan.passed.sort()).toEqual(['kit-checks', 'plugins'])
+    expect(plan.passed).toEqual(['kit-checks'])
     const modes = Object.fromEntries(plan.reruns.map(r => [r.job.id, [r.mode, r.reason]]))
     expect(modes.gate).toEqual([
       'tests',
@@ -296,7 +295,7 @@ describe('ci:local --failed', () => {
     expect(modes.renamed).toEqual(['whole', 'whole: failed at "pnpm gate" (gate: lint)'])
     expect(modes.exit[0]).toBe('whole')
     // The gate failed in its tests but `pnpm test` left no record (it failed before any step).
-    expect(modes['examples-removed'][0]).toBe('whole')
+    expect(modes.plugins[0]).toBe('whole')
     expect(planRerun(null, runnable)).toMatchObject({ error: expect.stringMatching(/first/) })
   })
 
@@ -345,10 +344,10 @@ describe('ci:local --failed', () => {
   })
 })
 
-describe('a release runs the plugins job before the tag', () => {
+describe('a release runs the plugins and exit jobs before the tag', () => {
   const kitDir = () => mkdtempSync(path.join(tmpdir(), 'rf-plugins-gate-'))
 
-  it('runs `ci:local plugins` in the checkout and stops on a failure', () => {
+  it('runs `ci:local plugins exit` in the checkout and stops on a failure', () => {
     const calls: unknown[][] = []
     const passing = runPluginsGate({
       root: REPO_ROOT,
@@ -360,7 +359,7 @@ describe('a release runs the plugins job before the tag', () => {
     })
     expect(passing.ok).toBe(true)
     expect(calls).toEqual([
-      [process.execPath, [path.join(REPO_ROOT, PLUGINS_GATE_SCRIPT), 'plugins'], REPO_ROOT],
+      [process.execPath, [path.join(REPO_ROOT, PLUGINS_GATE_SCRIPT), 'plugins', 'exit'], REPO_ROOT],
     ])
     const failing = runPluginsGate({
       root: REPO_ROOT,

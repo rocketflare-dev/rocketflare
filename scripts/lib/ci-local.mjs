@@ -92,7 +92,6 @@ export const EXPRESSIONS = {
     value: ctx => ctx.base,
   },
   "needs.kit-checks.outputs.renamed != 'false'": copyJobCondition('renamed'),
-  "needs.kit-checks.outputs.examples-removed != 'false'": copyJobCondition('examples-removed'),
   "needs.kit-checks.outputs.exit != 'false'": copyJobCondition('exit'),
   "needs.kit-checks.outputs.count != '0' && needs.kit-checks.outputs.plugins != 'false'": {
     why:

@@ -5,7 +5,7 @@
  * example or feature, removed with whatever needs it, is
  * planned with nothing refused and every edit finding its target — so a kit change that moves a
  * registry line without its recipe fails here, not in a copy. That the plan's RESULT passes the
- * gate is proved end to end on a renamed copy (`.github/workflows/kit.yml`, `examples-removed`).
+ * gate is proved end to end on a renamed copy (`.github/workflows/kit.yml`, `renamed`).
  * The edit kinds themselves are `examples-lib.test.ts`; adding an example into an app without it,
  * and removing it again, `examples-add.test.ts`.
  *

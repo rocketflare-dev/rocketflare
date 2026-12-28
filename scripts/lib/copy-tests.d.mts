@@ -4,6 +4,7 @@ export interface CopyTestSpec {
   globs: { glob: string; why: string }[]
   rule: { why: string; test: (file: string, source: string) => boolean }
   extra: { file: string; why: string }[]
+  leftOut: { glob: string; why: string }[]
 }
 export const WHOLE_GATE_JOBS: Readonly<Record<string, string>>
 export const PACKAGE_TEST_JOBS: Readonly<

@@ -3,7 +3,7 @@
  * `pnpm ci:local [job…] [--failed] [--list] [--dry-run] [--jobs <n>] [--keep] [--base <ref>] [--plugins]
  * [--all-jobs] [--no-wait] [--no-reuse] [--clean] [--divergent]` — run every job a kit pull request runs in CI (ci.yml's gate and kit.yml's jobs),
  * here, before the push.
- * Kit-only: the renamed, examples-removed and ejected copies and the CI plugins are the kit
+ * Kit-only: the renamed and edited copies and the CI plugins are the kit
  * repository's concerns, so the rename deletes this file (`kitOnly`).
  *
  * The steps are read from the workflow files (`scripts/lib/ci-local.mjs` plans them and holds the
