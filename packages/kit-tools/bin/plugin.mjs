@@ -52,11 +52,14 @@ import {
   awaitsReprovision,
   BARRELS,
   barrelLines,
+  CATALOGUE_FILE,
   CLAUDE_SETTINGS_FILE,
+  catalogueDeprecations,
   catalogueEntries,
   catalogueJson,
   catalogueReads,
   checkRequirements,
+  currentPlugins,
   declaredToolEgress,
   declaredTools,
   declaresToolBuilder,
@@ -790,6 +793,15 @@ function readCatalogue(source, { fetch = true } = {}) {
     const entry = catalogueEntries(at.files, at.read).find(p => p.id === id)
     if (entry) plugins.set(id, { ...entry, tag: ownTag })
   }
+  // Retired and deprecated are facts of today, so they come from the default branch, not a tag.
+  const released = [...plugins.values()].sort((a, b) => a.id.localeCompare(b.id))
+  const now = m.resolves('HEAD') ? readAt('HEAD') : null
+  const sorted = now
+    ? currentPlugins(released, {
+        current: catalogueEntries(now.files, now.read).map(p => p.id),
+        deprecations: catalogueDeprecations(now.read(CATALOGUE_FILE)),
+      })
+    : { plugins: released, retired: [] }
   return {
     repo: source.repo,
     tag,
@@ -797,7 +809,7 @@ function readCatalogue(source, { fetch = true } = {}) {
     licence: source.commercial
       ? licenceTerms(base.files, base.read, { repo: source.repo, ref: tag })
       : null,
-    plugins: [...plugins.values()].sort((a, b) => a.id.localeCompare(b.id)),
+    ...sorted,
     tags,
   }
 }
@@ -812,7 +824,8 @@ export function isBareId(spec) {
  * `add <id>`: the id looked up in the same catalogue `list --available` reads, as the repository,
  * the ref (the one typed, else the repository's newest release tag) and `--subdir` (the one
  * typed, else where the catalogue found it). The open repository failing is exit 3; a commercial
- * one failing is read as "not licensed" and skipped; an id in neither is not published.
+ * one failing is read as "not licensed" and skipped; an id in neither is not published. A retired
+ * plugin needs its version typed; a deprecated one warns.
  */
 function resolveBareId(spec, args) {
   const { target: id, ref } = splitRef(spec)
@@ -826,8 +839,17 @@ function resolveBareId(spec, args) {
         `error: cannot read the plugin catalogue to find '${id}' (${c.error}) — check the network and your git access to ${repoDisplayName(source.repo)}, or pass the repository`
       )
     }
-    const entry = c.plugins.find(p => p.id === id)
+    const retired = c.retired.find(p => p.id === id)
+    if (retired && !ref) {
+      stop(
+        1,
+        `error: '${id}' is retired: ${retired.deprecated ?? 'its repository no longer holds it.'}`,
+        `An app that still needs its last release names it: pnpm plugin add ${id}@${retired.version}`
+      )
+    }
+    const entry = c.plugins.find(p => p.id === id) ?? retired
     if (!entry) continue
+    if (entry.deprecated) warn(`warning: '${id}' is deprecated: ${entry.deprecated}`)
     // A typed bare version is the plugin's own `<id>-vX.Y.Z` when that tag exists (#181).
     const typed =
       ref && c.tags.includes(pluginReleaseTag(id, ref)) ? pluginReleaseTag(id, ref) : ref
@@ -844,7 +866,7 @@ function resolveBareId(spec, args) {
 }
 
 /**
- * `list --available`: every plugin the published repositories hold at their newest tag. The
+ * `list --available`: every plugin the published repositories hold now, at its newest release. The
  * open repository failing is an error (exit 3, one line); a commercial one failing is silence —
  * the person is simply not licensed to read it.
  */

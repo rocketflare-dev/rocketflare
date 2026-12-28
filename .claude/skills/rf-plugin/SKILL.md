@@ -41,6 +41,7 @@ On a dirty tree, ask them to commit or set the work aside: an install should be 
 **No id given?** `pnpm plugin list --available` shows what is published, read live, marking the installed
 ones. Ask (`AskUserQuestion`) which to install.
 
+- Never offer one listed as deprecated: tell them what its line says to use instead.
 - A `Commercial plugins` block is licensed separately: say so and point at its `licence:` line.
 - Exit 3 means the repository could not be reached: say so and stop. Never answer from memory.
 - `--json` documents open with `format`. This skill knows `1`; on a higher number, stop and say the tools

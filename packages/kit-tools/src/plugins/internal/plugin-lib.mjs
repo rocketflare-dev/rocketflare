@@ -1860,10 +1860,46 @@ export function catalogueEntries(files, read) {
   return entries.sort((a, b) => a.id.localeCompare(b.id))
 }
 
+/**
+ * What a plugin repository says about its plugins now, at the root of its default branch:
+ * `{ "deprecated": { "<id>": "<what to use instead>" } }`. Read live, so a change needs no release.
+ */
+export const CATALOGUE_FILE = 'catalogue.json'
+
+/** The deprecations in a `catalogue.json`'s text, id to one line. A missing or broken file is none. */
+export function catalogueDeprecations(text) {
+  let raw
+  try {
+    raw = JSON.parse(text ?? '')?.deprecated
+  } catch {
+    return new Map()
+  }
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return new Map()
+  return new Map(
+    Object.entries(raw)
+      .filter(([, why]) => typeof why === 'string' && why.trim() !== '')
+      .map(([id, why]) => [id, why.replace(/\s+/g, ' ').trim()])
+  )
+}
+
+/**
+ * The released plugins against the default branch (`current`: the ids it holds now). One gone from
+ * it is retired; one its `catalogue.json` names carries that line as `deprecated`. The version and
+ * the description stay the release's: the branch may describe work not released yet.
+ */
+export function currentPlugins(released, { current, deprecations }) {
+  const say = p => (deprecations.has(p.id) ? { ...p, deprecated: deprecations.get(p.id) } : p)
+  return {
+    plugins: released.filter(p => current.includes(p.id)).map(say),
+    retired: released.filter(p => !current.includes(p.id)).map(say),
+  }
+}
+
 /** The files `catalogueEntries` and `licenceTerms` may read, so a mirror can fetch them at once. */
 export function catalogueReads(files) {
   const wanted = new Set([
     ...LICENCE_FILES,
+    CATALOGUE_FILE,
     'README.md',
     ...pluginManifestDirs(files).flatMap(({ dir, file }) => {
       const at = dir === '' ? '' : `${dir}/`
@@ -1912,7 +1948,8 @@ export function licenceTerms(files, read, { repo, ref }) {
 
 /**
  * `pnpm plugin list --available`: one block per readable repository, one line per plugin — id,
- * version, whether it is installed here, and its description. `catalogues` is
+ * version, whether it is installed here, and its description. A deprecated one comes last, with
+ * what to use instead. `catalogues` is
  * `[{ repo, tag, commercial, licence, plugins }]`; `installed` is the host's surfaces.
  */
 export function renderCatalogue(catalogues, installed = []) {
@@ -1936,13 +1973,19 @@ export function renderCatalogue(catalogues, installed = []) {
       lines.push(`Plugins (${where})`)
     }
     if (c.plugins.length === 0) lines.push('  (none at this tag)')
-    for (const p of c.plugins) {
+    const row = p => {
       const surface = installed.find(s => s.id === p.id)
       const have = surface?.source?.version
       const mark = surface ? (have && have !== p.version ? `installed ${have}` : 'installed') : ''
-      const shape = p.shape === 'package' ? ' (package)' : ''
+      const text = p.deprecated ?? `${p.description}${p.shape === 'package' ? ' (package)' : ''}`
+      return `  ${pad(p.id, 16)}${pad(p.version ?? '?', 10)}${pad(mark, 18)}${text}`.trimEnd()
+    }
+    lines.push(...c.plugins.filter(p => !p.deprecated).map(row))
+    const deprecated = c.plugins.filter(p => p.deprecated)
+    if (deprecated.length > 0) {
       lines.push(
-        `  ${pad(p.id, 16)}${pad(p.version ?? '?', 10)}${pad(mark, 18)}${p.description}${shape}`.trimEnd()
+        '  Deprecated, do not install in an app that has not got it:',
+        ...deprecated.map(row)
       )
     }
   }

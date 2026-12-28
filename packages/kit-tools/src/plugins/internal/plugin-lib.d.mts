@@ -396,7 +396,16 @@ export interface CatalogueEntry {
   shape?: 'package'
   /** The release tag this entry was read at (the catalogue's own, or the plugin's `<id>-vX.Y.Z`). */
   tag?: string
+  /** What to use instead, from the repository's `catalogue.json`; absent when not deprecated. */
+  deprecated?: string
 }
+export const CATALOGUE_FILE: 'catalogue.json'
+export function catalogueDeprecations(text: string | null): Map<string, string>
+/** The released plugins split by whether the default branch still holds them. */
+export function currentPlugins(
+  released: readonly CatalogueEntry[],
+  now: { current: readonly string[]; deprecations: ReadonlyMap<string, string> }
+): { plugins: CatalogueEntry[]; retired: CatalogueEntry[] }
 export function catalogueEntries(
   files: readonly string[],
   read: (rel: string) => string | null
