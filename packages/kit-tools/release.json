@@ -10,7 +10,7 @@
     "kit-agents": {
       "name": "@rocketflare/kit-agents",
       "version": "1.25.0",
-      "digest": "3fb51e34ba6074c937ce988248aa9e1cf26dae697d943d4cdc4ae7e901753736",
+      "digest": "48f5127fa5456055ef3d6a5aea2e36d22d24f6f80d3ddb7fbc68a93c4a306772",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "hono": "4.13.16",
@@ -22,7 +22,7 @@
       },
       "files": {
         "CLAUDE.md": "1e2727aa678c5afc64bd861494a30ce22fde60585096a899092db3ecf4807d4f",
-        "README.md": "73eac3ed048d34d465f125d2a936e321d0bb4cde33bee4e62fdf28dc31d331b8",
+        "README.md": "cc73ebceb5f9009a933c4da3c7f48f946e0ba1c0c296ee22de81d7e84f4a7aba",
         "package.json": "abcbdbc07bfd43ea6f356da51df0495d912d9a28cdf498958fb8cf087126f687",
         "src/budgets/budgets.ts": "69b0546fbab3e959b0df957bf9510c66a80cebc0574c5d27cde74837be9737d3",
         "src/budgets/internal/meter.ts": "e3573b116aebae06851ebe5c9e60fc9d973ad05e6c888f3e880f7c6df7144d33",

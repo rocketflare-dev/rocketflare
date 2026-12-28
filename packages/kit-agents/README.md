@@ -70,7 +70,9 @@ Before editing an area, read its guide:
 - **Traces need `read Trace`, which a member never holds**: a span carries other people's prompts. A
   person rates only an answer they may read
 - **A tool reads as the run's requester**, with a scope built when the step executes. No requester
-  means tenant-visible rows only; a requester who lost access means the run settles cancelled
+  means tenant-visible rows only, but every unit that is on, also one restricted to groups, and the
+  organisation's integration accounts, shared with people or not; a requester who lost access
+  means the run settles cancelled
 
 ## Testing it
 
