@@ -1578,7 +1578,7 @@
     "kit-sdk": {
       "name": "@rocketflare/kit-sdk",
       "version": "1.25.0",
-      "digest": "58d31df1457f1e195b3f8e62e43a477c6ae330e32caebe94e17e5738a22872e4",
+      "digest": "57de08d6d920a48edb2c7c9792fae28e3ca3772e8dff8bf0e3924753e0001f38",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "hono": "4.13.16",
@@ -1597,7 +1597,7 @@
         "README.md": "987f12a8b42bbf58e88afc4acd056bcd6c11eaf711956876c4b96e178dd13072",
         "package.json": "16711467bb97fce55ce1293a21c350cd01c89ca8ac1b7f5e2e8bbf744ddf5fd1",
         "src/access.ts": "32dd8d9120cae80a8a13aee343e63fb2810f349f3d80d33f45ef994a6c088598",
-        "src/agent-runs.ts": "038906d83c6d5c4beb0d4a842f4dfd1e18bb26131e834d15d0647caaf0c4bbc7",
+        "src/agent-runs.ts": "0be7a19763470bbe48d447081ecca6ea1252ffe2dfdabe87c6323098f115c5cc",
         "src/ai.ts": "8642bb572c4750cbd18e078c79790b556d3e43384b4e6c021f8d4ea97e211416",
         "src/assembly.ts": "f4037c19e10df5b35809e476db970e7c43f57c4b8d331844c0473d6582616663",
         "src/auth.ts": "196d145cd52fec93e4733a40f4dd1dfe8beb8eb4c534b800d3c363b86466e01f",

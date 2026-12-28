@@ -64,6 +64,11 @@ export interface StartAgentRunInput {
    * The user the run is on behalf of — `agent_runs.requested_by_user_id`, and the requester whose
    * CURRENT access the run's tools are scoped to. Omitted, the run is system-triggered (`null`)
    * and the built-in knowledge tools read tenant-visible documents only.
+   *
+   * A run in the name of a person who was removed or blocked settles `cancelled`. For automatic
+   * work in a STORED person's name, ask `memberCan` (`./public`) first and pass `null` once they
+   * have gone, unless `null` widens the run: it opens every unit that is on, also one restricted to
+   * groups, and uses the organisation's integration accounts. Keep the id for a run they asked for.
    */
   triggeredBy?: string | null
   /**
