@@ -9,7 +9,7 @@
  * lists, which is what decides it: the fixture's program (`apps/web/tsconfig.kit-app.json`) reads
  * no file of the app (its `src`, its tests, its generated binding types, its contracts package),
  * and the app's programs read no file of the fixture. `pnpm kit:divergent` and kit.yml's
- * `examples-removed` job prove the same on a real copy.
+ * `renamed` job prove the same on a real copy.
  */
 import { execFileSync } from 'node:child_process'
 import path from 'node:path'

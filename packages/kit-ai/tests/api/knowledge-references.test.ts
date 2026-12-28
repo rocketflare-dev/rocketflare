@@ -114,7 +114,9 @@ describe('facts that name the entity', () => {
 
   it('bring the other side of a disagreement, though it names somebody else', async () => {
     const o = await org()
-    const mine = await o.manages('Quayside')
+    // The same moment, as two facts of one document have: exactly one side still leads.
+    const observedAt = new Date('2026-03-01T09:00:00Z')
+    const mine = await o.manages('Quayside', o.open, { observedAt })
     const other = (
       await seedEntity(db, { tenantId: o.tenantId, name: 'Sophie Hart', type: 'crm.person' })
     ).id
@@ -122,6 +124,7 @@ describe('facts that name the entity', () => {
       entityId: mine.entityId,
       value: 'Sophie Hart',
       valueRef: refTo(other),
+      observedAt,
     })
     await linkConflict(db, o.tenantId, mine.id, theirs.id)
     const facts = (await o.look()).referencedBy?.flatMap(g => g.facts) ?? []

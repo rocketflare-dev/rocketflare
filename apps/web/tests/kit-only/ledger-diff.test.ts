@@ -1030,7 +1030,11 @@ describe('release-check --unreleased and kit:release hold the rule', () => {
     const { dir } = history([live(B, { hash: 'h9' })])
     put(dir, 'docs/upgrades/unreleased/work.md', fragment(''))
     const release = (version: string) =>
-      node('release.mjs', [version, '--date', '2026-12-02', '--no-matrix', '--repo-root', dir], dir)
+      node(
+        'release.mjs',
+        [version, '--date', '2026-12-02', '--skip-matrix', 'fixture', '--repo-root', dir],
+        dir
+      )
     // fixture-render.json is the 1.1.1 file and the tree's is too: fresh.
     const undeclared = release('1.2.0')
     expect(undeclared.status).toBe(1)
@@ -1070,7 +1074,7 @@ describe('release-check --unreleased and kit:release hold the rule', () => {
     git('commit', '-q', '-m', 'notes')
     const r = node(
       'release.mjs',
-      ['1.0.0', '--date', '2026-12-02', '--no-matrix', '--repo-root', dir],
+      ['1.0.0', '--date', '2026-12-02', '--skip-matrix', 'fixture', '--repo-root', dir],
       dir
     )
     expect(r.status, r.stderr).toBe(0)
@@ -1096,7 +1100,7 @@ describe('release-check --unreleased and kit:release hold the rule', () => {
     expect(check.stdout).not.toMatch(/exports/)
     const r = node(
       'release.mjs',
-      ['0.9.1', '--date', '2026-12-02', '--no-matrix', '--repo-root', dir],
+      ['0.9.1', '--date', '2026-12-02', '--skip-matrix', 'fixture', '--repo-root', dir],
       dir
     )
     expect(r.status, r.stderr).toBe(0)

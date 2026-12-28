@@ -86,12 +86,43 @@ const PLUGINS_RUN = [
   { glob: 'scripts/lib/copy-tests.mjs', why: 'the list of tests the job runs' },
 ]
 
+/**
+ * The exit job's paths: the fixture app and the harness every package test runs over, the runner
+ * and the gate, the rename that makes the copy, and what `kit:verify` reads to name an edit.
+ */
+const EXIT_RUN = [
+  {
+    glob: 'packages/kit-testkit/**',
+    why: 'the fixture app and the harness a package test runs over',
+  },
+  { glob: 'apps/web/vitest*.config.ts', why: 'the projects the package tests join' },
+  { glob: 'packages/kit-tools/bin/test.mjs', why: 'the runner, which collects the package tests' },
+  { glob: 'packages/kit-tools/bin/gate.mjs', why: 'the gate the job runs' },
+  { glob: 'packages/kit-tools/src/gate/**', why: 'the gate and which tests a run collects' },
+  { glob: 'packages/kit-tools/bin/rename.mjs', why: 'the rename that makes the copy' },
+  { glob: 'packages/kit-tools/bin/verify.mjs', why: '`kit:verify`, which names the edit' },
+  {
+    glob: 'packages/kit-tools/src/upgrade/verify-lib.mjs',
+    why: '`kit:verify`, which names the edit',
+  },
+  {
+    glob: 'packages/kit-tools/src/upgrade/release-manifest.mjs',
+    why: 'the manifest an edit is read against',
+  },
+  { glob: 'packages/kit-tools/kit.json', why: "the kit's lists (kitOnly: what the copy keeps)" },
+  {
+    glob: 'apps/web/tests/kit-only/package-tests-scope.test.ts',
+    why: 'the rule that lets this job skip a change to a package',
+  },
+]
+
 /** The copy jobs' path rules. Every job in kit.yml that renames or installs into the tree has one. */
 export const JOB_PATHS = Object.freeze({
   renamed: {
     proves:
-      'a copy renamed to a hyphenated slug gates green: every file the rename leaves reaches it ' +
-      "(the copy's lint, typecheck, build and own tests read the whole shipped tree)",
+      'a copy renamed to a hyphenated slug lints and compiles with its examples, and gates green ' +
+      'once `pnpm examples remove` took them all: every file the rename leaves reaches it (the ' +
+      "copy's lint, typecheck, build and own tests read the whole shipped tree)",
     run: [
       ...SELF,
       {
@@ -102,21 +133,15 @@ export const JOB_PATHS = Object.freeze({
     skip: [KIT_ONLY],
     otherwise: 'run',
   },
-  'examples-removed': {
-    proves:
-      'the renamed copy with every example removed gates green: as renamed, and the examples and ' +
-      '`pnpm examples remove` are shipped files, so they are not under kitOnly',
-    run: SELF,
-    skip: [KIT_ONLY],
-    otherwise: 'run',
-  },
   exit: {
     proves:
       "a renamed copy with an edited kit package passes every kit package's tests over the test " +
-      "kit's fixture app, and its own: every shipped file can reach them",
-    run: SELF,
-    skip: [KIT_ONLY],
-    otherwise: 'run',
+      "kit's fixture app: ci.yml's gate runs the same tests on every change, and " +
+      'package-tests-scope.test.ts holds each to its package, so only what could tie one to the ' +
+      'app it runs in can change the verdict. `pnpm kit:release` runs it whatever changed',
+    run: [...SELF, ...EXIT_RUN],
+    skip: [],
+    otherwise: 'skip',
   },
   plugins: {
     proves:

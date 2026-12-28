@@ -114,7 +114,7 @@ describe('the runner’s parts', () => {
     expect(release?.args).toEqual(
       expect.arrayContaining([
         '--skip-plugin-check',
-        '--no-matrix',
+        '--skip-matrix',
         '--skip-plugins-gate',
         '--skip-divergent',
         SKIP_REASON,

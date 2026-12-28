@@ -5,9 +5,10 @@
  * ci.yml's `gate` is the one full suite. A copy job proves what differs on its copy, so it runs
  * its setup, lint, typecheck and build, and only the tests that can come out differently there:
  *
- * - `renamed` and `examples-removed` run the copy's whole gate. That is already a subset: a copy
- *   collects only its own tests (no kit package's, no `tests/kit-only/`), about a tenth of the
- *   kit's test time, and every one of them reads the app's names, units or tree.
+ * - `renamed` runs the copy's whole gate, once its examples are removed (their own tests run just
+ *   before). That is already a subset: a copy collects only its own tests (no kit package's, no
+ *   `tests/kit-only/`), about a tenth of the kit's test time, and every one of them reads the app's
+ *   names, units or tree.
  * - `exit` runs the renamed copy's tests and every kit package's over the test kit's fixture app
  *   (`TEST_KIT_PACKAGES=all pnpm gate verify test`, `PACKAGE_TEST_JOBS`): a package test reads
  *   nothing of the copy, so the package tests are the same set as the kit's, over an edited
@@ -18,7 +19,8 @@
  *   fails on a line that matches no test.
  *
  * A list is globs (each with why), files a RULE picks from the kit's tests (a rule is a reason
- * written as a test over a file's path and source), and EXTRA files with why. `CAUGHT` records the
+ * written as a test over a file's path and source), EXTRA files with why, and LEFT OUT files the
+ * rule would pick, with why no plugin can change their verdict. `CAUGHT` records the
  * tests a copy job caught while ci.yml's gate passed; each must stay selected for its job.
  * apps/web/tests/kit-only/copy-tests.test.ts holds all of it to the tree and to kit.yml.
  */
@@ -31,9 +33,8 @@ export const WHOLE_GATE_JOBS = Object.freeze({
   renamed:
     "a renamed copy's gate collects only the copy's own tests (no kit package's, no kit-only), " +
     'and each reads the names the rename changed; the job adds back one kit-only test, ' +
-    'checkout-manifest, whose claim (no kit-only file left) only a copy can prove',
-  'examples-removed':
-    'the same copy with the examples removed: its own tests are the ones the removal can break',
+    'checkout-manifest, whose claim (no kit-only file left) only a copy can prove. It runs with ' +
+    'the examples removed, so its own tests are the ones the removal can break too',
 })
 
 /**
@@ -58,7 +59,7 @@ const THROWAWAY = /mkdtemp|from '\.\/fixtures\//
 
 /**
  * The listed jobs. `globs` are repo-relative (`**` any depth); `rule` picks kit test files by
- * `(file, source)`; `extra` names files the rule does not pick.
+ * `(file, source)`; `extra` names files the rule does not pick; `leftOut` drops globs it does.
  */
 export const COPY_TESTS = Object.freeze({
   plugins: {
@@ -112,6 +113,18 @@ export const COPY_TESTS = Object.freeze({
         why: 'builds the Worker with every installed plugin in it and holds the never-at-startup check end to end',
       },
     ],
+    leftOut: [
+      {
+        glob: 'apps/web/tests/kit-only/mcp-conformance.test.ts',
+        why:
+          "the kit's own MCP client against the published suite (35 s): it reads no unit, table or " +
+          'manifest a plugin adds',
+      },
+      {
+        glob: 'apps/web/tests/kit-only/rf-security/**',
+        why: 'the audit skill’s runner over synthetic runs: nothing of the checkout’s app is read',
+      },
+    ],
   },
 })
 
@@ -121,7 +134,7 @@ export const COPY_TESTS = Object.freeze({
  */
 export const CAUGHT = Object.freeze([
   { job: 'renamed', file: 'packages/kit-testkit/checks/config/plugins.test.ts', run: 47287037765 },
-  { job: 'examples-removed', file: 'apps/cli/tests', run: 47288159389 },
+  { job: 'renamed', file: 'apps/cli/tests', run: 47288159389 },
   { job: 'plugins', file: 'apps/web/tests/kit-only/doc-references.test.ts', run: 47307517990 },
   { job: 'plugins', file: 'apps/web/tests/kit-only/plugin-convert.test.ts', run: 47348579218 },
   {
@@ -177,7 +190,11 @@ export function copyTestSelection(job, root, files = webTestFiles(root)) {
     throw new Error(`no test list for job ${job}: one of ${Object.keys(COPY_TESTS).join(', ')}`)
   const globs = spec.globs.map(g => globToRegExp(g.glob))
   const byGlob = f => globs.some(re => re.test(f))
-  const ruled = files.filter(f => spec.rule.test(f, readFileSync(path.join(root, f), 'utf8')))
+  const leftOut = spec.leftOut.map(g => globToRegExp(g.glob))
+  const ruled = files.filter(
+    f =>
+      !leftOut.some(re => re.test(f)) && spec.rule.test(f, readFileSync(path.join(root, f), 'utf8'))
+  )
   const added = [...new Set([...ruled, ...spec.extra.map(e => e.file)])]
     .filter(f => !byGlob(f))
     .sort()

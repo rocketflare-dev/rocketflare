@@ -62,15 +62,22 @@ describe('kit.yml', () => {
       'git show HEAD:apps/web/tests/kit-only/kit-tools/checkout-manifest.test.ts \\\n' +
         '            > apps/web/tests/config/kit-tools/checkout-manifest.test.ts'
     )
-    expect(renamed).toMatch(/- run: pnpm gate\s*$/)
   })
 
-  it('examples-removed: renames, removes every example with one command, migrates, runs pnpm gate', () => {
-    const removed = job('examples-removed')
-    expect(removed).toContain('node packages/kit-tools/bin/rename.mjs my-app')
-    expect(removed).toContain('pnpm examples remove --all --apply')
-    expect(removed).toContain('pnpm db:generate --name remove-examples')
-    expect(removed).toMatch(/- run: pnpm gate\s*$/)
+  it('renamed: checks the copy with its examples, removes them with one command, migrates, runs pnpm gate', () => {
+    const renamed = job('renamed')
+    const at = (text: string) => {
+      const i = renamed.indexOf(text)
+      expect(i, text).toBeGreaterThan(-1)
+      return i
+    }
+    // What the removal deletes is linted, compiled and tested before it goes.
+    const before = at('pnpm gate verify lint typecheck')
+    expect(at("echo 'apps/web/src/plugins/example-feature/**'")).toBeGreaterThan(before - 200)
+    expect(at('TEST_FILES_FROM="$RUNNER_TEMP/example-tests.txt" pnpm test')).toBeGreaterThan(before)
+    expect(at('pnpm examples remove --all --apply')).toBeGreaterThan(before)
+    at('pnpm db:generate --name remove-examples')
+    expect(renamed).toMatch(/- run: pnpm gate\s*$/)
   })
 
   it('exit: renames, edits a kit package directly, checks verify names the edit, runs every package test', () => {

@@ -40,11 +40,11 @@
  * at the ref the kit pins, and the version being cut must be inside the `kit` range that entry declares. `--skip-plugin-check` is the escape
  * hatch, and it says so loudly.
  *
- * In the KIT it runs kit.yml's `plugins` job locally (`pnpm ci:local plugins`, `runPluginsGate`)
- * after every check and before anything is written, on every release, patches included: CI skips
- * that job when a change reaches no plugin path (scripts/lib/job-paths.mjs), so the release is
- * where the CI plugins are always proven on the tree being tagged. A failure stops the release;
- * `--skip-plugins-gate <reason>` is the escape (an upgrade rehearsal's scratch release,
+ * In the KIT it runs kit.yml's `plugins` and `exit` jobs locally (`pnpm ci:local plugins exit`,
+ * `runPluginsGate`) after every check and before anything is written, on every release, patches
+ * included: CI skips each when a change reaches none of its paths (scripts/lib/job-paths.mjs), so
+ * the release is where both are always proven on the tree being tagged. A failure stops the
+ * release; `--skip-plugins-gate <reason>` is the escape (an upgrade rehearsal's scratch release,
  * `scripts/rehearse-upgrade.mjs`), printed loudly, as `--skip-divergent` is.
  *
  * In the KIT it then runs `pnpm kit:divergent` (`runDivergentGate`): a copy that takes every
@@ -52,10 +52,12 @@
  * it. A failure stops the release; `--skip-divergent <reason>` is the escape, printed loudly, as
  * `--skip-plugin-check` is.
  *
- * In the KIT it also dispatches the plugin matrix (`.github/workflows/plugin-matrix.yml`, #180)
- * against `main` before anything is written, waits for it at the end (`--matrix-wait`, 10 minutes;
- * 0 = do not wait) and prints `✔` or `⚠ <plugin> fails on main: <step>, <run>` per plugin. It
- * warns and never blocks; without `gh` (or with `--no-matrix`) it says it did not check.
+ * In the KIT every published plugin must work on it: each one's `kit` range must admit the version
+ * (`kitRangeProblems`), and the plugin matrix (`.github/workflows/plugin-matrix.yml`, #180) must
+ * pass on `main`. It is dispatched first, so it overlaps the local gates, and waited for before
+ * anything is written (`--matrix-wait`, 10 minutes). A release run again on the same `main` reads
+ * the run it has rather than dispatching another. A red plugin, no verdict, or no `gh` stops the
+ * release: nothing tests the tag afterwards. `--skip-matrix <reason>` is the escape, printed loudly.
  *
  * In the KIT, when the tree has a ledger (`packages/kit-tools/ledger`), it refuses a STALE one (the tag's files
  * are the released ledger, the baseline the next release is held to) and then holds every public
@@ -131,8 +133,9 @@ import { kitPackageIds } from '../packages/kit-tools/src/upgrade/release-manifes
 import { caseOnlyRenames } from '../packages/kit-tools/src/upgrade/upgrade-plan.mjs'
 import { ciPluginEntries, readCiPlugins } from './default-plugins.mjs'
 import { writeReleaseManifest } from './kit-manifest.mjs'
+import { changedFiles, jobVerdict, kitOnlyGlobs } from './lib/job-paths.mjs'
 import { LEDGER_DIR, ledgerGate, noteExports, withExports } from './lib/ledger-diff.mjs'
-import { jobVerdicts } from './plugin-matrix.mjs'
+import { jobVerdicts, publishedPlugins } from './plugin-matrix.mjs'
 
 /** Where this SCRIPT lives — the last resort, and what the exported seams default to. */
 const SCRIPT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -148,7 +151,7 @@ const warn = (...lines) => {
 export const USAGE = [
   'usage: node scripts/release.mjs <X.Y.Z> [--plugin <subdir>]... [--date YYYY-MM-DD]',
   '                                [--dry-run] [--skip-plugin-check] [--repo-root <path>]',
-  '                                [--no-matrix] [--matrix-wait <minutes>]',
+  '                                [--skip-matrix <reason>] [--matrix-wait <minutes>]',
   '                                [--skip-plugins-gate <reason>] [--skip-divergent <reason>]',
 ].join('\n')
 
@@ -361,14 +364,16 @@ function changedSince(ref, root) {
 
 // ---------------------------------------------------------------- the plugins gate
 
-/** What runs kit.yml's `plugins` job locally: `pnpm ci:local plugins`. */
+/** What runs kit.yml's jobs locally: `pnpm ci:local`. */
 export const PLUGINS_GATE_SCRIPT = 'scripts/ci-local.mjs'
-const PLUGINS_JOB_ID = 'plugins'
+/** The jobs CI runs only for some paths, and a release runs whatever changed. */
+const RELEASE_JOBS = ['plugins', 'exit']
 
 /**
- * kit.yml's `plugins` job (the gate with every CI plugin installed), run by `pnpm ci:local
- * plugins` in the checkout being released — every kit release, patches included, because CI
- * skips the job on a change that reaches no plugin path. `{ ok, lines }`; a failure stops the
+ * kit.yml's `plugins` job (the gate with every CI plugin installed) and its `exit` job (every
+ * package's tests in a copy with an edited package), run by `pnpm ci:local plugins exit` in the
+ * checkout being released — every kit release, patches included, because CI skips each on a
+ * change that reaches none of its paths. `{ ok, lines }`; a failure stops the
  * release before anything is written. A checkout with no `scripts/ci-local.mjs` (a fixture, an
  * old maintenance line) says it was not run. `skip` is the reason given with
  * `--skip-plugins-gate`, printed loudly. `run` and `say` are injected by the tests.
@@ -381,8 +386,8 @@ export function runPluginsGate({ root, dryRun = false, skip = null, run = spawnS
     return {
       ok: true,
       lines: [
-        `⚠ --skip-plugins-gate: the CI plugins were NOT proven on this tree (${skip}). An app with`,
-        '  one of them installed may fail its gate on this release.',
+        `⚠ --skip-plugins-gate: the CI plugins and the edited-package copy were NOT proven on this tree (${skip}).`,
+        '  An app with one of those plugins, or with an edited package, may fail its gate on this release.',
       ],
     }
   }
@@ -393,18 +398,20 @@ export function runPluginsGate({ root, dryRun = false, skip = null, run = spawnS
   if (dryRun) {
     return {
       ok: true,
-      lines: ['… plugins gate: a release runs `pnpm ci:local plugins` here first'],
+      lines: ['… plugins gate: a release runs `pnpm ci:local plugins exit` here first'],
     }
   }
-  say('… plugins gate: `pnpm ci:local plugins` (the gate with every CI plugin installed) …')
-  const r = run(process.execPath, [script, PLUGINS_JOB_ID], { cwd: root, stdio: 'inherit' })
+  say(
+    '… plugins gate: `pnpm ci:local plugins exit` (every CI plugin installed; an edited package) …'
+  )
+  const r = run(process.execPath, [script, ...RELEASE_JOBS], { cwd: root, stdio: 'inherit' })
   if (r.status === 0) return { ok: true, lines: ['✔ plugins gate              passed'] }
   return {
     ok: false,
     lines: [
-      `error: the plugins gate failed (\`pnpm ci:local plugins\` exited ${r.status ?? r.signal ?? 'abnormally'}): nothing was written.`,
-      '  The CI plugins do not pass on this tree. Fix it (the summary above names the step and its',
-      '  log), then run kit:release again.',
+      `error: the plugins gate failed (\`pnpm ci:local plugins exit\` exited ${r.status ?? r.signal ?? 'abnormally'}): nothing was written.`,
+      '  The CI plugins, or a copy with an edited package, do not pass on this tree. Fix it (the',
+      '  summary above names the job, the step and its log), then run kit:release again.',
     ],
   }
 }
@@ -463,6 +470,8 @@ export function runDivergentGate({
 
 export const MATRIX_WORKFLOW = 'plugin-matrix.yml'
 export const MATRIX_WAIT_MINUTES = 10
+const MATRIX_ESCAPE =
+  '  Nothing was written. Fix it and run kit:release again, or pass --skip-matrix "<reason>".'
 
 /** `gh` (or `git`) as `{ status, stdout, stderr }`, never a throw: a missing binary is status -1. */
 export function runTool(cmd, args, { cwd } = {}) {
@@ -471,21 +480,79 @@ export function runTool(cmd, args, { cwd } = {}) {
   return { status: r.status ?? -1, stdout: r.stdout ?? '', stderr: r.stderr ?? '' }
 }
 
+/** A green matrix on the same commit older than this is asked again: a plugin may have released. */
+const MATRIX_REUSE_MS = 24 * 60 * 60_000
+
+/** The matrix runs GitHub lists, newest first, or [] when it cannot say. */
+function matrixRuns(gh) {
+  const list = gh(
+    'run',
+    'list',
+    '--workflow',
+    MATRIX_WORKFLOW,
+    '--event',
+    'workflow_dispatch',
+    '--limit',
+    '20',
+    '--json',
+    'databaseId,displayTitle,status,conclusion,url,createdAt'
+  )
+  if (list.status !== 0) return []
+  try {
+    return JSON.parse(list.stdout)
+  } catch {
+    return []
+  }
+}
+
+/**
+ * The request id of a release's own matrix run on `sha` that passed or is still going, or null. Only
+ * a release's run (`release-…`): one dispatched by hand may have tested a few plugins.
+ */
+function reusableRequest(sha, gh, now) {
+  for (const r of matrixRuns(gh)) {
+    const id = String(r.displayTitle).match(/^Plugin matrix ([0-9a-f]{40}) \[(release-[^\]]+)\]$/)
+    if (!id || id[1] !== sha) continue
+    if (now() - Date.parse(r.createdAt) > MATRIX_REUSE_MS) continue
+    if (r.status !== 'completed' || r.conclusion === 'success') return id[2]
+  }
+  return null
+}
+
 /**
  * Dispatch the plugin matrix against `main` as GitHub has it — the commit this release is cut
- * from — before the release is committed, so its ~10 minutes overlap the fold, the release check
- * and the gate. A warning, never a block: any failure (no `gh`, not logged in, no network, a
- * dispatch refused) returns `{ skipped }` with the reason, and the release goes on.
+ * from — before the local gates, so its ~10 minutes overlap them; or take the run an earlier
+ * attempt at this release dispatched on the same commit. Any failure (no `gh`, not logged in, no
+ * network, a dispatch refused) returns `{ skipped }` with the reason, and so do local commits the
+ * run would not prove: ones on a path a plugin reaches (`JOB_PATHS.plugins`).
  *
- * `run` is the tool runner (`runTool` by default), injected so the tests drive it with a script.
+ * `run` is the tool runner (`runTool` by default) and `changed` lists the files between two
+ * commits, injected so the tests drive them.
  */
-export function dispatchPluginMatrix({ version, root, run = runTool, now = Date.now }) {
+export function dispatchPluginMatrix({
+  version,
+  root,
+  run = runTool,
+  now = Date.now,
+  changed = (from, to) => changedFiles(from, to, { cwd: root }),
+}) {
   const gh = (...a) => run('gh', a, { cwd: root })
   if (gh('--version').status !== 0) return { skipped: 'gh is not installed' }
   const remote = run('git', ['ls-remote', 'origin', 'refs/heads/main'], { cwd: root })
   const sha = remote.status === 0 ? remote.stdout.split(/\s/)[0] : ''
   if (!/^[0-9a-f]{40}$/.test(sha)) return { skipped: 'cannot read origin/main' }
   const head = run('git', ['rev-parse', 'HEAD'], { cwd: root }).stdout.trim()
+  const unpushed = head !== sha
+  if (unpushed) {
+    const reach = jobVerdict('plugins', changed(sha, head), { kitOnly: kitOnlyGlobs(root) })
+    if (reach.run) {
+      return {
+        skipped: `HEAD is not origin/main, and a plugin can reach the difference (${reach.reason}): push or pull first`,
+      }
+    }
+  }
+  const earlier = reusableRequest(sha, gh, now)
+  if (earlier) return { requestId: earlier, sha, unpushed, reused: true }
   const requestId = `release-${version}-${now()}`
   const dispatched = gh(
     'workflow',
@@ -503,48 +570,26 @@ export function dispatchPluginMatrix({ version, root, run = runTool, now = Date.
       skipped: `gh workflow run failed: ${dispatched.stderr.trim().split('\n')[0] || 'no output'}`,
     }
   }
-  return { requestId, sha, unpushed: head !== sha }
+  return { requestId, sha, unpushed, reused: false }
 }
 
 /** The dispatched run, found by the request id `plugin-matrix.yml` puts in its run name. */
-function findMatrixRun(requestId, gh) {
-  const list = gh(
-    'run',
-    'list',
-    '--workflow',
-    MATRIX_WORKFLOW,
-    '--event',
-    'workflow_dispatch',
-    '--limit',
-    '20',
-    '--json',
-    'databaseId,displayTitle,status,conclusion,url'
-  )
-  if (list.status !== 0) return null
-  try {
-    return JSON.parse(list.stdout).find(r => String(r.displayTitle).includes(requestId)) ?? null
-  } catch {
-    return null
-  }
-}
+const findMatrixRun = (requestId, gh) =>
+  matrixRuns(gh).find(r => String(r.displayTitle).includes(requestId)) ?? null
 
 const sleepSync = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms)
 
 /**
- * Wait (up to `timeoutMs`) for the dispatched run and return the lines to print: `✔` per green
- * plugin job, `⚠ <plugin> fails on main: <step>, <run>` per red one, or one `⚠` line saying why
- * there is no verdict (still running, run not found, gh failing) with the URL to watch.
+ * Wait (up to `timeoutMs`) for the run and return `{ ok, lines }`: ok only when every plugin job
+ * passed. Otherwise the lines name each red plugin with its step, or say why there is no verdict
+ * (not dispatched, still running, run not found, gh failing) with the run to watch.
  */
 export function awaitPluginMatrix(
   handle,
   { root, run = runTool, sleep = sleepSync, now = Date.now, timeoutMs, pollMs = 20_000 } = {}
 ) {
-  if (handle.skipped) return [`⚠ plugin matrix not checked: ${handle.skipped}`]
-  if (timeoutMs === 0) {
-    return [
-      `… plugin matrix not awaited (--matrix-wait 0): gh run list --workflow ${MATRIX_WORKFLOW}`,
-    ]
-  }
+  const none = why => ({ ok: false, lines: [`error: no plugin matrix verdict: ${why}`] })
+  if (handle.skipped) return none(handle.skipped)
   const gh = (...a) => run('gh', a, { cwd: root })
   const deadline = now() + (timeoutMs ?? MATRIX_WAIT_MINUTES * 60_000)
   let found = null
@@ -553,29 +598,43 @@ export function awaitPluginMatrix(
     if (found?.status === 'completed' || now() >= deadline) break
     sleep(pollMs)
   }
-  if (!found)
-    return [
-      `⚠ plugin matrix: dispatched, but its run was not found (gh run list --workflow ${MATRIX_WORKFLOW})`,
-    ]
+  if (!found) return none(`its run was not found (gh run list --workflow ${MATRIX_WORKFLOW})`)
   if (found.status !== 'completed') {
-    return [`⚠ plugin matrix still running: ${found.url} — gh run watch ${found.databaseId}`]
+    return none(`still running: ${found.url} — gh run watch ${found.databaseId}`)
   }
   const view = gh('run', 'view', String(found.databaseId), '--json', 'jobs')
   let jobs = []
   try {
     jobs = JSON.parse(view.stdout).jobs ?? []
   } catch {}
-  return pluginMatrixLines(jobVerdicts(jobs), found.url)
+  return pluginMatrixVerdict(jobVerdicts(jobs), found)
 }
 
-/** The verdict lines for one finished run. */
-export function pluginMatrixLines(verdicts, url) {
-  if (verdicts.length === 0) return [`⚠ plugin matrix ran no plugin job: ${url}`]
+/** The verdict of one finished run: `{ ok, lines }`. A run that is red outside a plugin job is red. */
+export function pluginMatrixVerdict(verdicts, { url, conclusion = 'success' }) {
   const red = verdicts.filter(v => !v.ok)
-  if (red.length === 0) {
-    return [`✔ plugin matrix              ${verdicts.map(v => v.plugin).join(', ')} pass on main`]
+  if (red.length > 0) {
+    return {
+      ok: false,
+      lines: red.map(
+        v => `error: ${v.plugin} fails on main: ${v.step ?? v.conclusion}, ${v.url ?? url}`
+      ),
+    }
   }
-  return red.map(v => `⚠ ${v.plugin} fails on main: ${v.step ?? v.conclusion}, ${v.url ?? url}`)
+  if (verdicts.length === 0 || conclusion !== 'success') {
+    return { ok: false, lines: [`error: the plugin matrix did not pass (${conclusion}): ${url}`] }
+  }
+  return {
+    ok: true,
+    lines: [`✔ plugin matrix              ${verdicts.map(v => v.plugin).join(', ')} pass on main`],
+  }
+}
+
+/** The published plugins whose own `kit` range does not admit `version`, one line each. */
+export function kitRangeProblems(version, plugins) {
+  return plugins
+    .filter(p => p.kit && !kitRangeAdmits(p.kit, version))
+    .map(p => `${p.id} ${p.version} supports kit ${p.kit}`)
 }
 
 /** `git ls-remote` as a boolean: does `ref` exist on that remote? The offline-ish fallback. */
@@ -1034,15 +1093,24 @@ async function main(argv) {
   let skipPluginCheck = false
   let skipDivergent = null
   let skipPluginsGate = null
-  let matrix = true
+  let skipMatrix = null
   let matrixWait = MATRIX_WAIT_MINUTES
   const pluginDirs = []
   for (let i = 0; i < rest.length; i++) {
     if (rest[i] === '--date') date = rest[++i]
     else if (rest[i] === '--dry-run') dryRun = true
     else if (rest[i] === '--skip-plugin-check') skipPluginCheck = true
-    else if (rest[i] === '--no-matrix') matrix = false
-    else if (rest[i] === '--skip-plugins-gate') {
+    else if (rest[i] === '--skip-matrix') {
+      skipMatrix = rest[++i]
+      if (!skipMatrix || skipMatrix.startsWith('-')) {
+        warn(
+          'error: --skip-matrix needs the reason, e.g. --skip-matrix "security fix, m365 follows"',
+          '',
+          USAGE
+        )
+        return 2
+      }
+    } else if (rest[i] === '--skip-plugins-gate') {
       skipPluginsGate = rest[++i]
       if (!skipPluginsGate || skipPluginsGate.startsWith('-')) {
         warn(
@@ -1064,12 +1132,8 @@ async function main(argv) {
       }
     } else if (rest[i] === '--matrix-wait') {
       matrixWait = Number(rest[++i])
-      if (!Number.isFinite(matrixWait) || matrixWait < 0) {
-        warn(
-          'error: --matrix-wait needs a number of minutes (0 = dispatch, do not wait)',
-          '',
-          USAGE
-        )
+      if (!Number.isFinite(matrixWait) || matrixWait <= 0) {
+        warn('error: --matrix-wait needs a number of minutes above 0', '', USAGE)
         return 2
       }
     } else if (rest[i] === '--plugin') {
@@ -1163,21 +1227,39 @@ async function main(argv) {
     )
   }
 
-  // The plugin matrix against `main`, dispatched NOW so it runs while the release is folded,
-  // checked and gated; its verdict is printed at the end. Kit only, never on a dry run, and a
-  // warning whatever happens (`dispatchPluginMatrix`).
-  const matrixRun =
-    ctx.kind === 'kit' && matrix && !dryRun
-      ? dispatchPluginMatrix({ version, root: repoRoot })
-      : null
-  if (matrixRun?.requestId) {
+  // Every published plugin, on `main` and at this version. The matrix is dispatched NOW, so it runs
+  // beside the local gates below; its verdict is waited for before anything is written. A dry run
+  // asks neither.
+  let matrixRun = null
+  if (ctx.kind === 'kit' && skipMatrix) {
+    warn(
+      `⚠ --skip-matrix: the published plugins were NOT proven on this release (${skipMatrix}), and`,
+      '  nothing tests the tag afterwards. An app with one of them installed may not take it.'
+    )
+  } else if (ctx.kind === 'kit' && dryRun) {
+    out('… plugin matrix: a release waits here for every published plugin to pass on main')
+  } else if (ctx.kind === 'kit') {
+    const { plugins } = publishedPlugins()
+    const problems = kitRangeProblems(version, plugins)
+    if (problems.length > 0) {
+      warn(
+        `error: ${version} cannot be released — published plugins do not support it:`,
+        ...problems.map(p => `  ${p}`),
+        '',
+        'Release each plugin with a wider `kit` range first, or pass --skip-matrix "<reason>".'
+      )
+      return 1
+    }
+    matrixRun = dispatchPluginMatrix({ version, root: repoRoot })
+    if (matrixRun.skipped) {
+      warn(...awaitPluginMatrix(matrixRun).lines, MATRIX_ESCAPE)
+      return 1
+    }
     out(
-      `… plugin matrix dispatched against main ${matrixRun.sha.slice(0, 12)} (${matrixRun.requestId})`
+      `… plugin matrix ${matrixRun.reused ? 'already run' : 'dispatched'} against main ${matrixRun.sha.slice(0, 12)} (${matrixRun.requestId})`
     )
     if (matrixRun.unpushed) {
-      warn(
-        '  note: HEAD is not origin/main — the matrix proves main as pushed, not your local commits.'
-      )
+      warn('  note: HEAD is not origin/main; no plugin reaches a path your local commits change.')
     }
   }
 
@@ -1429,9 +1511,9 @@ async function main(argv) {
     return j.legacyHasEntries ? `unreleased.md + ${frags}` : frags
   }
 
-  // kit.yml skips its `plugins` job when a change reaches no plugin path
-  // (scripts/lib/job-paths.mjs); a release runs it whatever changed, here, before anything is
-  // written, so no tag goes out with the CI plugins unproven on its tree.
+  // kit.yml skips its `plugins` and `exit` jobs when a change reaches none of their paths
+  // (scripts/lib/job-paths.mjs); a release runs both whatever changed, here, before anything is
+  // written, so no tag goes out with either unproven on its tree.
   if (ctx.kind === 'kit') {
     const gate = runPluginsGate({ root: repoRoot, dryRun, skip: skipPluginsGate })
     for (const line of gate.lines) (line.startsWith('✔') || line.startsWith('…') ? out : warn)(line)
@@ -1440,6 +1522,18 @@ async function main(argv) {
     for (const line of divergent.lines)
       (line.startsWith('✔') || line.startsWith('…') ? out : warn)(line)
     if (!divergent.ok) return 1
+    if (matrixRun) {
+      out(`… waiting up to ${matrixWait} min for the plugin matrix …`)
+      const verdict = awaitPluginMatrix(matrixRun, {
+        root: repoRoot,
+        timeoutMs: matrixWait * 60_000,
+      })
+      if (!verdict.ok) {
+        warn(...verdict.lines, MATRIX_ESCAPE)
+        return 1
+      }
+      out(...verdict.lines)
+    }
   }
 
   if (dryRun) {
@@ -1496,16 +1590,6 @@ async function main(argv) {
         ]
       : [])
   )
-  if (matrixRun) {
-    out('')
-    if (matrixRun.requestId && matrixWait > 0) {
-      out(
-        `waiting up to ${matrixWait} min for the plugin matrix (the files above are written; Ctrl-C is safe) …`
-      )
-    }
-    const lines = awaitPluginMatrix(matrixRun, { root: repoRoot, timeoutMs: matrixWait * 60_000 })
-    for (const line of lines) (line.startsWith('⚠') ? warn : out)(line)
-  }
   return 0
 }
 

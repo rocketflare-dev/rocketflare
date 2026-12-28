@@ -142,6 +142,15 @@ describe('the lists', () => {
         ).toBe(true)
       }
       for (const { file } of COPY_TESTS[id].extra) expect(FILES, id).toContain(file)
+      const { files } = copyTestSelection(id, REPO_ROOT, FILES)
+      for (const { glob } of COPY_TESTS[id].leftOut) {
+        const re = globToRegExp(glob)
+        expect(
+          FILES.some(f => re.test(f)),
+          `${id}: ${glob} leaves out no test`
+        ).toBe(true)
+        expect(files.filter(f => re.test(f))).toEqual([])
+      }
     }
   })
 

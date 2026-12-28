@@ -14,7 +14,7 @@
  *
  * It reports through the run and nothing else: a failing plugin job fails the run, the summary job
  * writes one table row per plugin (pass/fail, failing step, value-check warnings, kit sha), and
- * `scripts/release.mjs` prints `⚠ <plugin> fails on main: <step>, <run>` from the same run. No
+ * `scripts/release.mjs` refuses a kit release from the same run, naming each red plugin. No
  * issue is created, edited or closed — that was decided against.
  *
  * **Self-contained on purpose**: Node built-ins and `git` only, so the workflow can run it from a
@@ -462,6 +462,28 @@ export function pluginsRefProblem(ref) {
   return `--plugins-ref '${ref}' contains '/' or ':', and \`pnpm plugin add <repo>@<ref>\` reads such a ref as part of the repository path; push a branch or tag without them (e.g. '${ref.replaceAll(/[/:]/g, '-')}') and pass that`
 }
 
+/**
+ * Every published plugin at its latest release, from either tag form (#181), with the ref it is
+ * installed from: `{ lockstep, plugins }`. Clones `repo` bare into a temporary folder.
+ */
+export function publishedPlugins(repo = PLUGINS_REPO) {
+  const dir = mkdtempSync(path.join(tmpdir(), 'plugin-matrix-'))
+  const git = (...a) =>
+    execFileSync('git', a, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
+  try {
+    git('clone', '--bare', '--quiet', repo, dir)
+    const tags = git('-C', dir, 'tag', '--list').split('\n').filter(Boolean)
+    const readAt = tag =>
+      pluginsFromTree(
+        git('-C', dir, 'ls-tree', '-r', '--name-only', tag).split('\n').filter(Boolean),
+        f => git('-C', dir, 'show', `${tag}:${f}`)
+      )
+    return latestPlugins(tags, readAt, { current: readAt('HEAD').map(p => p.id) })
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+}
+
 function cmdResolve(args) {
   const repo = typeof args['plugins-repo'] === 'string' ? args['plugins-repo'] : PLUGINS_REPO
   let ref =
@@ -478,15 +500,7 @@ function cmdResolve(args) {
       git('clone', '--depth', '1', '--branch', ref, '--quiet', repo, dir)
       plugins = readPlugins(dir).map(p => ({ ...p, ref }))
     } else {
-      // Each plugin's latest release, from either tag form (#181).
-      git('clone', '--bare', '--quiet', repo, dir)
-      const tags = git('-C', dir, 'tag', '--list').split('\n').filter(Boolean)
-      const readAt = tag =>
-        pluginsFromTree(
-          git('-C', dir, 'ls-tree', '-r', '--name-only', tag).split('\n').filter(Boolean),
-          f => git('-C', dir, 'show', `${tag}:${f}`)
-        )
-      const latest = latestPlugins(tags, readAt, { current: readAt('HEAD').map(p => p.id) })
+      const latest = publishedPlugins(repo)
       plugins = latest.plugins
       ref = latest.lockstep ?? plugins[0]?.ref ?? null
       if (!ref) throw new Error(`${repo} has no release tag (X.Y.Z or <id>-vX.Y.Z)`)

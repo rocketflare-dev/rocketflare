@@ -3,7 +3,7 @@
  * kit-checks in CI and by `pnpm ci:local` here. Pinned: every copy job in kit.yml has a rule and an
  * `if:` that reads it, every path a rule names exists, representative changes select the jobs they
  * can reach and no others, `exit` (which drops lint, typecheck and build) never runs without
- * `renamed`, and no base means every job runs. Kit-only: the rules, kit.yml and kitOnly go with
+ * `renamed` for a file a copy has, and no base means every job runs. Kit-only: the rules, kit.yml and kitOnly go with
  * the rename.
  */
 import { execFileSync } from 'node:child_process'
@@ -81,14 +81,13 @@ describe('every copy job in kit.yml has a path rule, and its if: reads it', () =
         expect(existsSync(path.join(REPO_ROOT, literal)), `${job}: ${entry.glob}`).toBe(true)
       }
     }
-    // The kitOnly list the three rename jobs skip is the checkout's own, never empty.
+    // The kitOnly list renamed skips is the checkout's own, never empty.
     expect(KIT_ONLY).toContain('apps/web/tests/kit-only/**')
   })
 })
 
 describe('representative changes select the jobs they can reach', () => {
-  const ALL = ['examples-removed', 'exit', 'plugins', 'renamed']
-  const RENAME_JOBS = ['examples-removed', 'exit', 'renamed']
+  const ALL = ['exit', 'plugins', 'renamed']
   const cases: [string, string[], string[]][] = [
     ['nothing changed', [], []],
     [
@@ -103,34 +102,48 @@ describe('representative changes select the jobs they can reach', () => {
       [],
     ],
     ["a kit-only script the jobs never run (ci:local's map)", ['scripts/lib/ci-local.mjs'], []],
-    ['a shipped doc (a copy carries it, its guards read some)', ['docs/CONCEPTS.md'], RENAME_JOBS],
-    ['a kit-core file', ['packages/kit-core/src/db/client.ts'], RENAME_JOBS],
-    ['a kit-ai file', ['packages/kit-ai/src/models/internal/resolve.ts'], RENAME_JOBS],
-    ['the rename', ['packages/kit-tools/bin/rename.mjs'], RENAME_JOBS],
-    ['an example domain', ['apps/web/src/example-hr/server/routes.ts'], RENAME_JOBS],
-    ['the examples recipe and the manifest', ['.rocketflare.json'], ALL],
-    ['a kit-sdk file (a plugin imports it)', ['packages/kit-sdk/src/assembly.ts'], ALL],
-    ['the published plugin API', ['docs/plugin-api.md'], ALL],
-    ['a plugin barrel', ['apps/web/src/plugins/server.ts'], ALL],
-    ['the plugin machinery', ['packages/kit-tools/src/plugins/internal/units.mjs'], ALL],
-    ['the lockfile', ['pnpm-lock.yaml'], ALL],
+    ['a shipped doc (a copy carries it, its guards read some)', ['docs/CONCEPTS.md'], ['renamed']],
+    ['a kit-core file', ['packages/kit-core/src/db/client.ts'], ['renamed']],
+    ['a kit-ai file', ['packages/kit-ai/src/models/internal/resolve.ts'], ['renamed']],
+    ['the rename', ['packages/kit-tools/bin/rename.mjs'], ['exit', 'renamed']],
+    ['the test kit', ['packages/kit-testkit/src/setup/isolation.ts'], ALL],
+    [
+      'the rule that keeps a package test to its package (kit-only)',
+      ['apps/web/tests/kit-only/package-tests-scope.test.ts'],
+      ['exit'],
+    ],
+    ['an example domain', ['apps/web/src/example-hr/server/routes.ts'], ['renamed']],
+    ['the examples recipe and the manifest', ['.rocketflare.json'], ['plugins', 'renamed']],
+    [
+      'a kit-sdk file (a plugin imports it)',
+      ['packages/kit-sdk/src/assembly.ts'],
+      ['plugins', 'renamed'],
+    ],
+    ['the published plugin API', ['docs/plugin-api.md'], ['plugins', 'renamed']],
+    ['a plugin barrel', ['apps/web/src/plugins/server.ts'], ['plugins', 'renamed']],
+    [
+      'the plugin machinery',
+      ['packages/kit-tools/src/plugins/internal/units.mjs'],
+      ['plugins', 'renamed'],
+    ],
+    ['the lockfile', ['pnpm-lock.yaml'], ['plugins', 'renamed']],
     ['kit.yml itself', ['.github/workflows/kit.yml'], ALL],
     ['this rule', ['scripts/lib/job-paths.mjs'], ALL],
     ['the CI plugin list (kit-only)', ['.github/ci-plugins.json'], ['plugins']],
     ["the CI plugin list's reader (kit-only)", ['scripts/default-plugins.mjs'], ['plugins']],
     ['the copy test lists (kit-only)', ['scripts/lib/copy-tests.mjs'], ['plugins']],
-    ['ci.yml (shipped)', ['.github/workflows/ci.yml'], RENAME_JOBS],
+    ['ci.yml (shipped)', ['.github/workflows/ci.yml'], ['renamed']],
     [
       'plugin-ci.yml (kit-only; plugin repositories run it)',
       ['.github/workflows/plugin-ci.yml'],
       [],
     ],
-    ['the gate', ['packages/kit-tools/bin/gate.mjs'], RENAME_JOBS],
-    ['a file no rule names', ['some-new-dir/x.ts'], RENAME_JOBS],
+    ['the gate', ['packages/kit-tools/bin/gate.mjs'], ['exit', 'renamed']],
+    ['a file no rule names', ['some-new-dir/x.ts'], ['renamed']],
     [
       'a kit-only change beside a shipped one',
       ['docs/plans/x.md', 'apps/web/src/api/index.ts'],
-      RENAME_JOBS,
+      ['renamed'],
     ],
   ]
   for (const [what, changed, expected] of cases) {
@@ -159,14 +172,14 @@ describe('exit drops lint, typecheck and build because renamed runs them', () =>
     expect(text).toMatch(/- run: TEST_KIT_PACKAGES=all pnpm gate verify test\n/)
   })
 
-  it('no change runs exit without renamed', () => {
-    // Every path exit's rule names, and every kitOnly glob: renamed runs for each.
+  it('no change that reaches a copy runs exit without renamed', () => {
+    // A kitOnly path is gone from the copy, so its lint, typecheck and build cannot differ.
+    const kitOnly = KIT_ONLY.map(g => g.replace(/\*\*$/, ''))
     const probes = [
       ...JOB_PATHS.exit.run.flatMap(e => ('glob' in e ? [e.glob.replace(/\*\*$/, 'x.ts')] : [])),
-      ...KIT_ONLY.map(g => g.replace(/\*\*$/, 'x.md')),
       'packages/kit-core/src/config.ts',
       'apps/web/src/api/index.ts',
-    ]
+    ].filter(f => f === '.github/workflows/kit.yml' || !kitOnly.some(k => f.startsWith(k)))
     for (const file of probes) {
       const v = jobVerdicts([file], { kitOnly: KIT_ONLY })
       expect(v.exit.run && !v.renamed.run, `${file} runs exit without renamed`).toBe(false)

@@ -34,7 +34,8 @@ import {
 import {
   awaitPluginMatrix,
   dispatchPluginMatrix,
-  pluginMatrixLines,
+  kitRangeProblems,
+  pluginMatrixVerdict,
   type ToolResult,
 } from '../../../../scripts/release.mjs'
 
@@ -316,8 +317,8 @@ describe('the workflow', () => {
     }
   })
 
-  it('runs on a kit tag, on dispatch and as a reusable workflow, one `matrix <id>` job each', () => {
-    expect(WORKFLOW).toMatch(/push:\n\s+tags: \['\[0-9\]\+\.\[0-9\]\+\.\[0-9\]\+'\]/)
+  it('runs on dispatch and as a reusable workflow, never on a push, one `matrix <id>` job each', () => {
+    expect(WORKFLOW).not.toMatch(/^ {2}push:/m)
     expect(WORKFLOW).toContain('workflow_dispatch:')
     expect(WORKFLOW).toContain('workflow_call:')
     expect(WORKFLOW).toContain(`name: matrix ${'${{'} matrix.id }}`)
@@ -326,14 +327,9 @@ describe('the workflow', () => {
     expect(WORKFLOW).toMatch(/run-name: >-\n.*inputs\.request_id/)
   })
 
-  it("proves the pushed tag only on the kit's own push, never a calling repository's tag", () => {
-    const pushGuards = WORKFLOW.split('\n').filter(l => l.includes("github.event_name == 'push'"))
-    expect(pushGuards.length).toBeGreaterThan(0)
-    for (const line of pushGuards) {
-      expect(line).toContain(
-        "github.repository == 'rocketflare-dev/rocketflare' && github.event_name == 'push'"
-      )
-    }
+  it("never proves the pushed tag: it is a calling repository's, and names no kit", () => {
+    expect(WORKFLOW).not.toContain("github.event_name == 'push'")
+    expect(WORKFLOW).toContain('ref="$INPUT_REF"')
   })
 
   it('refuses a plugins ref that `plugin add <repo>@<ref>` would read as a path', () => {
@@ -421,30 +417,83 @@ describe('kit:release and the matrix', () => {
   }
   const ok = (stdout = ''): ToolResult => ({ status: 0, stdout, stderr: '' })
 
-  it('says it did not check when gh is missing, and never throws', () => {
+  /** `gh`/`git` as a release on a pushed `main` finds them, with the matrix runs GitHub lists. */
+  const NOW = Date.parse('2026-12-28T12:00:00Z')
+  const release = (runs: object[] = [], head = SHA) =>
+    runner({
+      'gh --version': ok('gh 2'),
+      'git ls-remote origin refs/heads/main': ok(`${SHA}\trefs/heads/main\n`),
+      'git rev-parse HEAD': ok(`${head}\n`),
+      'gh run list': ok(JSON.stringify(runs)),
+      'gh workflow run': ok(),
+    })
+  const dispatch = (r: ReturnType<typeof release>, changed: string[] | null = []) =>
+    dispatchPluginMatrix({
+      version: '1.0.0',
+      root: REPO_ROOT,
+      run: r.run,
+      now: () => NOW,
+      changed: () => changed,
+    })
+  const fresh = { requestId: `release-1.0.0-${NOW}`, sha: SHA, unpushed: false, reused: false }
+
+  it('no gh is no verdict, and no verdict is not ok', () => {
     const { run } = runner({ 'gh --version': { status: -1, stdout: '', stderr: 'ENOENT' } })
     const handle = dispatchPluginMatrix({ version: '1.0.0', root: '.', run })
     expect(handle).toEqual({ skipped: 'gh is not installed' })
-    expect(awaitPluginMatrix(handle, { run })).toEqual([
-      '⚠ plugin matrix not checked: gh is not installed',
-    ])
+    expect(awaitPluginMatrix(handle, { run })).toEqual({
+      ok: false,
+      lines: ['error: no plugin matrix verdict: gh is not installed'],
+    })
   })
 
-  it('dispatches against origin/main with a request id, and notes unpushed commits', () => {
-    const { run, calls } = runner({
-      'gh --version': ok('gh 2'),
-      'git ls-remote origin refs/heads/main': ok(`${SHA}\trefs/heads/main\n`),
-      'git rev-parse HEAD': ok(`${'b'.repeat(40)}\n`),
-      'gh workflow run': ok(),
-    })
-    const handle = dispatchPluginMatrix({ version: '1.0.0', root: '.', run, now: () => 42 })
-    expect(handle).toEqual({ requestId: 'release-1.0.0-42', sha: SHA, unpushed: true })
-    expect(calls).toContain(
-      `gh workflow run plugin-matrix.yml --ref main -f kit_ref=${SHA} -f request_id=release-1.0.0-42`
+  it('dispatches against origin/main with a request id', () => {
+    const r = release()
+    expect(dispatch(r)).toEqual(fresh)
+    expect(r.calls).toContain(
+      `gh workflow run plugin-matrix.yml --ref main -f kit_ref=${SHA} -f request_id=release-1.0.0-${NOW}`
     )
   })
 
-  it('a refused dispatch is a reason, not a failure', () => {
+  it('local commits it would not prove stop it, unless no plugin reaches them', () => {
+    const head = 'b'.repeat(40)
+    expect(dispatch(release([], head), ['CONTRIBUTING.md'])).toEqual({ ...fresh, unpushed: true })
+    for (const changed of [['packages/kit-sdk/src/a.ts'], null]) {
+      const r = release([], head)
+      expect(dispatch(r, changed).skipped).toMatch(/^HEAD is not origin\/main.*push or pull first/)
+      expect(r.calls.some(c => c.startsWith('gh workflow run'))).toBe(false)
+    }
+  })
+
+  it("takes a release's own green or running matrix on the same commit, and no other", () => {
+    const listed = (over: object) => ({
+      databaseId: 7,
+      displayTitle: `Plugin matrix ${SHA} [release-1.0.0-1]`,
+      status: 'completed',
+      conclusion: 'success',
+      createdAt: '2026-12-28T11:00:00Z',
+      url: 'https://run/7',
+      ...over,
+    })
+    for (const run of [listed({}), listed({ status: 'in_progress', conclusion: '' })]) {
+      const r = release([run])
+      expect(dispatch(r)).toEqual({ ...fresh, requestId: 'release-1.0.0-1', reused: true })
+      expect(r.calls.some(c => c.startsWith('gh workflow run'))).toBe(false)
+    }
+    const others = {
+      red: listed({ conclusion: 'failure' }),
+      'another commit': listed({
+        displayTitle: `Plugin matrix ${'c'.repeat(40)} [release-1.0.0-1]`,
+      }),
+      'by hand, maybe for some plugins': listed({ displayTitle: `Plugin matrix ${SHA} [mine]` }),
+      'a day old': listed({ createdAt: '2026-12-27T11:00:00Z' }),
+    }
+    for (const [what, run] of Object.entries(others)) {
+      expect(dispatch(release([run])), what).toEqual(fresh)
+    }
+  })
+
+  it('a refused dispatch is a reason, never a throw', () => {
     const { run } = runner({
       'gh --version': ok(),
       'git ls-remote': ok(`${SHA}\trefs/heads/main`),
@@ -456,7 +505,7 @@ describe('kit:release and the matrix', () => {
     })
   })
 
-  const handle = { requestId: 'release-1.0.0-42', sha: SHA, unpushed: false }
+  const handle = { requestId: 'release-1.0.0-42', sha: SHA, unpushed: false, reused: false }
   const runList = (status: string) =>
     ok(
       JSON.stringify([
@@ -488,32 +537,58 @@ describe('kit:release and the matrix', () => {
       ),
     })
     let clock = 0
-    const lines = awaitPluginMatrix(handle, { run, sleep: ms => (clock += ms), now: () => clock })
+    const verdict = awaitPluginMatrix(handle, { run, sleep: ms => (clock += ms), now: () => clock })
     expect(polls).toBe(3)
-    expect(lines).toEqual(['⚠ b fails on main: The kit gate, https://job/b'])
+    expect(verdict).toEqual({
+      ok: false,
+      lines: ['error: b fails on main: The kit gate, https://job/b'],
+    })
   })
 
   it('gives up at the deadline with the run to watch', () => {
     const { run } = runner({ 'gh run list': runList('in_progress') })
     let clock = 0
-    const lines = awaitPluginMatrix(handle, {
+    const verdict = awaitPluginMatrix(handle, {
       run,
       sleep: ms => (clock += ms),
       now: () => clock,
       timeoutMs: 60_000,
     })
-    expect(lines).toEqual(['⚠ plugin matrix still running: https://run/7 — gh run watch 7'])
+    expect(verdict).toEqual({
+      ok: false,
+      lines: ['error: no plugin matrix verdict: still running: https://run/7 — gh run watch 7'],
+    })
   })
 
-  it('prints one ✔ when every plugin is green', () => {
-    expect(
-      pluginMatrixLines(
-        [
-          { plugin: 'a', ok: true, conclusion: 'success', step: null, url: null },
-          { plugin: FULL_HOUSE, ok: true, conclusion: 'success', step: null, url: null },
-        ],
-        'u'
-      )
-    ).toEqual(['✔ plugin matrix              a, full-house pass on main'])
+  it('is ok only when every plugin is green and the run with them', () => {
+    const green = [
+      { plugin: 'a', ok: true, conclusion: 'success', step: null, url: null },
+      { plugin: FULL_HOUSE, ok: true, conclusion: 'success', step: null, url: null },
+    ]
+    expect(pluginMatrixVerdict(green, { url: 'u', conclusion: 'success' })).toEqual({
+      ok: true,
+      lines: ['✔ plugin matrix              a, full-house pass on main'],
+    })
+    // Red before any plugin job (the resolve step), or a run that listed none.
+    expect(pluginMatrixVerdict([], { url: 'u', conclusion: 'failure' }).ok).toBe(false)
+    expect(pluginMatrixVerdict([], { url: 'u', conclusion: 'success' }).ok).toBe(false)
+    expect(pluginMatrixVerdict(green, { url: 'u', conclusion: 'failure' }).ok).toBe(false)
+  })
+
+  it("holds the new version to each published plugin's kit range", () => {
+    const at = (id: string, kit: string | null) => ({ id, version: '4.0.0', kit })
+    const plugins = [at('a', '>=1.20.0 <2'), at('b', '^1.0.0'), at('c', null)]
+    expect(kitRangeProblems('1.26.0', plugins)).toEqual([])
+    expect(kitRangeProblems('2.0.0', plugins)).toEqual([
+      'a 4.0.0 supports kit >=1.20.0 <2',
+      'b 4.0.0 supports kit ^1.0.0',
+    ])
+  })
+
+  it('a release waits for the verdict before it writes anything', () => {
+    const source = readFileSync(path.join(REPO_ROOT, 'scripts/release.mjs'), 'utf8')
+    const wait = source.indexOf('const verdict = awaitPluginMatrix(matrixRun')
+    expect(wait).toBeGreaterThan(source.indexOf('runDivergentGate({ root: repoRoot'))
+    expect(wait).toBeLessThan(source.indexOf('writeFileSync(abs(repoRoot, j.notePath)'))
   })
 })

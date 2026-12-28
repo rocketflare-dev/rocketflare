@@ -185,6 +185,9 @@ async function toGroups(
       state === 'conflicting'
         ? [f, ...f.visibleConflicts.map(id => byId.get(id)).filter((x): x is ReadFact => !!x)]
         : [f]
+    // In one order whichever side asks: `preferredFact` breaks a tie by the order it is given, so
+    // two facts of one moment would each name the other, and neither would lead.
+    sides.sort((a, b) => (a.row.id < b.row.id ? -1 : 1))
     const preferred =
       sides.length < 2 ||
       preferredFact(
