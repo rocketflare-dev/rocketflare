@@ -7,8 +7,10 @@
  * is left, each with a kind, its files and the diff or conflict, package conflicts first, then
  * plugins, then scaffold diffs (`planItems` in `./upgrade-plan.mjs`).
  */
+
 import { mkdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
+import { DATA_STEPS } from '../database/data-steps.mjs'
 import { formatJson } from '../repository/json-format.mjs'
 import { repoPathProblem } from '../repository/repo-paths.mjs'
 import { fetchedPath } from './release-tree.mjs'
@@ -228,7 +230,9 @@ export function howToApplyLines(note, at = note.path) {
             ? ` (${PRESENT_HOW[s.how] ?? 'in place after the upgrade'})`
             : s.by === 'generated'
               ? ' (done by the upgrade: the migration it generated holds these tables)'
-              : ''
+              : s.by === 'data-step'
+                ? ' (done by the upgrade: the statements are at the end of the migration it generated)'
+                : ''
         return [`- ${first}${how}`, ...rest]
       }),
       ''
@@ -594,7 +598,15 @@ export function reportMarkdown(plan, { diffDir, run = null } = {}) {
       ...list(
         plan.database.generated ?? [],
         g =>
-          `generated: ${code(g.path)}${g.foreignKeysMoved?.length ? ` (${g.foreignKeysMoved.length} foreign key${g.foreignKeysMoved.length === 1 ? '' : 's'} moved after the unique index ${g.foreignKeysMoved.length === 1 ? 'it references' : 'they reference'}, which drizzle-kit wrote later)` : ''}`
+          `generated: ${code(g.path)}${g.foreignKeysMoved?.length ? ` (${g.foreignKeysMoved.length} foreign key${g.foreignKeysMoved.length === 1 ? '' : 's'} moved after the unique index ${g.foreignKeysMoved.length === 1 ? 'it references' : 'they reference'}, which drizzle-kit wrote later)` : ''}${
+            g.dataSteps?.length
+              ? `. The kit's data steps are at its end: ${DATA_STEPS.filter(s =>
+                  g.dataSteps.includes(s.id)
+                )
+                  .map(s => s.what)
+                  .join('; ')}`
+              : ''
+          }`
       ),
       ...list(
         plan.database.destructive ?? [],

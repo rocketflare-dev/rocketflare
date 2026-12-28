@@ -55,6 +55,7 @@ import {
   writeFileSync,
 } from 'node:fs'
 import path from 'node:path'
+import { DATA_STEPS } from '../database/data-steps.mjs'
 import {
   BIOME_CONFIG,
   kitTestsCommand,
@@ -2511,21 +2512,35 @@ const MIGRATE_STEP = /`pnpm db:migrate`/
  * migration the upgrade wrote holds every crossed release's tables, and a catch-up over several
  * releases would otherwise list one per release. Applying it still needs a database: when no step
  * left to do asks for `pnpm db:migrate` (the target release's own), the last one stays to do.
- * Released notes are never rewritten, so this is read from their text. `plan.porting` is redone.
+ * Released notes are never rewritten, so this is read from their text. A step that asks for SQL the
+ * upgrade appended to that migration is done too (`by: 'data-step'`). `plan.porting` is redone.
  */
 export function settleGeneratedSteps(plan) {
   const db = plan.database ?? {}
   if (!(db.generated?.length > 0) || (db.prompts ?? []).length > 0) return plan
   const settled = []
+  // The steps whose SQL the upgrade appended to the migration (`dataSteps`).
+  const appended = DATA_STEPS.filter(d => db.generated.some(g => g.dataSteps?.includes(d.id)))
+  let filled = false
   for (const n of plan.notes ?? []) {
     n.steps = (n.steps ?? []).map(step => {
+      if (
+        step.state === 'todo' &&
+        appended.some(d => d.version === n.version && d.step.test(step.text))
+      ) {
+        filled = true
+        return { ...step, state: 'done', by: 'data-step' }
+      }
       if (step.state !== 'todo' || !GENERATE_STEP.test(step.text.trim())) return step
       const done = { ...step, state: 'done', by: 'generated' }
       settled.push({ note: n, done, step })
       return done
     })
   }
-  if (settled.length === 0) return plan
+  if (settled.length === 0) {
+    if (filled) plan.porting = portingSummary(plan.notes)
+    return plan
+  }
   const migrateLeft = (plan.notes ?? []).some(n =>
     n.steps.some(s => s.state === 'todo' && MIGRATE_STEP.test(s.text))
   )

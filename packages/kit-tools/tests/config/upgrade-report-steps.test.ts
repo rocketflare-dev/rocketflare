@@ -285,4 +285,18 @@ describe('the steps that only ask for the generated migration', () => {
       ['todo'],
     ])
   })
+
+  it('marks a step done whose SQL the upgrade appended to the migration, and no other', () => {
+    const DATES =
+      "An app with documents already stored: copy the `UPDATE` at the end of the kit's `apps/web/migrations/0088_kit-document-dates.sql` into the generated migration."
+    const steps = { '1.25.0': [DATES, CUSTOM], '1.26.0': [DATES] }
+    const filled = plan(steps, 1)
+    Object.assign(filled.database.generated[0] as object, {
+      dataSteps: ['documents-written-when-added'],
+    })
+    expect(states(settleGeneratedSteps(filled))).toEqual([['done:data-step', 'todo'], ['todo']])
+    expect(filled.porting).toMatchObject({ items: 2, done: 1 })
+    // An app that had the column generated no such statement: the step stays a person's to read.
+    expect(states(settleGeneratedSteps(plan(steps, 1)))).toEqual([['todo', 'todo'], ['todo']])
+  })
 })
