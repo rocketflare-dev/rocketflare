@@ -7,6 +7,11 @@ copy of the kit forward without recreating anything its owner deleted.
 If you are running a copy: `pnpm kit:upgrade` tells you which of these you are missing. The 0.x
 notes are on the [`0.52` branch](https://github.com/rocketflare-dev/rocketflare/tree/0.52/docs/upgrades).
 
+## 1.26.0 — 2026-12-28
+
+A person whose role is confined to part of an app can finish an upload there again, an upgrade no longer brings 458,000 lines of test fixtures, and its report asks about several things earlier notes missed.
+[Porting note](docs/upgrades/1.26.0.md).
+
 ## 1.25.0 — 2026-12-28
 
 Search is part of the kit, one ⌘K box and one results page over everything a person may see, and a person can now change a fact the knowledge base got wrong, with undo, while an organisation's admin decides whether facts are collected at all.

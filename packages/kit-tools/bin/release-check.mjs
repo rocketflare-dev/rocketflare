@@ -194,15 +194,23 @@ function shippedFiles(root, manifest) {
   }
 }
 
-/** Reads a file as the last release shipped it: `(path) => text`, null when it had none. */
+/**
+ * Reads a file as the last release shipped it: `(path) => text`, null when it had none. A version
+ * with no tag here is the release being cut, so this tree is what it ships.
+ */
 function releasedText(root) {
+  const git = (...args) => spawnSync('git', args, { cwd: root, encoding: 'utf8' })
   const texts = new Map()
-  return file => {
-    if (!texts.has(file)) {
-      const { version } = JSON.parse(read(root, 'package.json'))
-      const r = spawnSync('git', ['show', `${version}:${file}`], { cwd: root, encoding: 'utf8' })
-      texts.set(file, r.status === 0 ? r.stdout : null)
+  const lookUp = file => {
+    const { version } = JSON.parse(read(root, 'package.json'))
+    if (git('rev-parse', '--verify', '--quiet', `refs/tags/${version}`).status === 0) {
+      const r = git('show', `${version}:${file}`)
+      return r.status === 0 ? r.stdout : null
     }
+    return existsSync(path.join(root, file)) ? read(root, file) : null
+  }
+  return file => {
+    if (!texts.has(file)) texts.set(file, lookUp(file))
     return texts.get(file)
   }
 }
