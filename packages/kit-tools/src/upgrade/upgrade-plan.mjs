@@ -2250,6 +2250,21 @@ export function ownCodeFiles(root) {
 }
 
 /**
+ * Where a file of one of the app's OWN plugin packages (`packages/plugin-<id>/src/` and `tests/`)
+ * would sit were that code in `apps/web/`: the path a `grep` over the app's code asks its glob
+ * about too, since an app may keep a domain's code in such a package. Null for any other file, a
+ * package installed from a release included: that code is its publisher's to change.
+ * `ownPackages` is `classifyPluginFolders(root).appOwned`.
+ */
+export function ownPluginCodePath(rel, ownPackages) {
+  const m = rel.match(/^packages\/([^/]+)\/((?:src|tests)\/.+)$/)
+  return m && ownPackages.includes(m[1]) ? `apps/web/${m[2]}` : null
+}
+
+/** Does the glob search a folder (`apps/web/src/**`, or the folder's bare name), not name files? */
+const searchesFolder = glob => glob.includes('**') || /^apps\/web\/(?:src|tests)\/?$/.test(glob)
+
+/**
  * The porting notes this upgrade crosses, each step's condition evaluated against the app once:
  * `{ evaluate, takeKit }`. `evaluate(condition)` is the memoised answer `noteSteps` reads;
  * `takeKit` maps each file a step whose condition holds says to take whole (`resolve: take-kit`)
@@ -2268,7 +2283,8 @@ export function ownCodeFiles(root) {
  * `grep <glob> <regex>` reads the app's own code (`ownCodeFiles`) and counts only what the app
  * wrote: every match in a file the base release did not ship, and in one it shipped, a match the
  * base release's file (rendered as above) does not have as often. Untouched kit scaffold never
- * makes a `grep` true. `present <glob> <regex>` counts that scaffold too. `absent <glob> <regex>` is true when no file under `<glob>` that the app
+ * makes a `grep` true. A glob that searches a folder of `apps/web/` searches the app's own plugin
+ * packages too (`ownPluginCodePath`). `present <glob> <regex>` counts that scaffold too. `absent <glob> <regex>` is true when no file under `<glob>` that the app
  * has (the same list, its whole text, kit scaffold included) matches.
  */
 function gateNotes({ root, base, target, format }) {
@@ -2366,11 +2382,20 @@ function gateNotes({ root, base, target, format }) {
     }
     return appText.get(rel)
   }
-  const matchesIn = (glob, regex) => {
+  let ownPackages = null
+  const inOwnPlugin = (rel, glob) => {
+    if (!searchesFolder(glob)) return false
+    ownPackages ??= classifyPluginFolders(root, {
+      kitIds: Object.keys(base.manifest.packages),
+    }).appOwned
+    const asApp = ownPluginCodePath(rel, ownPackages)
+    return asApp !== null && underGlob(asApp, glob)
+  }
+  const matchesIn = (glob, regex, { inPlugins = false } = {}) => {
     own ??= ownCodeFiles(root)
     const re = new RegExp(regex, 'm')
     return own.filter(rel => {
-      if (!underGlob(rel, glob)) return false
+      if (!underGlob(rel, glob) && !(inPlugins && inOwnPlugin(rel, glob))) return false
       const text = textOf(rel)
       return text !== null && re.test(text)
     })
@@ -2393,7 +2418,7 @@ function gateNotes({ root, base, target, format }) {
   const grepHits = new Map()
   for (const c of conditions) {
     if (c.kind !== 'grep' || grepHits.has(c.source)) continue
-    grepHits.set(c.source, matchesIn(c.glob, c.regex))
+    grepHits.set(c.source, matchesIn(c.glob, c.regex, { inPlugins: true }))
   }
   prepareBase(new Set([...grepHits.values()].flat().filter(shipped)))
 

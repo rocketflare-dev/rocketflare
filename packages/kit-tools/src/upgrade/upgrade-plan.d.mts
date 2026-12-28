@@ -328,6 +328,7 @@ export function noteSteps(
 export type PresentHow = 'merged' | 'replaced' | 'added' | 'edited' | 'kept'
 export function portingSummary(notes: UpgradePlan['notes']): PortingSummary
 export function ownCodeFiles(root: string): string[]
+export function ownPluginCodePath(rel: string, ownPackages: readonly string[]): string | null
 export const NOT_OWN_CODE: readonly string[]
 export const RELEASED_EDITS_DIR: string
 /** Where a scaffold suggestion's diff and merge are written, under the report's folder. */

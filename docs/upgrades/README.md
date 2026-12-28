@@ -34,7 +34,7 @@ A step is left out, or listed as done, when:
 | `info` | never an item: listed once under "New in this release" |
 | `edited <path>` | the app changed that file or folder. With `; resolve: take-kit` the kit's file is taken whole, and the app's is saved under `.upgrade/<version>/released-edits/` |
 | `exists <path>` | the app has it |
-| `grep <glob> <regex>` | the app wrote a match |
+| `grep <glob> <regex>` | the app wrote a match. `apps/web/src/**` also searches the `src/` of its own `packages/plugin-*`, not of a plugin installed from a release |
 | `present <glob> <regex>` | a file the app has matches, the kit's own lines included |
 | `absent <glob> <regex>` | no file matches |
 

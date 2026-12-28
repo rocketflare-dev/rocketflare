@@ -96,6 +96,12 @@ the upgrader evaluates against the app before it lists the step
 A `<glob>` reads `*` and `**` only. One with neither that names a folder covers every file in it (since 1.17; before,
 it matched nothing), and one with a wildcard is read as written: `apps/*` is the files directly in `apps/`.
 
+A `grep` whose glob holds `**`, or is `apps/web/src` or `apps/web/tests`, also searches the app's OWN plugin packages,
+reading `packages/plugin-<id>/src/` as `apps/web/src/` and its `tests/` as `apps/web/tests/`: write `apps/web/src/**`
+and both are covered. Own means `classifyPluginFolders(…).appOwned`: `.rocketflare.json` marks it `appOwned`, or it has
+neither a record there nor a `release.json`. A plugin installed from a release is its publisher's to change, so only a
+glob that names `packages/` or starts `**` reaches it.
+
 `grep`, `present` and `absent` read what git lists in the app's tree (tracked, and new files it does not
 ignore) less `node_modules`, `.upgrade/`, `docs/upgrades/`, the lockfile, build output, generated
 files and the migrations' `meta/` snapshots (`NOT_OWN_CODE` in `upgrade-plan.mjs`); an installed plugin's files
