@@ -15,6 +15,25 @@ import path from 'node:path'
 
 const SNAPSHOT_RE = /^\d+_snapshot\.json$/
 
+/** Puts back a migration no database has run; it drops every uncommitted one. */
+export const RESTORE_MIGRATIONS =
+  'git restore --staged --worktree apps/web/migrations && git clean -f apps/web/migrations'
+
+function journalEntries(meta) {
+  const file = path.join(meta, '_journal.json')
+  return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')).entries : []
+}
+
+/**
+ * Migrations with no snapshot at all: drizzle-kit would take the schema for new and write every
+ * table again. It happens when the newest migration's files are deleted by hand to generate it
+ * again, since the older snapshots went when it was written.
+ */
+export function snapshotsLost(migrationsDir) {
+  const meta = path.join(migrationsDir, 'meta')
+  return journalEntries(meta).length > 0 && !fs.readdirSync(meta).some(f => SNAPSHOT_RE.test(f))
+}
+
 /**
  * Delete every snapshot older than the journal's last migration's. Answers the names removed and,
  * when that migration's snapshot is missing, its name: nothing is removed then, because the newest
@@ -22,8 +41,7 @@ const SNAPSHOT_RE = /^\d+_snapshot\.json$/
  */
 export function pruneSnapshots(migrationsDir) {
   const meta = path.join(migrationsDir, 'meta')
-  const journal = JSON.parse(fs.readFileSync(path.join(meta, '_journal.json'), 'utf8'))
-  const last = journal.entries.at(-1)
+  const last = journalEntries(meta).at(-1)
   if (!last) return { removed: [], missing: null }
   const keep = `${last.tag.split('_')[0]}_snapshot.json`
   if (!fs.existsSync(path.join(meta, keep))) return { removed: [], missing: keep }

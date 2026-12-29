@@ -191,6 +191,8 @@ export interface UpgradePlan {
     migrations: { version: string; migration: string }[]
     /** The migrations `drizzle-kit generate` wrote (filled by `--apply`). */
     generated: { path: string; foreignKeysMoved?: string[]; dataSteps?: string[] }[]
+    /** The older drizzle snapshots deleted with the generated migration, when there were any. */
+    snapshotsRemoved?: number
     /** Their statements that are not plainly additive (`destructive-sql.mjs`). */
     destructive: { path: string; line: number; text: string; kind: string; why: string }[]
     /** Their additive statements a person should still read (`reviewStatements`). */
