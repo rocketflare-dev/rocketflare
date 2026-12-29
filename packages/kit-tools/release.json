@@ -2061,7 +2061,7 @@
     "kit-tools": {
       "name": "@rocketflare/kit-tools",
       "version": "1.27.1",
-      "digest": "a97492f49870d9cf00830d1bb7d8a2bac5e545c154221500c6b41a4496c370da",
+      "digest": "2dc40191c44d25f93592d988ba98560a9a4a0cd26a5a63fa6c1ebe6f4acfdfe3",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "oxc-parser": "0.160.0",
@@ -2533,7 +2533,7 @@
         "tests/config/units-lib.test.ts": "e1ab113e0922d5a491e6e9e105fa5d85b39830c9edddeb96e61d831331c28295",
         "tests/config/unscoped.test.ts": "673cc9ffd431d5b1afe6b52d5fd3fd4f4f0e73c1a96aa7129bfa6990164bd461",
         "tests/config/update-check-lib.test.ts": "631d898f292cd30c16689e317a263fd2b5909b93a217837ab61127a3e77c878b",
-        "tests/config/upgrade-after-install.test.ts": "51b8c6c9ed32fcf1e4abb0876e3e81cece67a4c1ba1ce0047d228f1779189456",
+        "tests/config/upgrade-after-install.test.ts": "ef469442b7ed621be44e45c7c858ab9d6ab5bbef554c2c5d67d86a6c8e0a9487",
         "tests/config/upgrade-anchored-edits.test.ts": "108d6e54eb0f262a5204328f3fa7c2f18592474cb97f7f197a30d9407b46d669",
         "tests/config/upgrade-apply.test.ts": "bdb18b2538dd615b85f38ce25b085be9de79d9ca0acedae510b10e6029a60c7b",
         "tests/config/upgrade-conflicts.test.ts": "3f31663020758d3b17097fa3ea29bc2727f392827772662334f26a06d417f2bb",

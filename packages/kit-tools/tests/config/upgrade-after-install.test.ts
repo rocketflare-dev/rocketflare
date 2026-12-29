@@ -261,6 +261,18 @@ describe('drizzle-kit generate in --apply', () => {
     copy.commit('two migrations')
     const git = (...args: string[]) =>
       execFileSync('git', args, { cwd: copy.root, encoding: 'utf8' })
+    // A CI runner has no git identity of its own.
+    const identity = {
+      GIT_AUTHOR_NAME: 'Test',
+      GIT_AUTHOR_EMAIL: 'test@example.com',
+      GIT_COMMITTER_NAME: 'Test',
+      GIT_COMMITTER_EMAIL: 'test@example.com',
+    }
+    const commitOlder = () =>
+      execFileSync('sh', ['-c', COMMIT_OLDER_SNAPSHOTS], {
+        cwd: copy.root,
+        env: { ...process.env, ...identity },
+      })
     const r = upgrade(copy, ['--to', '1.0.1', '--apply'], {
       respond: line => {
         if (!line.includes('drizzle-kit')) return undefined
@@ -285,7 +297,7 @@ describe('drizzle-kit generate in --apply', () => {
     expect(total.files).toBe(snapshots.files + kitPart.files + rest.files)
     expect(git('diff', '--cached', '--name-only')).toBe('')
 
-    execFileSync('sh', ['-c', COMMIT_OLDER_SNAPSHOTS], { cwd: copy.root })
+    commitOlder()
     expect(git('show', '--name-status', '--format=').trim()).toBe(
       'D\tapps/web/migrations/meta/0000_snapshot.json'
     )
@@ -294,7 +306,7 @@ describe('drizzle-kit generate in --apply', () => {
       /^R\d+\t.*0001_snapshot\.json\t.*0002_snapshot\.json$/m
     )
     // Nothing deleted and unstaged is left: run again, it commits nothing that is staged.
-    execFileSync('sh', ['-c', COMMIT_OLDER_SNAPSHOTS], { cwd: copy.root })
+    commitOlder()
     expect(git('diff', '--cached', '--name-only')).toContain('0002_snapshot.json')
   })
 
