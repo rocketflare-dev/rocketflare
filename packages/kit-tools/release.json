@@ -162,7 +162,7 @@
     "kit-ai": {
       "name": "@rocketflare/kit-ai",
       "version": "1.26.0",
-      "digest": "81225f0350758d3fac40ea9e460a800d3af60cc76e4665abedc1c7c13bf80a76",
+      "digest": "23fca35ce3ff4a5e2e8288ebbc8943fe077887e91aa139b3eb0f694d8cb39fb7",
       "dependencies": {
         "@ag-ui/encoder": "1.0.4",
         "@anthropic-ai/sdk": "1.23.0",
@@ -439,7 +439,7 @@
         "tests/config/rerank.test.ts": "50f17b909923122407be6767dca739cd72d5325b2e71e51877c10ebc44c338cc",
         "tests/config/search-text-config.test.ts": "be068dbb30e9985c703c610809611ff748cd5a1f49ade8ccc43cd5fa06966c3f",
         "tests/config/thinking-catalog.test.ts": "fa8c80d1db10c8b2ebaafdda5ac40ce5c01664c0c614536ca8081a232cf5c22c",
-        "tests/config/tool-cards.test.ts": "4e141cc3b2854dab85d8cfcad7424084208fd125ab2989854fbacb9e5b3aff30",
+        "tests/config/tool-cards.test.ts": "b979751000dccbbdd232825e62e2885ffd8ed0b846d1c653facd0827c41da073",
         "tests/config/tool-egress.test.ts": "48348fd59a0a6174ff853815a1fe3eaef57df431e0f363dd63768b6d738304a1",
         "tests/config/tool-governance.test.ts": "088c3c9126d347e54b5eaa457ba27921e92486418a496a05e829a8e48be6b5e2",
         "tests/config/tool-label-hint.test.ts": "5152de696e498e1b1e4e30f3cf240db1b117709f3f79a4e3c50f405cb0fe269b",
