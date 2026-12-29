@@ -74,6 +74,7 @@ export interface ToolRow {
   model?: true
   input?: unknown
   result?: unknown
+  /** It was refused, broke, or its answer says the service behind it failed. */
   isError: boolean
   /** False while the call has not returned yet (the row spins). */
   done: boolean
@@ -326,13 +327,21 @@ export function buildTimeline(events: readonly TimelineEvent[]): TimelineRow[] {
         const parsed = agentToolEndEventDataSchema.safeParse(event.data)
         const {
           name: rawName,
-          isError,
+          isError: broke,
+          failure,
           toolCallId,
           kind: callKind,
           ...rest
         } = parsed.success
           ? parsed.data
-          : { name: 'tool', isError: undefined, toolCallId: undefined, kind: undefined }
+          : {
+              name: 'tool',
+              isError: undefined,
+              failure: undefined,
+              toolCallId: undefined,
+              kind: undefined,
+            }
+        const isError = broke || failure !== undefined
         const name = rawName || 'tool'
         const result = toolPayload(rest, 'result')
         const index = openTools.get(toolCallId ?? name)?.shift()
@@ -648,7 +657,9 @@ export interface RunWorkStats {
   decisions: number
   questions: number
   /** Per-tool totals, busiest first. Model calls are not tools: they are counted below. */
-  tools: { name: string; calls: number; totalMs: number | null }[]
+  tools: { name: string; calls: number; failed: number; totalMs: number | null }[]
+  /** Tools the model loaded from their cards (`load_tools`) and never called, in the order it asked. */
+  loadedUnused: string[]
   /** Model calls the runtime recorded, the failed ones, and the tokens the answered ones used. */
   modelCalls: number
   failedModelCalls: number
@@ -670,8 +681,18 @@ export function modelUsage(result: unknown): { inputTokens: number; outputTokens
   }
 }
 
+/** The kit's tool that loads others from their cards (`kit-ai` tool-loop/tool-cards). */
+const LOAD_TOOLS = 'load_tools'
+
+const namesIn = (input: unknown): string[] => {
+  const names =
+    input && typeof input === 'object' ? (input as { names?: unknown }).names : undefined
+  return Array.isArray(names) ? names.filter(name => typeof name === 'string') : []
+}
+
 export function selectWorkStats(rows: readonly TimelineRow[]): RunWorkStats {
-  const tools = new Map<string, { calls: number; totalMs: number | null }>()
+  const tools = new Map<string, { calls: number; failed: number; totalMs: number | null }>()
+  const loaded = new Set<string>()
   const stats: RunWorkStats = {
     steps: 0,
     toolCalls: 0,
@@ -685,6 +706,7 @@ export function selectWorkStats(rows: readonly TimelineRow[]): RunWorkStats {
     decisions: 0,
     questions: 0,
     tools: [],
+    loadedUnused: [],
     modelCalls: 0,
     failedModelCalls: 0,
     inputTokens: 0,
@@ -706,8 +728,10 @@ export function selectWorkStats(rows: readonly TimelineRow[]): RunWorkStats {
         }
         stats.toolCalls += 1
         if (row.isError) stats.failedToolCalls += 1
-        const entry = tools.get(row.name) ?? { calls: 0, totalMs: 0 }
+        const entry = tools.get(row.name) ?? { calls: 0, failed: 0, totalMs: 0 }
         entry.calls += 1
+        if (row.isError) entry.failed += 1
+        else if (row.name === LOAD_TOOLS) for (const name of namesIn(row.input)) loaded.add(name)
         entry.totalMs =
           entry.totalMs === null || row.durationMs === undefined
             ? null
@@ -740,8 +764,9 @@ export function selectWorkStats(rows: readonly TimelineRow[]): RunWorkStats {
     }
   }
   stats.tools = [...tools.entries()]
-    .map(([name, entry]) => ({ name, calls: entry.calls, totalMs: entry.totalMs }))
+    .map(([name, entry]) => ({ name, ...entry }))
     .sort((a, b) => b.calls - a.calls || a.name.localeCompare(b.name))
+  stats.loadedUnused = [...loaded].filter(name => !tools.has(name))
   return stats
 }
 
