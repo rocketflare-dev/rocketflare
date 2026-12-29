@@ -18,6 +18,7 @@ export const PLUGINS_INTRO: string
 export const TAKE_KIT_HEADING: string
 export const TAKE_KIT_INTRO: string
 export const NEW_IN_RELEASE_HEADING: string
+export const REVIEW_SIZE_HEADING: string
 export const CONFLICTS_HEADING: string
 export const CONFLICTS_INTRO: string
 export const RETIRED_HEADING: string

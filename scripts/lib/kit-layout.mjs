@@ -1832,6 +1832,9 @@ export const LAYOUT = Object.freeze({
       'upgrade/step-conditions.mjs':
         'a porting-note step’s `<!-- applies: … -->` condition: the grammar the release check, the fold and `kit:upgrade` read',
       'upgrade/step-conditions.d.mts': 'with its module',
+      'upgrade/review-size.mjs':
+        "what the upgrade's diff is made of, for the report: snapshots, the kit's files and the part to review",
+      'upgrade/review-size.d.mts': 'with its module',
       'upgrade/schema-reach.mjs':
         'the files the schema barrel imports, followed with no parser: `kit:upgrade --apply` defers drizzle-kit only for a conflict marker in one',
       'upgrade/schema-reach.d.mts': 'with its module',

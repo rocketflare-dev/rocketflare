@@ -200,6 +200,8 @@ export interface UpgradePlan {
     /** A question `drizzle-kit generate` stopped on, or a run stopped as stuck. */
     prompts: string[]
   }
+  /** The diff `--apply` left, in parts (`review-size.mjs`); `null` when git could not say. */
+  reviewSize?: import('./review-size.mjs').ReviewSize | null
   exportChanges: { package: string; added: string[]; removed: string[]; changed: string[] }[]
   notes: {
     version: string

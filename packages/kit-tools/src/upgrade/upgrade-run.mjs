@@ -40,7 +40,7 @@ import {
 import path from 'node:path'
 import { appendDataSteps } from '../database/data-steps.mjs'
 import { orderForeignKeys } from '../database/internal/statement-order.mjs'
-import { pruneSnapshots } from '../database/rolling-snapshot.mjs'
+import { COMMIT_OLDER_SNAPSHOTS, pruneSnapshots } from '../database/rolling-snapshot.mjs'
 import { formatJson } from '../repository/json-format.mjs'
 import { isKitRepository } from '../repository/kit-repository.mjs'
 import { checkBase } from './base-check.mjs'
@@ -73,6 +73,7 @@ import {
   verifyReleaseTree,
   workDirOf,
 } from './release-tree.mjs'
+import { reviewSize, reviewSizeLines } from './review-size.mjs'
 import { conflictsInSchema } from './schema-reach.mjs'
 import {
   MIGRATIONS_DIR,
@@ -83,6 +84,7 @@ import {
 } from './upgrade-plan.mjs'
 import {
   lineCountGroups,
+  REVIEW_SIZE_HEADING,
   RUNS_CODE_HEADING,
   RUNS_CODE_INTRO,
   runsCodeLines,
@@ -1203,6 +1205,7 @@ function applyPlan({ root, plan, workDir, rootRel, run, formatWritten, log, warn
     warn(`  migration ${d.path}:${d.line}: to read: ${d.kind}: ${d.why}`)
   }
   for (const q of plan.database.prompts) warn(`  ${q}`)
+  plan.reviewSize = reviewSize(root)
   const runInfo = {
     summary:
       failed === null
@@ -1225,6 +1228,11 @@ function applyPlan({ root, plan, workDir, rootRel, run, formatWritten, log, warn
   }
   log(`To undo: ${UNDO}${installed ? ' && pnpm install' : ''}`)
   for (const line of conflictsOutput(plan, rootRel)) log(line)
+  const size = reviewSizeLines(plan.reviewSize)
+  if (size.length > 0) log(`\n${REVIEW_SIZE_HEADING}:\n${size.join('\n').replaceAll('**', '')}`)
+  if (plan.database.snapshotsRemoved > 1) {
+    log(`Commit the older snapshots by themselves first:\n  ${COMMIT_OLDER_SNAPSHOTS}`)
+  }
   log(`The report: ${path.relative(root, report.md)}`)
   log(itemsLine(plan, { applied: true }))
   return { exitCode: failed === null ? EXIT.ok : EXIT.refused, plan, report }

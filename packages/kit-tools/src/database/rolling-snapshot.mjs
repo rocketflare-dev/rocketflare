@@ -19,6 +19,15 @@ const SNAPSHOT_RE = /^\d+_snapshot\.json$/
 export const RESTORE_MIGRATIONS =
   'git restore --staged --worktree apps/web/migrations && git clean -f apps/web/migrations'
 
+/**
+ * Commits the removed snapshots by themselves, so the first clean-up (hundreds of thousands of lines
+ * in an app with many migrations) does not bury the change beside it. The last one deleted is left
+ * for the migration's commit, where git shows the new snapshot as its rename. Run from the root,
+ * before any `git add`.
+ */
+export const COMMIT_OLDER_SNAPSHOTS =
+  "git ls-files -d 'apps/web/migrations/meta/*_snapshot.json' | sed '$d' | xargs -r git commit -m 'Remove the older Drizzle snapshots' --"
+
 function journalEntries(meta) {
   const file = path.join(meta, '_journal.json')
   return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')).entries : []
