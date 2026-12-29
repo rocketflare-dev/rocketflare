@@ -543,7 +543,7 @@ Never edit one by hand. `pnpm kit:regen` runs the first five, in this order:
 | `packages/kit-testkit/ROUTE-CASES.md` | `ROUTE_CASES_WRITE=1 pnpm test config packages/kit-testkit/tests/config/route-cases.test.ts`, then `pnpm kit:regen` |
 | `docs/roles-table.md` | `pnpm web roles:table` |
 | `apps/web/worker-configuration.d.ts` | `pnpm typecheck` |
-| `apps/web/migrations/` | `pnpm db:generate` |
+| `apps/web/migrations/` (one drizzle snapshot, the newest: `apps/web/tests/kit-only/rolling-snapshot.test.ts`) | `pnpm db:generate` |
 | `docs/upgrades/<version>.md`, `CHANGELOG.md` | `pnpm kit:release <version>` |
 
 A new one that nobody reviews gets a line in `.gitattributes`, so GitHub collapses it. The baselines stay open.

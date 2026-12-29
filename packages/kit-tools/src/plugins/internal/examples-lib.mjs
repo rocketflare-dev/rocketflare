@@ -74,6 +74,7 @@ import { randomUUID } from 'node:crypto'
 import fs from 'node:fs'
 import { createRequire } from 'node:module'
 import path from 'node:path'
+import { pruneSnapshots } from '../../database/rolling-snapshot.mjs'
 import { containedPath, repoPathProblem } from '../../repository/repo-paths.mjs'
 import { applyReplacements, deriveNames } from '../../setup/internal/rename-lib.mjs'
 import { globToRegExp } from '../../upgrade/internal/upgrade-lib.mjs'
@@ -1086,7 +1087,7 @@ export function flagCleanupSql(flags) {
  * Write the plan's flag cleanup as the next migration under `MIGRATIONS_DIR`, as
  * `drizzle-kit generate --custom` writes one: the SQL file, its journal entry, and a snapshot that
  * copies the previous one (the schema is unchanged, so the next `db:generate` still diffs from it
- * and writes the DROP TABLEs). Answers the file written, or null: no flags, no migrations folder,
+ * and writes the DROP TABLEs), which it then replaces. Answers the file written, or null: no flags, no migrations folder,
  * or a migration of that name already there (a removal finished by a second run).
  */
 export function writeFlagMigration(root, plan, { now = Date.now(), uuid = randomUUID } = {}) {
@@ -1121,6 +1122,7 @@ export function writeFlagMigration(root, plan, { now = Date.now(), uuid = random
     breakpoints: true,
   })
   fs.writeFileSync(journalFile, JSON.stringify(journal, null, 2))
+  pruneSnapshots(dir)
   return `${MIGRATIONS_DIR}/${tag}.sql`
 }
 

@@ -573,6 +573,7 @@ describe('feature flags', () => {
       version: '7',
       tables: { x: {} },
     })
+    expect(existsSync(path.join(root, 'apps/web/migrations/meta/0000_snapshot.json'))).toBe(false)
     // A second run (a half-finished removal) writes nothing more.
     expect(writeFlagMigration(root, plan)).toBeNull()
     expect(JSON.parse(read(root, 'apps/web/migrations/meta/_journal.json')).entries).toHaveLength(2)

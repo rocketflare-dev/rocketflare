@@ -6,8 +6,8 @@
  * upgraded app. The kit's own history was written a table at a time and hand-ordered, so nothing
  * else here saw it.
  *
- * The test cuts the migrations folder at 1.14.0's last file (the SQL, the journal and the
- * snapshots), runs drizzle-kit over today's schema into it as an upgrade does, puts the file in
+ * The test cuts the migrations folder at 1.14.0's last file (the SQL and the journal, with
+ * that release's snapshot from `fixtures/migrations/meta/`), runs drizzle-kit over today's schema into it as an upgrade does, puts the file in
  * order as `kit:upgrade` and `pnpm db:generate` do (`orderForeignKeys`), and applies the whole
  * folder to a scratch database on the test server, which is dropped afterwards.
  *
@@ -35,6 +35,8 @@ const WEB = path.resolve(import.meta.dirname, '../..')
 const MIGRATIONS = path.join(WEB, 'migrations')
 /** 1.14.0's last migration: the integrations tables all came after it. */
 const LAST_BEFORE = '0054_kit-tenant-departures'
+/** Its drizzle snapshot, which `migrations/meta/` no longer holds: only the newest stays there. */
+const SNAPSHOT = path.join(import.meta.dirname, 'fixtures/migrations/meta/0054_snapshot.json')
 const scratchName = `rf_gen_${crypto.randomUUID().replaceAll('-', '').slice(0, 12)}`
 const env = { ...process.env, DATABASE_DRIVER: 'postgres', NEON_LOCAL_PROXY: '' }
 
@@ -44,7 +46,7 @@ function scratchUrl(): string {
   return url.toString()
 }
 
-/** The migrations folder as an app on 1.14.0 has it: the SQL, the journal and the snapshots. */
+/** The migrations folder as an app on 1.14.0 has it: the SQL, the journal and the newest snapshot. */
 function folderUpTo(tag: string): string {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rf-generate-'))
   const journal = JSON.parse(
@@ -57,11 +59,8 @@ function folderUpTo(tag: string): string {
   fs.writeFileSync(path.join(dir, 'meta/_journal.json'), JSON.stringify({ ...journal, entries }))
   for (const entry of entries) {
     fs.copyFileSync(path.join(MIGRATIONS, `${entry.tag}.sql`), path.join(dir, `${entry.tag}.sql`))
-    const snapshot = `meta/${entry.tag.slice(0, 4)}_snapshot.json`
-    if (fs.existsSync(path.join(MIGRATIONS, snapshot))) {
-      fs.copyFileSync(path.join(MIGRATIONS, snapshot), path.join(dir, snapshot))
-    }
   }
+  fs.copyFileSync(SNAPSHOT, path.join(dir, 'meta', path.basename(SNAPSHOT)))
   return dir
 }
 

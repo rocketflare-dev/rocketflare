@@ -1716,6 +1716,9 @@ export const LAYOUT = Object.freeze({
       'database/internal/statement-order.mjs':
         'a foreign key drizzle-kit wrote before the unique index it references, found and moved below it: `db:generate`, `kit:upgrade` and the `migration-order` kit check read it',
       'database/internal/statement-order.d.mts': 'with its module',
+      'database/rolling-snapshot.mjs':
+        'only the newest drizzle snapshot kept beside the migrations: `db:generate` and `examples remove` run it',
+      'database/rolling-snapshot.d.mts': 'with its module',
       'database/data-steps.mjs':
         'the rows a release fills once its migration has run, appended to the migration an app generates: `db:generate` and `kit:upgrade` read it',
       'database/data-steps.d.mts': 'with its module',
