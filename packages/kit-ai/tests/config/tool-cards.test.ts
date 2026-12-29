@@ -79,7 +79,7 @@ const results = (messages: readonly ChatMessage[]) =>
   )
 
 describe('when there are cards', () => {
-  it.each([
+  it.each<[string, Partial<RunToolLoopOptions>]>([
     ['few enough tools', { tools: [own, service(1), answer] }],
     ['none of a service', { tools: [...many().map(t => ({ ...t, service: undefined })), answer] }],
     ['the switch off', { toolCards: false as const }],
