@@ -21,7 +21,7 @@ manual: false
 - Commit the deleted `apps/web/migrations/meta/NNNN_snapshot.json` files together with the migration whose generation deleted them. Do not restore them: git history keeps them. <!-- applies: info -->
 - To generate a migration again before any database has run it, first put the folder back with `git restore --staged --worktree apps/web/migrations && git clean -f apps/web/migrations`, which drops every uncommitted migration. Deleting the new migration's files by hand, as was safe before, leaves no snapshot. <!-- applies: info -->
 - On an open branch that adds a migration, merge the base branch, take the base branch's whole `apps/web/migrations/`, run `pnpm db:generate` again and carry over any SQL written by hand. Do not keep both branches' snapshots. <!-- applies: info -->
-- Change a script or test of the app's own that reads an older `migrations/meta/NNNN_snapshot.json` to keep its own copy of that file. <!-- applies: grep ** _snapshot\.json -->
+- Change a script or test of the app's own that reads an older `migrations/meta/NNNN_snapshot.json` to keep its own copy of that file. <!-- applies: grep **/*s _snapshot\.json -->
 - Have a script of the app's own that runs `drizzle-kit generate` run `pnpm db:generate` instead: drizzle-kit alone leaves the older snapshot in place. <!-- applies: grep ** drizzle-kit['", ]+generate -->
 
 ## Conflicts to expect
