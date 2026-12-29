@@ -198,6 +198,8 @@ export interface IntegrationRequestInit extends RequestInit {
    * the rest still works; the tool's answer says what failed. A refused sign-in always counts.
    */
   countsForHealth?: false
+  /** Which product of the integration this calls (`drive`), for the call's span. Never a person's text. */
+  product?: string
 }
 
 /**

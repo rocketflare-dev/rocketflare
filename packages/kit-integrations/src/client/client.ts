@@ -6,7 +6,9 @@
  * **Every call**
  * - is pinned to the integration's `hosts` (https, default port, exact host). Any other host is
  *   refused before a byte is sent, so a model-chosen URL cannot carry the credential anywhere;
- * - attaches the credential itself (bearer, header or query), overriding the caller's;
+ * - attaches the credential itself (bearer, header or query), overriding the caller's. The client reads
+ *   it once and holds it ({@link CREDENTIAL_HELD_MS}): calls that start together share one read and one
+ *   refresh. A client lives for one piece of work, so a disconnection counts from the next one;
  * - follows redirects by hand: a hop to another host is allowed only to a public host, and the
  *   `Authorization` header, cookies and the key header go no further than the allowed host;
  * - refreshes an OAuth token ahead of expiry under a claim row (`tokens.ts`), and on a `401`
@@ -16,7 +18,7 @@
  * - counts towards the connection's health, unless the caller says its failure speaks for one product
  *   only (`countsForHealth: false`); a refused sign-in always does;
  * - has a timeout and a response-size cap, counted while streaming;
- * - is a span (`integration.fetch <id>`) carrying whom it ran as (`rocketflare.tenant_id`,
+ * - is a span (`integration.fetch <id>`), an error for any 4xx or 5xx but a 401 that a refresh mends, carrying whom it ran as (`rocketflare.tenant_id`,
  *   `user.id`, `rocketflare.run_id`, `rocketflare.integration.*`), never the URL's query or any
  *   header, and never an error message with a secret in it.
  *
@@ -32,7 +34,7 @@ import {
   contextAttributes,
   integrationAttributes,
 } from '@rocketflare/kit-core/observability/internal/genai-attributes'
-import type { TraceHandle } from '@rocketflare/kit-core/observability/internal/tracer'
+import { SpanFailure, type TraceHandle } from '@rocketflare/kit-core/observability/internal/tracer'
 import type { Actor } from '@rocketflare/kit-core/permissions/internal/actor'
 import { and, eq, isNull, lt, or } from 'drizzle-orm'
 import type { ConnectionRow } from '../connections'
@@ -43,14 +45,19 @@ import type {
   IntegrationRequestInit,
   IntegrationSdkHooks,
 } from '../define'
-import { readCredentials } from '../internal/credentials'
 import { effectiveSettings, environmentAddress, placedDefinition } from '../placement'
 import type { RegisteredIntegration } from '../registry'
 import { integrationConnections, integrationInstallations } from '../schema'
 import { type ClientEnv, DEFAULT_CLIENT_LIMITS, sleepFor } from './env'
 import { IntegrationError } from './errors'
 import { stillPlaced } from './still-placed'
-import { accessTokenFor, declaresAppOnlyFlow } from './tokens'
+import {
+  accessTokenFor,
+  declaresAppOnlyFlow,
+  readStored,
+  type Stored,
+  TOKEN_SKEW_MS,
+} from './tokens'
 import { hostAllowed, isPublicHostname, pinnableBaseUrl } from './url-guard'
 
 /** Whom a client acts as, and where in a run. */
@@ -64,6 +71,24 @@ export interface ActingParty {
   readonly runId?: string | null
   /** A model's tool makes the call: the organisation's account acts for a person only where it is shared. */
   readonly modelCall?: true
+}
+
+/** How long a client uses the credential it read before it reads it again. */
+export const CREDENTIAL_HELD_MS = 60_000
+/** A connection's last use is written at most this often. */
+const TOUCH_EVERY_MS = 60_000
+
+type Credential =
+  | { readonly kind: 'oauth'; readonly token: string }
+  | { readonly kind: 'api_key'; readonly key: string }
+  | { readonly kind: 'none' }
+
+/** The credential a client holds: being read, or read. */
+interface Held {
+  readonly readAt: number
+  readonly reading: Promise<{ credential: Credential; stored: Stored }>
+  credential?: Credential
+  expiresAt?: Date | null
 }
 
 const REDIRECTS = new Set([301, 302, 303, 307, 308])
@@ -143,6 +168,8 @@ export function createIntegrationClient(
      * address only, no declared host. An outbound webhook goes to one of them (`target`).
      */
     readonly pin?: 'declared' | 'address'
+    /** The short name of the MCP server the organisation added, for the span. */
+    readonly product?: string
   }
 ): IntegrationClient {
   const { registered, row, acting } = target
@@ -190,43 +217,65 @@ export function createIntegrationClient(
     }),
   }
 
+  let held: Held | null = null
+  let touchedAt = row.lastUsedAt?.getTime() ?? null
+
   /** Which kind of credential this connection holds: a stored `access` token means OAuth. */
-  async function stored() {
-    const opened = await readCredentials(env.db, env.cfg, {
-      tenantId: row.tenantId,
-      connectionId: row.id,
-    })
-    await stillPlaced(env, registered.definition, row)
-    return opened
-  }
-
-  async function oauthToken(opts?: { force: boolean; stale?: string }): Promise<string> {
-    return accessTokenFor(env, registered, row, opts)
-  }
-
-  async function credentialFor(): Promise<
-    { kind: 'oauth'; token: string } | { kind: 'api_key'; key: string } | { kind: 'none' }
-  > {
-    const opened = await stored()
-    if (hasOAuth && (opened.values.access || opened.values.grant || appOnlyFlow)) {
-      return { kind: 'oauth', token: await oauthToken() }
+  async function read(
+    refused: Credential | undefined
+  ): Promise<{ credential: Credential; stored: Stored; expiresAt: Date | null }> {
+    const stored = await readStored(env, registered, row)
+    if (hasOAuth && (stored.access || stored.grant || appOnlyFlow)) {
+      const { token, expiresAt } = await accessTokenFor(env, registered, row, {
+        read: stored,
+        ...(refused?.kind === 'oauth' && { force: true, stale: refused.token }),
+      })
+      return { credential: { kind: 'oauth', token }, stored, expiresAt }
     }
     if (apiKey) {
       const field = apiKey.keyField ?? apiKey.fields.find(f => f.secret)?.name
-      const key = field ? opened.values[field] : undefined
+      const key = field ? stored.values[field] : undefined
       if (!key) throw new IntegrationError('credential_missing', 'The connection has no credential')
-      return { kind: 'api_key', key }
+      return { credential: { kind: 'api_key', key }, stored, expiresAt: null }
     }
     if (hasOAuth)
       throw new IntegrationError('credential_missing', 'The connection has no credential')
-    return { kind: 'none' }
+    return { credential: { kind: 'none' }, stored, expiresAt: null }
   }
 
-  function attach(
-    url: URL,
-    headers: Headers,
-    credential: Awaited<ReturnType<typeof credentialFor>>
-  ): void {
+  /**
+   * The credential, read once for every call that needs it. `refused`: the one the vendor has just
+   * refused, so it is not answered again; of several calls refused together, one asks for a new one.
+   */
+  function credentialFor(refused?: Credential): Held['reading'] {
+    const at = now().getTime()
+    if (
+      held &&
+      (!refused || held.credential !== refused) &&
+      at - held.readAt < CREDENTIAL_HELD_MS &&
+      (!held.expiresAt || held.expiresAt.getTime() - TOKEN_SKEW_MS > at)
+    ) {
+      return held.reading
+    }
+    const mine: Held = {
+      readAt: at,
+      reading: read(refused).then(
+        got => {
+          mine.credential = got.credential
+          mine.expiresAt = got.expiresAt
+          return got
+        },
+        error => {
+          if (held === mine) held = null
+          throw error
+        }
+      ),
+    }
+    held = mine
+    return mine.reading
+  }
+
+  function attach(url: URL, headers: Headers, credential: Credential): void {
     if (credential.kind === 'oauth') headers.set('authorization', `Bearer ${credential.token}`)
     else if (credential.kind === 'api_key' && apiKey) {
       if (apiKey.place === 'bearer') headers.set('authorization', `Bearer ${credential.key}`)
@@ -240,11 +289,7 @@ export function createIntegrationClient(
     if (apiKey?.place === 'header' && apiKey.name) headers.delete(apiKey.name)
   }
 
-  async function send(
-    start: URL,
-    init: RequestInit,
-    credential: Awaited<ReturnType<typeof credentialFor>>
-  ): Promise<Response> {
+  async function send(start: URL, init: RequestInit, credential: Credential): Promise<Response> {
     let current = start
     let method = (init.method ?? 'GET').toUpperCase()
     let body = init.body
@@ -337,8 +382,12 @@ export function createIntegrationClient(
   async function traced<T>(
     name: string,
     extra: Record<string, string | number | boolean | undefined>,
-    fn: (span: TraceHandle | undefined) => Promise<T>
+    fn: (span: TraceHandle | undefined, failed: (type: string) => void) => Promise<T>
   ): Promise<T> {
+    let failure: string | undefined
+    const failed = (type: string) => {
+      failure = type
+    }
     const parent = activeSpan()
     const owned = parent
       ? undefined
@@ -355,12 +404,14 @@ export function createIntegrationClient(
       attributes: { ...attrs, ...extra },
     })
     try {
-      const result = await (span ? withActiveSpan(span, () => fn(span)) : fn(undefined))
-      span?.end()
+      const result = await (span
+        ? withActiveSpan(span, () => fn(span, failed))
+        : fn(undefined, failed))
+      span?.end(failure ? { error: new SpanFailure(failure) } : undefined)
       owned?.end()
       return result
     } catch (error) {
-      span?.end({ error: error instanceof IntegrationError ? error.message : 'call failed' })
+      span?.end({ error: error instanceof IntegrationError ? error : 'call failed' })
       owned?.end()
       throw error
     }
@@ -368,6 +419,9 @@ export function createIntegrationClient(
 
   async function touch(): Promise<void> {
     const at = now()
+    // The row in hand says when it was last used; so does this client, once it has written it.
+    if (touchedAt !== null && at.getTime() - touchedAt < TOUCH_EVERY_MS) return
+    touchedAt = at.getTime()
     try {
       await env.db
         .update(integrationConnections)
@@ -378,7 +432,7 @@ export function createIntegrationClient(
             eq(integrationConnections.id, row.id),
             or(
               isNull(integrationConnections.lastUsedAt),
-              lt(integrationConnections.lastUsedAt, new Date(at.getTime() - 60_000))
+              lt(integrationConnections.lastUsedAt, new Date(at.getTime() - TOUCH_EVERY_MS))
             )
           )
         )
@@ -391,10 +445,9 @@ export function createIntegrationClient(
     input: string | URL,
     {
       countsForHealth = true,
+      product = target.product,
       ...init
-    }: Omit<IntegrationRequestInit, 'countsForHealth'> & {
-      countsForHealth?: boolean
-    } = {}
+    }: Omit<IntegrationRequestInit, 'countsForHealth'> & { countsForHealth?: boolean } = {}
   ): Promise<Response> {
     // A refused sign-in is always counted: no caller can hide that the connection stopped working.
     const count = async (failed: boolean, refused = false) => {
@@ -410,9 +463,10 @@ export function createIntegrationClient(
         'http.request.method': (init.method ?? 'GET').toUpperCase(),
         'server.address': url.hostname,
         'url.path': url.pathname,
+        [ATTR.integrationProduct]: product,
       },
-      async span => {
-        let credential = await credentialFor()
+      async (span, failed) => {
+        let { credential } = await credentialFor()
         let refreshed = false
         let rateRetries = 0
         for (;;) {
@@ -424,10 +478,7 @@ export function createIntegrationClient(
           if (response.status === 401 && credential.kind === 'oauth' && !refreshed && canReplay) {
             refreshed = true
             void response.body?.cancel()
-            credential = {
-              kind: 'oauth',
-              token: await oauthToken({ force: true, stale: credential.token }),
-            }
+            credential = (await credentialFor(credential)).credential
             continue
           }
           if (response.status === 429) {
@@ -453,10 +504,10 @@ export function createIntegrationClient(
             await sleep(wait)
             continue
           }
-          span?.setAttributes({
-            'http.response.status_code': response.status,
-            [ATTR.errorType]: response.status >= 500 ? String(response.status) : undefined,
-          })
+          span?.setAttributes({ 'http.response.status_code': response.status })
+          if (response.status >= 400) failed(String(response.status))
+          // Refused with it: the next call reads it again.
+          if (response.status === 401 && held?.credential === credential) held = null
           // An uncounted failure is no use of the connection either, so an idle one is still checked.
           if (countsForHealth || response.status < 500) await touch()
           await count(response.status >= 500 || response.status === 401, response.status === 401)
@@ -483,10 +534,9 @@ export function createIntegrationClient(
     fetch: doFetch,
     async credentials() {
       return traced('integration.credentials', {}, async () => {
-        const credential = await credentialFor()
-        const opened = await stored()
+        const { credential, stored } = await credentialFor()
         const out: Record<string, string> = {}
-        for (const [name, value] of Object.entries(opened.values)) {
+        for (const [name, value] of Object.entries(stored.values)) {
           if (!NEVER_HANDED_OUT.has(name)) out[name] = value
         }
         if (credential.kind === 'oauth') out.access = credential.token
@@ -497,7 +547,7 @@ export function createIntegrationClient(
       return factory({
         fetch: asFetch,
         accessToken: async () => {
-          const credential = await credentialFor()
+          const { credential } = await credentialFor()
           if (credential.kind === 'oauth') return credential.token
           if (credential.kind === 'api_key') return credential.key
           throw new IntegrationError('credential_missing', 'The connection has no credential')

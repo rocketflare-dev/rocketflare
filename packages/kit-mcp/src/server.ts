@@ -26,7 +26,12 @@ import { pgErrorCode } from '@rocketflare/kit-core/db/client'
 import { READ_ONLY_VIOLATION } from '@rocketflare/kit-core/db/internal/read-only'
 import { isApiError } from '@rocketflare/kit-core/http/errors'
 import type { Defer } from '@rocketflare/kit-core/http/route-helpers'
-import type { Tracer } from '@rocketflare/kit-core/observability/internal/tracer'
+import { withActiveSpan } from '@rocketflare/kit-core/observability/internal/context'
+import {
+  spanNameFor,
+  toolAttributes,
+} from '@rocketflare/kit-core/observability/internal/genai-attributes'
+import { SpanFailure, type Tracer } from '@rocketflare/kit-core/observability/internal/tracer'
 import type { RateLimitDecision, RateLimiter } from '@rocketflare/kit-core/platform/types'
 import type { PinoLogger } from 'hono-pino'
 import { z } from 'zod'
@@ -213,7 +218,6 @@ export async function runMcpToolCall(
   input: unknown
 ): Promise<CallResult> {
   const started = Date.now()
-  const startTime = new Date(started)
   const { caller } = ctx
   const trace = ctx.tracer.startTrace({
     name: 'mcp',
@@ -223,15 +227,18 @@ export async function runMcpToolCall(
     userId: caller.auth.user.id,
     metadata: { 'mcp.tool': tool.name, 'mcp.client_id': caller.grant.clientId },
   })
+  const span = trace.span({
+    name: spanNameFor('tool', tool.name),
+    kind: 'tool',
+    attributes: toolAttributes({ name: tool.name, held: true }),
+  })
+  // What the tool's own answer says went wrong, where the tool can say (`Tool.failureType`).
+  let failure: string | null = null
   const finish = (result: CallResult, outcome: McpCallOutcome, code: string | null) => {
-    trace.toolCall({
-      name: tool.name,
-      startTime,
-      endTime: new Date(),
-      isError: result.isError === true,
-      ...(code ? { statusMessage: code } : {}),
-    })
-    trace.end(result.isError ? { error: code ?? 'error' } : {})
+    const kind = failure ?? (result.isError ? (code ?? 'error') : null)
+    const ended = kind ? { error: new SpanFailure(kind) } : {}
+    span.end(ended)
+    trace.end(ended)
     logCall(ctx, tool.name, outcome, code, Date.now() - started)
     return result
   }
@@ -242,7 +249,9 @@ export async function runMcpToolCall(
     if (limited) return finish(limited, 'rate_limited', 'rate_limited')
     if (!tool.handler)
       return finish(errorResult('unknown_tool', 'No such tool.'), 'error', 'unknown_tool')
-    raw = await runTool(ctx, tool, input)
+    // What the tool does in turn (a search, a call to a service) belongs under its span.
+    raw = await withActiveSpan(span, () => runTool(ctx, tool, input))
+    failure = tool.failureType?.(raw) ?? null
   } catch (thrown) {
     // Postgres refused a write a read-only connection's tool made as the person.
     const err = pgErrorCode(thrown) === READ_ONLY_VIOLATION ? new ReadOnlyConnectionError() : thrown

@@ -48,7 +48,7 @@ The names units import and the guides name, by package and subpath (generated). 
 |root: docs/kit-sdk (@rocketflare/kit-sdk)
 |access:{sharedWithMyGroups}
 |agent-runs:{eventBinding,eventTrigger,settleAgentRun}
-|ai:{AgentContext,agentCtx,AgentCtx,AgentToolContext,ChatContextInput,ChatMessage,defineChatContext,defineTool,isolateName,PersonCtx,PluginAgent,sameApprovalState,Tool,toolCtx,ToolCtx}
+|ai:{AgentContext,agentCtx,AgentCtx,AgentToolContext,ChatContextInput,ChatMessage,defineChatContext,defineTool,isolateName,LOAD_TOOLS,PersonCtx,PluginAgent,sameApprovalState,Tool,toolCtx,ToolCtx}
 |assembly:{withPages,withRoutes}
 |auth:{AbilityCheck,definePublic,definePublicSql,DomainUnavailableError,hasFeature,isExternalRole,isOwnerLevel,requireFeature,seesAllRows,staffOnly,User}
 |chat:{streamChat}
@@ -58,11 +58,12 @@ The names units import and the guides name, by package and subpath (generated). 
 |emit:{DeliveredEvent,eventCtx,EventCtx,EventHandler,EventName}
 |errors:{ApiError,ForbiddenError}
 |events:{recordActivityAs}
-|http:{cookieJar,createRouter,PersonCtx,rateLimit,requestCtx,RequestCtx,setFlowCookie,validate}
+|http:{cookieJar,createRouter,PersonCtx,RATE_LIMITS_PER_MINUTE,rateLimit,requestCtx,RequestCtx,setFlowCookie,validate}
 |identity:{identityFor,IdpAppRole,provisionFor,resolveOwnerTenant,SsoRequirement}
 |integrations:{apiKeyAuth,defineIntegration,integrationWebhookRouter,oauth2Auth}
 |jobs:{jobCtx,JobCtx,JobHandler,perTenantTask}
 |knowledge:{EntityTypeRegistration,ingestDocument,ingestDocumentFile,ingestPlatformDocument,knowledgeSearchTool,searchKnowledge}
+|observability:{traceStep,withAgentTrace}
 |plugin-types:{AnyServerDomain,AnyServerPlugin,AnyUiDomain,AnyUiPlugin,PluginRouteTier,ServerPlugin,ServerUnit,UiPlugin,UiUnit}
 |public:{memberCan,PUBLIC_MOUNT_ROOT,PUBLIC_SITE_BY_VISITOR_HEADER,publicCtx,PublicCtx,publicSiteHosts,resolvePublicSiteTenant}
 |schema-symbols:{activityEvents,agentRuns,documents,groups,integrationConnections,tenantIsolation,tenantRef,tenants,tenantUsers,timestamps,users}

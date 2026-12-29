@@ -139,6 +139,31 @@ describe('buildTimeline', () => {
   })
 })
 
+describe('the tools a run used', () => {
+  const call = (seq: number, name: string, end: object, input?: unknown) => [
+    ev(seq, 'tool.start', { name, toolCallId: `c${seq}`, input }),
+    ev(seq + 1, 'tool.end', { name, toolCallId: `c${seq}`, ...end }),
+  ]
+
+  it('counts each tool’s failures, one whose service failed too, and names what was loaded for nothing', () => {
+    const stats = selectWorkStats(
+      buildTimeline([
+        ...call(1, 'load_tools', {}, { names: ['cal_list', 'cal_create', 'mail_send'] }),
+        ...call(3, 'cal_list', { failure: 'mcp_unavailable' }),
+        ...call(5, 'cal_list', {}),
+        ...call(7, 'cal_create', { isError: true }),
+        ...call(9, 'load_tools', { isError: true }, { names: ['made_up'] }),
+      ])
+    )
+    expect(stats).toMatchObject({ toolCalls: 5, failedToolCalls: 3, loadedUnused: ['mail_send'] })
+    expect(stats.tools.map(t => [t.name, t.calls, t.failed])).toEqual([
+      ['cal_list', 2, 1],
+      ['load_tools', 2, 1],
+      ['cal_create', 1, 1],
+    ])
+  })
+})
+
 describe('groupTimeline', () => {
   it('opens on running, attaches, and closes on the matching done', () => {
     const groups = groupTimeline(
@@ -278,7 +303,7 @@ describe('selectWorkStats', () => {
       errors: 1,
       retries: 1,
     })
-    expect(stats.tools).toEqual([{ name: 'search_knowledge', calls: 1, totalMs: 1000 }])
+    expect(stats.tools).toEqual([{ name: 'search_knowledge', calls: 1, failed: 1, totalMs: 1000 }])
   })
 })
 

@@ -154,6 +154,7 @@ const PLACEHOLDER = /^<[A-Z0-9_]+>$/
 const BINDING_SECTIONS: Array<{ section: string; keys: string[]; scopedKey?: string }> = [
   { section: 'kv_namespaces', keys: ['binding'] },
   { section: 'hyperdrive', keys: ['binding'] },
+  { section: 'ratelimits', keys: ['name', 'simple'] },
   { section: 'queues.producers', keys: ['binding'], scopedKey: 'queue' },
   {
     section: 'queues.consumers',
@@ -219,6 +220,27 @@ describe('wrangler parity: must match', () => {
 
   it.each(BINDING_SECTIONS)('$section: same binding names and classes', ({ section, keys }) => {
     expect(shape(staging, section, keys)).toEqual(shape(prod, section, keys))
+  })
+
+  it('a rate limiter’s name says what it holds: the limit is found by it', () => {
+    for (const limiter of rows(prod, 'ratelimits')) {
+      const { limit, period } = (limiter.simple ?? {}) as Row
+      const named = /^RATE_LIMIT_(\d+)_PER_(MINUTE|10_SECONDS)$/.exec(String(limiter.name))
+      // Another name is a limiter the app's own code calls.
+      if (named) {
+        expect([Number(named[1]), named[2] === 'MINUTE' ? 60 : 10], String(limiter.name)).toEqual([
+          limit,
+          period,
+        ])
+      }
+    }
+  })
+
+  it('no two rate limiters share a namespace_id: they would share their counts', () => {
+    for (const toml of [prod, staging]) {
+      const ids = names(toml, 'ratelimits', 'namespace_id')
+      expect(ids).toEqual([...new Set(ids)])
+    }
   })
 
   it('[ai] binding (when present) is identical', () => {

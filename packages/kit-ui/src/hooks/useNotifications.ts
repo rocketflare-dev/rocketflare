@@ -1,7 +1,8 @@
 /**
  * In-app notifications: list, unread count for the bell, mark read. The list query uses the
- * `unreadOnly=true` parameter from `notificationListQuerySchema`. The websocket store
- * invalidates `queryKeys.notifications.all`; the count also polls quietly.
+ * `unreadOnly=true` parameter from `notificationListQuerySchema`. Nothing polls: the live
+ * connection invalidates `queryKeys.notifications.all` (`notification.created`, `notification.read`) and
+ * each opening after a loss reads again. While it is down, coming back to the window does.
  */
 import type { MarkNotificationsReadRequest } from '@rocketflare/kit-contracts/notifications'
 import {
@@ -18,6 +19,10 @@ import {
 } from '@tanstack/react-query'
 import { cleanFilters, queryKeys } from '../api/query-keys'
 import { callRoute } from '../api/route-call'
+import { useWebSocketStore } from '../streams/internal/websocketStore'
+
+const refetchOnWindowFocus = () =>
+  useWebSocketStore.getState().status === 'open' ? false : ('always' as const)
 
 export interface NotificationsFilters {
   page?: number
@@ -30,6 +35,7 @@ export function notificationsQueryOptions(filters: NotificationsFilters = {}) {
     queryKey: queryKeys.notifications.list(cleanFilters(filters)),
     queryFn: () => callRoute(listNotificationsRoute, { query: filters }),
     placeholderData: keepPreviousData,
+    refetchOnWindowFocus,
     meta: { refetchOnSocketOpen: true },
   })
 }
@@ -38,7 +44,7 @@ export function unreadCountQueryOptions() {
   return queryOptions({
     queryKey: queryKeys.notifications.unreadCount,
     queryFn: () => callRoute(unreadCountRoute, {}),
-    refetchInterval: 60_000,
+    refetchOnWindowFocus,
     meta: { refetchOnSocketOpen: true },
   })
 }

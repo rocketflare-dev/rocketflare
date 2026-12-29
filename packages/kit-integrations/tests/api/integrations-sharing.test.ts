@@ -335,12 +335,19 @@ describe('a server an admin added', () => {
     )
   })
 
-  it('is not reached to list its tools again, nor called connected, for a person it is not shared with', async () => {
+  it('is not asked to list its tools again, nor called connected, for a person it is not shared with', async () => {
     const w = await world(db)
     const { fake, server } = await add(w, 'both')
-    const later = { fetch: fake.fetch, now: () => new Date(Date.now() + 90 * 86_400_000) }
+    const asked: { payload: unknown }[] = []
+    const jobs = {
+      contracts: kit.contracts.jobs,
+      send: async (body: never) => void asked.push(body),
+      sendBatch: async () => [],
+    } as never
+    const later = { fetch: fake.fetch, jobs, now: () => new Date(Date.now() + 90 * 86_400_000) }
     await integrationTools(ctx(w, 'member'), later)
     expect(fake.calls).toHaveLength(0)
+    expect(asked).toHaveLength(0)
     // With every tool off, whoever manages it is told whether they are connected: they are not.
     await updateMcpToolsAs(as(w, 'admin'), server.id, {
       tools: [{ name: 'search', approval: 'off' }],
@@ -350,7 +357,7 @@ describe('a server an admin added', () => {
     await updateMcpServerAs(as(w, 'admin'), server.id, { shareOrganisationAccount: true })
     expect(JSON.parse(await run(await connect()))).toMatchObject({ error: 'mcp_tools_off' })
     await integrationTools(ctx(w, 'member'), later)
-    expect(fake.calls.length).toBeGreaterThan(0)
+    expect(asked).toMatchObject([{ payload: { mcpServerId: server.id } }])
   })
 
   it('leaves the app’s own code, and work nobody asked for, the organisation’s connection', async () => {

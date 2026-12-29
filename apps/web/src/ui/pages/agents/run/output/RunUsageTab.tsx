@@ -80,9 +80,23 @@ export function RunUsageTab({
             key={tool.name}
             label={humaniseToolName(tool.name)}
             value={`${tool.calls}${tool.totalMs === null ? '' : ` · ${formatDuration(tool.totalMs)}`}`}
-            hint={tool.totalMs === null ? 'One call never reported an end.' : undefined}
+            hint={
+              [
+                tool.failed > 0 && `${tool.failed} failed.`,
+                tool.totalMs === null && 'One call never reported an end.',
+              ]
+                .filter(Boolean)
+                .join(' ') || undefined
+            }
           />
         ))}
+        {stats.loadedUnused.length > 0 && (
+          <Row
+            label="Loaded, not used"
+            value={String(stats.loadedUnused.length)}
+            hint={stats.loadedUnused.map(humaniseToolName).join(', ')}
+          />
+        )}
       </Section>
       <Section title="Interventions">
         <Row label="Questions asked" value={String(stats.asks)} />

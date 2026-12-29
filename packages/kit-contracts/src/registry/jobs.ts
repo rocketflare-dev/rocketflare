@@ -217,6 +217,19 @@ export const integrationsOutboundPayloadSchema = z.object({
 })
 export type IntegrationsOutboundPayload = z.infer<typeof integrationsOutboundPayloadSchema>
 
+/**
+ * `integrations.list-tools`: ask one MCP server, or the servers of one declared integration, for
+ * their tools again, over one connection (`kit:integrations`). Enqueued as an answer uses a list
+ * older than the organisation's setting; the handler fetches only what is still old.
+ */
+export const integrationsListToolsPayloadSchema = z.object({
+  tenantId: z.string().uuid(),
+  integrationId: z.string().min(1).max(64),
+  connectionId: z.string().uuid(),
+  mcpServerId: z.string().uuid().optional(),
+})
+export type IntegrationsListToolsPayload = z.infer<typeof integrationsListToolsPayloadSchema>
+
 // ---- Envelope ------------------------------------------------------------------------------
 
 /**
@@ -241,6 +254,10 @@ export const CORE_JOB_VARIANTS = [
   z.object({
     type: z.literal('integrations.outbound'),
     payload: integrationsOutboundPayloadSchema,
+  }),
+  z.object({
+    type: z.literal('integrations.list-tools'),
+    payload: integrationsListToolsPayloadSchema,
   }),
 ] as const
 

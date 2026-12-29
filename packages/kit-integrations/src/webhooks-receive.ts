@@ -43,7 +43,10 @@ import {
   tenantFeatures,
 } from '@rocketflare/kit-core/features/internal/features'
 import { ApiError, BadRequestError, NotFoundError } from '@rocketflare/kit-core/http/errors'
-import { enforceRateLimit } from '@rocketflare/kit-core/http/middleware/rate-limit'
+import {
+  enforceRateLimit,
+  RATE_LIMITS_PER_MINUTE,
+} from '@rocketflare/kit-core/http/middleware/rate-limit'
 import { openSecret } from '@rocketflare/kit-core/identity/providers/internal/keyring'
 import { enqueueJob } from '@rocketflare/kit-core/jobs/internal/producer'
 import type { Logger } from '@rocketflare/kit-core/observability/logger'
@@ -78,14 +81,20 @@ export const INTEGRATION_WEBHOOK_MAX_BODY_BYTES = 256 * 1024
  * sends from a pool of addresses, so this bounds what one address can make the route verify, not
  * what the vendor may send in all.
  */
-export const INTEGRATION_WEBHOOK_RATE_LIMIT = { max: 300, windowSeconds: 60 } as const
+export const INTEGRATION_WEBHOOK_RATE_LIMIT = {
+  max: RATE_LIMITS_PER_MINUTE.high,
+  windowSeconds: 60,
+} as const
 
 /**
  * Deliveries one client IP may send a minute whatever the target: the bucket every delivery counts
  * against before an id is looked up, so ids that resolve to nothing cannot each open a fresh
  * bucket. Generous, because a vendor's address delivers to every organisation's endpoints.
  */
-const INTEGRATION_WEBHOOK_IP_RATE_LIMIT = { max: 3000, windowSeconds: 60 } as const
+const INTEGRATION_WEBHOOK_IP_RATE_LIMIT = {
+  max: RATE_LIMITS_PER_MINUTE.flood,
+  windowSeconds: 60,
+} as const
 
 /** The largest answer a handshake may give: a token echoed, a challenge, an HMAC. */
 export const INTEGRATION_WEBHOOK_HANDSHAKE_MAX_BYTES = 4096

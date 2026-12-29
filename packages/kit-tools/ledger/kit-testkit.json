@@ -26,7 +26,7 @@
     "kit-testkit/./conformance/platform/jobs#JobsInstance": { "kind": "interface", "tier": "public", "hash": "8a91b282e9a1", "refs": ["JobsDelivery","QueuedJob","ValidatedJobs"] },
     "kit-testkit/./conformance/platform/jobs#QueuedJob": { "kind": "interface", "tier": "public", "hash": "6aaee97efe4c", "refs": [] },
     "kit-testkit/./conformance/platform/jobs#describeJobs": { "kind": "const", "tier": "public", "hash": "951cb39ad72b", "refs": ["ConformanceSuite","JobsImplementation"] },
-    "kit-testkit/./conformance/platform/limits#LimitsImplementation": { "kind": "interface", "tier": "public", "hash": "b0884d2f45c9", "refs": ["LimitsInstance"] },
+    "kit-testkit/./conformance/platform/limits#LimitsImplementation": { "kind": "interface", "tier": "public", "hash": "9dfef3c2a3d8", "refs": ["LimitsInstance"] },
     "kit-testkit/./conformance/platform/limits#LimitsInstance": { "kind": "interface", "tier": "public", "hash": "54471ba4f1e2", "refs": ["Locks","RateLimiter"] },
     "kit-testkit/./conformance/platform/limits#describeLimits": { "kind": "const", "tier": "public", "hash": "f3da1fb0ac5f", "refs": ["ConformanceSuite","LimitsImplementation"] },
     "kit-testkit/./conformance/platform/mailer#MailerImplementation": { "kind": "interface", "tier": "public", "hash": "6e27c2f8367c", "refs": ["MailerInstance"] },

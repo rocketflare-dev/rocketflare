@@ -33,6 +33,7 @@ import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
 import {
   type AddIntegrationMcpServerRequest,
   addIntegrationMcpServerRequestSchema,
+  DEFAULT_MCP_TOOLS_CACHE_MINUTES,
   type IntegrationMcpExposureChanged,
   type IntegrationMcpPolicy,
   type IntegrationMcpServer,
@@ -81,6 +82,7 @@ import {
   type McpSession,
   type McpToolList,
 } from './client/mcp-transport'
+import { listFresh, mcpSettingsOf, RELIST_CLAIM_MS } from './client/tool-lists'
 import type { McpPolicyDefaults } from './config'
 import {
   admitIntegrations,
@@ -109,6 +111,7 @@ import {
   integrationMcpToolExposures,
   integrationOrgSettings,
 } from './schema'
+import type { McpToolsCache } from './table-types'
 
 /** A server as it is stored. */
 export type McpServerRow = typeof integrationMcpServers.$inferSelect
@@ -158,8 +161,18 @@ async function readMcpPolicy(
     .from(integrationOrgSettings)
     .where(eq(integrationOrgSettings.tenantId, tenantId))
   return row
-    ? { mcpServers: row.mcpServers, updatedAt: row.updatedAt, updatedByUserId: row.updatedByUserId }
-    : { mcpServers: cfg.INTEGRATIONS_MCP_SERVERS_DEFAULT, updatedAt: null, updatedByUserId: null }
+    ? {
+        mcpServers: row.mcpServers,
+        toolsCacheMinutes: row.mcpToolsCacheMinutes,
+        updatedAt: row.updatedAt,
+        updatedByUserId: row.updatedByUserId,
+      }
+    : {
+        mcpServers: cfg.INTEGRATIONS_MCP_SERVERS_DEFAULT,
+        toolsCacheMinutes: DEFAULT_MCP_TOOLS_CACHE_MINUTES,
+        updatedAt: null,
+        updatedByUserId: null,
+      }
 }
 
 /** The `mcp` installation the servers' connections hang off, made on first use by the caller. */
@@ -376,12 +389,23 @@ export async function updateMcpPolicyAs(
   if (!auth.ability.can('read', instance)) throw new NotFoundError('Not found: MCP policy')
   assertCanOn(auth.ability, 'update', instance)
   const before = await readMcpPolicy(db, cfg, tenantId)
-  const values = { mcpServers: request.mcpServers, updatedByUserId: auth.user.id }
+  const after = {
+    mcpServers: request.mcpServers ?? before.mcpServers,
+    toolsCacheMinutes: request.toolsCacheMinutes ?? before.toolsCacheMinutes,
+  }
+  const values = {
+    mcpServers: after.mcpServers,
+    mcpToolsCacheMinutes: after.toolsCacheMinutes,
+    updatedByUserId: auth.user.id,
+  }
   await db
     .insert(integrationOrgSettings)
     .values({ tenantId, ...values })
     .onConflictDoUpdate({ target: integrationOrgSettings.tenantId, set: values })
-  if (before.mcpServers !== request.mcpServers) {
+  const changed = (['mcpServers', 'toolsCacheMinutes'] as const).filter(
+    key => before[key] !== after[key]
+  )
+  if (changed.length > 0) {
     await recordActivityAs(
       db,
       {
@@ -392,9 +416,15 @@ export async function updateMcpPolicyAs(
         subjectId: null,
         metadata: {
           integrationId: MCP_INTEGRATION_ID,
-          changed: ['mcpServers'],
-          mcpServersFrom: before.mcpServers,
-          mcpServersTo: request.mcpServers,
+          changed,
+          ...(changed.includes('mcpServers') && {
+            mcpServersFrom: before.mcpServers,
+            mcpServersTo: after.mcpServers,
+          }),
+          ...(changed.includes('toolsCacheMinutes') && {
+            toolsCacheMinutesFrom: before.toolsCacheMinutes,
+            toolsCacheMinutesTo: after.toolsCacheMinutes,
+          }),
         },
       },
       auth.actor
@@ -1055,6 +1085,7 @@ export function mcpClientFor(
     row,
     acting,
     baseUrl: null,
+    product: server.slug,
   })
 }
 
@@ -1108,26 +1139,27 @@ export function credentialRefused(error: unknown): boolean {
  * `initialize`). A refused credential needs a
  * reconnect; anything else is the server not answering. Never the server's text. With `logo` (a
  * person's Test connection, never the hourly check), the hello's icons fetch the logo again, best
- * effort: none found, or a failure, keeps the one there was.
+ * effort: none found, or a failure, keeps the one there was. The hourly check (`scheduled`) lists the
+ * tools instead when the kept list is older than the organisation keeps it.
  */
 export async function probeMcpConnection(
   env: ClientEnv,
   row: ConnectionRow,
   acting: ActingParty,
-  options: { readonly logo?: boolean } = {}
+  options: { readonly logo?: boolean; readonly scheduled?: boolean } = {}
 ): Promise<IntegrationHealth> {
-  if (!row.mcpServerId) return { ok: true }
-  const [server] = await env.db
-    .select()
-    .from(integrationMcpServers)
-    .where(
-      and(
-        eq(integrationMcpServers.tenantId, row.tenantId),
-        eq(integrationMcpServers.id, row.mcpServerId)
-      )
-    )
+  const server = await serverOfConnection(env, row)
   if (!server) return { ok: true }
   try {
+    if (options.scheduled) {
+      const { keepMs } = await mcpSettingsOf(env, row.tenantId)
+      const due = relistDue(server, keepMs, (env.now ?? (() => new Date()))())
+      if (due && relistConnectionId(server, row.id) === row.id) {
+        // Listing opens a session too, so it is the check.
+        await listAndCache(env, server, row, acting)
+        return { ok: true }
+      }
+    }
     const hello = await mcpSessionFor(env, server, row, acting).open()
     if (options.logo) await refreshLogo(env, server, hello.icons)
     return { ok: true }
@@ -1174,12 +1206,6 @@ async function refreshLogo(
 function envOf(scope: IntegrationsScope): ClientEnv {
   return { ...scope.client, db: scope.db, cfg: scope.cfg, units: scope.units }
 }
-
-/**
- * A list fetched with no `ttlMs` is the admin's to refresh; one with a hint is fresh for its
- * `ttlMs`, but never less than this (a hint of 0 would otherwise fetch on every chat step).
- */
-export const MCP_TOOLS_MIN_FRESH_MS = 60_000
 
 /**
  * Every page of `tools/list` over `connection`, cached on the row with its caching hints. A tool
@@ -1255,38 +1281,59 @@ async function listAndCache(
   return updated ?? server
 }
 
+/** @deprecated No replacement: the organisation says how long a list is kept (`mcp_tools_cache_minutes`). */
+export const MCP_TOOLS_MIN_FRESH_MS = 60_000
+
 /**
- * The server with its tool list as fresh as the server asked (MCP caching: `ttlMs`, `cacheScope`).
- * A list the server gave a `ttlMs` is fetched again on the first access after it runs out (never
- * sooner than `MCP_TOOLS_MIN_FRESH_MS`), over the connection whoever acts may use only when the
- * server said the list is `public`; a `private` list, or one the server gave no scope, only over
- * the connection that fetched it, so one caller's list never replaces the shared one by another's
- * credential. A list with no hint (a legacy server) is the admin's to refresh. When the
- * fetch fails the cached list stands, and it is not tried again for the same span. The admin's
- * decisions are by name and untouched: a tool the server drops is no longer offered. `onRefused` is
- * told when the server refused the sign-in.
+ * Whose connection may fetch this server's list again: any, when the server said the list is
+ * `public`; else only the one that fetched it, so one caller's list never replaces the shared one by
+ * another's credential. Null: nobody's, and an admin's refresh fetches it.
+ */
+export function relistConnectionId(
+  server: Pick<McpServerRow, 'toolsCache'>,
+  using: string | null
+): string | null {
+  const cache = server.toolsCache
+  if (!cache) return null
+  return cache.cacheScope === 'public' && using ? using : cache.connectionId
+}
+
+/** Is the server's list one to ask for again: older than the organisation keeps it, and not just asked for? */
+export function relistDue(
+  server: Pick<McpServerRow, 'toolsCache' | 'toolsFetchedAt'>,
+  keepMs: number,
+  now: Date
+): boolean {
+  if (!server.toolsCache || !server.toolsFetchedAt) return false
+  if (listFresh(server.toolsFetchedAt, keepMs, now)) return false
+  const { retryAt } = server.toolsCache
+  return !retryAt || Date.parse(retryAt) <= now.getTime()
+}
+
+/**
+ * The server with its list fetched again now if it is due, for code that waits for it
+ * (`client/mcp-direct.ts`); an answer never does (`client/tool-lists.ts`). When the fetch fails the
+ * kept list stands, and it is not tried again for a while.
  */
 export async function withFreshMcpTools(
   env: ClientEnv,
   server: McpServerRow,
-  acting: ActingParty,
-  onRefused?: () => void
+  acting: ActingParty
 ): Promise<McpServerRow> {
-  const cache = server.toolsCache
-  if (!cache || cache.ttlMs === null || !server.toolsFetchedAt) return server
-  const now = (env.now ?? (() => new Date()))().getTime()
-  const span = Math.max(cache.ttlMs, MCP_TOOLS_MIN_FRESH_MS)
-  if (server.toolsFetchedAt.getTime() + span > now) return server
-  if (cache.retryAt && Date.parse(cache.retryAt) > now) return server
+  const now = (env.now ?? (() => new Date()))()
+  const { keepMs } = await mcpSettingsOf(env, server.tenantId)
+  if (!relistDue(server, keepMs, now)) return server
   const connection = await resolveMcpConnection(env, server, acting)
   if (!connection || connection.state === 'needs_reconnect') return server
-  if (cache.cacheScope !== 'public' && connection.id !== cache.connectionId) return server
+  if (relistConnectionId(server, connection.id) !== connection.id) return server
   try {
     return await listAndCache(env, server, connection, acting)
   } catch (error) {
     if (!(error instanceof McpClientError || error instanceof IntegrationError)) throw error
-    if (credentialRefused(error)) onRefused?.()
-    const toolsCache = { ...cache, retryAt: new Date(now + span).toISOString() }
+    const toolsCache = {
+      ...(server.toolsCache as McpToolsCache),
+      retryAt: new Date(now.getTime() + RELIST_CLAIM_MS).toISOString(),
+    }
     await env.db
       .update(integrationMcpServers)
       .set({ toolsCache })
@@ -1298,6 +1345,39 @@ export async function withFreshMcpTools(
       )
     return { ...server, toolsCache }
   }
+}
+
+/**
+ * Fetch the list of the server `row` is a connection to, if it is still old and this connection may
+ * (the `integrations.list-tools` job). Throws what the server answered; the kept list stands.
+ */
+export async function relistMcpServer(
+  env: ClientEnv,
+  row: ConnectionRow,
+  acting: ActingParty
+): Promise<void> {
+  const server = await serverOfConnection(env, row)
+  if (!server || relistConnectionId(server, row.id) !== row.id) return
+  const [{ keepMs }, now] = [await mcpSettingsOf(env, row.tenantId), env.now?.() ?? new Date()]
+  if (listFresh(server.toolsFetchedAt, keepMs, now)) return
+  await listAndCache(env, server, row, acting)
+}
+
+async function serverOfConnection(
+  env: Pick<ClientEnv, 'db'>,
+  row: Pick<ConnectionRow, 'tenantId' | 'mcpServerId'>
+): Promise<McpServerRow | undefined> {
+  if (!row.mcpServerId) return undefined
+  const [server] = await env.db
+    .select()
+    .from(integrationMcpServers)
+    .where(
+      and(
+        eq(integrationMcpServers.tenantId, row.tenantId),
+        eq(integrationMcpServers.id, row.mcpServerId)
+      )
+    )
+  return server
 }
 
 /**

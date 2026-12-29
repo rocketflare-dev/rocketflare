@@ -197,21 +197,21 @@ export function forgetAiResolution(db: object, tenantId: string): void {
   forgetForRequest(db, aiKey(tenantId, ''))
 }
 
-/** The tenant's default row for a scope (the partial unique index guarantees at most one). */
+/**
+ * The tenant's default row for a scope (the partial unique index guarantees at most one). Every
+ * scope's is read in one statement, served by that index: one piece of work usually asks for several.
+ */
 export async function findDefaultConfig(
   db: AiInferenceDatabase,
   tenantId: string,
   scope: AiScope
 ): Promise<AiConfigRow | undefined> {
-  return rememberForRequest(db, aiKey(tenantId, `default:${scope}`), () =>
-    db.query.aiConfigs.findFirst({
-      where: and(
-        eq(aiConfigs.tenantId, tenantId),
-        eq(aiConfigs.scope, scope),
-        eq(aiConfigs.isDefault, true)
-      ),
+  const defaults = await rememberForRequest(db, aiKey(tenantId, 'defaults'), () =>
+    db.query.aiConfigs.findMany({
+      where: and(eq(aiConfigs.tenantId, tenantId), eq(aiConfigs.isDefault, true)),
     })
   )
+  return defaults.find(row => row.scope === scope)
 }
 
 /** The `agent_models` assignment for a prompt key, or null (= tenant default). */

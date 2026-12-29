@@ -201,6 +201,8 @@ export interface InboxScope {
   tenantId: string
   /** Only its `ability` (asserted) and `user.id` (the owner predicate) are read. */
   auth: Pick<AuthContext, 'ability' | 'actor'> & { user: { id: string } }
+  /** Where marking read is told: the person's other windows and their phone count again. */
+  realtime?: Realtime
 }
 
 /** The tenant AND owner predicate every inbox query starts from. */
@@ -246,13 +248,14 @@ export async function countMyUnread(scope: InboxScope): Promise<number> {
 
 /**
  * Mark the caller's unread notifications read — the listed `ids`, or all (`POST /read`). An id of
- * someone else's notification is skipped, never marked. Answers how many changed.
+ * someone else's notification is skipped, never marked. Answers how many changed, and with
+ * `realtime` tells that person's other windows and devices when any did.
  */
 export async function markMyNotificationsRead(
   scope: InboxScope,
   request: MarkNotificationsReadRequest
 ): Promise<number> {
-  const { db, tenantId, auth } = scope
+  const { db, tenantId, auth, realtime } = scope
   assertCan(auth.ability, 'update', 'Notification')
   const rows = await db
     .update(notifications)
@@ -265,5 +268,8 @@ export async function markMyNotificationsRead(
       )
     )
     .returning({ id: notifications.id })
+  if (rows.length > 0) {
+    nudgeUsers(realtime, [auth.user.id], realtimeEvent('notification.read', tenantId))
+  }
   return rows.length
 }

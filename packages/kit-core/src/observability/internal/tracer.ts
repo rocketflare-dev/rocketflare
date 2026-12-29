@@ -67,6 +67,8 @@ export interface GenerationParams {
   metadata?: Record<string, unknown>
   /** `false`: record the call without its prompt or completion (a strict-privacy call). */
   content?: false
+  /** How many tools the loop held and sent, and the estimated tokens of what described them. */
+  tools?: { held: number; sent: number; definitionTokens: number; cardTokens: number }
 }
 
 export interface SpanParams {
@@ -115,6 +117,17 @@ export interface TraceHandle {
   setAttributes(attributes: SpanAttributes): void
   /** Finish this span with its output (or error). Idempotent: only the first call records. */
   end(result?: { output?: unknown; error?: unknown }): void
+}
+
+/** Ends a span as failed when nothing was thrown: `code` is its `error.type`, a word of ours. */
+export class SpanFailure extends Error {
+  constructor(
+    readonly code: string,
+    message = code
+  ) {
+    super(message)
+    this.name = 'SpanFailure'
+  }
 }
 
 export interface Tracer {

@@ -7,25 +7,33 @@
  * do is `can()` over the role matrix, never a role name.
  */
 import { PlusIcon, SparklesIcon } from '@heroicons/react/24/outline'
-import type { IntegrationMcpServerPolicy } from '@rocketflare/kit-contracts/integrations'
-import { useState } from 'react'
+import type {
+  IntegrationMcpServerPolicy,
+  McpToolsCacheMinutes,
+} from '@rocketflare/kit-contracts/integrations'
+import { useId, useState } from 'react'
 import { statusLabel } from '../../display/integrations'
 import {
   MCP_ADD_LABEL,
   MCP_POLICY_CHOICES,
   MCP_POLICY_NOTE,
   MCP_TITLE,
+  MCP_TOOLS_CACHE_CHOICES,
+  MCP_TOOLS_CACHE_LABEL,
+  MCP_TOOLS_CACHE_NOTE,
   policyOffHint,
 } from '../../display/mcp'
 import { useManageableMcpServers } from '../../hooks/useManageableMcpServers'
-import { useUpdateMcpPolicy } from '../../hooks/useMcpServers'
+import { useUpdateMcpPolicy, useUpdateMcpToolsCache } from '../../hooks/useMcpServers'
 import { EmptyState, SectionPanelSkeleton } from '../shared'
 import { AddMcpServerForm } from './AddMcpServerForm'
 import { IntegrationMark, StatusBadge } from './IntegrationCards'
 
 export function McpOverview({ onOpen }: { onOpen: (slug: string) => void }) {
-  const { servers, policy, canCreate, isLoading } = useManageableMcpServers()
+  const { servers, policy, toolsCacheMinutes, canCreate, isLoading } = useManageableMcpServers()
   const update = useUpdateMcpPolicy()
+  const keep = useUpdateMcpToolsCache()
+  const cacheId = useId()
   const [adding, setAdding] = useState(false)
   if (isLoading) return <SectionPanelSkeleton rows={3} />
   if (adding) {
@@ -71,6 +79,29 @@ export function McpOverview({ onOpen }: { onOpen: (slug: string) => void }) {
         ))}
         <p className="max-w-prose text-sm text-muted">{MCP_POLICY_NOTE}</p>
       </fieldset>
+
+      <div className="surface-panel space-y-2">
+        <label className="block text-sm font-medium" htmlFor={cacheId}>
+          {MCP_TOOLS_CACHE_LABEL}
+        </label>
+        <select
+          id={cacheId}
+          className="select select-sm w-full max-w-48 pointer-coarse:min-h-11"
+          aria-describedby={`${cacheId}-note`}
+          value={toolsCacheMinutes}
+          disabled={keep.isPending}
+          onChange={event => keep.mutate(Number(event.target.value) as McpToolsCacheMinutes)}
+        >
+          {MCP_TOOLS_CACHE_CHOICES.map(choice => (
+            <option key={choice.value} value={choice.value}>
+              {choice.label}
+            </option>
+          ))}
+        </select>
+        <p id={`${cacheId}-note`} className="max-w-prose text-sm text-muted">
+          {MCP_TOOLS_CACHE_NOTE}
+        </p>
+      </div>
 
       <div className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">

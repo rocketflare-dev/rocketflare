@@ -10,7 +10,7 @@
  */
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { embeddingAttributes, spanNameFor, toolAttributes } from './genai-attributes'
-import type { SpanAttributes, SpanKind, TraceHandle } from './tracer'
+import { type SpanAttributes, SpanFailure, type SpanKind, type TraceHandle } from './tracer'
 
 const active = new AsyncLocalStorage<TraceHandle>()
 const evaluating = new AsyncLocalStorage<true>()
@@ -85,14 +85,17 @@ export async function traceStep<T>(
 /**
  * One tool execution as `execute_tool <name>`, called from the single tool runner so every
  * tool — a built-in, a plugin's, an agent's own — is traced in chat and in runs alike. A tool that
- * ANSWERS with an error (`isError`) is an error span; an interrupt raised from a handler is a park,
+ * ANSWERS with an error (`isError`) is an error span, and so is one whose answer says the call failed
+ * (`failure`: the span's `error.type`, a word of the tool's own, never what the service said); an interrupt raised from a handler is a park,
  * not a failure, and ends the span without an error status.
  */
-export async function traceToolCall<T extends { text: string; isError: boolean }>(
+export async function traceToolCall<T extends { text: string; isError: boolean; failure?: string }>(
   name: string,
   toolCallId: string | undefined,
   input: unknown,
-  fn: () => Promise<T>
+  fn: () => Promise<T>,
+  /** The caller holds a tool of this name (`ATTR.toolHeld`). */
+  held = false
 ): Promise<T> {
   const parent = activeSpan()
   if (!parent) return fn()
@@ -100,11 +103,18 @@ export async function traceToolCall<T extends { text: string; isError: boolean }
     name: spanNameFor('tool', name),
     kind: 'tool',
     input,
-    attributes: toolAttributes({ name, toolCallId }),
+    attributes: toolAttributes({ name, toolCallId, held }),
   })
   try {
     const outcome = await withActiveSpan(span, fn)
-    span.end({ output: outcome.text, error: outcome.isError ? outcome.text : undefined })
+    span.end({
+      output: outcome.text,
+      error: outcome.failure
+        ? new SpanFailure(outcome.failure, outcome.isError ? outcome.text : undefined)
+        : outcome.isError
+          ? outcome.text
+          : undefined,
+    })
     return outcome
   } catch (error) {
     if (error instanceof Error && error.name === 'InterruptRequested') {

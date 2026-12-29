@@ -440,6 +440,7 @@ interface IntegrationRequestInit extends RequestInit
 ```
 
 - `countsForHealth?: false` — `false`.
+- `product?: string` — Which product of the integration this calls (`drive`), for the call's span.
 
 ## IntegrationSdkHooks
 

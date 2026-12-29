@@ -174,6 +174,47 @@ run_worker_first = [
 binding = "RATE_LIMIT_KV"
 id = "<KV_RATE_LIMIT_ID>"
 
+# Cloudflare's rate limiters, one for each standard limit (`RATE_LIMITS_PER_MINUTE` in kit-core): they add
+# almost no wait. Any other limit is counted in RATE_LIMIT_KV, and so is every one if these are removed.
+# Add one of the app's own under the same naming, in BOTH files: the name says the limit and the period
+# (`RATE_LIMIT_<limit>_PER_MINUTE`, or `RATE_LIMIT_<limit>_PER_10_SECONDS`; Cloudflare has no other period).
+# There is nothing to create. The ids may be the same in every app and environment: each key starts
+# with APP_URL.
+[[ratelimits]]
+name = "RATE_LIMIT_10_PER_MINUTE"
+namespace_id = "7310010"
+simple = { limit = 10, period = 60 }
+
+[[ratelimits]]
+name = "RATE_LIMIT_30_PER_MINUTE"
+namespace_id = "7310030"
+simple = { limit = 30, period = 60 }
+
+[[ratelimits]]
+name = "RATE_LIMIT_60_PER_MINUTE"
+namespace_id = "7310060"
+simple = { limit = 60, period = 60 }
+
+[[ratelimits]]
+name = "RATE_LIMIT_120_PER_MINUTE"
+namespace_id = "7310120"
+simple = { limit = 120, period = 60 }
+
+[[ratelimits]]
+name = "RATE_LIMIT_300_PER_MINUTE"
+namespace_id = "7310300"
+simple = { limit = 300, period = 60 }
+
+[[ratelimits]]
+name = "RATE_LIMIT_600_PER_MINUTE"
+namespace_id = "7310600"
+simple = { limit = 600, period = 60 }
+
+[[ratelimits]]
+name = "RATE_LIMIT_3000_PER_MINUTE"
+namespace_id = "7313000"
+simple = { limit = 3000, period = 60 }
+
 # Plugin bindings are appended to the sections above by `pnpm provision cloudflare <env>`,
 # which reads each installed plugin’s plugin.json (bindings, crons, apiPrefixes, vars) and writes
 # the same declarations into BOTH tomls. Never hand-edit one of a plugin’s blocks in one file only.

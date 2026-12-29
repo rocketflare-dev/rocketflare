@@ -21,11 +21,13 @@ import type {
   IntegrationProblem,
 } from '@rocketflare/kit-contracts/integrations'
 import { recordActivityAs } from '@rocketflare/kit-core/activity/activity'
+import type { Logger } from '@rocketflare/kit-core/observability/logger'
 import type { Actor } from '@rocketflare/kit-core/permissions/internal/actor'
 import { and, eq, isNull, lt, ne, or } from 'drizzle-orm'
 import type { ConnectionStateChange } from './client/env'
+import { CONNECTION_MOVED } from './client/flag'
 import type { ConnectionRow } from './connections'
-import { recentTotals } from './counters'
+import { recentTotals, recentTotalsOf } from './counters'
 import type { IntegrationHealth } from './define'
 import type { IntegrationsDatabase } from './internal/database'
 import { hasHealthCheck, type IntegrationUnit, integrationTitle } from './registry'
@@ -75,6 +77,7 @@ export interface HealthEnv {
   /** Who the move ran as, as the record shows it (the task's system actor). */
   readonly actor: Actor
   readonly now?: () => Date
+  readonly logger?: Logger
   readonly onStateChange?: (change: ConnectionStateChange) => void | Promise<void>
 }
 
@@ -154,6 +157,16 @@ export async function moveToState(
     },
     env.actor
   )
+  env.logger?.[next === 'healthy' ? 'info' : 'warn'](
+    {
+      integration: row.integrationId,
+      connectionId: row.id,
+      from: row.state,
+      to: next,
+      code: words?.code ?? 'recovered',
+    },
+    CONNECTION_MOVED
+  )
   await env.onStateChange?.({
     tenantId: row.tenantId,
     connectionId: row.id,
@@ -166,10 +179,35 @@ export async function moveToState(
   return true
 }
 
+/** Move each connection whose counters say so, all read in one query. Answers how many moved. */
+export async function settleAllFromCounters(
+  env: HealthEnv,
+  tenantId: string,
+  rows: readonly ConnectionRow[]
+): Promise<number> {
+  // The other states are never moved by traffic (`stateFromCounters`).
+  const moving = rows.filter(r => r.state === 'healthy' || r.state === 'degraded')
+  if (moving.length === 0) return 0
+  const totals = await recentTotalsOf(env.db, tenantId, (env.now ?? (() => new Date()))())
+  let moved = 0
+  for (const row of moving) {
+    if (await settle(env, row, totals.get(row.id) ?? { calls: 0, errors: 0 })) moved++
+  }
+  return moved
+}
+
 /** Re-read a connection's counters and move its state if they say so. Answers whether it moved. */
 export async function settleFromCounters(env: HealthEnv, row: ConnectionRow): Promise<boolean> {
   const now = (env.now ?? (() => new Date()))()
-  const next = stateFromCounters(row.state, await recentTotals(env.db, row, now))
+  return settle(env, row, await recentTotals(env.db, row, now))
+}
+
+async function settle(
+  env: HealthEnv,
+  row: ConnectionRow,
+  totals: { calls: number; errors: number }
+): Promise<boolean> {
+  const next = stateFromCounters(row.state, totals)
   // Good traffic does not say the vendor is sending us updates.
   if (next === 'healthy' && isWebhookProblem(row.lastProblem?.code)) return false
   return next ? moveToState(env, row, next, 'counters') : false

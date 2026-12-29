@@ -56,6 +56,7 @@ import {
 } from './internal/egress-guard'
 import { ASKED_RESULT, ToolAsks, type ToolQuestion } from './internal/question'
 import { answersError } from './internal/untrusted'
+import { everyTool, LOAD_TOOLS, type ToolCardsOption, toolCards } from './tool-cards'
 import { toolCallLabel } from './tool-label'
 
 // ---- Prompt caching ------------------------------------------------------------------------
@@ -120,6 +121,8 @@ export function withRollingCacheBreakpoints(
 
 /** JSON as the database stores it, with keys in a fixed order: what makes two inputs comparable. */
 const canonicalJson = (value: unknown) => stableStringify(JSON.parse(JSON.stringify(value ?? null)))
+
+export { LOAD_TOOLS, type ToolCardsOption }
 
 /** Plain JSON, and dates. */
 export type ApprovalCardState =
@@ -319,6 +322,12 @@ export interface Tool<Input = unknown> {
    */
   isFailure?: (text: string) => boolean
   /**
+   * What kind of failure this answer says it was, for the tool's span (`error.type`): a word from the
+   * tool's own short list, never what a service said. Null: it worked, or nothing failed (a person who
+   * has not connected an account). Absent: an answer never marks the span.
+   */
+  failureType?: (text: string) => string | null
+  /**
    * **Cards for the chat** (`UnitChatCard`): what of this call's result the person should see as
    * a card under the answer — a proposal to confirm, a record it found. A pure mapper of the
    * result (and the validated input), like the kit's own document cards: it queries nothing and
@@ -358,6 +367,21 @@ export interface Tool<Input = unknown> {
     /** The tool's {@link Tool.alwaysAllowWarning}: show it before that answer is taken. */
     readonly warning?: string
   }
+  /**
+   * The connected service this tool acts in, by the name a person knows it by ("Google"). Set by
+   * `kit:integrations`; absent on the app's own tools. Where a loop has many tools, those of a service
+   * become cards that the model loads by name (`./tool-cards.ts`), grouped by this.
+   */
+  service?: string
+  /** What the tool's card takes its one sentence from. Absent: {@link Tool.description}. */
+  cardText?: string
+  /**
+   * Set where {@link Tool.description} holds only the opening of a service's own words: `text` is all of
+   * them, which `load_tools` answers, and `description` is what the loaded tool then says of itself.
+   */
+  longText?: { readonly text: string; readonly description: string }
+  /** The tool is of no use where there are cards, because `load_tools` does what it does: not offered then. */
+  onlyWithoutCards?: true
 }
 
 /** The surfaces a tool can be offered on. */
@@ -790,6 +814,8 @@ export type ToolLoopEvent =
       name: string
       resultText: string
       isError: boolean
+      /** What went wrong, in a word: a service that failed answers, so `isError` may be false. */
+      failure?: string
     }
 
 export interface ToolLoopStep {
@@ -1151,6 +1177,12 @@ export interface RunToolLoopOptions extends ModelCallOptions {
    * always has: it stops at `maxTurns` or on a turn with no tool call and hands back no answer.
    */
   policy?: AgentPolicy
+  /**
+   * How the tools of connected services ({@link Tool.service}) are sent when there are many: as cards
+   * the model loads from (`load_tools`), unless this is `false`. `always` names those sent in full on
+   * every turn. A turn that only loads tools does not count towards `maxTurns`, for the first five.
+   */
+  toolCards?: ToolCardsOption
   /** Awaited once before the `'final-answer'` salvage call, so a caller can show it is recovering. */
   onExhausted?: (reason: ToolLoopExhaustion) => void | Promise<void>
   /**
@@ -1240,7 +1272,9 @@ export interface ToolLoopResult {
  */
 function countToolResults(
   messages: ChatMessage[],
-  byName: ReadonlyMap<string, Tool>
+  byName: ReadonlyMap<string, Tool>,
+  /** `load_tools`, where there are cards: choosing tools is no use of one. */
+  loader?: Tool
 ): { toolCalls: number; consecutiveFailures: number } {
   const nameOf = new Map<string, string>()
   let toolCalls = 0
@@ -1251,7 +1285,7 @@ function countToolResults(
       if (block.type === 'tool_use') nameOf.set(block.id, block.name)
       if (block.type !== 'tool_result') continue
       const tool = byName.get(nameOf.get(block.toolUseId) ?? '')
-      if (!tool || tool.handler) toolCalls += 1
+      if (!tool || (tool.handler && tool !== loader)) toolCalls += 1
       consecutiveFailures = block.isError ? consecutiveFailures + 1 : 0
     }
   }
@@ -1279,17 +1313,43 @@ function runHandler(
   toolUseId: string | undefined,
   from: Pick<ToolCallInfo, 'surface' | 'approvedState' | 'canAsk' | 'answered'>
 ): Promise<HandlerResult> {
-  return traceToolCall(name, toolUseId, input, () =>
-    executeHandler(tool, name, input, {
-      toolCallId: toolUseId,
-      idempotencyKey: toolUseId,
-      ...from,
-    })
+  return traceToolCall(
+    name,
+    toolUseId,
+    input,
+    () =>
+      executeHandler(tool, name, input, {
+        toolCallId: toolUseId,
+        idempotencyKey: toolUseId,
+        ...from,
+      }),
+    tool !== undefined
   )
 }
 
 /** What a handler came to; `question` when its service asks the person first, and did nothing. */
-type HandlerResult = { text: string; isError: boolean; question?: ToolQuestion }
+type HandlerResult = {
+  text: string
+  isError: boolean
+  question?: ToolQuestion
+  /** What went wrong, in a word for the span: {@link Tool.failureType}'s, or one of the runner's own. */
+  failure?: string
+}
+
+/** A call the loop turned away: no handler runs, and a trace still says it was asked for and why not. */
+const refusedCall = (
+  tool: Tool | undefined,
+  block: ToolUseBlock,
+  refusal: { text: string; isError: boolean },
+  failure = 'refused'
+): Promise<HandlerResult> =>
+  traceToolCall(
+    block.name,
+    block.id,
+    block.input,
+    async () => ({ ...refusal, failure }),
+    tool !== undefined
+  )
 
 async function executeHandler(
   tool: Tool | undefined,
@@ -1297,18 +1357,21 @@ async function executeHandler(
   input: unknown,
   call: ToolCallInfo
 ): Promise<HandlerResult> {
-  if (!tool) return { text: `Unknown tool: ${name}`, isError: true }
+  if (!tool) return { text: `Unknown tool: ${name}`, isError: true, failure: 'unknown_tool' }
   const parsed = tool.schema.safeParse(input)
   if (!parsed.success) {
     return {
       text: `Invalid input for ${name}: ${JSON.stringify(parsed.error.issues)}`,
       isError: true,
+      failure: 'invalid_input',
     }
   }
   if (!tool.handler)
     return { text: `${name} is a terminal tool and cannot be executed`, isError: true }
   try {
-    return { text: await tool.handler(parsed.data, call), isError: false }
+    const text = await tool.handler(parsed.data, call)
+    const failure = tool.failureType?.(text)
+    return { text, isError: false, ...(failure && { failure }) }
   } catch (err) {
     // The ONE thing that is not a tool failure. Raising an interrupt from inside a handler is the
     // natural place to ask ("which of these three customers did you mean?"), and swallowing it into
@@ -1476,9 +1539,13 @@ export async function runToolLoop(
             : journalSink(event)
       : undefined)
   const definitions = opts.tools.map(toToolDefinition)
-  // The tools' prompt hints, on every request this loop makes: its tool set does not change.
-  const system = withToolHints(opts.system, opts.tools)
-  const toolNames = opts.tools.map(t => t.name)
+  // The tools' prompt hints and cards, on every request this loop makes: the set it holds does not
+  // change, whichever of them a turn is sent.
+  const cards = await toolCards(opts.tools, definitions, opts.toolCards)
+  const hinted = withToolHints(opts.system, opts.tools)
+  const system = cards ? cards.withCards(hinted) : hinted
+  const everything = everyTool(definitions)
+  const offeredAfter = (transcript: ChatMessage[]) => cards?.offered(transcript) ?? everything
   // Opened before anything else: a second loop under the same key in this attempt throws here,
   // before it could read — or overwrite — the first one's record.
   // Judged before anything is recorded or sent: a refused set never reaches the model.
@@ -1490,6 +1557,10 @@ export async function runToolLoop(
   const messages: ChatMessage[] = [...(opts.resume?.messages ?? opts.messages)]
   let usage = opts.resume?.usage ?? ZERO_USAGE
   let turns = opts.resume?.turns ?? 0
+  const loader = cards?.loader(() => messages)
+  if (loader) byName.set(loader.name, loader)
+  // Read from the transcript, so an attempt that resumes counts as the one before it did.
+  const turnsCounted = () => turns - Math.min(turns, cards?.freeTurns(messages) ?? 0)
   // Active time is carried in the checkpoint rather than measured from the run's start, so a run
   // parked on a person for a day resumes with the time it had actually used.
   const attemptStartedAt = Date.now()
@@ -1501,7 +1572,7 @@ export async function runToolLoop(
   /** The limit this loop has hit, if any — checked before each model turn and after each tool turn. */
   const spent = (): ToolLoopExhaustion | null => {
     if (!policy) return null
-    const { toolCalls, consecutiveFailures } = countToolResults(messages, byName)
+    const { toolCalls, consecutiveFailures } = countToolResults(messages, byName, loader)
     if (policy.repeatedFailureLimit && consecutiveFailures >= policy.repeatedFailureLimit) {
       return 'repeated_failures'
     }
@@ -1595,7 +1666,8 @@ export async function runToolLoop(
   const authorize = async (toolUses: ToolUseBlock[], turn: number) => {
     const denied = new Map<string, string | undefined>()
     for (const block of toolUses) {
-      if (opts.authorizeTool) {
+      // Choosing tools does nothing; each one chosen is judged when it is called.
+      if (opts.authorizeTool && !(loader && block.name === loader.name)) {
         const decision = isAllowed(
           await opts.authorizeTool({
             name: block.name,
@@ -1730,6 +1802,7 @@ export async function runToolLoop(
   type ToolOutcome = {
     text: string
     isError: boolean
+    failure?: string
     served?: boolean
     ask?: InterruptRequest
   }
@@ -1750,6 +1823,9 @@ export async function runToolLoop(
         answered: { choice: answer.choice, resume: answer.resume },
       }),
     })
+    if (result.isError && cards) {
+      result.text += cards.schemaFor({ name: block.name, input }, messages)
+    }
     if (!question || !tool) return result
     const ask = questionAsk(tool, block.id, input, question, (answer?.round ?? 0) + 1)
     return ask ? { ...result, ask } : { text: QUESTION_TOO_LONG, isError: true }
@@ -1860,7 +1936,8 @@ export async function runToolLoop(
       const edited = tool?.egressGuard ? guardedUrlOf(tool, input) : null
       const problem = edited ? urlCredentialProblem(edited) : null
       if (problem) {
-        return { text: `This call was refused by policy: ${edited}: ${problem}.`, isError: true }
+        const text = `This call was refused by policy: ${edited}: ${problem}.`
+        return refusedCall(tool, block, { text, isError: true })
       }
       // `authorize` judged the model's input; an approver's edit is judged too, by the same policy,
       // immediately before the handler would run it.
@@ -1872,12 +1949,12 @@ export async function runToolLoop(
             await opts.authorizeTool({ name: block.name, input, toolUseId: block.id, turn })
           )
           if (!decision.allow) {
-            return {
+            return refusedCall(tool, block, {
               text: decision.reason
                 ? `This call was refused by policy: ${decision.reason}`
                 : `This call was refused by policy: ${block.name} may not run here.`,
               isError: true,
-            }
+            })
           }
         }
         return callHandler(tool, block, input, answer)
@@ -1913,7 +1990,7 @@ export async function runToolLoop(
     // Calls already answered before this turn, for `maxToolCalls`. Every call in the turn still
     // gets a result — a `tool_use` left unanswered is a 400 on the NEXT request, the salvage's.
     let budget = policy?.maxToolCalls
-      ? policy.maxToolCalls - countToolResults(messages, byName).toolCalls
+      ? policy.maxToolCalls - countToolResults(messages, byName, loader).toolCalls
       : Number.POSITIVE_INFINITY
 
     type TaskOutcome = { kind: 'result'; outcome: ToolOutcome } | { kind: 'error'; error: unknown }
@@ -1948,6 +2025,7 @@ export async function runToolLoop(
                 name: block.name,
                 resultText: outcome.text,
                 isError: outcome.isError,
+                ...(outcome.failure && { failure: outcome.failure }),
               })
             } catch (err) {
               emitError = err
@@ -1976,30 +2054,33 @@ export async function runToolLoop(
           const reason = denied.get(block.id)
           outcomes[index] = {
             kind: 'result',
-            outcome: {
+            outcome: await refusedCall(byName.get(block.name), block, {
               text: reason
                 ? `This call was refused by policy: ${reason}`
                 : `This call was refused by policy: ${block.name} may not run here.`,
               isError: true,
-            },
+            }),
           }
           await flushEmits()
           continue
         }
 
-        if (budget <= 0) {
+        const loads = loader !== undefined && block.name === loader.name
+        if (budget <= 0 && !loads) {
           outcomes[index] = {
             kind: 'result',
-            outcome: {
-              text: 'Not run: this run has used all of its tool calls.',
-              isError: true,
-            },
+            outcome: await refusedCall(
+              byName.get(block.name),
+              block,
+              { text: 'Not run: this run has used all of its tool calls.', isError: true },
+              'call_limit'
+            ),
           }
           await flushEmits()
           continue
         }
 
-        budget -= 1
+        if (!loads) budget -= 1
 
         try {
           const outcome = await executeSingleToolUse(block, turn)
@@ -2084,7 +2165,7 @@ export async function runToolLoop(
       const candidate = [...messages]
       inject(candidate, recorded.injected)
       const current = {
-        requestHash: await toolLoopRequestHash(candidate, toolNames),
+        requestHash: await toolLoopRequestHash(candidate, offeredAfter(candidate).names),
         systemHash,
       }
       const accepted = record.accept
@@ -2105,12 +2186,14 @@ export async function runToolLoop(
     }
     const injected = [...(recorded?.injected ?? []), ...((await opts.beforeTurn?.(turn)) ?? [])]
     inject(messages, injected)
+    const offered = offeredAfter(messages)
     const result = await client.complete({
       model: opts.model,
       maxTokens: opts.maxTokens ?? 4096,
       system,
       messages,
-      tools: definitions,
+      tools: offered.definitions,
+      toolNumbers: offered.numbers,
       toolChoice: { type: 'auto' },
       signal: opts.signal,
       ...modelCallParams(opts),
@@ -2122,7 +2205,7 @@ export async function runToolLoop(
         stopReason: result.stopReason,
         usage: result.usage,
         injected,
-        requestHash: await toolLoopRequestHash(messages, toolNames),
+        requestHash: await toolLoopRequestHash(messages, offered.names),
         systemHash,
       })
     }
@@ -2144,7 +2227,7 @@ export async function runToolLoop(
     await checkpoint()
   }
 
-  while (turns < maxTurns) {
+  while (turnsCounted() < maxTurns) {
     if (opts.signal?.aborted)
       throw new AiError('unavailable', client.provider, 'Agent run cancelled')
     const limit = spent()
@@ -2281,6 +2364,8 @@ export interface RunStreamingChatOptions extends ModelCallOptions {
    * plugin's `streamChat`), a gated tool is withheld: not offered, and refused if named.
    */
   askApproval?: (ask: ChatApprovalAsk) => Promise<string | { text: string; isError: boolean }>
+  /** How many tools of connected services are sent ({@link RunToolLoopOptions.toolCards}). */
+  toolCards?: ToolCardsOption
   maxTurns?: number
   maxTokens?: number
   signal?: AbortSignal
@@ -2347,11 +2432,15 @@ export async function runStreamingChat(
     ? (opts.tools ?? [])
     : (opts.tools ?? []).filter(t => !t.requiresApproval && !t.requiresApprovalWhen)
   const byName = new Map(tools.map(t => [t.name, t]))
-  const definitions = tools.map(toChatToolDefinition)
+  const everything = everyTool(tools.map(toChatToolDefinition))
+  const cards = await toolCards(tools, everything.definitions, opts.toolCards)
   // Hints for the tools offered only: a withheld (gated) tool's hint would describe a tool the
   // model cannot call.
-  const system = withToolHints(opts.system, tools)
+  const hinted = withToolHints(opts.system, tools)
+  const system = cards ? cards.withCards(hinted) : hinted
   const messages: ChatMessage[] = [...opts.messages]
+  const loader = cards?.loader(() => messages)
+  if (loader) byName.set(loader.name, loader)
   const toolCalls: StreamingToolCall[] = []
   let usage = ZERO_USAGE
   let carried = ''
@@ -2368,7 +2457,10 @@ export async function runStreamingChat(
     if (opts.signal?.aborted) throw new AiError('unavailable', client.provider, 'Chat cancelled')
   }
 
-  for (let turn = 0; turn < maxTurns; turn++) {
+  // Of this reply's own turns: the history it was given is before them.
+  const freeTurns = () => cards?.freeTurns(messages.slice(opts.messages.length)) ?? 0
+  for (let turn = 0; turn - freeTurns() < maxTurns; turn++) {
+    const { definitions, numbers } = cards?.offered(messages) ?? everything
     readerGone()
     if (turn > 0 && (await stop?.requested())) return stopped()
     let turnText = ''
@@ -2390,6 +2482,7 @@ export async function runStreamingChat(
         system,
         messages,
         tools: definitions.length > 0 ? definitions : undefined,
+        toolNumbers: numbers,
         toolChoice: definitions.length > 0 ? { type: 'auto' } : undefined,
         signal,
         ...modelCallParams(opts),
@@ -2472,7 +2565,8 @@ export async function runStreamingChat(
       let ran = false
       let outcome: { text: string; isError: boolean }
       if (tool && verdict && !verdict.ok) {
-        outcome = { text: egressRefusalResult(tool, verdict), isError: false }
+        const text = egressRefusalResult(tool, verdict)
+        outcome = await refusedCall(tool, block, { text, isError: false })
       } else if (tool && askApproval && gated?.success) {
         outcome = askedResult(await askApproval({ tool, toolUseId: block.id, input: gated.data }))
       } else {
@@ -2480,6 +2574,7 @@ export async function runStreamingChat(
           surface: 'chat',
           ...(askApproval && { canAsk: true }),
         })
+        if (made.isError && cards) made.text += cards.schemaFor(block, messages)
         const input = made.question && tool?.schema.safeParse(block.input)
         ran = !made.question
         outcome =

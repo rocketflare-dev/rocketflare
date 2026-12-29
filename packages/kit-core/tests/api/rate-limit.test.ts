@@ -36,19 +36,33 @@ describe('authRateLimit on /auth/magic-link/request', () => {
   })
 
   it('stays closed when the store fails: no sign-in mail, no session', async () => {
-    for (const broken of ['get', 'put'] as const) {
+    // A count that cannot be written refuses the mail alone: a burst must not fill an inbox.
+    for (const [broken, paths] of [
+      ['get', ['/auth/magic-link/request', '/auth/dev-login']],
+      ['put', ['/auth/magic-link/request']],
+    ] as const) {
       const kv = new MemoryKV()
       kv[broken] = async () => {
         throw new Error('KV failed: 429 Too Many Requests')
       }
       const env = createTestEnv({ RATE_LIMIT_KV: kv as unknown as KVNamespace })
       const json = { email: `closed_${uniqueId().toLowerCase()}@example.test` }
-      for (const path of ['/auth/magic-link/request', '/auth/dev-login']) {
+      for (const path of paths) {
         const res = await request(path, { method: 'POST' }, { json, env })
         expect(res.status, `${path}, ${broken}`).toBe(500)
         expect(res.headers.get('set-cookie')).toBeNull()
       }
     }
+  })
+
+  it('goes on when KV will not count a request: a burst is not a 500', async () => {
+    const kv = new MemoryKV()
+    kv.put = async () => {
+      throw new Error('KV PUT failed: 429 Too Many Requests')
+    }
+    const env = createTestEnv({ RATE_LIMIT_KV: kv as unknown as KVNamespace })
+    const json = { email: `burst_${uniqueId().toLowerCase()}@example.test` }
+    expect((await request('/auth/dev-login', { method: 'POST' }, { json, env })).status).toBe(200)
   })
 
   it('is a no-op without the KV binding', async () => {

@@ -6,6 +6,10 @@
  * Worker was redeployed (Durable Objects evict sockets on a new version) and reconnects within 5 s,
  * each tab at its own moment, without counting as a failure (and asks `/api/health` which build serves: `api/app-version.ts`). Sends `{"type":"ping"}` every 30 s — the DO answers without waking.
  *
+ * A socket can be gone with no close event (a laptop that slept, a changed network). So a ping with
+ * nothing heard within 10 s ends the socket and reconnects, and the page becoming visible or the network
+ * coming back pings at once.
+ *
  * State is pushed into `streams/internal/websocketStore.ts`; events go to `onEvent` subscribers
  * (`WebSocketProvider` turns them into query invalidations). Components never touch this module.
  */
@@ -22,6 +26,8 @@ export const MAX_BACKOFF_MS = 30_000
 export const UPGRADE_RECONNECT_MIN_MS = 100
 export const UPGRADE_RECONNECT_MAX_MS = 5000
 export const HEARTBEAT_MS = 30_000
+/** Nothing heard for this long after a ping: the socket is dead, whatever its state says. */
+export const PONG_TIMEOUT_MS = 10_000
 /** Close codes the runtime uses when the Worker behind the socket was replaced. */
 export const UPGRADE_CLOSE_CODES = new Set([1001, 1012])
 /** `WebSocket.OPEN`, without depending on the global (tests inject a factory). */
@@ -62,6 +68,7 @@ class WebSocketClient {
   private attempt = 0
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null
   private heartbeatTimer: ReturnType<typeof setInterval> | null = null
+  private pongTimer: ReturnType<typeof setTimeout> | null = null
   private readonly listeners = new Set<EventListener>()
   private factory: WebSocketFactory = url => new WebSocket(url)
 
@@ -80,18 +87,47 @@ class WebSocketClient {
     if (this.tenantId === tenantId && (this.ws || this.reconnectTimer)) return
     if (this.tenantId !== tenantId) this.teardown()
     this.tenantId = tenantId
+    this.watchPage()
     this.attempt = 0
     this.open()
   }
 
   disconnect(): void {
     this.teardown()
+    document.removeEventListener('visibilitychange', this.onVisible)
+    window.removeEventListener('online', this.ping)
     this.tenantId = null
     useWebSocketStore.getState().setStatus('closed')
   }
 
   getAttempt(): number {
     return this.attempt
+  }
+
+  /** Adding a listener twice is adding it once. */
+  private watchPage(): void {
+    document.addEventListener('visibilitychange', this.onVisible)
+    window.addEventListener('online', this.ping)
+  }
+
+  private readonly onVisible = (): void => {
+    if (document.visibilityState === 'visible') this.ping()
+  }
+
+  /** Ask the open socket for an answer; one already awaited is not asked for again. */
+  private readonly ping = (): void => {
+    if (this.ws?.readyState !== OPEN) return
+    this.ws.send(JSON.stringify({ type: 'ping' }))
+    this.pongTimer ??= setTimeout(() => {
+      // Its close event may take minutes to come, so it is not waited for.
+      this.teardown()
+      this.scheduleReconnect(false)
+    }, PONG_TIMEOUT_MS)
+  }
+
+  private heard(): void {
+    if (this.pongTimer) clearTimeout(this.pongTimer)
+    this.pongTimer = null
   }
 
   private teardown(): void {
@@ -114,6 +150,7 @@ class WebSocketClient {
     if (this.heartbeatTimer) clearInterval(this.heartbeatTimer)
     this.reconnectTimer = null
     this.heartbeatTimer = null
+    this.heard()
   }
 
   private open(): void {
@@ -135,13 +172,13 @@ class WebSocketClient {
       if (generation !== this.generation) return
       this.attempt = 0
       useWebSocketStore.getState().setStatus('open')
-      this.heartbeatTimer = setInterval(() => {
-        if (ws.readyState === OPEN) ws.send(JSON.stringify({ type: 'ping' }))
-      }, HEARTBEAT_MS)
+      this.heartbeatTimer = setInterval(this.ping, HEARTBEAT_MS)
     }
 
     ws.onmessage = ({ data }) => {
-      if (generation !== this.generation || typeof data !== 'string') return
+      if (generation !== this.generation) return
+      this.heard()
+      if (typeof data !== 'string') return
       let parsed: unknown
       try {
         parsed = JSON.parse(data)

@@ -107,7 +107,12 @@ describe('traces', () => {
       integrationId: 'rocketflare.integration.id',
       integrationInboxId: 'rocketflare.integration.inbox_id',
       integrationMcpServerId: 'rocketflare.integration.mcp_server_id',
+      integrationProduct: 'rocketflare.integration.product',
       provider: 'rocketflare.provider',
+      toolsHeld: 'rocketflare.tools.held',
+      toolsSent: 'rocketflare.tools.sent',
+      toolDefinitionTokens: 'rocketflare.tools.definition_tokens',
+      toolCardTokens: 'rocketflare.tools.card_tokens',
       rfConversationId: 'rocketflare.conversation_id',
       rlsEnabled: 'rocketflare.rls.enabled',
       rlsScoped: 'rocketflare.rls.scoped',
@@ -115,6 +120,9 @@ describe('traces', () => {
       runPending: 'rocketflare.run.pending',
       tags: 'rocketflare.tags',
       tenantId: 'rocketflare.tenant_id',
+      toolHeld: 'rocketflare.tool.held',
+      toolsLoaded: 'rocketflare.tools.loaded',
+      toolsNotFound: 'rocketflare.tools.not_found',
     })
     expect(rootAttributes({ name: 'triage', metadata: { agent_version: 3 } })).toMatchObject({
       'rocketflare.agent_version': 3,

@@ -37,68 +37,70 @@ ApprovalCardRow ai:276-283 type
 ApprovalCardState ai:284-293 type — Plain JSON, and dates.
 BindableAgent ai:294-301 type
 candidatePoolSize ai:302-311 function — "Retrieve wide, fuse narrow".
-ChatContextInput ai:312-332 interface — One kind of thing a chat may be about, as its unit writes it (`defineChatContext`).
-ChatContextTools ai:333-342 type — The tools a chat about something offers.
-ChatMessage ai:343-353 interface
-chatModelAvailable ai:354-363 function — Would a chat model resolve for this prompt key and tenant? Answers the same question `resolveChat` will, without building a client, so a plugin's route or UI can say "no model" up front instead of failing inside a run.
-ChatModelContext ai:364-375 type — What `chatModelAvailable` reads of its context.
-Decision ai:376-392 interface — What `ctx.decide(...)` resolves to.
-defineChatContext ai:393-402 function — One kind of thing a chat on a page may be about, for `chatContexts` on a domain or a plugin.
-DefinedTool ai:403-418 type — A tool as defineTool takes it.
-defineTool ai:419-428 function — Declare a tool.
-describeAiError ai:429-438 function — The actionable sentence for a person, derived from the code — never the vendor body.
-EgressGuard ai:439-451 interface — A source rule on an egress tool that requests a URL.
-fuseByRank ai:452-461 function — Reciprocal Rank Fusion of two ordered candidate lists (best first).
-FusedItem ai:462-475 interface
-ImageBlock ai:476-484 type — An image a person's turn carries, for a model that reads images.
-ImageMediaType ai-2:9-18 type — The image types every adapter accepts (`IMAGE_MEDIA_TYPES`); anything else is refused.
-InterruptRequest ai-2:19-33 interface — One question the loop needs answered before it can go on.
-isolateName ai-2:34-43 function — `name` for the middle of a sentence on a card (its title, a label, a warning, how to undo it).
-isRetryableAiError ai-2:44-53 function — A provider failure that a later attempt may not meet.
-jobAi ai-2:54-63 function — `ctx.ai` for a job.
-JobAi ai-2:64-75 interface — `ctx.ai` in a job.
-listAgents ai-2:76-85 function — Every agent of the app — the kit's and every installed unit's — as `{ key, title, description }`, the same catalogue `GET /api/agents` serves, read from the context's units.
-listBindableAgents ai-2:86-95 function — The agents that opt in (`bindable`) to being started by `event` — what an editor's agent picker lists — read from the context's units.
-MapOptions ai-2:96-106 interface
-McpToolAnnotations ai-2:107-121 interface — MCP's tool annotations — hints a client shows its person; never a security boundary.
-McpToolScope ai-2:122-131 type — The OAuth scope an MCP call needs.
-ModelCallOptions ai-2:132-146 interface — Per-call model options, accepted by the tool loop, a structured call, `ctx.decide`, an agent's `meta.modelCall` and a unit's `ctx.ai.structured`.
-ModelPrivacy ai-2:147-156 type — How private one model call is.
-OnceOptions ai-2:157-169 interface — How a replay treats one `ctx.once` — see AgentContext.once.
-PersonCtx ai-2:170-210 interface — The signed-in person, their organisation, and what a service does for them.
-PickOptions ai-2:211-227 interface
-PickResult ai-2:228-240 interface
-PluginAgent ai-2:241-279 type — A plugin's agent, as `ServerPlugin.agents` takes it.
-PluginStructuredOptions ai-2:280-304 type — `callStructuredTool` minus what the runtime supplies.
-PluginToolLoopOptions ai-2:305-338 type — `runToolLoop` minus what the runtime supplies.
-recordUsage ai-2:339-348 function — Returns the cost it froze onto the row (null when the model has no price).
-sameApprovalState ai-2:349-358 function — Is `now`, worked out in the handler, the state the person approved (`ToolCallInfo.approvedState`)? As JSON, whatever the order of its keys, a date being its ISO string.
-SiftOptions ai-2:359-375 interface
-SiftResult ai-2:376-387 interface
-StopReason ai-2:388-395 type
-StreamingToolCall ai-2:396-410 interface
-StructuredCallOptions ai-2:411-431 interface — What `ctx.ai.structured` takes.
-StructuredOutputError ai-2:432-441 class
-Tool ai-2:442-479 interface — A tool the model may call.
-ToolApproval ai-2:480-496 interface — An answered gate, as the loop consumes it — keyed by `toolCallId` in RunToolLoopOptions.approvals, built by the runtime from the resolved rows.
-ToolApprovalCard ai-3:9-24 type — What Tool.approvalCard returns.
-ToolAuthorization ai-3:25-34 type — `true` / `{ allow: true }` runs the call; `false` / `{ allow: false, reason }` refuses it.
-ToolCallInfo ai-3:35-53 interface — What a handler is told about the call it is answering.
-ToolCallToAuthorize ai-3:54-68 interface — What RunToolLoopOptions.authorizeTool is asked about.
-toolCtx ai-3:69-78 function — Adapt the runtime's tool context.
-ToolCtx ai-3:79-107 interface — What `ServerPlugin.tools(ctx)` is handed, spelled as the plugin surface rather than as the runtime's internal shape.
-toolInputSchema ai-3:108-117 function — JSON Schema (draft-07, `$schema` stripped) for a tool input.
-ToolLoopCheckpoint ai-3:118-132 interface — Everything a later attempt needs to carry on where this one stopped.
-ToolLoopExhaustion ai-3:133-142 type — Why a loop under a AgentPolicy ran out of road.
-ToolLoopResult ai-3:143-159 interface
-ToolLoopStep ai-3:160-172 interface
-ToolMcpOptions ai-3:173-188 interface — A tool's MCP presentation; see Tool.mcp.
-ToolRequester ai-3:189-205 interface — Who is behind a tool call, as the caller already knows it.
-ToolSurface ai-3:206-213 type
-unitAi ai-3:214-223 function — `ctx.ai` for a context bound to one organisation (a route's, an event handler's).
-UnitAi ai-3:224-235 interface — `ctx.ai` on a route, an event handler and (with a `tenantId`) a job.
-UnitAiDeps ai-3:236-253 interface — What a context's `ai` is built from.
-UsageInput ai-3:254-271 interface
+ChatContextInput ai:312-333 interface — One kind of thing a chat may be about, as its unit writes it (`defineChatContext`).
+ChatContextTools ai:334-343 type — The tools a chat about something offers.
+ChatMessage ai:344-354 interface
+chatModelAvailable ai:355-364 function — Would a chat model resolve for this prompt key and tenant? Answers the same question `resolveChat` will, without building a client, so a plugin's route or UI can say "no model" up front instead of failing inside a run.
+ChatModelContext ai:365-376 type — What `chatModelAvailable` reads of its context.
+Decision ai:377-393 interface — What `ctx.decide(...)` resolves to.
+defineChatContext ai:394-403 function — One kind of thing a chat on a page may be about, for `chatContexts` on a domain or a plugin.
+DefinedTool ai:404-419 type — A tool as defineTool takes it.
+defineTool ai:420-429 function — Declare a tool.
+describeAiError ai:430-439 function — The actionable sentence for a person, derived from the code — never the vendor body.
+EgressGuard ai:440-452 interface — A source rule on an egress tool that requests a URL.
+fuseByRank ai:453-461 function — Reciprocal Rank Fusion of two ordered candidate lists (best first).
+FusedItem ai-2:9-22 interface
+ImageBlock ai-2:23-32 type — An image a person's turn carries, for a model that reads images.
+ImageMediaType ai-2:33-42 type — The image types every adapter accepts (`IMAGE_MEDIA_TYPES`); anything else is refused.
+InterruptRequest ai-2:43-57 interface — One question the loop needs answered before it can go on.
+isolateName ai-2:58-67 function — `name` for the middle of a sentence on a card (its title, a label, a warning, how to undo it).
+isRetryableAiError ai-2:68-77 function — A provider failure that a later attempt may not meet.
+jobAi ai-2:78-87 function — `ctx.ai` for a job.
+JobAi ai-2:88-99 interface — `ctx.ai` in a job.
+listAgents ai-2:100-109 function — Every agent of the app — the kit's and every installed unit's — as `{ key, title, description }`, the same catalogue `GET /api/agents` serves, read from the context's units.
+listBindableAgents ai-2:110-119 function — The agents that opt in (`bindable`) to being started by `event` — what an editor's agent picker lists — read from the context's units.
+LOAD_TOOLS ai-2:120-129 const — The tool that loads others by name.
+MapOptions ai-2:130-140 interface
+McpToolAnnotations ai-2:141-155 interface — MCP's tool annotations — hints a client shows its person; never a security boundary.
+McpToolScope ai-2:156-165 type — The OAuth scope an MCP call needs.
+ModelCallOptions ai-2:166-180 interface — Per-call model options, accepted by the tool loop, a structured call, `ctx.decide`, an agent's `meta.modelCall` and a unit's `ctx.ai.structured`.
+ModelPrivacy ai-2:181-190 type — How private one model call is.
+OnceOptions ai-2:191-203 interface — How a replay treats one `ctx.once` — see AgentContext.once.
+PersonCtx ai-2:204-244 interface — The signed-in person, their organisation, and what a service does for them.
+PickOptions ai-2:245-261 interface
+PickResult ai-2:262-274 interface
+PluginAgent ai-2:275-313 type — A plugin's agent, as `ServerPlugin.agents` takes it.
+PluginStructuredOptions ai-2:314-338 type — `callStructuredTool` minus what the runtime supplies.
+PluginToolLoopOptions ai-2:339-373 type — `runToolLoop` minus what the runtime supplies.
+recordUsage ai-2:374-383 function — Returns the cost it froze onto the row (null when the model has no price).
+sameApprovalState ai-2:384-393 function — Is `now`, worked out in the handler, the state the person approved (`ToolCallInfo.approvedState`)? As JSON, whatever the order of its keys, a date being its ISO string.
+SiftOptions ai-2:394-410 interface
+SiftResult ai-2:411-422 interface
+StopReason ai-2:423-430 type
+StreamingToolCall ai-2:431-445 interface
+StructuredCallOptions ai-2:446-466 interface — What `ctx.ai.structured` takes.
+StructuredOutputError ai-2:467-475 class
+Tool ai-3:9-51 interface — A tool the model may call.
+ToolApproval ai-3:52-69 interface — An answered gate, as the loop consumes it — keyed by `toolCallId` in RunToolLoopOptions.approvals, built by the runtime from the resolved rows.
+ToolApprovalCard ai-3:70-85 type — What Tool.approvalCard returns.
+ToolAuthorization ai-3:86-95 type — `true` / `{ allow: true }` runs the call; `false` / `{ allow: false, reason }` refuses it.
+ToolCallInfo ai-3:96-114 interface — What a handler is told about the call it is answering.
+ToolCallToAuthorize ai-3:115-129 interface — What RunToolLoopOptions.authorizeTool is asked about.
+ToolCardsOption ai-3:130-139 type — How a loop sends many tools (`toolCards` on `runToolLoop`, `runStreamingChat` and what calls them).
+toolCtx ai-3:140-149 function — Adapt the runtime's tool context.
+ToolCtx ai-3:150-178 interface — What `ServerPlugin.tools(ctx)` is handed, spelled as the plugin surface rather than as the runtime's internal shape.
+toolInputSchema ai-3:179-188 function — JSON Schema (draft-07, `$schema` stripped) for a tool input.
+ToolLoopCheckpoint ai-3:189-203 interface — Everything a later attempt needs to carry on where this one stopped.
+ToolLoopExhaustion ai-3:204-213 type — Why a loop under a AgentPolicy ran out of road.
+ToolLoopResult ai-3:214-230 interface
+ToolLoopStep ai-3:231-243 interface
+ToolMcpOptions ai-3:244-259 interface — A tool's MCP presentation; see Tool.mcp.
+ToolRequester ai-3:260-276 interface — Who is behind a tool call, as the caller already knows it.
+ToolSurface ai-3:277-284 type
+unitAi ai-3:285-294 function — `ctx.ai` for a context bound to one organisation (a route's, an event handler's).
+UnitAi ai-3:295-306 interface — `ctx.ai` on a route, an event handler and (with a `tenantId`) a job.
+UnitAiDeps ai-3:307-324 interface — What a context's `ai` is built from.
+UsageInput ai-3:325-342 interface
 PluginPages assembly:11-27 interface — What a plugin's UI assembly attaches to its engine's UI half.
 PluginRoutes assembly:28-42 interface — What a plugin's server assembly attaches to its engine.
 withPages assembly:43-52 function — The UI half of a plugin as installed.
@@ -124,21 +126,21 @@ Subjects auth:198-207 type — The app's subjects; the core subjects and `Featur
 User auth:208-214 type
 ChatClient chat:15-27 interface
 ChatDelta chat:28-37 type — What `stream()` yields.
-ChatParams chat:38-58 interface
-ChatResult chat:59-71 interface
-customEventNameIssue chat:72-81 function — Why `name` is not a CUSTOM event `pluginId` may emit, or null when it may.
-InvalidCustomEventError chat:82-94 class — A CUSTOM name a plugin may not emit.
-openChat chat:95-104 function — The workspace's chat model for a unit route that runs its OWN model loop.
-OpenChatOptions chat:105-114 interface
-OpenedChat chat:115-129 interface — The workspace's chat model, opened for one unit under the chat budget.
-OpenedChatSession chat:130-142 interface — What `OpenedChat.run` hands the loop, for as long as `run`'s callback runs.
-streamChat chat:143-152 function — Stream one chat turn for a plugin route, as AG-UI (SSE, or protobuf when the client's `Accept` negotiates it).
-StreamChatEmit chat:153-162 type — Emit one CUSTOM event named `<plugin id>.<what>`.
-StreamChatOptions chat:163-182 interface
-StreamChatResult chat:183-199 interface — What the turn produced, handed to `onFinish` and returned in `RUN_FINISHED.result`.
-StreamChatToolCtx chat:200-213 interface — What a plugin's tool builder is handed.
-StreamChatTurn chat:214-226 interface — One prior turn of the plugin's own conversation, oldest first.
-usageFeatureIssue chat:227-235 function — Why `feature` is not a usage label `pluginId` may record under, or null when it may.
+ChatParams chat:38-59 interface
+ChatResult chat:60-72 interface
+customEventNameIssue chat:73-82 function — Why `name` is not a CUSTOM event `pluginId` may emit, or null when it may.
+InvalidCustomEventError chat:83-95 class — A CUSTOM name a plugin may not emit.
+openChat chat:96-105 function — The workspace's chat model for a unit route that runs its OWN model loop.
+OpenChatOptions chat:106-115 interface
+OpenedChat chat:116-130 interface — The workspace's chat model, opened for one unit under the chat budget.
+OpenedChatSession chat:131-143 interface — What `OpenedChat.run` hands the loop, for as long as `run`'s callback runs.
+streamChat chat:144-153 function — Stream one chat turn for a plugin route, as AG-UI (SSE, or protobuf when the client's `Accept` negotiates it).
+StreamChatEmit chat:154-163 type — Emit one CUSTOM event named `<plugin id>.<what>`.
+StreamChatOptions chat:164-184 interface
+StreamChatResult chat:185-201 interface — What the turn produced, handed to `onFinish` and returned in `RUN_FINISHED.result`.
+StreamChatToolCtx chat:202-215 interface — What a plugin's tool builder is handed.
+StreamChatTurn chat:216-228 interface — One prior turn of the plugin's own conversation, oldest first.
+usageFeatureIssue chat:229-237 function — Why `feature` is not a usage label `pluginId` may record under, or null when it may.
 affected db:13-22 function — The number of rows an `insert` / `update` / `delete` without `.returning()` touched.
 allTables db:23-32 function — The whole schema namespace the database handle was opened over, for a library that takes one (drizzle-cube's `createCubeApp({ schema })`), or a kit table no schema symbol names (`allTables(ctx.db).featureFlags`).
 AllTables db:33-42 type — The merged drizzle schema.
@@ -217,29 +219,30 @@ Realtime events:144-157 interface — Everything a service needs to nudge.
 realtimeEvent events:158-165 function
 recordActivityAs events:166-175 function — Append one row to the tenant's activity log, written as `actor`.
 rewordNotificationsByData events:176-184 function — Reword every unread notification of `type` whose `data[key]` is one of `values`.
-AppRouter http:13-20 type
-clearFlowCookie http:21-30 function — Clear a unit's own flow cookie (`setFlowCookie` says which names).
-cookieJar http:31-40 function — The request's cookies and the response's `Set-Cookie`, scoped to the unit whose mount is answering (a domain's, a plugin's, its public or outside mount).
-CookieJar http:41-54 interface — Read the request's cookies, write the response's `Set-Cookie`.
-createRouter http:55-62 function
-DetachedCtx http:63-84 interface — What survives the handler.
-pageWindow http:85-92 function
-PersonCtx http:93-133 interface — The signed-in person, their organisation, and what a service does for them.
-PluginMount http:134-143 type — One entry of the mount table in `api/index.ts`.
-PluginPublicMount http:144-153 type — One UNAUTHENTICATED mount.
-PluginPublicMountOptions http:154-166 interface — How the host guards one public mount before its router runs.
-PublicSiteCsp http:167-182 interface — Developer-declared additions to the strict public CSP.
-PublicSiteFormPath http:183-194 interface
-PublicSitesDeclaration http:195-213 interface — A public website answered from the Worker on its own hostnames (`http/middleware/public-sites.ts`).
-rateLimit http:214-223 function — Rate-limit one of a unit's routes.
-readFlowCookie http:224-233 function — Read a unit's own flow cookie (`setFlowCookie` says which names).
-requestCtx http:234-243 function — Build a plugin's request context from the core one.
-RequestCtx http:244-260 interface — What a route handler is handed.
-RequestVisibility http:261-274 interface — Reading and writing who may see one of a plugin's own rows.
-setFlowCookie http:275-284 function — A unit's own in-flight auth flow (an OAuth connect's state, PKCE verifier, return path), held in a short-lived cookie the kit's own sign-in uses too.
-UnitCookieJar http:285-298 interface — A unit's own cookies, as cookieJar hands them out.
-UnitRateLimitOptions http:299-313 interface — A unit route's own rate limit.
-validate http:314-320 function
+AppRouter http:15-22 type
+clearFlowCookie http:23-32 function — Clear a unit's own flow cookie (`setFlowCookie` says which names).
+cookieJar http:33-42 function — The request's cookies and the response's `Set-Cookie`, scoped to the unit whose mount is answering (a domain's, a plugin's, its public or outside mount).
+CookieJar http:43-56 interface — Read the request's cookies, write the response's `Set-Cookie`.
+createRouter http:57-64 function
+DetachedCtx http:65-86 interface — What survives the handler.
+pageWindow http:87-94 function
+PersonCtx http:95-135 interface — The signed-in person, their organisation, and what a service does for them.
+PluginMount http:136-145 type — One entry of the mount table in `api/index.ts`.
+PluginPublicMount http:146-155 type — One UNAUTHENTICATED mount.
+PluginPublicMountOptions http:156-168 interface — How the host guards one public mount before its router runs.
+PublicSiteCsp http:169-184 interface — Developer-declared additions to the strict public CSP.
+PublicSiteFormPath http:185-196 interface
+PublicSitesDeclaration http:197-215 interface — A public website answered from the Worker on its own hostnames (`http/middleware/public-sites.ts`).
+RATE_LIMITS_PER_MINUTE http:216-225 const — The standard limits, in requests a minute.
+rateLimit http:226-235 function — Rate-limit one of a unit's routes.
+readFlowCookie http:236-245 function — Read a unit's own flow cookie (`setFlowCookie` says which names).
+requestCtx http:246-255 function — Build a plugin's request context from the core one.
+RequestCtx http:256-272 interface — What a route handler is handed.
+RequestVisibility http:273-286 interface — Reading and writing who may see one of a plugin's own rows.
+setFlowCookie http:287-296 function — A unit's own in-flight auth flow (an OAuth connect's state, PKCE verifier, return path), held in a short-lived cookie the kit's own sign-in uses too.
+UnitCookieJar http:297-310 interface — A unit's own cookies, as cookieJar hands them out.
+UnitRateLimitOptions http:311-325 interface — A unit route's own rate limit.
+validate http:326-332 function
 ExternalInvitation identity:13-23 interface
 ExternalRegistration identity:24-35 interface — What `register` answers, the same whoever has the address.
 identityFor identity:36-45 function — Both halves, bound to this request and this plugin's namespace.
@@ -286,12 +289,12 @@ IntegrationOutboundContext integrations:372-386 interface — What an outbound h
 IntegrationOutboundEvent integrations:387-400 interface — The event an outbound handler is run for, read back from the event log.
 IntegrationOutboundWebhook integrations:401-415 interface — One outbound webhook.
 IntegrationProduct integrations:416-431 interface — One product of an integration with ordinary tools (`IntegrationDefinition.products`).
-IntegrationRequestInit integrations:432-443 interface — A request to the vendor.
-IntegrationSdkHooks integrations:444-456 interface — What `client.sdk(factory)` hands a vendor SDK's constructor.
-IntegrationTarget integrations:457-467 interface
-IntegrationToolBuilder integrations:468-477 type — An integration's ordinary tools, for whoever asks.
-IntegrationWebhookContext integrations:478-493 interface — What `toEvents` is handed with a verified delivery's payload.
-IntegrationWebhookEvent integrations:494-502 type — One event `toEvents` hands back.
+IntegrationRequestInit integrations:432-444 interface — A request to the vendor.
+IntegrationSdkHooks integrations:445-457 interface — What `client.sdk(factory)` hands a vendor SDK's constructor.
+IntegrationTarget integrations:458-468 interface
+IntegrationToolBuilder integrations:469-478 type — An integration's ordinary tools, for whoever asks.
+IntegrationWebhookContext integrations:479-494 interface — What `toEvents` is handed with a verified delivery's payload.
+IntegrationWebhookEvent integrations:495-503 type — One event `toEvents` hands back.
 IntegrationWebhookHandshake integrations-2:9-18 type — A vendor's URL validation, answered before the signature is verified.
 IntegrationWebhookHandshakeAnswer integrations-2:19-32 interface — What a handshake answers the vendor, as the vendor asked.
 IntegrationWebhookRequest integrations-2:33-46 interface — A vendor's request as the webhook hooks see it.

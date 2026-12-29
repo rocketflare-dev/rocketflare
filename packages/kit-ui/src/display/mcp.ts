@@ -17,6 +17,7 @@ import {
   type IntegrationMcpToolProblem,
   type IntegrationOwnership,
   integrationMcpServerSlugSchema,
+  type McpToolsCacheMinutes,
   publicHttpsUrlProblem,
 } from '@rocketflare/kit-contracts/integrations'
 
@@ -68,6 +69,17 @@ export function policyLabel(policy: IntegrationMcpServerPolicy): string {
 /** The note under the setting: why it exists, and that it starts off. */
 export const MCP_POLICY_NOTE =
   'An AI tool connection lets agents use another service’s tools. Nothing is available until you choose here, and turning it off stops all of them at once.'
+
+/** How long a service's list of tools is kept, as an admin chooses it. */
+export const MCP_TOOLS_CACHE_LABEL = 'How long to keep each service’s list of tools'
+export const MCP_TOOLS_CACHE_NOTE =
+  'After this, the list is asked for again in the background, so a tool the service adds or changes can take that long to appear. Answers never wait for it.'
+export const MCP_TOOLS_CACHE_CHOICES: readonly { value: McpToolsCacheMinutes; label: string }[] = [
+  { value: 15, label: '15 minutes' },
+  { value: 60, label: '1 hour' },
+  { value: 360, label: '6 hours' },
+  { value: 1440, label: '24 hours' },
+]
 
 /** Under the list while the setting is Off: how to add one. */
 export function policyOffHint(): string {

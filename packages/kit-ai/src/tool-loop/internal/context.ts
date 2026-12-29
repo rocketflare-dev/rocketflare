@@ -13,7 +13,7 @@ import type { ToolRequester } from '@rocketflare/kit-core/permissions/internal/m
 import type { Platform } from '@rocketflare/kit-core/platform/types'
 import type { CoreUnit } from '@rocketflare/kit-core/units/units'
 import type { ZodType } from 'zod'
-import type { Tool } from '../agent-loop'
+import type { Tool, ToolCardsOption } from '../agent-loop'
 
 /** The slice of `AgentContext` the tools need — structural so tests pass `{ db, cfg, env, scope }`. */
 export interface AgentToolContext {
@@ -31,7 +31,11 @@ export interface AgentToolContext {
    * The converter is optional here so a hand-built context needs none; every context the kit
    * builds hands its whole platform, which carries it.
    */
-  platform: Pick<Platform, 'ai' | 'storage'> & { readonly converter?: Platform['converter'] }
+  platform: Pick<Platform, 'ai' | 'storage'> & {
+    readonly converter?: Platform['converter']
+    /** The queue, for work a tool list leaves for later (an old list of an integration's tools). */
+    readonly jobs?: Platform['jobs']
+  }
   /**
    * What this run may READ — the tenant AND the requesting person's groups. Built at EXECUTE
    * time from `agent_runs.requestedByUserId`, not snapshotted at enqueue, so a run started before
@@ -139,4 +143,5 @@ export interface ChatContextDefinition {
   readonly readOnly?: boolean
   readonly instructions?: string
   readonly maxTurns?: number
+  readonly toolCards?: Exclude<ToolCardsOption, undefined>
 }

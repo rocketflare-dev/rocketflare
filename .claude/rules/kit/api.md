@@ -57,7 +57,9 @@ router.post('/things', validate('json', createThingSchema), async c => {
 - A list answers `{ items, pagination }` from `paginationQuerySchema`; anything else is the bare object
 - An owner-only action is `isOwnerLevel(auth)`, never `manage Tenant`, which support also holds
 - An operation that needs several organisations calls `requireMultiTenant`
-- A unit's rate limit is `rateLimit({ name, limit, window })` on the route
+- A unit's rate limit is `rateLimit({ name, limit, window })` on the route. Take the limit from
+  `RATE_LIMITS_PER_MINUTE` with `window: 60`: each has a Cloudflare limiter in both tomls, and any other
+  limit waits for KV, about a third of a second, before the route starts
 - Nothing imports from a route file
 - **A new sign-in path asks the SSO policy before it admits anyone** (`ssoAllows`). A rewritten sign-in
   route calls kit-core's `identity/` flow and keeps none of its checks itself

@@ -292,10 +292,112 @@ describe('nesting', () => {
       content: { input: { q: 'x' }, output: '{"hits":1}' },
     })
     expect(tool?.attributes['gen_ai.tool.call.id']).toBe('call_1')
+    expect(tool?.attributes['rocketflare.tool.held']).toBe(true)
     expect(retrieval?.parentSpanId).toBe(tool?.spanId)
     expect(new Set(spans.map(s => s.traceId)).size).toBe(1)
     expect(spans.every(s => s.attributes['rocketflare.tenant_id'] === 't')).toBe(true)
     expect(llm[0]).toMatchObject({ model: 'm', provider: 'anthropic', inputTokens: 10 })
+  })
+
+  it('a tool the model made up is not marked as held, and one that says its service failed ends as that', async () => {
+    const { tracer, spans } = collectingTracer(false)
+    const away: Tool = {
+      name: 'away',
+      egress: false,
+      description: 'x',
+      schema: z.object({}),
+      handler: async () => '{"error":"private words"}',
+      failureType: text => (text.includes('error') ? 'mcp_unavailable' : null),
+    }
+    const fake = new FakeChatClient([
+      { toolUses: [{ name: 'words of a person', input: {} }] },
+      { toolUses: [{ name: 'away', input: {} }] },
+      { text: 'done' },
+    ])
+    await withAgentTrace(FIXTURE_AGENT_B, { tracer, tenantId: 't', runId: 'r' }, trace =>
+      runToolLoop(traceChatClient(fake, trace, { provider: 'anthropic' }, tracer), {
+        admission: ADMIT_ALL,
+        model: 'm',
+        system: 's',
+        messages: [{ role: 'user', content: 'go' }],
+        tools: [away],
+      })
+    )
+    await tracer.flush()
+    const [madeUp, failed] = spans.filter(s => s.kind === 'tool')
+    expect(madeUp?.toolName).toBe('words of a person')
+    expect(madeUp?.attributes).not.toHaveProperty(['rocketflare.tool.held'])
+    expect(failed?.attributes).toMatchObject({
+      'rocketflare.tool.held': true,
+      'error.type': 'mcp_unavailable',
+    })
+    expect(JSON.stringify(failed)).not.toContain('private words')
+  })
+
+  it('says of every call that did not work why: made up, badly asked, refused', async () => {
+    const { tracer, spans } = collectingTracer(false)
+    const guarded: Tool<{ n: number }> = {
+      name: 'guarded',
+      egress: false,
+      description: 'x',
+      schema: z.object({ n: z.number() }),
+      handler: async () => 'ran',
+    }
+    const fake = new FakeChatClient([
+      { toolUses: [{ name: 'nowhere', input: {} }] },
+      { toolUses: [{ name: 'guarded', input: { n: 'private words' } }] },
+      { toolUses: [{ name: 'guarded', input: { n: 13 } }] },
+      { toolUses: [{ name: 'guarded', input: { n: 1 } }] },
+      { text: 'done' },
+    ])
+    await withAgentTrace(FIXTURE_AGENT_B, { tracer, tenantId: 't', runId: 'r' }, trace =>
+      runToolLoop(traceChatClient(fake, trace, { provider: 'anthropic' }, tracer), {
+        admission: ADMIT_ALL,
+        model: 'm',
+        system: 's',
+        messages: [{ role: 'user', content: 'go' }],
+        tools: [guarded as Tool],
+        authorizeTool: ({ input }) => (input as { n: unknown }).n !== 13,
+      })
+    )
+    await tracer.flush()
+    expect(
+      spans
+        .filter(s => s.kind === 'tool')
+        .map(s => [
+          s.name,
+          s.status,
+          s.attributes['error.type'],
+          s.attributes['rocketflare.tool.held'],
+        ])
+    ).toEqual([
+      ['execute_tool nowhere', 'error', 'unknown_tool', undefined],
+      ['execute_tool guarded', 'error', 'invalid_input', true],
+      ['execute_tool guarded', 'error', 'refused', true],
+      ['execute_tool guarded', 'ok', undefined, true],
+    ])
+  })
+
+  it('keeps a failed tool’s words only where content is kept: else the kind of failure alone', async () => {
+    const said = async (captureContent: boolean, content?: false) => {
+      const { tracer, spans } = collectingTracer(captureContent)
+      const trace = tracer.startTrace({ name: 'x', ...(content === false && { content }) })
+      trace
+        .span({ name: 'execute_tool a', kind: 'tool' })
+        .end({ error: 'no channel private words' })
+      trace.span({ name: 'work', kind: 'span' }).end({ error: new TypeError('private words') })
+      trace.end()
+      await tracer.flush()
+      return spans.filter(s => !s.root)
+    }
+    expect((await said(true))[0]?.statusMessage).toContain('private words')
+    const [tool, work] = await said(false)
+    expect(tool).toMatchObject({ status: 'error', statusMessage: 'error' })
+    expect(JSON.stringify(tool)).not.toContain('private words')
+    expect(work?.statusMessage).toContain('private words')
+    const strict = await said(true, false)
+    expect(strict.map(s => s.statusMessage)).toEqual(['error', 'TypeError'])
+    expect(JSON.stringify(strict)).not.toContain('private words')
   })
 
   it('a tool that answers an error is an error span; the error of the body fails the root and rethrows', async () => {
@@ -548,6 +650,7 @@ describe('GenAI agent span conventions', () => {
           output: 'hello',
           startTime: new Date(),
           endTime: new Date(),
+          tools: { held: 136, sent: 9, definitionTokens: 2100, cardTokens: 4000 },
         })
         return 'ok'
       })
@@ -568,6 +671,13 @@ describe('GenAI agent span conventions', () => {
     const llm = body.resourceSpans[0]?.scopeSpans[0]?.spans.find(span =>
       span.attributes.some(a => a.key === 'gen_ai.input.messages')
     )
+    const numbers = llm?.attributes.filter(a => a.key.startsWith('rocketflare.tools.'))
+    expect(numbers?.map(a => [a.key, Number(Object.values(a.value)[0])])).toEqual([
+      ['rocketflare.tools.held', 136],
+      ['rocketflare.tools.sent', 9],
+      ['rocketflare.tools.definition_tokens', 2100],
+      ['rocketflare.tools.card_tokens', 4000],
+    ])
     const ref = llm?.attributes.find(a => a.key === 'gen_ai.input.messages_ref')?.value.stringValue
     expect(ref).toBe(`https://app.example.test/api/traces/${llm?.traceId}#${llm?.spanId}`)
     expect(JSON.stringify(await run('false'))).not.toContain('_ref')

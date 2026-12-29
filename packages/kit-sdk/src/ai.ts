@@ -62,6 +62,7 @@ import type {
 } from '@rocketflare/kit-ai/tool-loop/agent-loop'
 import {
   callStructuredTool,
+  LOAD_TOOLS,
   modelCallParams,
   runToolLoop,
   StructuredOutputError,
@@ -168,6 +169,7 @@ export type {
   ToolAuthorization,
   ToolCallInfo,
   ToolCallToAuthorize,
+  ToolCardsOption,
   ToolLoopCheckpoint,
   ToolLoopExhaustion,
   ToolLoopResult,
@@ -212,6 +214,7 @@ export {
   AiNotConfiguredError,
   describeAiError,
   isRetryableAiError,
+  LOAD_TOOLS,
   recordUsage,
   StructuredOutputError,
   toolInputSchema,
@@ -495,6 +498,11 @@ export interface ChatContextInput<
   instructions?: string
   /** Model turns one reply may take, 1 to 20 (chat's own is 6). */
   maxTurns?: number
+  /**
+   * Where the chat has many tools of connected services, it is sent a card for each and loads those it
+   * needs. `false` sends every one in full; `{ always: [names] }` sends those named in full.
+   */
+  toolCards?: ChatContextDefinition['toolCards']
 }
 
 /**

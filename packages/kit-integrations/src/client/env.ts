@@ -4,6 +4,7 @@
  * `acting.ts` and `tools.ts` agree on it.
  */
 import type { Tracer } from '@rocketflare/kit-core/observability/internal/tracer'
+import type { ValidatedJobs } from '@rocketflare/kit-core/platform/types'
 import type { IntegrationsConfig } from '../config'
 import type { IntegrationsDatabase } from '../internal/database'
 import type { IntegrationUnit } from '../registry'
@@ -48,6 +49,8 @@ export interface ClientEnv {
   readonly cfg: IntegrationsConfig
   readonly units: readonly IntegrationUnit[]
   readonly fetch?: typeof fetch
+  /** Fetches a stale list of tools later (`tool-lists.ts`); without it the hourly check does. */
+  readonly jobs?: ValidatedJobs | null
   readonly sleep?: (ms: number) => Promise<void>
   readonly now?: () => Date
   /** Starts a trace for a call made outside any active span (a route, a sync job). */

@@ -49,6 +49,7 @@ interface ChatParams
 - `maxTokens: number`
 - `tools?: ToolDefinition[]`
 - `toolChoice?: ToolChoice`
+- `toolNumbers?: { held: number; definitionTokens: number; cardTokens: number }` — What a tool loop counted of its tools, for the call's span.
 - `temperature?: number`
 - `reasoning?: 'off' | ReasoningLevel` — How hard the model reasons for this call, over the config's setting (`ModelCallOptions`).
 - `privacy?: ModelPrivacy` — `strict`.
@@ -175,6 +176,7 @@ interface StreamChatOptions
 - `message: string` — This turn's question.
 - `tools?: (ctx: StreamChatToolCtx) => Tool[] | Promise<Tool[]>` — The plugin's own tools, built INSIDE the stream from the context it is handed (the stream's database client, the reader's scope and grants).
 - `maxTurns?: number` — Model turns allowed; clamped to the interactive cap (`CHAT_MAX_TOOL_TURNS`, `AGENT_MAX_TURNS`).
+- `toolCards?: RunStreamingChatOptions['toolCards']` — Many tools of connected services are sent as cards; `false` sends all in full (`RunToolLoopOptions`).
 - `feature: string` — The `ai_usage` label.
 - `signal?: AbortSignal` — Aborts the turn as if the client went away (nothing more is emitted).
 - `threadId?: string` — Echoed as `threadId` on `RUN_STARTED` / `RUN_FINISHED`; a fresh uuid when absent.

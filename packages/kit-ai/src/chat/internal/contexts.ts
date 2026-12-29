@@ -26,7 +26,7 @@ import type { ZodType } from 'zod'
 import { openUnits, ownTool, unitOfTool } from '../../knowledge/tools'
 import type { ChatMessage, SystemPrompt } from '../../models/types'
 import type { ConversationRow } from '../../schema'
-import type { Tool, ToolCallInfo } from '../../tool-loop/agent-loop'
+import type { Tool, ToolCallInfo, ToolCardsOption } from '../../tool-loop/agent-loop'
 import type {
   AgentToolContext,
   ChatContextAnswer,
@@ -228,6 +228,21 @@ export function chatMaxTurns(
     CHAT_CONTEXT_MAX_TOOL_TURNS,
     definition?.maxTurns ?? CHAT_MAX_TOOL_TURNS
   )
+}
+
+/**
+ * How a chat's connected tools are sent: as the kind says, and with those its earlier replies used
+ * already loaded. A chat does not replay its tool calls, so without that each message would load the
+ * same tools again. `earlier` is the window's, oldest first: a reply that was compacted away is not in
+ * it, and its tools are loaded again when they are needed.
+ */
+export function chatToolCards(
+  definition: Pick<ChatContextDefinition, 'toolCards'> | undefined,
+  earlier: readonly { name: string; isError?: boolean }[]
+): ToolCardsOption {
+  if (definition?.toolCards === false) return false
+  const used = earlier.flatMap(call => (call.isError ? [] : [call.name])).reverse()
+  return { ...definition?.toolCards, used }
 }
 
 /** What the block is called on the lines around it, as {@link FOR_THIS} tells the model. */

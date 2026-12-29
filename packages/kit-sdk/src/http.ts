@@ -274,6 +274,9 @@ export function requestCtx(c: AppContext): RequestCtx {
   })
 }
 
+/** The standard limits a minute, which Cloudflare counts with almost no wait: use one where it fits. */
+export { RATE_LIMITS_PER_MINUTE } from '@rocketflare/kit-core/http/middleware/rate-limit'
+
 /** A unit route's own rate limit: `rateLimit({ name, limit, window, key? })`. */
 export interface UnitRateLimitOptions {
   /**
@@ -281,7 +284,10 @@ export interface UnitRateLimitOptions {
    * Non-empty, no `:`; `rateLimit` throws at definition otherwise.
    */
   name: string
-  /** Requests allowed per window, per key: a positive integer. */
+  /**
+   * Requests allowed per window, per key: a positive integer. One of `RATE_LIMITS_PER_MINUTE` with
+   * a window of 60 is counted with almost no wait; any other limit waits for KV.
+   */
   limit: number
   /** The window, in seconds: a positive integer. */
   window: number
@@ -324,12 +330,12 @@ async function boundedKey(who: string): Promise<string> {
 }
 
 /**
- * Rate-limit one of a unit's routes: `router.post('/x', rateLimit({ name: 'x', limit: 5, window:
- * 60 }), validate(…), handler)`. Over the limit it answers 429 `rate_limited` in the kit's error
+ * Rate-limit one of a unit's routes: `router.post('/x', rateLimit({ name: 'x', limit:
+ * RATE_LIMITS_PER_MINUTE.strict, window: 60 }), validate(…), handler)`. Over the limit it answers 429 `rate_limited` in the kit's error
  * envelope with `Retry-After`. The bucket is `rl:unit:<unitId>:<name>:<key>`, under the unit whose
  * mount answers, so it can collide neither with the kit's own limits (`rl:<name>:<ip>`) nor with
- * another unit's. Like the kit's limits it runs over the platform's limiter (`RATE_LIMIT_KV` on
- * Cloudflare: approximate, not for billing) and does nothing where there is none (local dev).
+ * another unit's. Like the kit's limits it runs over the platform's limiter (on
+ * Cloudflare its rate limiting bindings and `RATE_LIMIT_KV`: approximate, not for billing) and does nothing where there is none (local dev).
  */
 export function rateLimit(options: UnitRateLimitOptions): MiddlewareHandler<AppEnv> {
   const problem = unitRateLimitProblem(options)

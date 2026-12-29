@@ -1,6 +1,6 @@
 {
-  "id": "b9967ff4-d368-47af-adb7-9ff362cd9dde",
-  "prevId": "7472c337-b8bb-4208-911d-1af43c1caa8b",
+  "id": "88818c47-db67-4dbb-b4a8-0f90816796c2",
+  "prevId": "b9967ff4-d368-47af-adb7-9ff362cd9dde",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -10806,6 +10806,13 @@
           "notNull": true,
           "default": "'off'"
         },
+        "mcp_tools_cache_minutes": {
+          "name": "mcp_tools_cache_minutes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 60
+        },
         "updated_by_user_id": {
           "name": "updated_by_user_id",
           "type": "uuid",
@@ -10871,6 +10878,10 @@
         }
       },
       "checkConstraints": {
+        "integration_org_settings_mcp_tools_cache_chk": {
+          "name": "integration_org_settings_mcp_tools_cache_chk",
+          "value": "\"integration_org_settings\".\"mcp_tools_cache_minutes\" IN (15, 60, 360, 1440)"
+        },
         "integration_org_settings_mcp_servers_chk": {
           "name": "integration_org_settings_mcp_servers_chk",
           "value": "\"integration_org_settings\".\"mcp_servers\" IN ('off', 'trusted_only', 'any')"
