@@ -319,6 +319,12 @@ export interface Tool<Input = unknown> {
    */
   isFailure?: (text: string) => boolean
   /**
+   * What kind of failure this answer says it was, for the tool's span (`error.type`): a word from the
+   * tool's own short list, never what a service said. Null: it worked, or nothing failed (a person who
+   * has not connected an account). Absent: an answer never marks the span.
+   */
+  failureType?: (text: string) => string | null
+  /**
    * **Cards for the chat** (`UnitChatCard`): what of this call's result the person should see as
    * a card under the answer — a proposal to confirm, a record it found. A pure mapper of the
    * result (and the validated input), like the kit's own document cards: it queries nothing and
@@ -1279,17 +1285,28 @@ function runHandler(
   toolUseId: string | undefined,
   from: Pick<ToolCallInfo, 'surface' | 'approvedState' | 'canAsk' | 'answered'>
 ): Promise<HandlerResult> {
-  return traceToolCall(name, toolUseId, input, () =>
-    executeHandler(tool, name, input, {
-      toolCallId: toolUseId,
-      idempotencyKey: toolUseId,
-      ...from,
-    })
+  return traceToolCall(
+    name,
+    toolUseId,
+    input,
+    () =>
+      executeHandler(tool, name, input, {
+        toolCallId: toolUseId,
+        idempotencyKey: toolUseId,
+        ...from,
+      }),
+    tool !== undefined
   )
 }
 
 /** What a handler came to; `question` when its service asks the person first, and did nothing. */
-type HandlerResult = { text: string; isError: boolean; question?: ToolQuestion }
+type HandlerResult = {
+  text: string
+  isError: boolean
+  question?: ToolQuestion
+  /** {@link Tool.failureType} of an answer that says it failed. */
+  failure?: string
+}
 
 async function executeHandler(
   tool: Tool | undefined,
@@ -1308,7 +1325,9 @@ async function executeHandler(
   if (!tool.handler)
     return { text: `${name} is a terminal tool and cannot be executed`, isError: true }
   try {
-    return { text: await tool.handler(parsed.data, call), isError: false }
+    const text = await tool.handler(parsed.data, call)
+    const failure = tool.failureType?.(text)
+    return { text, isError: false, ...(failure && { failure }) }
   } catch (err) {
     // The ONE thing that is not a tool failure. Raising an interrupt from inside a handler is the
     // natural place to ask ("which of these three customers did you mean?"), and swallowing it into

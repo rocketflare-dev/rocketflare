@@ -455,7 +455,9 @@ on/off switch, each call on one `tool.called` row saying whom it ran as: **code*
 offers the model the tools the code names, each starting with the approval the code sets and then the admin's choice
 (Always allow, Needs approval or Off, on the integration's card), and may hold several of a vendor's servers as
 products behind one sign-in (`servers`), each on or off for the organisation; an **AI tool connection** an admin adds at
-run time offers the tools whose permission the admin set, one choice each.
+run time offers the tools whose permission the admin set, one choice each. The lists of tools are kept for as long as
+the organisation chooses (Settings → Integrations, an hour at first) and fetched in the background: an answer uses the list it has, so a
+new tool can take that long to be offered, and a sign-in the vendor withdrew is found at the call.
 
 **Read:** `/rf-integrate` to connect a vendor, `.claude/rules/kit/integrations.md`, `pnpm integration new`, `packages/kit-integrations/README.md`;
 operating it, `SETUP.md` and `docs/DEPLOY.md`.

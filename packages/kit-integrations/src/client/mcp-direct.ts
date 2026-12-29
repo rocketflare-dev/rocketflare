@@ -38,13 +38,12 @@ import { IntegrationError, NotConnectedError } from './errors'
 import {
   cachedDeclaredMcpTools,
   declaredMcpSession,
-  declaredMcpToolsFresh,
   isDeclaredMcp,
   listDeclaredMcpTools,
 } from './mcp-declared'
 import { mcpAgentToolName } from './mcp-tool-shape'
-import { policyOf } from './mcp-tools'
 import type { McpSession, McpToolResult } from './mcp-transport'
+import { listFresh, mcpSettingsOf } from './tool-lists'
 
 /** What `ctx.integrations.mcp(target)` answers. */
 export interface IntegrationMcp {
@@ -84,7 +83,7 @@ async function open(
   resolve: Resolve
 ): Promise<Opened> {
   const { env, who } = deps
-  const policy = await policyOf(env, tenantId)
+  const { policy, keepMs } = await mcpSettingsOf(env, tenantId)
   // `google/calendar`: one server of an integration that has several. A slug has no `/`.
   const [id = target, key = null] = target.split('/', 2)
   const registered = registeredIntegration(env.units, id)
@@ -114,7 +113,7 @@ async function open(
     return {
       tools: async () => {
         const cache = (await cachedDeclaredMcpTools(env, tenantId, definition)).of(server.key)
-        return cache && declaredMcpToolsFresh(cache, now()) ? cache.tools : relist()
+        return cache && listFresh(cache.fetchedAt, keepMs, now()) ? cache.tools : relist()
       },
       relist,
       session: declaredMcpSession(env, definition, client, server.key),

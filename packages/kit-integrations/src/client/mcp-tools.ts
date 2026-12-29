@@ -57,15 +57,12 @@ import {
   mcpConnectionFrom,
   mcpInstance,
   mcpSessionFor,
+  relistConnectionId,
+  relistDue,
   resolveMcpConnection,
-  withFreshMcpTools,
 } from '../mcp'
 import { ownChoiceFor, personalChoicesOf, personalChoicesOfAll } from '../mcp-personal'
-import {
-  integrationMcpServers,
-  integrationMcpToolExposures,
-  integrationOrgSettings,
-} from '../schema'
+import { integrationMcpServers, integrationMcpToolExposures } from '../schema'
 import { connectionsActingFor } from './acting'
 import type { ActingParty } from './client'
 import { type Account, connectFirst, notRun, signInRefused } from './connect-first'
@@ -74,6 +71,7 @@ import { IntegrationError } from './errors'
 import { type LongInstructions, sentDescription } from './mcp-instructions'
 import { mcpAgentToolName, mcpToolShapes } from './mcp-tool-shape'
 import { type McpCallOptions, McpClientError, type McpToolResult } from './mcp-transport'
+import { type McpSettings, mcpSettingsOf, queueRelist } from './tool-lists'
 
 /** The most of one remote result the model reads. */
 export const MCP_TOOL_RESULT_MAX_CHARS = 20_000
@@ -110,13 +108,13 @@ export async function remoteMcpTools(
   env: ClientEnv,
   taken: ReadonlySet<string> = new Set(),
   long: LongInstructions = new Map(),
-  policyNow: () => Promise<IntegrationMcpServerPolicy> = () => policyOf(env, ctx.scope.tenantId)
+  settingsNow: () => Promise<McpSettings> = () => mcpSettingsOf(env, ctx.scope.tenantId)
 ): Promise<Tool[]> {
   const tenantId = ctx.scope.tenantId
   // The requester may read the organisation's MCP servers, or nothing is offered; a scope naming a
   // person who is no longer the requester uses none.
   if (!requesterMayUse(ctx, MCP_INTEGRATION_ID)) return []
-  const policy = await policyNow()
+  const { policy, keepMs } = await settingsNow()
   if (policy === 'off') return []
   const servers = await env.db
     .select()
@@ -140,12 +138,8 @@ export async function remoteMcpTools(
   const listing: ActingParty = requesterUserId
     ? { actor: ctx.actor, userId: requesterUserId, actingAs: 'person', modelCall: true }
     : { actor: ctx.actor, userId: null, actingAs: `system:${UNIT}` }
-  for (const cached of servers) {
-    // The list as fresh as the server's own caching hints ask (`withFreshMcpTools`).
-    let refused = false
-    const server = await withFreshMcpTools(env, cached, listing, () => {
-      refused = true
-    })
+  const now = (env.now ?? (() => new Date()))()
+  for (const server of servers) {
     const decided = new Map(
       exposures.filter(e => e.serverId === server.id).map(e => [e.toolName, e] as const)
     )
@@ -161,9 +155,20 @@ export async function remoteMcpTools(
         ? 'usable'
         : !acts || acts.state === 'needs_reconnect'
           ? 'none'
-          : refused
-            ? 'refused'
-            : 'usable'
+          : 'usable'
+    // The kept list is used whatever its age; an old one is fetched again behind the answer, for
+    // somebody who can use the server: the hourly check does it for the rest.
+    if (acts && acts.state !== 'needs_reconnect' && relistDue(server, keepMs, now)) {
+      const connectionId = relistConnectionId(server, acts.id)
+      if (connectionId) {
+        await queueRelist(env, {
+          tenantId,
+          integrationId: MCP_INTEGRATION_ID,
+          connectionId,
+          mcpServerId: server.id,
+        })
+      }
+    }
     for (const listed of server.tools) {
       const row = decided.get(listed.name)
       const own = ownChoiceFor(acts, requesterUserId, mine, listed.name)
@@ -312,6 +317,7 @@ function remoteTool(
         }),
     surfaces,
     isFailure: isFailedAnswer(server.title),
+    failureType: failureTypeOf(server.title),
     remoteMcp: { serverId: server.id, slug: server.slug },
     mcp: { annotations: { openWorldHint: true } },
     cards(result) {
@@ -493,11 +499,7 @@ export async function policyOf(
   env: ClientEnv,
   tenantId: string
 ): Promise<IntegrationMcpServerPolicy> {
-  const [row] = await env.db
-    .select({ mcpServers: integrationOrgSettings.mcpServers })
-    .from(integrationOrgSettings)
-    .where(eq(integrationOrgSettings.tenantId, tenantId))
-  return row?.mcpServers ?? env.cfg.INTEGRATIONS_MCP_SERVERS_DEFAULT
+  return (await mcpSettingsOf(env, tenantId)).policy
 }
 
 type ExposureRow = typeof integrationMcpToolExposures.$inferSelect
@@ -571,6 +573,25 @@ const failedLine = (title: string) => `[${title} answered that the call failed.]
  */
 export const isFailedAnswer = (title: string) => (text: string) =>
   text.startsWith(failedLine(title)) || answersError(text)
+
+const FAILURE_TYPES = ['mcp_refused', 'mcp_unavailable', 'mcp_not_supported'] as const
+
+/**
+ * `Tool.failureType` of a remote tool, a closed list: `mcp_refused` (the server said no, or that the
+ * call failed), `mcp_unavailable`, `mcp_not_supported`, `credential_refused`. Somebody who has not
+ * connected an account is no failure.
+ */
+export const failureTypeOf = (title: string) => (text: string) => {
+  if (text.startsWith(failedLine(title))) return 'mcp_refused'
+  if (!text.startsWith('{')) return null
+  try {
+    const { error, reason } = JSON.parse(text) as { error?: unknown; reason?: unknown }
+    if (error === 'not_connected') return reason === 'credential_refused' ? reason : null
+    return FAILURE_TYPES.find(type => type === error) ?? null
+  } catch {
+    return null
+  }
+}
 
 /** MCP's `MissingRequiredClientCapability`: here, a confirmation only another client can show. */
 const MISSING_CAPABILITY = -32021

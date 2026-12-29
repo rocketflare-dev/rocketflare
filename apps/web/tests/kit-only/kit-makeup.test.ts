@@ -22,6 +22,7 @@ describe("the kit's core", () => {
       | 'knowledge.backfill'
       | 'integrations.inbox'
       | 'integrations.outbound'
+      | 'integrations.list-tools'
     >()
   })
 })

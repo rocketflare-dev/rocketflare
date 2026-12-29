@@ -32,7 +32,8 @@ const extra: FakeTool = {
   annotations: { readOnlyHint: true },
 }
 const T0 = new Date('2026-12-22T10:00:00Z')
-const LATER = new Date(T0.getTime() + 120_000)
+/** Past the hour an organisation keeps a list for until it chooses. */
+const LATER = new Date(T0.getTime() + 61 * 60_000)
 
 /**
  * One address answering two accounts by key: `key-admin` sees `search`, `key-member` sees `search`

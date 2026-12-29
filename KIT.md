@@ -63,6 +63,7 @@ The names units import and the guides name, by package and subpath (generated). 
 |integrations:{apiKeyAuth,defineIntegration,integrationWebhookRouter,oauth2Auth}
 |jobs:{jobCtx,JobCtx,JobHandler,perTenantTask}
 |knowledge:{EntityTypeRegistration,ingestDocument,ingestDocumentFile,ingestPlatformDocument,knowledgeSearchTool,searchKnowledge}
+|observability:{traceStep,withAgentTrace}
 |plugin-types:{AnyServerDomain,AnyServerPlugin,AnyUiDomain,AnyUiPlugin,PluginRouteTier,ServerPlugin,ServerUnit,UiPlugin,UiUnit}
 |public:{memberCan,PUBLIC_MOUNT_ROOT,PUBLIC_SITE_BY_VISITOR_HEADER,publicCtx,PublicCtx,publicSiteHosts,resolvePublicSiteTenant}
 |schema-symbols:{activityEvents,agentRuns,documents,groups,integrationConnections,tenantIsolation,tenantRef,tenants,tenantUsers,timestamps,users}

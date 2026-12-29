@@ -980,6 +980,9 @@ export const LAYOUT = Object.freeze({
         'holding connections whose credential was given for another address or setting, private',
       'client/still-placed.ts':
         'the check, once a credential is read, that it is for the place the client calls, private',
+      'client/tool-lists.ts':
+        'how old a kept list of tools may be, and queueing one fetch of an old one, private',
+      'list-tools-job.ts': 'the `integrations.list-tools` job handler, private',
       'client/flag.ts': 'moving a connection to a worse state from inside a call, private',
       'internal/database.ts': 'new in 1.x: the package’s view of the database',
       'tables/integrations.ts': 'new in 1.x: the five tenant tables',

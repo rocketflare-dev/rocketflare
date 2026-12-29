@@ -31,7 +31,11 @@ export interface AgentToolContext {
    * The converter is optional here so a hand-built context needs none; every context the kit
    * builds hands its whole platform, which carries it.
    */
-  platform: Pick<Platform, 'ai' | 'storage'> & { readonly converter?: Platform['converter'] }
+  platform: Pick<Platform, 'ai' | 'storage'> & {
+    readonly converter?: Platform['converter']
+    /** The queue, for work a tool list leaves for later (an old list of an integration's tools). */
+    readonly jobs?: Platform['jobs']
+  }
   /**
    * What this run may READ — the tenant AND the requesting person's groups. Built at EXECUTE
    * time from `agent_runs.requestedByUserId`, not snapshotted at enqueue, so a run started before

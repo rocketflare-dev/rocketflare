@@ -55,7 +55,8 @@ export function declaresAppOnlyFlow(auth: readonly { kind: string }[]): boolean 
   )
 }
 
-interface Stored {
+/** A connection's credential as it was read, opened. */
+export interface Stored {
   access: string | null
   accessExpiresAt: Date | null
   refresh: string | null
@@ -65,7 +66,8 @@ interface Stored {
   definition: IntegrationDefinition
 }
 
-async function readStored(
+/** The connection as {@link accessTokenFor} reads it: hand it back there, and it is not read twice. */
+export async function readStored(
   env: ClientEnv,
   registered: RegisteredIntegration,
   row: ConnectionRow
@@ -90,20 +92,30 @@ function usable(stored: Stored, now: Date, stale: string | undefined): boolean {
   return !stored.accessExpiresAt || stored.accessExpiresAt.getTime() - TOKEN_SKEW_MS > now.getTime()
 }
 
+/** An access token and when it stops working (null: the vendor did not say). */
+export interface AccessToken {
+  readonly token: string
+  readonly expiresAt: Date | null
+}
+
 /**
- * The connection's access token. `force`: the token the vendor just refused is `stale`; refresh
+ * The connection's access token. `read`: what the caller has just read of it. `force`: the token the vendor just refused is `stale`; refresh
  * unless someone already has.
  */
 export async function accessTokenFor(
   env: ClientEnv,
   registered: RegisteredIntegration,
   row: ConnectionRow,
-  opts: { force?: boolean; stale?: string } = {}
-): Promise<string> {
+  opts: { force?: boolean; stale?: string; read?: Stored } = {}
+): Promise<AccessToken> {
   const now = () => (env.now ?? (() => new Date()))()
   const stale = opts.force ? opts.stale : undefined
-  const first = await readStored(env, registered, row)
-  if (usable(first, now(), stale) && !(opts.force && !opts.stale)) return first.access as string
+  const tokenOf = (stored: Stored): AccessToken => ({
+    token: stored.access as string,
+    expiresAt: stored.accessExpiresAt,
+  })
+  const first = opts.read ?? (await readStored(env, registered, row))
+  if (usable(first, now(), stale) && !(opts.force && !opts.stale)) return tokenOf(first)
   const sleep = sleepFor(env)
   const deadline = now().getTime() + (env.cfg.INTEGRATIONS_REFRESH_CLAIM_SECONDS + 5) * 1000
   for (;;) {
@@ -117,8 +129,7 @@ export async function accessTokenFor(
       try {
         // The caller we queued behind may have refreshed while we waited for the claim.
         const again = await readStored(env, registered, row)
-        if (usable(again, now(), stale) && !(opts.force && !opts.stale))
-          return again.access as string
+        if (usable(again, now(), stale) && !(opts.force && !opts.stale)) return tokenOf(again)
         return await refresh(env, registered, row, again, now)
       } finally {
         await releaseRefreshClaim(env.db, { tenantId: row.tenantId }, claim)
@@ -126,7 +137,7 @@ export async function accessTokenFor(
     }
     await sleep(POLL_MS)
     const seen = await readStored(env, registered, row)
-    if (usable(seen, now(), stale) && !(opts.force && !opts.stale)) return seen.access as string
+    if (usable(seen, now(), stale) && !(opts.force && !opts.stale)) return tokenOf(seen)
     if (now().getTime() > deadline) {
       throw new IntegrationError('token_unavailable', 'The token could not be refreshed in time')
     }
@@ -139,7 +150,7 @@ async function refresh(
   row: ConnectionRow,
   stored: Stored,
   now: () => Date
-): Promise<string> {
+): Promise<AccessToken> {
   // The hosts, the token endpoint and the app are those of the connection's own environment.
   const { definition } = stored
   const oauth = oauthOf({ definition })
@@ -239,7 +250,7 @@ async function refresh(
         expiresAt: grant.expiresAt,
       })
     })
-    return grant.accessToken
+    return { token: grant.accessToken, expiresAt: grant.expiresAt }
   } catch (error) {
     if (error instanceof OAuthGrantError) {
       if (error.invalid) {

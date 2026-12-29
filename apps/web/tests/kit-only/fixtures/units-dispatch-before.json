@@ -10,6 +10,7 @@
     "event.deliver": "handleEventDeliver",
     "example-feature.ping": "handleExamplePing",
     "integrations.inbox": "handleIntegrationsInbox",
+    "integrations.list-tools": "handleIntegrationsListTools",
     "integrations.outbound": "handleIntegrationsOutbound",
     "knowledge.backfill": "handleKnowledgeBackfill",
     "knowledge.extract": "handleKnowledgeExtract",

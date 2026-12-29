@@ -52,5 +52,6 @@ export function notRun(account: Exclude<Account, 'usable'>, title: string): stri
 export const signInRefused = (title: string): string =>
   JSON.stringify({
     error: 'not_connected',
+    reason: 'credential_refused',
     hint: `${title} no longer accepts this sign-in. Reconnect it to carry on.`,
   })

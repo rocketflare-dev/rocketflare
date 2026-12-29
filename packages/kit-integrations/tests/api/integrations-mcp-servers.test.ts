@@ -1167,7 +1167,7 @@ describe('MCP 2026-07-28', () => {
     expect((error as Error).message).toContain('could not be reached')
   })
 
-  it('the cached tool list honours its ttlMs and cacheScope; a list with no hint is the admin’s to refresh', async () => {
+  it('a list is fetched again when the organisation’s time for it is up, whatever its ttlMs, over a connection its cacheScope allows', async () => {
     const w = await world(db)
     const server = fakeMcpServer({ ttlMs: 300_000 })
     await allow(w)
@@ -1195,25 +1195,25 @@ describe('MCP 2026-07-28', () => {
     })
     const lists = () => server.rpcs().filter(r => r === 'tools/list').length
 
-    // Fresh: the cache is used.
-    await withFreshMcpTools(env(60_000), await serverRow(added.id), acting)
+    // The server's own five minutes are up and the organisation's hour is not: the cache is used.
+    await withFreshMcpTools(env(301_000), await serverRow(added.id), acting)
     expect(lists()).toBe(1)
-    // Stale: fetched again on this access, and what the server dropped is gone.
+    // Past the hour: fetched again on this access, and what the server dropped is gone.
     server.options.tools = server.options.tools?.slice(0, 1)
-    const fresh = await withFreshMcpTools(env(301_000), await serverRow(added.id), acting)
+    const fresh = await withFreshMcpTools(env(3_601_000), await serverRow(added.id), acting)
     expect(lists()).toBe(2)
     expect(fresh.tools.map(t => t.name)).toEqual(['tool_1'])
 
     // A failed re-fetch keeps the list, and is not tried again at once.
     server.options.hang = true
     const kept = await withFreshMcpTools(
-      { ...env(700_000), mcpLimits: { timeoutMs: 20 } },
+      { ...env(7_300_000), mcpLimits: { timeoutMs: 20 } },
       await serverRow(added.id),
       acting
     )
     expect(kept.tools.map(t => t.name)).toEqual(['tool_1'])
     const tried = server.calls.length
-    await withFreshMcpTools(env(701_000), await serverRow(added.id), acting)
+    await withFreshMcpTools(env(7_301_000), await serverRow(added.id), acting)
     expect(server.calls.length).toBe(tried)
     server.options.hang = false
 
@@ -1233,7 +1233,7 @@ describe('MCP 2026-07-28', () => {
     await withFreshMcpTools(env(10_000_000), await serverRow(added.id), acting)
     expect(server.calls.length).toBe(tried)
 
-    // A legacy server gives no hint: nothing is fetched behind the admin's back.
+    // A legacy server gives no hint: only the connection that fetched its list fetches it again.
     const w2 = await world(db)
     const legacy = fakeMcpServer({ era: 'legacy' })
     await allow(w2)
@@ -1241,17 +1241,18 @@ describe('MCP 2026-07-28', () => {
     await refreshMcpToolsAs(as(w2, 'admin', legacy), old.id)
     expect((await serverRow(old.id)).toolsCache).toMatchObject({ ttlMs: null })
     const calls = legacy.calls.length
-    await withFreshMcpTools(
-      {
-        db: db as never,
-        cfg: APP,
-        units: [],
-        fetch: legacy.fetch,
-        now: () => new Date(Date.now() + 86_400_000),
-      },
-      await serverRow(old.id),
-      acting
-    )
+    const day = {
+      db: db as never,
+      cfg: APP,
+      units: [],
+      fetch: legacy.fetch,
+      now: () => new Date(Date.now() + 86_400_000),
+    }
+    const row = await serverRow(old.id)
+    const elsewhere = { ...(row.toolsCache as object), connectionId: crypto.randomUUID() }
+    await withFreshMcpTools(day, { ...row, toolsCache: elsewhere } as never, acting)
     expect(legacy.calls.length).toBe(calls)
+    await withFreshMcpTools(day, row, acting)
+    expect(legacy.rpcs().filter(r => r === 'tools/list')).toHaveLength(2)
   })
 })

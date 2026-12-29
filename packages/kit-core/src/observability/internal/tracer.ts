@@ -117,6 +117,14 @@ export interface TraceHandle {
   end(result?: { output?: unknown; error?: unknown }): void
 }
 
+/** Ends a span as failed when nothing was thrown: `code` is its `error.type`, a word of ours. */
+export class SpanFailure extends Error {
+  constructor(readonly code: string) {
+    super(code)
+    this.name = 'SpanFailure'
+  }
+}
+
 export interface Tracer {
   /** `true` when spans go somewhere — an OTLP backend, the local store, or both. */
   readonly enabled: boolean

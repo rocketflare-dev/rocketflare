@@ -36,10 +36,7 @@ import { openUnits, ownTool } from '@rocketflare/kit-ai/knowledge/tools'
 import type { Tool } from '@rocketflare/kit-ai/tool-loop/agent-loop'
 import type { AgentToolContext } from '@rocketflare/kit-ai/tool-loop/internal/context'
 import { ToolAsks } from '@rocketflare/kit-ai/tool-loop/internal/question'
-import {
-  INTEGRATION_CONNECT_CARD,
-  type IntegrationMcpServerPolicy,
-} from '@rocketflare/kit-contracts/integrations'
+import { INTEGRATION_CONNECT_CARD } from '@rocketflare/kit-contracts/integrations'
 import { tenantFeatures } from '@rocketflare/kit-core/features/internal/features'
 import { loggerFor } from '@rocketflare/kit-core/observability/logger'
 import { KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
@@ -76,7 +73,6 @@ import {
   cachedDeclaredMcpTools,
   type DeclaredModelTool,
   declaredMcpModelTools,
-  declaredMcpToolsFresh,
   isDeclaredMcp,
   listDeclaredMcpTools,
   type McpDefinition,
@@ -84,6 +80,7 @@ import {
 import { instructionsTool, type LongInstructions, MCP_INSTRUCTIONS_TOOL } from './mcp-instructions'
 import { policyOf, remoteMcpTools, spokenName } from './mcp-tools'
 import { delegating, running } from './running'
+import { listFresh, type McpSettings, mcpSettingsOf, queueRelist } from './tool-lists'
 
 /** What a call answers when its requester may no longer use the integration. */
 const UNAVAILABLE_HINT = 'This integration is not available to you. Ask an admin for access.'
@@ -104,11 +101,17 @@ export async function integrationTools(
   const features = ctx.features ?? (await tenantFeatures(ctx.db, ctx.cfg, ctx, tenantId))
   if (!features.includes(INTEGRATIONS_FEATURE)) return []
   const db = ctx.db as unknown as ClientEnv['db']
-  const env: ClientEnv = { ...clientEnv, db, cfg: ctx.cfg as unknown as ClientEnv['cfg'], units }
-  // One read of the organisation's setting for the whole list.
-  let reading: Promise<IntegrationMcpServerPolicy> | undefined
-  const policy = () => {
-    reading ??= policyOf(env, tenantId)
+  const env: ClientEnv = {
+    jobs: ctx.platform?.jobs ?? null,
+    ...clientEnv,
+    db,
+    cfg: ctx.cfg as unknown as ClientEnv['cfg'],
+    units,
+  }
+  // One read of the organisation's settings for the whole list.
+  let reading: Promise<McpSettings> | undefined
+  const settings = () => {
+    reading ??= mcpSettingsOf(env, tenantId)
     return reading
   }
   const long: LongInstructions = new Map()
@@ -116,8 +119,8 @@ export async function integrationTools(
   // Both start together, so their first reads share a round trip; a remote tool named like a
   // declared one is left out afterwards, never renamed.
   const [declared, remoteAll] = await Promise.all([
-    declaredIntegrationTools(ctx, env, long, policy),
-    remoteMcpTools(ctx, env, new Set([MCP_INSTRUCTIONS_TOOL]), longRemote, policy).catch(
+    declaredIntegrationTools(ctx, env, long, settings),
+    remoteMcpTools(ctx, env, new Set([MCP_INSTRUCTIONS_TOOL]), longRemote, settings).catch(
       (err: unknown) => {
         // One organisation's servers must not take the declared tools down with them. The tool
         // checks build with no database at all, and see no remote tool (there is none to see).
@@ -147,7 +150,7 @@ async function declaredIntegrationTools(
   ctx: AgentToolContext,
   env: ClientEnv,
   long: LongInstructions,
-  policy: () => Promise<IntegrationMcpServerPolicy>
+  settings: () => Promise<McpSettings>
 ): Promise<Tool[]> {
   const { db, units } = env
   const tenantId = ctx.scope.tenantId
@@ -203,7 +206,7 @@ async function declaredIntegrationTools(
     try {
       built = isDeclaredMcp(definition)
         ? await declaredMcpTools(ctx, env, definition, request, rules, rulesNow, long, {
-            policy: await policy(),
+            settings: await settings(),
             listing: listings.get(definition.id) as DeclaredListing,
             acting,
           })
@@ -257,9 +260,9 @@ async function accountOf(
 
 /**
  * A declared MCP integration's model tools (`./mcp-declared.ts`), under the organisation's MCP
- * policy: none while it is `off`. `listing` is what the installation's cache holds; a stale or missing
- * list is asked for again over the connection whoever asks would use, and a failure falls back to what
- * the cache held.
+ * policy: none while it is `off`. `listing` is what the installation's cache holds, used whatever its
+ * age: an old one is fetched again behind the answer (`./tool-lists.ts`), and only a server never listed
+ * is asked now, over the connection whoever asks would use.
  */
 async function declaredMcpTools(
   ctx: AgentToolContext,
@@ -270,40 +273,46 @@ async function declaredMcpTools(
   rulesNow: () => Promise<ToolRules>,
   long: LongInstructions,
   read: {
-    readonly policy: IntegrationMcpServerPolicy
+    readonly settings: McpSettings
     readonly listing: DeclaredListing
     readonly acting: ActingRows
   }
 ): Promise<BuiltTools> {
   const { tenantId } = request
-  const { policy } = read
+  const { policy, keepMs } = read.settings
   let { listing, acting } = read
   if (policy === 'off') return { tools: [], acting }
   const now = (env.now ?? (() => new Date()))()
-  const stale = serversOn(definition, rules).filter(
-    s => !declaredMcpToolsFresh(listing.of(s.key), now)
+  const old = serversOn(definition, rules).filter(
+    s => !listFresh(listing.of(s.key)?.fetchedAt, keepMs, now)
   )
   const refused = new Set<string | null>()
-  const account = stale.length > 0 ? await resolveFrom(env, request, acting) : null
+  const account = old.length > 0 ? await resolveFrom(env, request, acting) : null
   if (account?.ok) {
-    const client = createIntegrationClient(env, account)
     const { row } = account
+    const theirs = old.filter(s => permits(row, s))
+    const unlisted = theirs.filter(s => !listing.of(s.key))
+    if (theirs.length > unlisted.length) {
+      const relist = { tenantId, integrationId: definition.id, connectionId: row.id }
+      await queueRelist(env, relist)
+    }
     let failed = false
-    await Promise.all(
-      stale
-        .filter(s => permits(row, s))
-        .map(s =>
+    if (unlisted.length > 0) {
+      const client = createIntegrationClient(env, account)
+      await Promise.all(
+        unlisted.map(s =>
           listDeclaredMcpTools(env, definition, client, row, s.key).catch((err: unknown) => {
             failed = true
             if (credentialRefused(err)) refused.add(s.key)
             loggerFor(ctx.cfg, {}).warn(
               { err, integration: definition.id, server: s.key },
-              'declared MCP tools could not be listed; the cached list stands'
+              'declared MCP tools could not be listed'
             )
           })
         )
-    )
-    listing = await cachedDeclaredMcpTools(env, tenantId, definition)
+      )
+      listing = await cachedDeclaredMcpTools(env, tenantId, definition)
+    }
     // The vendor may have refused the sign-in, and then there is no account to use.
     if (failed) {
       const person = request.actAs?.userId ?? request.requesterUserId

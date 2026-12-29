@@ -83,6 +83,13 @@ export const ATTR = {
   integrationConnectionId: 'rocketflare.integration.connection_id',
   integrationConnectionOwner: 'rocketflare.integration.connection_owner',
   integrationActingAs: 'rocketflare.integration.acting_as',
+  /**
+   * The caller held a tool of this name, so the name is one the code or a connected service gave it. A
+   * model may call one that does not exist, by any words it likes: such a span has no mark.
+   */
+  toolHeld: 'rocketflare.tool.held',
+  /** The product of an integration that has several, or the short name of an MCP server an organisation added. */
+  integrationProduct: 'rocketflare.integration.product',
   /** The received webhook delivery (`integration_inbox` row) a span worked on. */
   integrationInboxId: 'rocketflare.integration.inbox_id',
   integrationDeliveryId: 'rocketflare.integration.delivery_id',
@@ -263,8 +270,13 @@ export function generationAttributes(params: {
   }
 }
 
-export function toolAttributes(params: { name: string; toolCallId?: string }): SpanAttributes {
+export function toolAttributes(params: {
+  name: string
+  toolCallId?: string
+  held?: boolean
+}): SpanAttributes {
   return {
+    ...(params.held && { [ATTR.toolHeld]: true }),
     [ATTR.toolName]: params.name,
     [ATTR.toolType]: 'function',
     [ATTR.toolCallId]: params.toolCallId,

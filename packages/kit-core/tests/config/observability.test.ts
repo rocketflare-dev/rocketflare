@@ -292,10 +292,46 @@ describe('nesting', () => {
       content: { input: { q: 'x' }, output: '{"hits":1}' },
     })
     expect(tool?.attributes['gen_ai.tool.call.id']).toBe('call_1')
+    expect(tool?.attributes['rocketflare.tool.held']).toBe(true)
     expect(retrieval?.parentSpanId).toBe(tool?.spanId)
     expect(new Set(spans.map(s => s.traceId)).size).toBe(1)
     expect(spans.every(s => s.attributes['rocketflare.tenant_id'] === 't')).toBe(true)
     expect(llm[0]).toMatchObject({ model: 'm', provider: 'anthropic', inputTokens: 10 })
+  })
+
+  it('a tool the model made up is not marked as held, and one that says its service failed ends as that', async () => {
+    const { tracer, spans } = collectingTracer(false)
+    const away: Tool = {
+      name: 'away',
+      egress: false,
+      description: 'x',
+      schema: z.object({}),
+      handler: async () => '{"error":"private words"}',
+      failureType: text => (text.includes('error') ? 'mcp_unavailable' : null),
+    }
+    const fake = new FakeChatClient([
+      { toolUses: [{ name: 'words of a person', input: {} }] },
+      { toolUses: [{ name: 'away', input: {} }] },
+      { text: 'done' },
+    ])
+    await withAgentTrace(FIXTURE_AGENT_B, { tracer, tenantId: 't', runId: 'r' }, trace =>
+      runToolLoop(traceChatClient(fake, trace, { provider: 'anthropic' }, tracer), {
+        admission: ADMIT_ALL,
+        model: 'm',
+        system: 's',
+        messages: [{ role: 'user', content: 'go' }],
+        tools: [away],
+      })
+    )
+    await tracer.flush()
+    const [madeUp, failed] = spans.filter(s => s.kind === 'tool')
+    expect(madeUp?.toolName).toBe('words of a person')
+    expect(madeUp?.attributes).not.toHaveProperty(['rocketflare.tool.held'])
+    expect(failed?.attributes).toMatchObject({
+      'rocketflare.tool.held': true,
+      'error.type': 'mcp_unavailable',
+    })
+    expect(JSON.stringify(failed)).not.toContain('private words')
   })
 
   it('a tool that answers an error is an error span; the error of the body fails the root and rethrows', async () => {

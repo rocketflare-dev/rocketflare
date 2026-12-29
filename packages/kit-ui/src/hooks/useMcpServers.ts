@@ -9,6 +9,7 @@ import type {
   IntegrationMcpMyToolsResponse,
   IntegrationMcpServerPolicy,
   IntegrationMcpServerToolsResponse,
+  McpToolsCacheMinutes,
   StartIntegrationMcpConnectionRequest,
   UpdateIntegrationMcpMyToolsRequest,
   UpdateIntegrationMcpServerRequest,
@@ -62,6 +63,16 @@ export function useUpdateMcpPolicy() {
   return useMutation({
     mutationFn: (mcpServers: IntegrationMcpServerPolicy) =>
       callRoute(updateIntegrationMcpPolicyRoute, { body: { mcpServers } }),
+    onSuccess: refetch,
+  })
+}
+
+/** How long a server's list of tools is kept, the rest of the organisation's rule left as it is. */
+export function useUpdateMcpToolsCache() {
+  const refetch = useRefetch()
+  return useMutation({
+    mutationFn: (toolsCacheMinutes: McpToolsCacheMinutes) =>
+      callRoute(updateIntegrationMcpPolicyRoute, { body: { toolsCacheMinutes } }),
     onSuccess: refetch,
   })
 }

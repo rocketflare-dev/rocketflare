@@ -22,16 +22,19 @@ import { notificationAnnouncer } from '@rocketflare/kit-core/events/internal/not
 import type { JobHandler } from '@rocketflare/kit-core/jobs/internal/consumer'
 import { KIT_HOURLY_CRON } from '@rocketflare/kit-core/jobs/internal/scheduled'
 import { iterateTenants } from '@rocketflare/kit-core/jobs/internal/tenant-tasks'
+import { withActiveSpan } from '@rocketflare/kit-core/observability/internal/context'
+import { tracerFor } from '@rocketflare/kit-core/observability/internal/tracing'
 import { roleMatrixOf } from '@rocketflare/kit-core/permissions/internal'
 import { collectingRealtime } from '@rocketflare/kit-core/realtime/internal/realtime'
 import { type CoreUnit, KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
 import { eq } from 'drizzle-orm'
 import { integrationTools } from './client/tools'
-import { type HealthProbe, probeIdleConnections, settleFromCounters } from './health'
+import { type HealthProbe, probeIdleConnections, settleAllFromCounters } from './health'
 import { homeIntegrations } from './home'
 import { homeConnections } from './home-connections'
 import { handleIntegrationsInbox } from './inbox-job'
 import { endConnectionsOf, revokeConnectionsOf } from './lifecycle'
+import { handleIntegrationsListTools } from './list-tools-job'
 import { sendExpiryNotices, stateChangeNotifier } from './notices'
 import { handleIntegrationsOutbound, outboundSubscribers } from './outbound-job'
 import { probeConnection } from './probe'
@@ -96,10 +99,18 @@ export const integrationsHealthTask = iterateTenants(
       logger,
     }
     const onStateChange = stateChangeNotifier(notices)
-    const env = { db, units: integrationUnits, actor, onStateChange }
+    const env = { db, units: integrationUnits, actor, logger, onStateChange }
+    // One trace a workspace, so its requests to the services say what its queries were for.
+    const tracer = tracerFor(config, {
+      logger,
+      telemetry: platform.telemetry,
+      db: () => db,
+      origin: { kind: 'job' },
+    })
+    const trace = tracer.startTrace({ name: 'integrations.health', tenantId, kind: 'job' })
     // The integration's own `health(client)`, run as the integration's unit (`system:<unit>`).
     const runHealth: HealthProbe = row =>
-      probeConnection({ db, cfg: config, units: integrationUnits, onStateChange }, row, {
+      probeConnection({ db, cfg: config, units: integrationUnits, onStateChange, tracer }, row, {
         scheduled: actor,
       })
     try {
@@ -107,9 +118,10 @@ export const integrationsHealthTask = iterateTenants(
         .select()
         .from(integrationConnections)
         .where(eq(integrationConnections.tenantId, tenantId))
-      let moved = 0
-      for (const row of open) if (await settleFromCounters(env, row)) moved++
-      const probe = await probeIdleConnections(env, tenantId, runHealth)
+      const moved = await settleAllFromCounters(env, tenantId, open)
+      const probe = await withActiveSpan(trace, () =>
+        probeIdleConnections(env, tenantId, runHealth)
+      )
       // The vendor's webhook subscriptions: a lapsing one renewed, a failed first one tried again.
       const subscriptions = await renewDueSubscriptions(
         { db, cfg: config, units: integrationUnits, actor, logger, onStateChange },
@@ -130,7 +142,12 @@ export const integrationsHealthTask = iterateTenants(
           'integrationsHealth: connections moved or people reminded'
         )
       }
+    } catch (error) {
+      trace.end({ error })
+      throw error
     } finally {
+      trace.end()
+      await tracer.flush()
       await realtime.flush()
     }
   },
@@ -150,11 +167,15 @@ const pruneIntegrationData = iterateTenants(
 )
 
 /** The core job types this unit handles: a received webhook delivery, and one send of an outbound webhook. */
-type KitIntegrationsJobType = Extract<CoreJobType, 'integrations.inbox' | 'integrations.outbound'>
+type KitIntegrationsJobType = Extract<
+  CoreJobType,
+  'integrations.inbox' | 'integrations.outbound' | 'integrations.list-tools'
+>
 
 const jobHandlers: { [T in KitIntegrationsJobType]: JobHandler<T> } = {
   'integrations.inbox': handleIntegrationsInbox,
   'integrations.outbound': handleIntegrationsOutbound,
+  'integrations.list-tools': handleIntegrationsListTools,
 }
 
 export const kitIntegrationsUnit = {

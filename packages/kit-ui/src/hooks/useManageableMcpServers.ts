@@ -5,10 +5,12 @@
  * that cell moves these screens with it. Nothing is read until the guard passes.
  */
 import {
+  DEFAULT_MCP_TOOLS_CACHE_MINUTES,
   type IntegrationConnection,
   type IntegrationMcpServer,
   type IntegrationMcpServerPolicy,
   MCP_INTEGRATION_ID,
+  type McpToolsCacheMinutes,
 } from '@rocketflare/kit-contracts/integrations'
 import { instanceOf } from '../components/permissions/AbilityContext'
 import { type CardStatus, cardStatus, needsAttention } from '../display/integrations'
@@ -30,6 +32,8 @@ export function useManageableMcpServers(): {
   canCreate: boolean
   servers: ManageableMcpServer[]
   policy: IntegrationMcpServerPolicy
+  /** How long each server's list of tools is kept. */
+  toolsCacheMinutes: McpToolsCacheMinutes
   isLoading: boolean
 } {
   const canAccess = useNavGuard()
@@ -46,6 +50,7 @@ export function useManageableMcpServers(): {
     canCreate: open && can('create', mcp),
     isLoading: open && (servers.isLoading || connections.isLoading || policy.isLoading),
     policy: policy.data?.mcpServers ?? 'off',
+    toolsCacheMinutes: policy.data?.toolsCacheMinutes ?? DEFAULT_MCP_TOOLS_CACHE_MINUTES,
     servers: items.map(server => {
       const own = orgConnections.filter(c => c.mcpServerId === server.id)
       const status = cardStatus(own)

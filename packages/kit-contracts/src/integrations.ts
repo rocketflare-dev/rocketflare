@@ -574,22 +574,36 @@ export const INTEGRATION_MCP_SERVER_POLICIES = ['off', 'trusted_only', 'any'] as
 export const integrationMcpServerPolicySchema = z.enum(INTEGRATION_MCP_SERVER_POLICIES)
 export type IntegrationMcpServerPolicy = z.infer<typeof integrationMcpServerPolicySchema>
 
+/** How long a server's list of tools may be kept, in minutes: 15 minutes, 1, 6 or 24 hours. */
+export const MCP_TOOLS_CACHE_MINUTES = [15, 60, 360, 1440] as const
+export const DEFAULT_MCP_TOOLS_CACHE_MINUTES = 60
+export const mcpToolsCacheMinutesSchema = z.literal(MCP_TOOLS_CACHE_MINUTES)
+export type McpToolsCacheMinutes = z.infer<typeof mcpToolsCacheMinutesSchema>
+
 /**
  * The organisation's policy, one per organisation. With no row it is `off`: an organisation that
  * never chose reaches no remote server.
  */
 export const integrationMcpPolicySchema = z.object({
   mcpServers: integrationMcpServerPolicySchema,
+  /** How long each server's list of tools is kept before it is asked for again. */
+  toolsCacheMinutes: mcpToolsCacheMinutesSchema,
   /** Null until an admin first sets it. */
   updatedAt: z.coerce.date().nullable(),
   updatedByUserId: z.string().uuid().nullable(),
 })
 export type IntegrationMcpPolicy = z.infer<typeof integrationMcpPolicySchema>
 
-/** `PUT /api/integrations/mcp/policy`. */
+/** `PUT /api/integrations/mcp/policy`: what is left out stays as it is. */
 export const updateIntegrationMcpPolicyRequestSchema = z
-  .object({ mcpServers: integrationMcpServerPolicySchema })
+  .object({
+    mcpServers: integrationMcpServerPolicySchema.optional(),
+    toolsCacheMinutes: mcpToolsCacheMinutesSchema.optional(),
+  })
   .strict()
+  .refine(request => Object.values(request).some(value => value !== undefined), {
+    message: 'Nothing to change',
+  })
 export type UpdateIntegrationMcpPolicyRequest = z.infer<
   typeof updateIntegrationMcpPolicyRequestSchema
 >

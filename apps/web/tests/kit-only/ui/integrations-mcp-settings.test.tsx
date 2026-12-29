@@ -32,6 +32,8 @@ import {
   MCP_POLICY_NOTE,
   MCP_TITLE,
   MCP_TOOL_GROUPS,
+  MCP_TOOLS_CACHE_CHOICES,
+  MCP_TOOLS_CACHE_LABEL,
   MIXED_LABEL,
   nameHelp,
   nameProblemWords,
@@ -147,6 +149,7 @@ function world(
     servers: init.servers ?? [server(1)],
     connections: init.connections ?? [connection(11, ID(1))],
     policy: init.policy ?? 'any',
+    toolsCacheMinutes: 60,
     tools: init.tools ?? [
       tool('search', { title: 'Search issues' }),
       tool('list_projects', { title: 'List projects', approval: 'off' }),
@@ -178,6 +181,7 @@ function world(
     '/api/integrations/mcp/servers': () => ({ items: state.servers }),
     '/api/integrations/mcp/policy': () => ({
       mcpServers: state.policy,
+      toolsCacheMinutes: state.toolsCacheMinutes,
       updatedAt: null,
       updatedByUserId: null,
     }),
@@ -186,8 +190,10 @@ function world(
       pagination: { page: 1, pageSize: 200, total: state.connections.length, totalPages: 1 },
     }),
     'PUT /api/integrations/mcp/policy': (init: RequestInit | undefined) => {
-      state.policy = body(init).mcpServers
-      return { mcpServers: state.policy, updatedAt: NOW, updatedByUserId: null }
+      state.policy = body(init).mcpServers ?? state.policy
+      state.toolsCacheMinutes = body(init).toolsCacheMinutes ?? state.toolsCacheMinutes
+      const { policy: mcpServers, toolsCacheMinutes } = state
+      return { mcpServers, toolsCacheMinutes, updatedAt: NOW, updatedByUserId: null }
     },
     'POST /api/integrations/mcp/servers': (init: RequestInit | undefined) => {
       const added = server(2, {
@@ -1022,6 +1028,32 @@ describe('Settings → AI tool connections', () => {
     await waitFor(() =>
       expect(screen.getByRole('button', { name: 'Add an AI tool connection' })).toBeEnabled()
     )
+  })
+
+  it('R2: how long the lists of tools are kept is one labelled choice, an hour until changed, saved alone', async ({
+    skip,
+  }) => {
+    const role = admin()
+    if (!role) return skip('no role of this app manages integrations')
+    const fetchMock = stub(world())
+    renderWithProviders(<SettingsLayout />, {
+      route: '/settings?tab=ai-tools',
+      session: sessionFor(role),
+    })
+    const keep = await screen.findByRole('combobox', { name: MCP_TOOLS_CACHE_LABEL })
+    expect(keep).toHaveValue('60')
+    expect(
+      within(keep)
+        .getAllByRole('option')
+        .map(o => o.textContent)
+    ).toEqual(MCP_TOOLS_CACHE_CHOICES.map(c => c.label))
+    await userEvent.selectOptions(keep, '360')
+    await waitFor(() =>
+      expect(requestBody(fetchMock, 'PUT /api/integrations/mcp/policy')).toEqual({
+        toolsCacheMinutes: 360,
+      })
+    )
+    await waitFor(() => expect(keep).toHaveValue('360'))
   })
 
   it('R7: while the setting does not allow a connection, its page says so and offers no tools', async ({

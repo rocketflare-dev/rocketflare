@@ -622,7 +622,12 @@ describe('Settings → Integrations', () => {
           '/api/integrations': () => ({ items }),
           [POLICY]: () => {
             items[0] = withPolicy('any')
-            return { mcpServers: 'any', updatedAt: null, updatedByUserId: null }
+            return {
+              mcpServers: 'any',
+              toolsCacheMinutes: 60,
+              updatedAt: null,
+              updatedByUserId: null,
+            }
           },
         })
         await renderAdminTab(role, 'notes')

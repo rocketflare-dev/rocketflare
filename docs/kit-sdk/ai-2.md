@@ -6,6 +6,16 @@ Agent tools and agents, as a plugin writes them.
 
 The contents are in [`@rocketflare/kit-sdk/ai`](ai.md).
 
+## ImageBlock
+
+type. Declared in `packages/kit-ai/src/models/types.ts`.
+
+An image a person's turn carries, for a model that reads images.
+
+```ts
+type ImageBlock = | { type: 'image'; mediaType: ImageMediaType; data: string } | { type: 'image'; url: string }
+```
+
 ## ImageMediaType
 
 type. Declared in `packages/kit-ai/src/models/types.ts`.
@@ -472,6 +482,7 @@ interface Tool<Input = unknown>
 - `onReject?: 'cancel_run' | 'tell_model'` — What a rejection does.
 - `surfaces?: readonly ToolSurface[]` — Where the tool is offered.
 - `isFailure?: (text: string) => boolean` — Does this answer say the call failed? Asked after a call a person approved in chat, so its card never says "done" over a failure.
+- `failureType?: (text: string) => string | null` — What kind of failure this answer says it was, for the tool's span (`error.type`).
 - `cards?(result: string, input: Input): readonly UnitChatCard[]` — **Cards for the chat** (`UnitChatCard`).
 - `mcp?: ToolMcpOptions` — How the tool reads to an MCP client.
 - `remoteMcp?: { readonly serverId: string; readonly slug: string }` — **A remote MCP server's tool**, offered here by `kit:integrations`.

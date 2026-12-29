@@ -45,6 +45,11 @@ setting: the connection's row names its place (`environment`, `key_setting`, wri
 `placedDefinition` is the integration as that connection sees it, one place's hosts and endpoints. Calls, refreshes and
 revocation all read it, and `client/still-placed.ts` asks the row again after a credential is read. A changed setting or
 address deletes the credentials given for the old one (`hold.ts`).
+**One client reads its credential once** (`client/client.ts`): held for a minute at most, dropped when it expires or the
+service answers 401, and calls that arrive together share one refresh. So a removed connection is refused at the next piece
+of work or by the check before a tool call, never by the held credential. Every request is a span
+`integration.fetch <id>` with the product where one sign-in has several, and an answer of 400 or more ends it as an error
+named by its status.
 **A context's client** (`client/context.ts`) is `ctx.integrations.client({ integration })` on the SDK's tool,
 agent, event and job contexts: the actor, requester, run and `actAs` come from the context, never an
 argument, and a use inside an audited tool call is noted on that call's row. **A health check** is
@@ -93,9 +98,12 @@ JSON-RPC over Streamable HTTP through the pinned client, JSON or SSE, a deadline
 are `client/mcp-headers.ts`); OAuth discovery and registration are `client/mcp-oauth.ts` (RFC 9728, RFC 8414, RFC
 7591 only where required and kept per issuer, RFC 9207's `iss`, every URL guarded, what was found kept on the row).
 The app's client id is its own metadata document (`mcpClientMetadata`), the callback the foundation's (`callback.ts`
-hands an MCP state to `completeMcpConnectAs`). Health is a session opening. A cached tool list with the server's
-`ttlMs` is fetched again when it runs out (`withFreshMcpTools`), over any connection only when the server marked it
-`public`, else only over the connection that fetched it. Who may do what is `Integration { integrationId: 'mcp' }`; the
+hands an MCP state to `completeMcpConnectAs`). Health is a session opening. **How often a list of tools is
+fetched** is the organisation's setting (`mcp_tools_cache_minutes`, an hour at first), whatever a server's `ttlMs` says, for these
+and the declared ones: `client/tool-lists.ts`. An answer never waits for a list it has: it uses the kept one at any age
+and queues one `integrations.list-tools` job (`list-tools-job.ts`), claimed by `retryAt` beside the list. The hourly check
+fetches the old ones too. A list is fetched over any connection only when the server marked it `public`, else only over
+the connection that fetched it; an app's own code that calls a tool fetches an old list first (`withFreshMcpTools`). Who may do what is `Integration { integrationId: 'mcp' }`; the
 organisation's policy (`integration_org_settings`) narrows it. **Its tools** (`client/mcp-tools.ts`) join the
 declared integrations' through the same unit builder: each tool not `off` a `Tool` named by
 `client/mcp-tool-shape.ts` (`<slug>_<tool>`, its schema checked; the admin's tool list says why one is refused),

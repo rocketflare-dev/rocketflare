@@ -1,0 +1,2 @@
+ALTER TABLE "integration_org_settings" ADD COLUMN "mcp_tools_cache_minutes" integer DEFAULT 60 NOT NULL;--> statement-breakpoint
+ALTER TABLE "integration_org_settings" ADD CONSTRAINT "integration_org_settings_mcp_tools_cache_chk" CHECK ("integration_org_settings"."mcp_tools_cache_minutes" IN (15, 60, 360, 1440));
