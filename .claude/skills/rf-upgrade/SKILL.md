@@ -115,7 +115,9 @@ is declined.
 
 - `migration-prompt`: run `pnpm db:generate` in a terminal and answer it with them.
 - `migration-destructive`: a drop, a rename or a type change. **A rename written as a drop and an add loses
-  data**: regenerate it as a rename.
+  data**: put the folder back, then `pnpm db:generate` in a terminal and answer that it is a rename. Never
+  delete the migration's files by hand: the older snapshots went with it, and the next one would write every
+  table again. `git restore --staged --worktree apps/web/migrations && git clean -f apps/web/migrations`
 - `migration-review`: it changes who sees or writes what (`USING (true)` above all), or writes rows.
 
 ```bash

@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { pruneSnapshots } from '../../src/database/rolling-snapshot.mjs'
+import { pruneSnapshots, snapshotsLost } from '../../src/database/rolling-snapshot.mjs'
 
 const dirs: string[] = []
 afterEach(() => {
@@ -35,6 +35,14 @@ describe('pruneSnapshots', () => {
     const { dir, left } = migrations(['0000_a', '0001_b'], ['0000'])
     expect(pruneSnapshots(dir)).toEqual({ removed: [], missing: '0001_snapshot.json' })
     expect(left()).toEqual(['0000_snapshot.json', '_journal.json'])
+  })
+
+  it('says when migrations have no snapshot left to generate from', () => {
+    expect(snapshotsLost(migrations(['0000_a'], []).dir)).toBe(true)
+    expect(snapshotsLost(migrations(['0000_a'], ['0000']).dir)).toBe(false)
+    // The newest was written by hand, without one: drizzle-kit still has the last it wrote.
+    expect(snapshotsLost(migrations(['0000_a', '0001_b'], ['0000']).dir)).toBe(false)
+    expect(snapshotsLost(migrations([], []).dir)).toBe(false)
   })
 
   it('leaves an empty journal alone', () => {

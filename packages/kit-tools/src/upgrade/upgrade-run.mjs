@@ -40,6 +40,7 @@ import {
 import path from 'node:path'
 import { appendDataSteps } from '../database/data-steps.mjs'
 import { orderForeignKeys } from '../database/internal/statement-order.mjs'
+import { pruneSnapshots } from '../database/rolling-snapshot.mjs'
 import { formatJson } from '../repository/json-format.mjs'
 import { isKitRepository } from '../repository/kit-repository.mjs'
 import { checkBase } from './base-check.mjs'
@@ -995,7 +996,13 @@ function readGenerated(root, plan, r, before) {
     return { failed: false }
   }
   if (r.status !== 0) return { failed: true }
-  for (const file of migrationFiles(root).filter(f => !before.includes(f))) {
+  const added = migrationFiles(root).filter(f => !before.includes(f))
+  // As `pnpm db:generate` does: only the newest drizzle snapshot stays.
+  if (added.length > 0) {
+    const { removed } = pruneSnapshots(path.join(root, MIGRATIONS_DIR))
+    if (removed.length > 0) plan.database.snapshotsRemoved = removed.length
+  }
+  for (const file of added) {
     const rel = `${MIGRATIONS_DIR}/${file}`
     const entry = { path: rel }
     plan.database.generated.push(entry)

@@ -6,7 +6,7 @@
  * terminal, a question it would ask (or a run stopped as stuck) becoming an item, and every
  * statement of the migration it writes that is not plainly additive an item too. Local git only.
  */
-import { readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { reviewStatements } from '../../src/upgrade/destructive-sql.mjs'
@@ -244,6 +244,29 @@ describe('drizzle-kit generate in --apply', () => {
     expect(r.out).toContain(`migration ${migration}:3: ALTER TABLE: drops a column and its data`)
     expect(r.out.split('\n').at(-1)).toMatch(/^\d+ items? left/)
     expect(readFileSync(r.report?.md ?? '', 'utf8')).toContain('**destructive**')
+  })
+
+  it('keeps only the newest drizzle snapshot when it writes a migration, and says so', () => {
+    const { kit, copy } = scene()
+    kit.release('1.0.1', {
+      [HOME]: "export const title = 'Rocketflare'\nexport const home = '/s'\n",
+    })
+    const at = (rel: string) => path.join(copy.root, 'apps/web/migrations', rel)
+    const r = upgrade(copy, ['--to', '1.0.1', '--apply'], {
+      respond: line => {
+        if (!line.includes('drizzle-kit')) return undefined
+        mkdirSync(at('meta'), { recursive: true })
+        for (const n of ['0000', '0001', '0002']) writeFileSync(at(`meta/${n}_snapshot.json`), '{}')
+        const entries = ['0000_a', '0001_b', '0002_kit-1-0-1'].map((tag, idx) => ({ idx, tag }))
+        writeFileSync(at('meta/_journal.json'), JSON.stringify({ entries }))
+        writeFileSync(at('0002_kit-1-0-1.sql'), 'CREATE TABLE "w" ("id" integer);\n')
+        return { status: 0, output: '' }
+      },
+    })
+    expect(r.exitCode, r.out).toBe(0)
+    expect(readdirSync(at('meta')).sort()).toEqual(['0002_snapshot.json', '_journal.json'])
+    expect(r.plan.database.snapshotsRemoved).toBe(2)
+    expect(readFileSync(r.report?.md ?? '', 'utf8')).toContain('2 older drizzle snapshots')
   })
 
   it('across several releases, a step that only asked for the generated migration is done; db:migrate is left', () => {

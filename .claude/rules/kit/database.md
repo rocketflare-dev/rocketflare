@@ -139,7 +139,10 @@ database, the driver seam, the RLS helpers and a kit table's checklist:
 - Both end a migration that takes a kit release's new column with the kit's `UPDATE` that fills it
 - Never edit an applied migration or `apps/web/migrations/meta/`. Custom SQL or a data fix:
   `pnpm db:generate --custom`, edited before it is applied
-- `migrations/meta/` keeps only the newest snapshot. When two branches both add a migration, take the
+- `migrations/meta/` keeps only the newest snapshot. To generate an unapplied migration again, put the
+  folder back first, never delete its files by hand (this drops every uncommitted migration):
+  `git restore --staged --worktree apps/web/migrations && git clean -f apps/web/migrations`
+- When two branches both add a migration, take the
   base branch's whole `migrations/`, then generate yours again (carry over any SQL you wrote by hand)
 - **A plugin ships no migration**: the host generates its DDL. Its `migrations/` holds data fragments
 - Never rename a plugin's table or column across releases, only expand then contract: drizzle-kit's

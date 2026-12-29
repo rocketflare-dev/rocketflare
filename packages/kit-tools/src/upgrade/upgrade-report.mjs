@@ -11,6 +11,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { DATA_STEPS } from '../database/data-steps.mjs'
+import { RESTORE_MIGRATIONS } from '../database/rolling-snapshot.mjs'
 import { formatJson } from '../repository/json-format.mjs'
 import { repoPathProblem } from '../repository/repo-paths.mjs'
 import { fetchedPath } from './release-tree.mjs'
@@ -608,6 +609,11 @@ export function reportMarkdown(plan, { diffDir, run = null } = {}) {
               : ''
           }`
       ),
+      ...(plan.database.snapshotsRemoved
+        ? [
+            `- deleted: ${plan.database.snapshotsRemoved} older drizzle snapshot${plan.database.snapshotsRemoved === 1 ? '' : 's'} in ${code('apps/web/migrations/meta/')}. drizzle-kit reads only the newest and no database reads any: commit the deletions with the migration. To generate it again, never delete its files by hand: ${code(RESTORE_MIGRATIONS)}, then ${code('pnpm db:generate')}`,
+          ]
+        : []),
       ...list(
         plan.database.destructive ?? [],
         d => `**destructive**, ${code(`${d.path}:${d.line}`)}: ${d.kind}: ${d.why}`
