@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { pruneSnapshots } from '../../src/database/internal/rolling-snapshot.mjs'
+import { pruneSnapshots } from '../../src/database/rolling-snapshot.mjs'
 
 const dirs: string[] = []
 afterEach(() => {

@@ -13,7 +13,7 @@
  *                                                     # index it references in every migration
  *                                                     # (one another tool wrote), then --check
  *
- * Only the newest snapshot is kept (`../src/database/internal/rolling-snapshot.mjs`). To take back a
+ * Only the newest snapshot is kept (`../src/database/rolling-snapshot.mjs`). To take back a
  * migration just generated, restore `migrations/` from git and delete the new files.
  *
  * Before drizzle-kit runs, it refuses a schema in which two tables share one SQL name: drizzle-kit
@@ -36,7 +36,6 @@ import { pgErrorCode } from '@rocketflare/kit-core/db/client'
 import { APP_ROLE } from '@rocketflare/kit-core/db/internal/rls'
 import postgres from 'postgres'
 import { appendDataSteps } from '../src/database/data-steps.mjs'
-import { pruneSnapshots } from '../src/database/internal/rolling-snapshot.mjs'
 import {
   foreignKeyOrderIssues,
   orderForeignKeys,
@@ -55,6 +54,7 @@ import {
   unansweredGenerate,
   withDatabase,
 } from '../src/database/migration-check'
+import { pruneSnapshots } from '../src/database/rolling-snapshot.mjs'
 
 const WEB_DIR = path.resolve(import.meta.dirname, '../../../apps/web')
 const MIGRATIONS = path.join(WEB_DIR, 'migrations')
@@ -224,7 +224,7 @@ async function duplicateTableCheck(): Promise<number> {
   return duplicates.length > 0 ? 1 : 0
 }
 
-/** Only the newest snapshot stays (`../src/database/internal/rolling-snapshot.mjs`). */
+/** Only the newest snapshot stays (`../src/database/rolling-snapshot.mjs`). */
 function pruneOldSnapshots(): void {
   const { removed, missing } = pruneSnapshots(MIGRATIONS)
   if (missing) {
