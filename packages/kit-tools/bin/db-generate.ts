@@ -13,6 +13,9 @@
  *                                                     # index it references in every migration
  *                                                     # (one another tool wrote), then --check
  *
+ * Only the newest snapshot is kept (`../src/database/internal/rolling-snapshot.mjs`). To take back a
+ * migration just generated, restore `migrations/` from git and delete the new files.
+ *
  * Before drizzle-kit runs, it refuses a schema in which two tables share one SQL name: drizzle-kit
  * would silently keep one and drop the other (`duplicateTableNames`).
  *
@@ -33,6 +36,7 @@ import { pgErrorCode } from '@rocketflare/kit-core/db/client'
 import { APP_ROLE } from '@rocketflare/kit-core/db/internal/rls'
 import postgres from 'postgres'
 import { appendDataSteps } from '../src/database/data-steps.mjs'
+import { pruneSnapshots } from '../src/database/internal/rolling-snapshot.mjs'
 import {
   foreignKeyOrderIssues,
   orderForeignKeys,
@@ -220,6 +224,19 @@ async function duplicateTableCheck(): Promise<number> {
   return duplicates.length > 0 ? 1 : 0
 }
 
+/** Only the newest snapshot stays (`../src/database/internal/rolling-snapshot.mjs`). */
+function pruneOldSnapshots(): void {
+  const { removed, missing } = pruneSnapshots(MIGRATIONS)
+  if (missing) {
+    console.log(`· migrations/meta/${missing} is missing: older snapshots kept.`)
+  } else if (removed.length > 0) {
+    console.log(
+      `· migrations/meta: removed ${removed.length} older snapshot${removed.length === 1 ? '' : 's'} ` +
+        '(drizzle-kit reads only the newest).'
+    )
+  }
+}
+
 async function main(argv: string[]): Promise<number> {
   if (argv.includes('--check')) return orderCheck(listMigrations()) || scratchCheck([])
   // A file Postgres refuses (42830) was applied nowhere, so it may still be reordered in place.
@@ -254,6 +271,7 @@ async function main(argv: string[]): Promise<number> {
     }
   }
   if (added.length === 0) return 0
+  pruneOldSnapshots()
   orderForeignKeysIn(added)
   appendDataStepsIn(added)
   return orderCheck(added) || scratchCheck(added)
