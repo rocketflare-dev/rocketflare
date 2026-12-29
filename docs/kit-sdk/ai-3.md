@@ -86,7 +86,7 @@ interface ToolCallToAuthorize
 
 ## ToolCardsOption
 
-type. Declared in `packages/kit-ai/src/tool-loop/internal/tool-cards.ts`.
+type. Declared in `packages/kit-ai/src/tool-loop/tool-cards.ts`.
 
 How a loop sends many tools (`toolCards` on `runToolLoop`, `runStreamingChat` and what calls them).
 

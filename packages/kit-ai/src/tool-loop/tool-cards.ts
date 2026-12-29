@@ -22,12 +22,12 @@
 import type { JsonSchema } from '@rocketflare/kit-contracts/ai/interrupts'
 import { hashToken } from '@rocketflare/kit-core/crypto/internal/hash'
 import { z } from 'zod'
-import type { ChatMessage, SystemPrompt, ToolDefinition } from '../../models/types'
-import { estimateTokens } from '../../spend/tokens'
-import type { Tool } from '../agent-loop'
-import { plainText } from '../plain-text'
-import { realTool } from './surfaces'
-import { asUntrusted, cutText, fenced } from './untrusted'
+import type { ChatMessage, SystemPrompt, ToolDefinition } from '../models/types'
+import { estimateTokens } from '../spend/tokens'
+import type { Tool } from './agent-loop'
+import { realTool } from './internal/surfaces'
+import { asUntrusted, cutText, fenced } from './internal/untrusted'
+import { plainText } from './plain-text'
 
 /** The tool that loads others by name. */
 export const LOAD_TOOLS = 'load_tools'

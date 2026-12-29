@@ -55,8 +55,8 @@ import {
   urlCredentialProblem,
 } from './internal/egress-guard'
 import { ASKED_RESULT, ToolAsks, type ToolQuestion } from './internal/question'
-import { everyTool, LOAD_TOOLS, type ToolCardsOption, toolCards } from './internal/tool-cards'
 import { answersError } from './internal/untrusted'
+import { everyTool, LOAD_TOOLS, type ToolCardsOption, toolCards } from './tool-cards'
 import { toolCallLabel } from './tool-label'
 
 // ---- Prompt caching ------------------------------------------------------------------------
@@ -364,7 +364,7 @@ export interface Tool<Input = unknown> {
   /**
    * The connected service this tool acts in, by the name a person knows it by ("Google"). Set by
    * `kit:integrations`; absent on the app's own tools. Where a loop has many tools, those of a service
-   * become cards that the model loads by name (`./internal/tool-cards.ts`), grouped by this.
+   * become cards that the model loads by name (`./tool-cards.ts`), grouped by this.
    */
   service?: string
   /** What the tool's card takes its one sentence from. Absent: {@link Tool.description}. */

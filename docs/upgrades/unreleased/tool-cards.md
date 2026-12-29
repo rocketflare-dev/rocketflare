@@ -52,7 +52,7 @@ With many connected services, chat and agent runs now send the model one line fo
 
 ## Conflicts to expect
 
-- `packages/kit-ai/src/tool-loop/agent-loop.ts` → `Tool` gains `service` and three more fields, and both loops ask `internal/tool-cards.ts` what to send → take the kit's, then put back the app's other edits
+- `packages/kit-ai/src/tool-loop/agent-loop.ts` → `Tool` gains `service` and three more fields, and both loops ask `tool-cards.ts` what to send → take the kit's, then put back the app's other edits
 - `packages/kit-integrations/src/client/tools.ts`, `packages/kit-integrations/src/client/mcp-tools.ts` → each tool names its service → where the app's edit set `service` too, keep one
 
 ## Verify

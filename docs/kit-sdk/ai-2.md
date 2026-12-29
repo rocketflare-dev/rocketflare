@@ -105,7 +105,7 @@ async function listBindableAgents( ctx: Pick<PluginContext, 'units'>, event: Eve
 
 ## LOAD_TOOLS
 
-const. Declared in `packages/kit-ai/src/tool-loop/internal/tool-cards.ts`.
+const. Declared in `packages/kit-ai/src/tool-loop/tool-cards.ts`.
 
 The tool that loads others by name.
 

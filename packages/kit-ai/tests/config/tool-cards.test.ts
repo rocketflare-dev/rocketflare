@@ -1,5 +1,5 @@
 /**
- * Tool cards (`src/tool-loop/internal/tool-cards.ts`) in both loops. Pure: `FakeChatClient` answers.
+ * Tool cards (`src/tool-loop/tool-cards.ts`) in both loops. Pure: `FakeChatClient` answers.
  *
  *   - few tools, none of a service, or `toolCards: false`: every request is what it always was;
  *   - many: a card each, and the whole tool from the turn after `load_tools` names it;
@@ -22,7 +22,7 @@ import {
   ToolLoopAdmission,
   type ToolLoopJournal,
 } from '../../src/tool-loop/agent-loop'
-import { FREE_LOADING_TURNS, LOAD_TOOLS } from '../../src/tool-loop/internal/tool-cards'
+import { FREE_LOADING_TURNS, LOAD_TOOLS } from '../../src/tool-loop/tool-cards'
 
 const padding = 'It has much to say about every one of its fields. '.repeat(38)
 
