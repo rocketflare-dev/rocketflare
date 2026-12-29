@@ -6,9 +6,11 @@
  * terminal, a question it would ask (or a run stopped as stuck) becoming an item, and every
  * statement of the migration it writes that is not plainly additive an item too. Local git only.
  */
+import { execFileSync } from 'node:child_process'
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
+import { COMMIT_OLDER_SNAPSHOTS } from '../../src/database/rolling-snapshot.mjs'
 import { reviewStatements } from '../../src/upgrade/destructive-sql.mjs'
 import { biomeOutcome, spawnRunner } from '../../src/upgrade/upgrade-run.mjs'
 import { type Copy, type Kit, kitRepo, renamedCopy } from './fixtures/upgrade-kit'
@@ -252,11 +254,30 @@ describe('drizzle-kit generate in --apply', () => {
       [HOME]: "export const title = 'Rocketflare'\nexport const home = '/s'\n",
     })
     const at = (rel: string) => path.join(copy.root, 'apps/web/migrations', rel)
+    const snapshot = (n: number) => `${'{ "same": true }\n'.repeat(50)}{ "n": ${n} }\n`
+    mkdirSync(at('meta'), { recursive: true })
+    writeFileSync(at('meta/0000_snapshot.json'), snapshot(0))
+    writeFileSync(at('meta/0001_snapshot.json'), snapshot(1))
+    copy.commit('two migrations')
+    const git = (...args: string[]) =>
+      execFileSync('git', args, { cwd: copy.root, encoding: 'utf8' })
+    // A CI runner has no git identity of its own.
+    const identity = {
+      GIT_AUTHOR_NAME: 'Test',
+      GIT_AUTHOR_EMAIL: 'test@example.com',
+      GIT_COMMITTER_NAME: 'Test',
+      GIT_COMMITTER_EMAIL: 'test@example.com',
+    }
+    const commitOlder = () =>
+      execFileSync('sh', ['-c', COMMIT_OLDER_SNAPSHOTS], {
+        cwd: copy.root,
+        env: { ...process.env, ...identity },
+      })
     const r = upgrade(copy, ['--to', '1.0.1', '--apply'], {
       respond: line => {
         if (!line.includes('drizzle-kit')) return undefined
         mkdirSync(at('meta'), { recursive: true })
-        for (const n of ['0000', '0001', '0002']) writeFileSync(at(`meta/${n}_snapshot.json`), '{}')
+        writeFileSync(at('meta/0002_snapshot.json'), snapshot(2))
         const entries = ['0000_a', '0001_b', '0002_kit-1-0-1'].map((tag, idx) => ({ idx, tag }))
         writeFileSync(at('meta/_journal.json'), JSON.stringify({ entries }))
         writeFileSync(at('0002_kit-1-0-1.sql'), 'CREATE TABLE "w" ("id" integer);\n')
@@ -266,7 +287,27 @@ describe('drizzle-kit generate in --apply', () => {
     expect(r.exitCode, r.out).toBe(0)
     expect(readdirSync(at('meta')).sort()).toEqual(['0002_snapshot.json', '_journal.json'])
     expect(r.plan.database.snapshotsRemoved).toBe(2)
-    expect(readFileSync(r.report?.md ?? '', 'utf8')).toContain('2 older drizzle snapshots')
+    const report = readFileSync(r.report?.md ?? '', 'utf8')
+    expect(report).toContain('2 older drizzle snapshots')
+    expect(report).toContain(COMMIT_OLDER_SNAPSHOTS)
+    // One deleted, one shown as the new one's rename; the app's own index is as it was.
+    const { total, snapshots, kit: kitPart, rest } = r.plan.reviewSize
+    expect(snapshots).toEqual({ files: 2, added: 1, deleted: 52 })
+    expect(rest.files).toBeGreaterThan(0)
+    expect(total.files).toBe(snapshots.files + kitPart.files + rest.files)
+    expect(git('diff', '--cached', '--name-only')).toBe('')
+
+    commitOlder()
+    expect(git('show', '--name-status', '--format=').trim()).toBe(
+      'D\tapps/web/migrations/meta/0000_snapshot.json'
+    )
+    git('add', '-A')
+    expect(git('diff', '--cached', '-M', '--name-status')).toMatch(
+      /^R\d+\t.*0001_snapshot\.json\t.*0002_snapshot\.json$/m
+    )
+    // Nothing deleted and unstaged is left: run again, it commits nothing that is staged.
+    commitOlder()
+    expect(git('diff', '--cached', '--name-only')).toContain('0002_snapshot.json')
   })
 
   it('across several releases, a step that only asked for the generated migration is done; db:migrate is left', () => {

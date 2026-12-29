@@ -56,6 +56,7 @@ import {
   withDatabase,
 } from '../src/database/migration-check'
 import {
+  COMMIT_OLDER_SNAPSHOTS,
   pruneSnapshots,
   RESTORE_MIGRATIONS,
   snapshotsLost,
@@ -239,6 +240,9 @@ function pruneOldSnapshots(): void {
       `· migrations/meta: removed ${removed.length} older snapshot${removed.length === 1 ? '' : 's'} ` +
         '(drizzle-kit reads only the newest).'
     )
+    if (removed.length > 1) {
+      console.log(`  Commit them by themselves, before any git add:\n  ${COMMIT_OLDER_SNAPSHOTS}`)
+    }
   }
 }
 

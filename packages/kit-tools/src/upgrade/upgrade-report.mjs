@@ -11,10 +11,11 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { DATA_STEPS } from '../database/data-steps.mjs'
-import { RESTORE_MIGRATIONS } from '../database/rolling-snapshot.mjs'
+import { COMMIT_OLDER_SNAPSHOTS, RESTORE_MIGRATIONS } from '../database/rolling-snapshot.mjs'
 import { formatJson } from '../repository/json-format.mjs'
 import { repoPathProblem } from '../repository/repo-paths.mjs'
 import { fetchedPath } from './release-tree.mjs'
+import { reviewSizeLines } from './review-size.mjs'
 
 /** Undo for an upgrade that wrote files: git alone, since the tree was clean when it began. */
 export const UNDO = 'git checkout -- . && git clean -fd'
@@ -187,6 +188,9 @@ export const TAKE_KIT_INTRO =
   "A porting note's step said to take the kit's file whole where the app had edited it (`resolve: take-kit`): the release's file was written instead of a merge, and the app's version saved under `released-edits/` beside this report. The step's text, an item, says what to carry back."
 /** The heading of the steps a porting note marks for information only (`info`). */
 export const NEW_IN_RELEASE_HEADING = 'New in this release'
+
+/** The heading of the diff's size, in the report and the command's output. */
+export const REVIEW_SIZE_HEADING = 'Size of the diff'
 
 /** One line counting what the porting notes' steps came to. */
 export function portingCountLine(c) {
@@ -611,7 +615,7 @@ export function reportMarkdown(plan, { diffDir, run = null } = {}) {
       ),
       ...(plan.database.snapshotsRemoved
         ? [
-            `- deleted: ${plan.database.snapshotsRemoved} older drizzle snapshot${plan.database.snapshotsRemoved === 1 ? '' : 's'} in ${code('apps/web/migrations/meta/')}. drizzle-kit reads only the newest and no database reads any: commit the deletions with the migration. To generate it again, never delete its files by hand: ${code(RESTORE_MIGRATIONS)}, then ${code('pnpm db:generate')}`,
+            `- deleted: ${plan.database.snapshotsRemoved} older drizzle snapshot${plan.database.snapshotsRemoved === 1 ? '' : 's'} in ${code('apps/web/migrations/meta/')}. drizzle-kit reads only the newest and no database reads any: ${plan.database.snapshotsRemoved > 1 ? `commit them by themselves, before any \`git add\`, so the upgrade's own commit can be read: ${code(COMMIT_OLDER_SNAPSHOTS)}. It leaves the last for the upgrade's commit, where git shows the new one as its rename` : 'commit the deletion with the migration'}. To generate it again, never delete its files by hand: ${code(RESTORE_MIGRATIONS)}, then ${code('pnpm db:generate')}`,
           ]
         : []),
       ...list(
@@ -650,6 +654,11 @@ export function reportMarkdown(plan, { diffDir, run = null } = {}) {
       return [`- ${x.version}: ${first}`, ...rest].join('\n')
     }),
     'Steps a porting note marks for information: nothing to do, listed once here and not as items.'
+  )
+  section(
+    REVIEW_SIZE_HEADING,
+    reviewSizeLines(plan.reviewSize),
+    'The whole upgrade as git counts it, before any item is settled.'
   )
   if (plan.commands.length) {
     out.push('## Commands', '')

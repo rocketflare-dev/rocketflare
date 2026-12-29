@@ -138,7 +138,11 @@ conflict marker, and `pnpm gate` passes.
 - `⚠ [kit-check] roles-table`: `pnpm web roles:table`, read the diff with the person, commit it.
 - After a fix to an app-owned plugin package, `pnpm plugin export packages/plugin-<id>`.
 
-Commit once per release, `Upgrade Rocketflare to <version>`, with `.rocketflare.json`.
+**Older snapshots first.** When the report's "Database" section gives a command that commits the older Drizzle
+snapshots, run it before any `git add`. For a small pull request, put that commit in one of its own and merge it
+first. Tell the person the report's "Size of the diff": the total is mostly files nobody reviews.
+
+Then commit once per release, `Upgrade Rocketflare to <version>`, with `.rocketflare.json`.
 
 ## 6. Then each plugin, separately
 
