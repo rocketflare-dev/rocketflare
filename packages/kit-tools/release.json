@@ -1177,7 +1177,7 @@
     "kit-examples": {
       "name": "@rocketflare/kit-examples",
       "version": "1.27.2",
-      "digest": "9c36b153037391f5d774bab88970a54530f7bd53aa68a60e3224e93258b13b1a",
+      "digest": "24362cb04e98f7eec91c5e6514214e419f7c59275014e7633c26db53798dd108",
       "dependencies": {
         "@heroicons/react": "2.2.0",
         "@tanstack/react-query": "5.105.1",
@@ -1273,7 +1273,7 @@
         "tests/example-agents/api/summarize-text.test.ts": "f622ec765ba1149380bc9400ff3bca5cbeb1a0791d300bc12f3df6b7bc95e7a3",
         "tests/example-agents/api/triage-research.test.ts": "e5c7ca633280b4fdac17eb75fd4fbfa748be851e6cc37c0a3c1b3d04f6555a9c",
         "tests/example-agents/ui/research-topic-output.test.tsx": "09d0273d238cf8bddee384ebe4e81a3a241c6f3d786ea180da7731c60d7977ea",
-        "tests/example-agents/ui/summarize-text-form.test.tsx": "e64823aaa239e91c519df12f89dd94a95e97f4b0bd35ef04f6b0970531bbaa58",
+        "tests/example-agents/ui/summarize-text-form.test.tsx": "f39897c8523f77d4c2b3f966020749e37984a6a4732768c8b33ccf424a8f69c5",
         "tests/example-agents/ui/summarize-text-output.test.tsx": "6125054c7218d3df9524adda95dd7a1bdd5c069ebbca6b42790aaaf110b2f961",
         "tests/example-hr/api/example-hr.test.ts": "1f628496bfeefbab46b0fc12fbbd1871c031f606abe7a6ff778b8ad357e55299",
         "tests/example-hr/api/policies.test.ts": "ec78ec192d83f60c209547c5cbae4f3e6b48d0386917b6d8c170908900b618e4",
@@ -2570,7 +2570,7 @@
     "kit-ui": {
       "name": "@rocketflare/kit-ui",
       "version": "1.27.2",
-      "digest": "4d00a03c5be974540f254f74e3ddbe637a874b6ba674fddf5f3fd22a0cb31980",
+      "digest": "be806905f6e2d99477db4727d5b71b5bd5246cc7a0af68931ff9f7e46447d079",
       "dependencies": {
         "@casl/ability": "7.1.1",
         "@heroicons/react": "2.2.0",
@@ -2876,7 +2876,7 @@
         "tests/ui/auth-brand.test.tsx": "29997d84e7be251668cf04c31769d86c56a7642d5cee1712ee709bf65f2f5416",
         "tests/ui/chat-continue.test.tsx": "0de317d560687963398ab7ba6fbc5576d274cee8d3d8f6469affc7312fbf0fc1",
         "tests/ui/chat-hand-over.test.tsx": "3d90abac64a6a6814eda0df0b4065f1d53d068bdbc547618c109b37ff93312e7",
-        "tests/ui/chat-panel.test.tsx": "4de85c20bcff3f73a98072e3b7ea6cf5cca03a300c52d65da3de9be377cebe3c",
+        "tests/ui/chat-panel.test.tsx": "9faf1744f572cd6fec58aee04fd181aa007298e92b2f1caec2bb153c12e9d392",
         "tests/ui/chat-stats-panel.test.tsx": "1034c65760691868cc5d883a6bca88d9739b02ca32a146a23b862570fb2e1785",
         "tests/ui/chat-tool-labels.test.tsx": "0fbb7686cee4e1d69d8a422eae05d6850ee8e9746fb438bc50894dbb3933bfad",
         "tests/ui/confirm-modal-focus.test.tsx": "646a35c9975fa8371a4d98db62f9eefac5221c34fcf61d6a14d50cfe74c9ca0e",
