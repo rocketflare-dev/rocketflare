@@ -61,6 +61,7 @@ import {
   isNeonUrl,
   openScriptSql,
   type Query,
+  roleOfUsername,
   toDirectNeonHost,
   waitForDatabase,
 } from './internal/sql'
@@ -304,32 +305,24 @@ export async function applyDbRoles(options: ApplyDbRolesOptions = {}): Promise<A
     if (problem) throw new Error(`The legacy role (replanted.legacyRole) ${problem}`)
   }
 
+  const ownerUsername = parseCredentials(databaseUrl, 'DATABASE_URL').username
   let appPassword: string | null = null
   if (appDatabaseUrl) {
     const app = parseCredentials(appDatabaseUrl, 'APP_DATABASE_URL')
-    if (legacyRole !== undefined && app.username === legacyRole) {
+    const appUser = roleOfUsername(app.username, ownerUsername)
+    if (legacyRole !== undefined && appUser === legacyRole) {
       throw new Error(
         `APP_DATABASE_URL connects as '${legacyRole}', the app's role before the replant. The role ` +
           `is '${appRole}' since the replant: change the user in APP_DATABASE_URL (and in the ` +
           'Worker secret or Hyperdrive config that carries it) to it, keeping the password.'
       )
     }
-    if (app.username !== appRole) {
+    if (appUser !== appRole) {
       throw new Error(`APP_DATABASE_URL must connect as '${appRole}', found '${app.username}'`)
     }
     if (!app.password) throw new Error(`APP_DATABASE_URL must include a password for '${appRole}'`)
     appPassword = app.password
   }
-
-  const owner = parseCredentials(databaseUrl, 'DATABASE_URL').username
-  if (!IDENTIFIER_RE.test(owner)) {
-    throw new Error(`DATABASE_URL username '${owner}' is not a plain SQL identifier`)
-  }
-
-  log(
-    `Applying database roles [${phase}] (app role '${appRole}', owner '${owner}', ` +
-      `login ${appPassword ? 'configured' : 'not configured — APP_DATABASE_URL unset'})`
-  )
 
   const url = directHost(databaseUrl)
   const env = options.env ?? process.env
@@ -339,7 +332,9 @@ export async function applyDbRoles(options: ApplyDbRolesOptions = {}): Promise<A
   const sql = openScriptSql(url, env)
   try {
     // Identifiers and the password literal cannot be bound as parameters; let Postgres quote them.
+    // The owner is who the server says we are, never the URL's username (`roleOfUsername`).
     const [quoted] = await sql.query<{
+      owner: string
       role_ident: string
       role_lit: string
       owner_ident: string
@@ -348,18 +343,25 @@ export async function applyDbRoles(options: ApplyDbRolesOptions = {}): Promise<A
     }>(
       `SELECT quote_ident($1::text)   AS role_ident,
               quote_literal($1::text) AS role_lit,
-              quote_ident($2::text)   AS owner_ident,
-              quote_literal($2::text) AS owner_lit,
-              quote_literal($3::text) AS password_lit`,
-      [appRole, owner, appPassword ?? '']
+              current_user::text             AS owner,
+              quote_ident(current_user)      AS owner_ident,
+              quote_literal(current_user)    AS owner_lit,
+              quote_literal($2::text) AS password_lit`,
+      [appRole, appPassword ?? '']
     )
     if (!quoted) throw new Error('Failed to quote role identifiers')
     const {
+      owner,
       role_ident: role,
       role_lit: roleLit,
       owner_ident: ownerIdent,
       owner_lit: ownerLit,
     } = quoted
+
+    log(
+      `Applying database roles [${phase}] (app role '${appRole}', owner '${owner}', ` +
+        `login ${appPassword ? 'configured' : 'not configured — APP_DATABASE_URL unset'})`
+    )
 
     // A role-wide setting (database 0 in pg_db_role_setting), written only when it differs.
     const roleSetting = (name: string, value: string): [string, string] => [
@@ -433,7 +435,7 @@ export async function applyDbRoles(options: ApplyDbRolesOptions = {}): Promise<A
           `DO $do$ BEGIN
              IF current_setting('server_version_num')::int >= 160000 THEN
                IF NOT pg_has_role(${ownerLit}, ${roleLit}, 'SET') THEN
-                 EXECUTE 'GRANT ${role} TO ${ownerIdent} WITH INHERIT FALSE, SET TRUE';
+                 EXECUTE format('GRANT %I TO %I WITH INHERIT FALSE, SET TRUE', ${roleLit}, ${ownerLit});
                END IF;
              ELSIF NOT pg_has_role(${ownerLit}, ${roleLit}, 'MEMBER') THEN
                GRANT ${role} TO ${ownerIdent};
@@ -595,7 +597,7 @@ export async function applyDbRoles(options: ApplyDbRolesOptions = {}): Promise<A
         const problem =
           `'${owner}' may not switch to '${appRole}', which row-level security needs ` +
           `(TENANT_SCOPE_MODE=enforce, docs/RLS.md), and may not grant itself that. A superuser, or ` +
-          `the role that created '${appRole}', runs: GRANT ${appRole} TO ${owner}; then migrate again.`
+          `the role that created '${appRole}', runs: GRANT ${appRole} TO ${ownerIdent}; then migrate again.`
         if (options.enforced) throw new Error(problem)
         console.warn(`! ${problem}`)
       }

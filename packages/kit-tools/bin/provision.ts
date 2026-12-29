@@ -4,13 +4,14 @@
  * (.claude/skills/rf-provision/SKILL.md); the manual equivalent is SETUP.md Part 3.
  *
  * Phases (each idempotent find-or-create, each ending in ONE `Verify:` line):
- *   tokens [--skip-email]           TTY only: prompt (hidden) for the four vendor tokens, verify each
+ *   tokens [--skip-email]           TTY only: prompt (hidden) for the vendor tokens, verify each
  *                                   against its vendor, write apps/web/.provision.env (0600)
  *   preflight                       tokens, tools, accounts, the four answers (cached), and the Cloudflare
  *                                   zone behind every custom host / the sending domain (DNS readable)
  *   email create|status|verify [env] Resend domain → DNS records in the Cloudflare zone → EMAIL_FROM;
  *                                   verify + mint the per-env sending key into RESEND_API_KEY
- *   neon                            project + `staging` branch, direct hosts, SELECT 1 per branch
+ *   database                        `--database neon`: project + `staging` branch. `url`: the person's own two
+ *                                   databases. Each is connected to and checked. `neon` is the phase's old name
  *   cloudflare <env> [--driver d]   packages/kit-tools/bin/cf-provision.sh <env> --apply (KV/Queue/R2 → toml ids; Hyperdrive
  *                                   only under DATABASE_DRIVER=postgres). `--driver` switches BOTH tomls
  *   migrate <env>                   DATABASE_URL=<branch> pnpm db:migrate:ci, count == journal entries
@@ -29,7 +30,7 @@
  * `.provision.json` caches ids and answers, every printed line passes `redact()` (which also
  * masks the exact token values), connection strings reach child processes through their
  * environment or stdin only. The one exception is
- * inherited from cf-provision.sh: under `postgres` the Neon URL is briefly an argument to
+ * inherited from cf-provision.sh: under `postgres` the database URL is briefly an argument to
  * `wrangler hyperdrive create --connection-string=…` (a process-local argv, redacted in output).
  * Under `neon` it goes to the Worker as the `DATABASE_URL` secret, over stdin like every secret.
  *
@@ -45,6 +46,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import readline from 'node:readline/promises'
+import { APP_ROLE } from '@rocketflare/kit-core/db/internal/rls'
 import { openScriptSql } from '../src/database/internal/sql'
 import { appDomainIds } from '../src/plugins/internal/units.mjs'
 import {
@@ -69,10 +71,10 @@ import {
   log,
   OPTIONAL_WORKER_SECRETS,
   ProvisionError,
-  REQUIRED_TOKENS,
   ROOT_DIR,
   readAppName,
   readCache,
+  requiredTokens,
   requireToken,
   run,
   sleep,
@@ -91,6 +93,18 @@ import {
   wranglerConfigArgs,
   writeCache,
 } from '../src/provision/config'
+import {
+  chooseDatabaseHost,
+  DATABASE_FACTS_SQL,
+  type DatabaseFacts,
+  type DatabaseHost,
+  databaseProblems,
+  driverForHost,
+  parseDatabaseHost,
+  readDirectUrl,
+  sameDatabase,
+  URL_TOKENS,
+} from '../src/provision/database-host'
 import { parseEnvFile } from '../src/provision/env-file'
 import {
   domainSiteResources,
@@ -165,15 +179,18 @@ interface Flags {
   siteHosts: Partial<Record<EnvName, string>>
   /** `neon | postgres`; unset → what the toml says. */
   driver?: DatabaseDriver
+  /** `neon | url`; unset → the last run's, else what the checkout shows (`chooseDatabaseHost`). */
+  database?: DatabaseHost
 }
 
 const USAGE = `usage: pnpm provision <phase> [env] [flags]
 
 phases
-  tokens                             prompt for the four vendor tokens (hidden input, verified) → apps/web/.provision.env
+  tokens                             prompt for the vendor tokens (hidden input, verified) → apps/web/.provision.env
   preflight                          check tools, tokens, accounts and the Cloudflare zone; record the answers
   email create | status | verify [env]   Resend domain + DNS records; verify and mint the sending key
-  neon                               Neon project + staging branch (direct hosts, SELECT 1)
+  database                           neon: project + staging branch. url: your own databases. Either way each
+                                     must answer, offer vector and pg_trgm, and allow roles (\`neon\` is its old name)
   declarations                       offline: installed plugins' bindings (placeholder ids), crons and
                                      vars into both tomls — \`plugin add\` runs it; no token needed
   cloudflare <staging|production>    KV, Queue, R2 (+ Hyperdrive under postgres) → ids patched into the toml
@@ -193,12 +210,15 @@ flags
   --skip-email                       no Resend: skip email create/verify (staging logs its magic links, production
                                      never does: it then needs Google, Microsoft or OIDC); tokens skips the Resend prompt.
                                      Implied when the tomls set EMAIL_SENDER = "cloudflare" (email verify then checks the binding)
+  --database neon|url                where the databases are: neon creates them (default); url is any other
+                                     Postgres, one direct connection string per environment in
+                                     PROVISION_DATABASE_URL_STAGING / _PRODUCTION, over Hyperdrive. Remembered
   --driver neon|postgres             database driver (D35): neon = Neon over HTTPS, no Hyperdrive (the
                                      DATABASE_URL Worker secret); postgres = Hyperdrive, any Postgres.
                                      Default: the toml's DATABASE_DRIVER (missing = postgres). On
                                      \`cloudflare <env>\` it rewrites BOTH tomls to the chosen driver
   --rotate                           regenerate OAUTH_ENCRYPTION_KEY / INTERNAL_DISPATCH_SECRET / Neon passwords / RESEND key
-  --region <neon region>             where the database lives — near your users: every uncached
+  --region <region>                  where the database lives — near your users: every uncached
                                      request waits on it (aws-us-east-1, aws-us-west-2, aws-eu-west-2
                                      London, aws-eu-central-1 Frankfurt, aws-ap-southeast-1, …)
   --domain <sending domain>          e.g. mail.example.com
@@ -213,7 +233,8 @@ flags
   --debug                            print sanitised vendor payloads to stderr
   --help
 
-tokens: CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, NEON_API_KEY, RESEND_API_KEY — an exported variable
+tokens: CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, NEON_API_KEY (or the two
+PROVISION_DATABASE_URL_* under --database url), RESEND_API_KEY — an exported variable
 wins (CI), else apps/web/.provision.env (git-ignored, 0600; \`pnpm provision tokens\` writes it, or copy
 .provision.env.example). Never pasted into a chat, never printed. Optional Worker secrets copied by
 \`secrets\` from the same two places: ${OPTIONAL_WORKER_SECRETS.join(', ')}. A plugin's or the app's
@@ -294,6 +315,9 @@ function parseArgs(argv: string[]): { positional: string[]; flags: Flags } {
       case '--admin-email':
         flags.adminEmail = value()
         break
+      case '--database':
+        flags.database = parseDatabaseHost(value())
+        break
       case '--driver': {
         const v = value()
         if (v !== 'neon' && v !== 'postgres')
@@ -327,7 +351,7 @@ interface Answers {
   emailRegion: string
 }
 
-const NEON_REGION_HINT =
+const REGION_HINT =
   'aws-us-east-1 Virginia, aws-us-west-2 Oregon, aws-eu-west-2 London, aws-eu-central-1 Frankfurt, aws-ap-southeast-1 Singapore'
 
 async function ask(question: string, fallback: string): Promise<string> {
@@ -353,11 +377,8 @@ async function collectAnswers(flags: Flags): Promise<Answers> {
     // No silent default: a database an ocean from its users costs every uncached request ~100 ms
     // per query.
     if (tty)
-      regionAnswer = await ask(
-        `Neon region, near your users (${NEON_REGION_HINT})`,
-        'aws-us-east-1'
-      )
-    else missing.push(`--region <neon region>   (near your users: ${NEON_REGION_HINT})`)
+      regionAnswer = await ask(`Database region, near your users (${REGION_HINT})`, 'aws-us-east-1')
+    else missing.push(`--region <region>   (the database's, near your users: ${REGION_HINT})`)
   }
   const emailRegion = flags.emailRegion ?? cache.resend?.region ?? 'us-east-1'
 
@@ -414,26 +435,34 @@ async function collectAnswers(flags: Flags): Promise<Answers> {
   if (domain && !/^[a-z0-9.-]+\.[a-z]{2,}$/i.test(domain))
     throw new ProvisionError(`--domain "${domain}" is not a domain`, 2)
 
-  const neonRegion = region ?? regionAnswer ?? ''
+  const databaseRegion = region ?? regionAnswer ?? ''
   writeCache({
-    region: neonRegion,
+    region: databaseRegion,
     sendingDomain: domain,
     hosts,
     adminEmails,
     resend: { region: emailRegion },
   })
-  return { region: neonRegion, domain, hosts, adminEmails, emailRegion }
+  return { region: databaseRegion, domain, hosts, adminEmails, emailRegion }
 }
 
 // ---- tokens -------------------------------------------------------------------------------
 
+function tokensFor(flags: Flags): string[] {
+  return requiredTokens({
+    database: databaseHost(flags),
+    envs: flags.envs,
+    skipEmail: skipResend(flags),
+  })
+}
+
 /**
- * The four vendor tokens, from the environment or `apps/web/.provision.env`. A missing one is an
+ * The vendor tokens, from the environment or `apps/web/.provision.env`. A missing one is an
  * exit 2 that says how to get it — `pnpm provision tokens` first (it needs the user's own
  * terminal), the example file, or an export — so `all` never tells the user to "re-run preflight".
  */
 function requireTokens(flags: Flags, phase: string): void {
-  const required = REQUIRED_TOKENS.filter(t => !(skipResend(flags) && t === 'RESEND_API_KEY'))
+  const required = tokensFor(flags)
   const missing = required.filter(t => !token(t))
   if (!missing.length) return
   console.error(
@@ -481,7 +510,8 @@ async function preflight(flags: Flags): Promise<void> {
 
   requireTokens(flags, 'preflight')
   log(
-    `tokens: ${REQUIRED_TOKENS.filter(t => tokenSource(t))
+    `tokens: ${tokensFor(flags)
+      .filter(t => tokenSource(t))
       .map(t => `${t} (${tokenSource(t)?.source})`)
       .join(', ')}`
   )
@@ -501,14 +531,21 @@ async function preflight(flags: Flags): Promise<void> {
     )
   log(`cloudflare: ${accountName} (${accountId})`)
 
-  const neon = new NeonClient(
-    token('NEON_API_KEY') as string,
-    fetch,
-    flags.debug,
-    token('NEON_ORG_ID')
-  )
-  const neonIdentity = await neon.identify()
-  log(`neon: ${neonIdentity}`)
+  const host = databaseHost(flags)
+  let databaseSummary: string
+  if (host === 'neon') {
+    const neon = new NeonClient(
+      token('NEON_API_KEY') as string,
+      fetch,
+      flags.debug,
+      token('NEON_ORG_ID')
+    )
+    databaseSummary = `neon ${await neon.identify()}`
+  } else {
+    for (const env of flags.envs) await checkDatabase(env, urlDatabase(env))
+    databaseSummary = flags.envs.map(env => `${env} ${urlDatabase(env).host}`).join(', ')
+  }
+  log(`database: ${databaseSummary}`)
 
   let resendSummary = 'skipped'
   if (!skipResend(flags)) {
@@ -542,7 +579,7 @@ async function preflight(flags: Flags): Promise<void> {
     zoneSummary = [...zones.values()].map(({ zone }) => `${zone.name} (${zone.id})`).join(', ')
   }
   verifyLine(
-    `preflight ok — app=${app} account=${accountName} neon=${neonIdentity} resend=${resendSummary} zone=${zoneSummary}`
+    `preflight ok — app=${app} account=${accountName} database=${databaseSummary} resend=${resendSummary} zone=${zoneSummary}`
   )
 }
 
@@ -758,7 +795,22 @@ async function emailVerify(env: EnvName, flags: Flags): Promise<void> {
 
 /** `--driver`, else the environment's toml (`[vars] DATABASE_DRIVER`, missing = postgres). */
 function driverFor(env: EnvName, flags: Flags): DatabaseDriver {
-  return flags.driver ?? readDatabaseDriver(fs.readFileSync(tomlFor(env), 'utf8'))
+  const toml = readDatabaseDriver(fs.readFileSync(tomlFor(env), 'utf8'))
+  return driverForHost(databaseHost(flags), toml, flags.driver)
+}
+
+/** Where the databases are (`chooseDatabaseHost`), remembered for the next run. */
+function databaseHost(flags: Flags): DatabaseHost {
+  const cache = readCache()
+  const host = chooseDatabaseHost({
+    flag: flags.database,
+    cached: cache.databaseHost,
+    neonProject: Boolean(cache.neon?.projectId),
+    urlSet: Object.values(URL_TOKENS).some(name => token(name)),
+    hyperdrive: ENV_NAMES.some(env => hyperdriveIdFor(env)),
+  })
+  if (cache.databaseHost !== host) writeCache({ databaseHost: host })
+  return host
 }
 
 /**
@@ -811,14 +863,58 @@ async function ensureWorkerDatabaseUrl(
 
 // ---- 2. neon ------------------------------------------------------------------------------
 
-interface NeonBranchInfo {
-  branchId: string
+/** One environment's database, wherever it is hosted. */
+interface EnvDatabase {
   host: string
-  /** The project's Neon region (`aws-eu-west-2`): every branch lives in it. */
-  regionId: string
-  /** In memory only. */
+  /** The DIRECT connection string, in memory only. */
   url: string
 }
+
+interface NeonBranchInfo extends EnvDatabase {
+  branchId: string
+  /** The project's Neon region (`aws-eu-west-2`): every branch lives in it. */
+  regionId: string
+}
+
+/** The environment's database: what every later phase migrates, stores in GitHub or gives Hyperdrive. */
+async function databaseFor(env: EnvName, flags: Flags): Promise<EnvDatabase> {
+  if (databaseHost(flags) === 'neon') return (await resolveNeon(flags, { quiet: true }))[env]
+  return urlDatabase(env)
+}
+
+/** `--database url`: the person's own connection string. */
+function urlDatabase(env: EnvName): EnvDatabase {
+  const read = (e: EnvName) => readDirectUrl(URL_TOKENS[e], requireToken(URL_TOKENS[e]))
+  const url = read(env)
+  const other = env === 'staging' ? 'production' : 'staging'
+  if (token(URL_TOKENS[other]) && sameDatabase(url, read(other)))
+    throw new ProvisionError(
+      `${URL_TOKENS.staging} and ${URL_TOKENS.production} name one database: each environment needs its own`,
+      2
+    )
+  return { url, host: new URL(url).hostname }
+}
+
+/** Connects and refuses a database the kit cannot run on, naming everything it lacks. */
+async function checkDatabase(env: EnvName, database: EnvDatabase, flags?: Flags): Promise<void> {
+  const scriptEnv = flags && databaseHost(flags) === 'neon' ? process.env : POSTGRES_ENV
+  await waitForSelectOne(database.url, env, scriptEnv)
+  const sql = openScriptSql(database.url, scriptEnv, { connectTimeout: 20 })
+  try {
+    const [facts] = await sql.query<DatabaseFacts>(DATABASE_FACTS_SQL, [APP_ROLE])
+    const problems = facts ? databaseProblems(facts) : ['it answered nothing']
+    if (problems.length)
+      throw new ProvisionError(
+        `the ${env} database (${database.host}) cannot run this app:\n  ${problems.join('\n  ')}`
+      )
+  } finally {
+    await sql.end()
+  }
+  log(`  ${env}: host=${database.host} SELECT 1 ok, extensions and roles ok`)
+}
+
+/** A database that is not Neon's is reached over TCP, whatever driver the operator's shell names. */
+const POSTGRES_ENV = { DATABASE_DRIVER: 'postgres' }
 
 let neonMemo: Promise<Record<EnvName, NeonBranchInfo>> | undefined
 
@@ -961,11 +1057,16 @@ function hyperdriveIdFor(env: EnvName): string | undefined {
 }
 
 /** Neon computes scale to zero; the first connection can take a few seconds to wake one. */
-async function waitForSelectOne(url: string, label: string, attempts = 10): Promise<void> {
+async function waitForSelectOne(
+  url: string,
+  label: string,
+  env: { readonly [key: string]: string | undefined } = process.env,
+  attempts = 10
+): Promise<void> {
   for (let i = 1; i <= attempts; i++) {
     // The operator's own DATABASE_DRIVER decides the transport: postgres.js over TCP, or a Neon
     // WebSocket pool from a sandbox with no TCP out (packages/kit-tools/src/database/internal/sql.ts).
-    const sql = openScriptSql(url, process.env, { connectTimeout: 20 })
+    const sql = openScriptSql(url, env, { connectTimeout: 20 })
     try {
       await sql.query('SELECT 1')
       return
@@ -982,9 +1083,33 @@ async function waitForSelectOne(url: string, label: string, attempts = 10): Prom
   }
 }
 
+/** The databases exist, answer and can run the app; the tomls learn their region. */
+async function databasePhase(flags: Flags): Promise<void> {
+  if (databaseHost(flags) === 'neon') return neonPhase(flags)
+  heading('database')
+  const { region } = await collectAnswers(flags)
+  const hosts: string[] = []
+  for (const env of flags.envs) {
+    const database = urlDatabase(env)
+    await checkDatabase(env, database)
+    hosts.push(`${env}=${database.host}`)
+    // The password is the person's to change; the Hyperdrive config is told of the new one here.
+    if (flags.rotate) await syncHyperdrivePassword(env, database.url, log)
+  }
+  applyPlacementRegion(region)
+  // Only an AWS name says which jurisdiction it implies, and storage never changes its own.
+  if (placementRegionOf(region)) applyDataJurisdiction(region)
+  else
+    warn(
+      `jurisdiction: set DATA_JURISDICTION in both tomls yourself before \`cloudflare\` creates storage (docs/DEPLOY.md § Data residency)`
+    )
+  verifyLine(`database ok — ${hosts.join(' ')} (each answers and can run the app)`)
+}
+
 async function neonPhase(flags: Flags): Promise<void> {
   heading('neon')
   const info = await resolveNeon(flags, { rotate: flags.rotate })
+  for (const env of ENV_NAMES) await checkDatabase(env, info[env], flags)
   applyPlacementRegion(info.production.regionId)
   applyDataJurisdiction(info.production.regionId)
   verifyLine(
@@ -993,11 +1118,11 @@ async function neonPhase(flags: Flags): Promise<void> {
 }
 
 /** Both tomls place requests in the database's region (docs/DEPLOY.md § Topology). */
-function applyPlacementRegion(neonRegionId: string): void {
-  const region = placementRegionOf(neonRegionId)
+function applyPlacementRegion(regionId: string): void {
+  const region = placementRegionOf(regionId)
   if (!region) {
     warn(
-      `placement: Neon region ${neonRegionId} is not an AWS one, so its placement region is not known; [placement] is left as it is — write the hint by hand in both tomls (docs/DEPLOY.md § Topology)`
+      `placement: database region ${regionId} is not an AWS one, so its placement region is not known; [placement] is left as it is — write the hint by hand in both tomls (docs/DEPLOY.md § Topology)`
     )
     return
   }
@@ -1012,15 +1137,15 @@ function applyPlacementRegion(neonRegionId: string): void {
  * `jurisdiction` of every `[[r2_buckets]]` block), so the cloudflare phase creates the buckets and
  * the KV namespace in it. Never over storage already created elsewhere (`planDataJurisdiction`).
  */
-function applyDataJurisdiction(neonRegionId: string): void {
-  const target = dataJurisdictionOf(neonRegionId) ?? ''
+function applyDataJurisdiction(regionId: string): void {
+  const target = dataJurisdictionOf(regionId) ?? ''
   const plan = planDataJurisdiction(
     target,
     ENV_NAMES.map(env => fs.readFileSync(tomlFor(env), 'utf8'))
   )
   if ('keep' in plan) {
     warn(
-      `jurisdiction: Neon region ${neonRegionId} means DATA_JURISDICTION = "${target}", but this app's storage was created with "${plan.keep}" and a bucket or namespace never changes jurisdiction; DATA_JURISDICTION is left as it is — move the storage first (docs/DEPLOY.md § Moving an existing app into a jurisdiction)`
+      `jurisdiction: database region ${regionId} means DATA_JURISDICTION = "${target}", but this app's storage was created with "${plan.keep}" and a bucket or namespace never changes jurisdiction; DATA_JURISDICTION is left as it is — move the storage first (docs/DEPLOY.md § Moving an existing app into a jurisdiction)`
     )
     return
   }
@@ -1183,8 +1308,8 @@ async function declarationsPhase(): Promise<void> {
 async function cloudflarePhase(env: EnvName, flags: Flags): Promise<void> {
   heading(`cloudflare ${env}`)
   const driver = driverFor(env, flags)
-  if (flags.driver) applyDriver(flags.driver)
-  const info = await resolveNeon(flags, { quiet: true })
+  if (flags.driver || databaseHost(flags) !== 'neon') applyDriver(driver)
+  const database = await databaseFor(env, flags)
   const app = readAppName()
   const plugins = installedPluginResources()
   const resources = pluginResourceList(app, plugins, env)
@@ -1209,7 +1334,7 @@ async function cloudflarePhase(env: EnvName, flags: Flags): Promise<void> {
       cwd: WEB_DIR,
       env: {
         DATABASE_DRIVER: driver,
-        ...(driver === 'postgres' ? { NEON_DATABASE_URL: info[env].url } : {}),
+        ...(driver === 'postgres' ? { DIRECT_DATABASE_URL: database.url } : {}),
         CLOUDFLARE_API_TOKEN: token('CLOUDFLARE_API_TOKEN'),
         CLOUDFLARE_ACCOUNT_ID: token('CLOUDFLARE_ACCOUNT_ID'),
         ...(resources.length ? { PLUGIN_RESOURCES: JSON.stringify(resources) } : {}),
@@ -1285,9 +1410,13 @@ function journalCount(): number {
 
 async function migratePhase(env: EnvName, flags: Flags): Promise<void> {
   heading(`migrate ${env}`)
-  const info = await resolveNeon(flags, { quiet: true })
-  await run('pnpm', ['db:migrate:ci'], { cwd: WEB_DIR, env: { DATABASE_URL: info[env].url } })
-  const sql = openScriptSql(info[env].url, process.env, { connectTimeout: 20 })
+  const database = await databaseFor(env, flags)
+  const driverEnv = databaseHost(flags) === 'neon' ? {} : POSTGRES_ENV
+  await run('pnpm', ['db:migrate:ci'], {
+    cwd: WEB_DIR,
+    env: { ...driverEnv, DATABASE_URL: database.url },
+  })
+  const sql = openScriptSql(database.url, { ...process.env, ...driverEnv }, { connectTimeout: 20 })
   let applied = 0
   try {
     const [row] = await sql.query<{ n: string }>(
@@ -1302,7 +1431,7 @@ async function migratePhase(env: EnvName, flags: Flags): Promise<void> {
     throw new ProvisionError(
       `migrate ${env}: ${applied} applied but the journal has ${expected} entries`
     )
-  verifyLine(`migrate ${env} ok — ${applied}/${expected} migrations applied on ${info[env].host}`)
+  verifyLine(`migrate ${env} ok — ${applied}/${expected} migrations applied on ${database.host}`)
 }
 
 // ---- 5. github ----------------------------------------------------------------------------
@@ -1316,7 +1445,7 @@ function repoSlug(): string {
 
 async function githubPhase(env: EnvName, flags: Flags): Promise<void> {
   heading(`github ${env}`)
-  const info = await resolveNeon(flags, { quiet: true })
+  const database = await databaseFor(env, flags)
   const repo = repoSlug()
   await run('gh', ['api', '-X', 'PUT', `repos/${repo}/environments/${env}`, '--silent'], {
     cwd: ROOT_DIR,
@@ -1324,7 +1453,7 @@ async function githubPhase(env: EnvName, flags: Flags): Promise<void> {
   })
   log(`github environment: ${repo} / ${env}`)
   const secrets: Record<string, string> = {
-    DATABASE_URL: info[env].url,
+    DATABASE_URL: database.url,
     CLOUDFLARE_API_TOKEN: token('CLOUDFLARE_API_TOKEN') as string,
     CLOUDFLARE_ACCOUNT_ID: token('CLOUDFLARE_ACCOUNT_ID') as string,
   }
@@ -1670,7 +1799,7 @@ async function allPhase(flags: Flags): Promise<void> {
     ...(skipResend(flags)
       ? []
       : [['email create', () => emailCreate(flags)] as [string, () => Promise<void>]]),
-    ['neon', () => neonPhase(flags)],
+    ['database', () => databasePhase(flags)],
     ...envs.map(
       env =>
         [`cloudflare ${env}`, () => cloudflarePhase(env, flags)] as [string, () => Promise<void>]
@@ -1722,7 +1851,11 @@ async function main(argv: string[]): Promise<void> {
   }
   switch (phase) {
     case 'tokens':
-      return tokensPhase({ ...flags, skipEmail: skipResend(flags) })
+      return tokensPhase({
+        ...flags,
+        skipEmail: skipResend(flags),
+        database: databaseHost(flags),
+      })
     case 'preflight':
       return preflight(flags)
     case 'email': {
@@ -1732,8 +1865,9 @@ async function main(argv: string[]): Promise<void> {
       if (a === 'verify') return emailVerify(parseEnv(b, 'email verify'), flags)
       throw new ProvisionError('email needs create | status | verify <env>', 2)
     }
+    case 'database':
     case 'neon':
-      return neonPhase(flags)
+      return databasePhase(flags)
     case 'declarations':
       return declarationsPhase()
     case 'cloudflare':

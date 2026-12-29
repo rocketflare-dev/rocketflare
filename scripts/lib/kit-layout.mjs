@@ -1808,6 +1808,8 @@ export const LAYOUT = Object.freeze({
       'upgrade/sql-lexer.mjs':
         'a Postgres lexer, enough to split a migration into statements and tell a keyword from a string or a body, for the destructive-SQL check',
       'upgrade/sql-lexer.d.mts': 'with its module',
+      'provision/database-host.ts':
+        'where the deployed databases are (`pnpm provision --database`), and what a Postgres that is not Neon must offer',
       'provision/app-secrets.mjs':
         'the Worker secrets the app and its domains declare in `.rocketflare.json` `secrets`: read, validated and checked by `provision secrets`, preflight, the bootstrap and `plugin add`; private to kit-tools',
       'provision/app-secrets.d.mts': 'with its module',

@@ -1,5 +1,6 @@
 /**
- * `pnpm provision tokens` — the one interactive way in for the four vendor tokens. Needs a real
+ * `pnpm provision tokens` — the one interactive way in for the vendor tokens and, under
+ * `--database url`, the databases' connection strings. Needs a real
  * terminal (`process.stdin.isTTY`): a coding agent's shell has none, which is the point — a token
  * is typed by the person, hidden (`readline` over a muted output, like `read -s`), verified against
  * the vendor at once, and written to the web app's `.provision.env` (mode 0600). Nothing typed here is
@@ -14,10 +15,11 @@ import readline from 'node:readline/promises'
 import { Writable } from 'node:stream'
 import { CloudflareClient } from './cloudflare-dns'
 import {
+  type EnvName,
   log,
   ProvisionError,
-  REQUIRED_TOKENS,
   reloadTokenFile,
+  requiredTokens,
   TOKEN_FILE,
   TOKEN_FILE_EXAMPLE,
   TOKEN_FILE_LABEL,
@@ -27,6 +29,7 @@ import {
   warn,
   wrangler,
 } from './config'
+import { type DatabaseHost, readDirectUrl, URL_TOKENS } from './database-host'
 import { maskToken, REDACT_EXEMPT_KEYS, upsertEnvFile } from './env-file'
 import { NeonClient } from './neon'
 import { redact, registerSecrets } from './redact'
@@ -137,7 +140,12 @@ async function checkAccountId(id: string, apiToken: string, whoami: string): Pro
   return `account ${account?.name ?? id}`
 }
 
-export async function tokensPhase(flags: { skipEmail: boolean; debug: boolean }): Promise<void> {
+export async function tokensPhase(flags: {
+  skipEmail: boolean
+  debug: boolean
+  database: DatabaseHost
+  envs: readonly EnvName[]
+}): Promise<void> {
   requireTty()
   console.log(
     `\n== tokens\nStored in ${TOKEN_FILE_LABEL} (git-ignored, mode 0600). Input is hidden; nothing you type is printed.`
@@ -185,15 +193,28 @@ export async function tokensPhase(flags: { skipEmail: boolean; debug: boolean })
     )
   )
 
-  outcomes.push(
-    await askToken(
-      'NEON_API_KEY',
-      async value => {
-        return `neon ${await new NeonClient(value, fetch, flags.debug).identify()}`
-      },
-      updates
+  if (flags.database === 'neon')
+    outcomes.push(
+      await askToken(
+        'NEON_API_KEY',
+        async value => {
+          return `neon ${await new NeonClient(value, fetch, flags.debug).identify()}`
+        },
+        updates
+      )
     )
-  )
+  else
+    for (const env of flags.envs)
+      outcomes.push(
+        await askToken(
+          URL_TOKENS[env],
+          async value => {
+            readDirectUrl(URL_TOKENS[env], value)
+            return 'well formed; `pnpm provision database` connects to it'
+          },
+          updates
+        )
+      )
 
   if (flags.skipEmail) outcomes.push({ name: 'RESEND_API_KEY', action: 'skipped' })
   else
@@ -222,10 +243,9 @@ export async function tokensPhase(flags: { skipEmail: boolean; debug: boolean })
             : 'skipped'
     log(`  ${o.name.padEnd(22)} ${what}`)
   }
-  const present = REQUIRED_TOKENS.filter(n => tokenSource(n))
-  const missing = REQUIRED_TOKENS.filter(
-    n => !tokenSource(n) && !(flags.skipEmail && n === 'RESEND_API_KEY')
-  )
+  const required = requiredTokens(flags)
+  const present = required.filter(n => tokenSource(n))
+  const missing = required.filter(n => !tokenSource(n))
   verifyLine(
     `tokens ${missing.length ? 'incomplete' : 'ok'} — set: ${present.join(', ') || '-'}${missing.length ? `; missing: ${missing.join(', ')}` : ''} → ${TOKEN_FILE_LABEL} (0600). Next: pnpm provision preflight`
   )

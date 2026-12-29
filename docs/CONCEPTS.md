@@ -140,6 +140,7 @@ many organisations. Each checkout has its own development and test database.
 - Work a streaming body defers after its handler returned is not waited for: write through `streamDatabase`
 - Concurrent `db:migrate` runs against one database are not serialised
 - Nothing drops the object of a supplement a release stops declaring, or of a removed unit
+- Provisioning creates databases on Neon only. On any other Postgres you create them (`--database url`), and only PlanetScale has been tried end to end
 - The remote test target is proven through the local proxy only, not a real Neon branch
 
 ## 5. Background work and realtime

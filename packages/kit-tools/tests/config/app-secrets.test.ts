@@ -25,7 +25,7 @@ import {
   validateAppSecrets,
   withDeclaredSecretLines,
 } from '../../src/provision/app-secrets.mjs'
-import { OPTIONAL_WORKER_SECRETS, REQUIRED_TOKENS, TOKEN_HELP } from '../../src/provision/config'
+import { OPTIONAL_WORKER_SECRETS, TOKEN_HELP } from '../../src/provision/config'
 import { resolveDeclaredSecret } from '../../src/provision/env-file'
 
 const PAYMENTS = {
@@ -115,7 +115,7 @@ describe('appSecretIssues', () => {
 
 describe('reserved secret names', () => {
   it("holds each list to its source: the provisioning tokens, the kit's secrets, every config key", () => {
-    for (const t of [...REQUIRED_TOKENS, ...Object.keys(TOKEN_HELP), 'NEON_ORG_ID'])
+    for (const t of [...Object.keys(TOKEN_HELP), 'NEON_ORG_ID'])
       expect(PROVISIONING_TOKENS).toContain(t)
     for (const k of [...OPTIONAL_WORKER_SECRETS, 'OAUTH_ENCRYPTION_KEY', 'DATABASE_URL'])
       expect(KIT_WORKER_SECRETS).toContain(k)
