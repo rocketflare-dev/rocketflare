@@ -6,6 +6,30 @@ Agent tools and agents, as a plugin writes them.
 
 The contents are in [`@rocketflare/kit-sdk/ai`](ai.md).
 
+## FusedItem
+
+interface. Declared in `packages/kit-ai/src/knowledge/internal/fusion.ts`.
+
+```ts
+interface FusedItem<T>
+```
+
+- `item: T`
+- `score: number`
+- `rank: number`
+- `denseRank: number | null`
+- `lexicalRank: number | null`
+
+## ImageBlock
+
+type. Declared in `packages/kit-ai/src/models/types.ts`.
+
+An image a person's turn carries, for a model that reads images.
+
+```ts
+type ImageBlock = | { type: 'image'; mediaType: ImageMediaType; data: string } | { type: 'image'; url: string }
+```
+
 ## ImageMediaType
 
 type. Declared in `packages/kit-ai/src/models/types.ts`.
@@ -91,6 +115,16 @@ The agents that opt in (`bindable`) to being started by `event` — what an edit
 
 ```ts
 async function listBindableAgents( ctx: Pick<PluginContext, 'units'>, event: EventName | string ): Promise<BindableAgent[]>
+```
+
+## LOAD_TOOLS
+
+const. Declared in `packages/kit-ai/src/tool-loop/tool-cards.ts`.
+
+The tool that loads others by name.
+
+```ts
+const LOAD_TOOLS = 'load_tools'
 ```
 
 ## MapOptions
@@ -326,6 +360,7 @@ Members of `RunToolLoopOptions` (`packages/kit-ai/src/tool-loop/agent-loop.ts`),
 - `onInterrupt?: (requests: InterruptRequest[]) => Promise<'throw' | 'return'>` — Called with the open gates before the loop stops for them.
 - `beforeTurn?: (turn: number) => Promise<ChatMessage[] | undefined>` — Awaited at the top of every turn, BEFORE the model is called.
 - `policy?: AgentPolicy` — The run's limits and what running out means (`AgentMeta.policy`) — pass the agent's `meta.policy`.
+- `toolCards?: ToolCardsOption` — How the tools of connected services (Tool.service) are sent when there are many.
 - `onExhausted?: (reason: ToolLoopExhaustion) => void | Promise<void>` — Awaited once before the `'final-answer'` salvage call, so a caller can show it is recovering.
 - `authorizeTool?: (call: ToolCallToAuthorize) => ToolAuthorization | Promise<ToolAuthorization>` — Decide, before anything else happens to it, whether a tool call may run at all — a deny by POLICY, where `requiresApproval` asks a PERSON.
 - `key?: string` — This loop's name in the journal, stable across attempts.
@@ -438,59 +473,3 @@ class StructuredOutputError extends Error
 ```
 
 - `constructor( message: string, public readonly issues?: unknown )`
-
-## Tool
-
-interface. Declared in `packages/kit-ai/src/tool-loop/agent-loop.ts`.
-
-A tool the model may call.
-
-```ts
-interface Tool<Input = unknown>
-```
-
-- `name: string`
-- `description: string`
-- `label?: string | { bivarianceHack(input: NoInfer<Input>): string }['bivarianceHack']` — What the kit chat shows a person while this tool runs (`'Looking up a customer'`), in place of the wire name.
-- `promptHint?: string` — One sentence for the model about when to use this tool, appended to the system prompt on the turns this tool is offered (chat and agent runs) and on no other — so an app need not rewrite the `chat` prompt to explain its tools.
-- `schema: ZodType<Input>` — zod schema for the input — validated before `handler` runs and rendered to JSON Schema for the model.
-- `handler?(input: Input, call?: ToolCallInfo): Promise<string>` — Method syntax on purpose.
-- `sideEffects?: boolean` — The handler changes something outside the run — sends, writes, charges.
-- `egress: boolean` — **Can this tool send your data outside your organisation — by email, a webhook, a web request, or by publishing a page?** `true` for a handler that emails, calls a webhook, fetches a URL, calls a remote MCP tool, or writes something another organisation or the public can see (a published page).
-- `readsContent?: boolean` — The tool returns this organisation's text for the model to read — a document, a message, a record's free text.
-- `egressGuard?: EgressGuard` — **A source rule on an egress tool that requests a URL** (`fetch_page`).
-- `egressAccepted?: string` — **A recorded acceptance of this tool's egress**, naming who receives it and why that is acceptable (`'the query goes to the organisation's contracted search provider'`).
-- `durable?: boolean` — The handler is safe to run again with the same ToolCallInfo.idempotencyKey — the system it writes to deduplicates on it.
-- `requiresApproval?: boolean` — Gate this call on a person.
-- `requiresApprovalWhen?(input: Input): boolean` — Gate only the calls that matter (`input => input.recipients.length > 10`), overriding Tool.requiresApproval.
-- `asksInRuns?: true` — In an agent run it asks a person before every call, as requiresApproval does, though in chat it does not.
-- `ownContextCheck?: string` — In a chat on a page (`defineChatContext`), the kit refuses a call that acts and names another record than the open one in a field the context's ref has too (`leadId`).
-- `approvalMessage?: string` — The question a person is asked.
-- `approvalCard?( input: Input, call?: Pick<ToolCallInfo, 'context' | 'thread'> ): Promise<ToolApprovalCard> | ToolApprovalCard` — **What the person reads before they approve this call in chat**, worked out here from the parsed input.
-- `alwaysAllowWarning?: string` — On an integration's tool.
-- `allowEdits?: boolean` — May the approver change the arguments before approving? The route re-validates the edit.
-- `onReject?: 'cancel_run' | 'tell_model'` — What a rejection does.
-- `surfaces?: readonly ToolSurface[]` — Where the tool is offered.
-- `isFailure?: (text: string) => boolean` — Does this answer say the call failed? Asked after a call a person approved in chat, so its card never says "done" over a failure.
-- `cards?(result: string, input: Input): readonly UnitChatCard[]` — **Cards for the chat** (`UnitChatCard`).
-- `mcp?: ToolMcpOptions` — How the tool reads to an MCP client.
-- `remoteMcp?: { readonly serverId: string; readonly slug: string }` — **A remote MCP server's tool**, offered here by `kit:integrations`.
-- `ownChoice?: { readonly integrationId: string /** The AI tool connection's server; null for an integration the code declares. */ readonly mcpServerId: string | null readonly toolName: string /** The tool's {@link Tool.alwaysAllowWarning}: show it before that answer is taken. */ readonly warning?: string }` — Set only by `kit:integrations`, when a call would use the requester's own account.
-
-## ToolApproval
-
-interface. Declared in `packages/kit-ai/src/tool-loop/agent-loop.ts`.
-
-An answered gate, as the loop consumes it — keyed by `toolCallId` in RunToolLoopOptions.approvals, built by the runtime from the resolved rows.
-
-```ts
-interface ToolApproval
-```
-
-- `interruptId: string`
-- `status: 'resolved' | 'cancelled'` — AG-UI's own vocabulary.
-- `input?: unknown` — Replaces the model's arguments when the approver edited them (`allowEdits`); re-validated server-side.
-- `note?: string`
-- `onReject: 'cancel_run' | 'tell_model'` — What this rejection means — `rejectionFor(spec)`, resolved once by the runtime.
-- `approvedCall: { name: string; input: unknown } | null` — The call the person was shown (`spec.tool`).
-- `approvedByUserId?: string | null` — Who answered — what the audit record names as the approver.

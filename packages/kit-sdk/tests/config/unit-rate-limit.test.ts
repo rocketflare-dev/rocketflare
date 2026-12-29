@@ -38,7 +38,10 @@ function hostApp(
     '*',
     platformMiddleware(c => ({
       ...EMPTY_PLATFORM,
-      rateLimiter: options.limiter === false ? null : cloudflareRateLimiter(c.env),
+      rateLimiter:
+        options.limiter === false
+          ? null
+          : cloudflareRateLimiter(c.env, { APP_URL: 'http://localhost:3000' }),
     }))
   )
   app.use('*', async (c, next) => {
@@ -129,7 +132,10 @@ describe('rateLimit, a unit route', () => {
     app.onError(errorHandler)
     app.use(
       '*',
-      platformMiddleware(c => ({ ...EMPTY_PLATFORM, rateLimiter: cloudflareRateLimiter(c.env) }))
+      platformMiddleware(c => ({
+        ...EMPTY_PLATFORM,
+        rateLimiter: cloudflareRateLimiter(c.env, { APP_URL: 'http://localhost:3000' }),
+      }))
     )
     app.post('/api/auth/x', kitRateLimit({ name: 'auth', max: 1, windowSeconds: 60 }), ok)
     const unit = createRouter()

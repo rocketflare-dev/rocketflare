@@ -23,7 +23,7 @@ export interface McpToolsCache {
   readonly ttlMs: number | null
   readonly cacheScope: 'public' | 'private' | null
   readonly connectionId: string | null
-  /** After a failed re-fetch: not tried again before this. */
+  /** Asked for again, or failed: not tried again before this. */
   readonly retryAt: string | null
 }
 
@@ -54,11 +54,14 @@ export interface DeclaredMcpToolsCache {
   readonly tools: IntegrationMcpTool[]
   /** ISO time it was fetched. */
   readonly fetchedAt: string
-  /** The server's `ttlMs`; null when it gave none (the cache then holds for an hour). */
+  /** The server's `ttlMs`, kept as it said: the organisation's setting decides (`client/tool-lists.ts`). */
   readonly ttlMs: number | null
+  /** Asked for again: not asked again before this. */
+  readonly retryAt?: string
 }
 
 /** The same for an integration with several servers: each one's own list, by its key. */
 export interface DeclaredMcpServersCache {
   readonly servers: Readonly<Record<string, DeclaredMcpToolsCache>>
+  readonly retryAt?: string
 }

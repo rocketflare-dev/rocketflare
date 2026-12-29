@@ -51,6 +51,7 @@
     "document.contextualize",
     "integrations.inbox",
     "integrations.outbound",
+    "integrations.list-tools",
     "example-feature.ping"
   ],
   "features": [

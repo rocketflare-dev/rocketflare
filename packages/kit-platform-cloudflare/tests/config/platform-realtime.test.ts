@@ -9,6 +9,8 @@
  */
 
 import { loadConfig } from '@kit-app/config'
+import { withActiveSpan } from '@rocketflare/kit-core/observability/internal/context'
+import type { TraceHandle } from '@rocketflare/kit-core/observability/internal/tracer'
 import { EMPTY_PLATFORM, type RealtimeHub } from '@rocketflare/kit-core/platform/types'
 import {
   closeSessionSockets,
@@ -93,6 +95,61 @@ describe('Cloudflare: closeSockets is one RPC on the tenant object', () => {
     const env = createTestEnv()
     await cloudflarePlatform(env, loadConfig(env)).realtime?.closeSockets(target)
     expect(stubs(env).hub.broadcasts).toEqual([{ tenantId: 't1', args: call }])
+  })
+})
+
+describe('Cloudflare: every hub call is a span', () => {
+  it('inside the active span, by operation and organisation, never a person or an event', async () => {
+    const spans: { name: string; attributes?: unknown; ended?: unknown }[] = []
+    const parent = {
+      span(params: { name: string; attributes?: unknown }) {
+        const span: (typeof spans)[number] = { name: params.name, attributes: params.attributes }
+        spans.push(span)
+        return {
+          setAttributes() {},
+          end(result: { error?: unknown }) {
+            span.ended = result.error ?? 'ok'
+          },
+        }
+      },
+    } as unknown as TraceHandle
+    const { hub } = hubWithForwarding()
+    const event = realtimeEvent('tenant.changed', 't1')
+    await withActiveSpan(parent, async () => {
+      await hub.accept(new Request('https://app.example/ws'), member)
+      await hub.toTenant('t1', event)
+      await hub.toUser('t1', 'u1', event)
+      await hub.toUsers('t1', ['u1'], event)
+      await hub.closeSockets({ tenantId: 't1' })
+    })
+    const attributes = { 'rocketflare.tenant_id': 't1' }
+    expect(spans).toEqual(
+      ['accept', 'toTenant', 'toUser', 'toUsers', 'closeSockets'].map(operation => ({
+        name: `realtime.${operation}`,
+        attributes,
+        ended: 'ok',
+      }))
+    )
+  })
+
+  it('through the app’s own instrumentation where it passes one, failures included', async () => {
+    const env = createTestEnv()
+    const seen: unknown[] = []
+    const hub = cloudflarePlatform(env, loadConfig(env), {
+      instrumentHub: async (about, call) => {
+        seen.push(about)
+        return call()
+      },
+    }).realtime as RealtimeHub
+    await hub.toTenant('t1', realtimeEvent('tenant.changed', 't1'))
+    stubs(env).hub.get = () => {
+      throw new Error('hub down')
+    }
+    await expect(hub.closeSockets({ tenantId: 't1' })).rejects.toThrow('hub down')
+    expect(seen).toEqual([
+      { operation: 'toTenant', tenantId: 't1' },
+      { operation: 'closeSockets', tenantId: 't1' },
+    ])
   })
 })
 

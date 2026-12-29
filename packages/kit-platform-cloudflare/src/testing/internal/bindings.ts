@@ -827,6 +827,31 @@ function hyperdriveStub(connectionString: string): Hyperdrive {
 }
 
 /**
+ * One of Cloudflare's rate limiting bindings: `limit` a `period` (seconds) for each key, from the
+ * key's first call, on `Date.now()`. No test env has one: a test that wants it passes it by name
+ * (`RATE_LIMIT_10_PER_MINUTE`).
+ */
+export class MemoryRateLimitBinding {
+  readonly keys: string[] = []
+  private readonly windows = new Map<string, { from: number; count: number }>()
+  constructor(
+    private readonly max: number,
+    private readonly period: 10 | 60 = 60
+  ) {}
+
+  async limit({ key }: { key: string }): Promise<{ success: boolean }> {
+    this.keys.push(key)
+    const now = Date.now()
+    const kept = this.windows.get(key)
+    const window = kept && now - kept.from < this.period * 1000 ? kept : { from: now, count: 0 }
+    this.windows.set(key, window)
+    if (window.count >= this.max) return { success: false }
+    window.count++
+    return { success: true }
+  }
+}
+
+/**
  * A fresh env per call (KV and queue state are not shared between calls). Vars come from
  * process.env with .env.test-compatible defaults; pass `overrides` to change any of them.
  */

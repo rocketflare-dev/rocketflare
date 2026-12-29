@@ -71,6 +71,15 @@ export const ATTR = {
   feedbackRating: 'rocketflare.feedback.rating',
   feedbackTarget: 'rocketflare.feedback.target',
   provider: 'rocketflare.provider',
+  /** On a model call made in a tool loop: numbers only, the last two estimated. */
+  toolsHeld: 'rocketflare.tools.held',
+  /** On a `load_tools` span: the names it loaded, each one the caller holds. */
+  toolsLoaded: 'rocketflare.tools.loaded',
+  /** On a `load_tools` span: how many names it was asked for that are on no card. */
+  toolsNotFound: 'rocketflare.tools.not_found',
+  toolsSent: 'rocketflare.tools.sent',
+  toolDefinitionTokens: 'rocketflare.tools.definition_tokens',
+  toolCardTokens: 'rocketflare.tools.card_tokens',
   tags: 'rocketflare.tags',
   decisionKey: 'rocketflare.decision.key',
   decisionMethod: 'rocketflare.decision.method',
@@ -83,6 +92,13 @@ export const ATTR = {
   integrationConnectionId: 'rocketflare.integration.connection_id',
   integrationConnectionOwner: 'rocketflare.integration.connection_owner',
   integrationActingAs: 'rocketflare.integration.acting_as',
+  /**
+   * The caller held a tool of this name, so the name is one the code or a connected service gave it. A
+   * model may call one that does not exist, by any words it likes: such a span has no mark.
+   */
+  toolHeld: 'rocketflare.tool.held',
+  /** The product of an integration that has several, or the short name of an MCP server an organisation added. */
+  integrationProduct: 'rocketflare.integration.product',
   /** The received webhook delivery (`integration_inbox` row) a span worked on. */
   integrationInboxId: 'rocketflare.integration.inbox_id',
   integrationDeliveryId: 'rocketflare.integration.delivery_id',
@@ -237,6 +253,7 @@ export function generationAttributes(params: {
   usage?: TokenUsage
   maxTokens?: number
   stopReason?: string
+  tools?: { held: number; sent: number; definitionTokens: number; cardTokens: number }
 }): SpanAttributes {
   const usage = params.usage
   const total = usage
@@ -260,11 +277,20 @@ export function generationAttributes(params: {
     [ATTR.oiPromptTokens]: usage?.inputTokens,
     [ATTR.oiCompletionTokens]: usage?.outputTokens,
     [ATTR.oiTotalTokens]: total,
+    [ATTR.toolsHeld]: params.tools?.held,
+    [ATTR.toolsSent]: params.tools?.sent,
+    [ATTR.toolDefinitionTokens]: params.tools?.definitionTokens,
+    [ATTR.toolCardTokens]: params.tools?.cardTokens,
   }
 }
 
-export function toolAttributes(params: { name: string; toolCallId?: string }): SpanAttributes {
+export function toolAttributes(params: {
+  name: string
+  toolCallId?: string
+  held?: boolean
+}): SpanAttributes {
   return {
+    ...(params.held && { [ATTR.toolHeld]: true }),
     [ATTR.toolName]: params.name,
     [ATTR.toolType]: 'function',
     [ATTR.toolCallId]: params.toolCallId,

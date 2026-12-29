@@ -792,6 +792,8 @@ export const LAYOUT = Object.freeze({
         'the words a person is shown for one call, made from its input, private',
       'tool-loop/internal/tool-person.ts':
         "the person a tool may call a unit's services as, kit-internal: chat and the MCP server attach them, kit-sdk's `ctx.asPerson()` reads them",
+      'tool-loop/tool-cards.ts':
+        'Tool cards and load_tools: what of many connected tools a turn is sent',
       'tool-loop/internal/question.ts':
         'a question the service behind a tool puts to the person before it acts, kit-internal: chat asks it, kit-integrations raises it',
       'tool-loop/internal/untrusted.ts':
@@ -980,6 +982,9 @@ export const LAYOUT = Object.freeze({
         'holding connections whose credential was given for another address or setting, private',
       'client/still-placed.ts':
         'the check, once a credential is read, that it is for the place the client calls, private',
+      'client/tool-lists.ts':
+        'how old a kept list of tools may be, and queueing one fetch of an old one, private',
+      'list-tools-job.ts': 'the `integrations.list-tools` job handler, private',
       'client/flag.ts': 'moving a connection to a worse state from inside a call, private',
       'internal/database.ts': 'new in 1.x: the package’s view of the database',
       'tables/integrations.ts': 'new in 1.x: the five tenant tables',

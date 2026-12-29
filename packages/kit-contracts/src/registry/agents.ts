@@ -526,6 +526,8 @@ export const agentToolEndEventDataSchema = z
     name: z.string(),
     result: z.unknown().optional(),
     isError: z.boolean().optional(),
+    /** The call ran and its answer says it failed: a word of the tool's own (`Tool.failureType`). */
+    failure: z.string().optional(),
     toolCallId: z.string().optional(),
     /** As on `tool.start`. */
     kind: z.literal('model').optional(),

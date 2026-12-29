@@ -13,6 +13,8 @@ export function utcDay(at: Date): string {
   return at.toISOString().slice(0, 10)
 }
 
+const dayBefore = (now: Date) => utcDay(new Date(now.getTime() - 24 * 60 * 60 * 1000))
+
 /**
  * Add one call to its day. An upsert that adds, so concurrent calls never lose one. Never throws:
  * a counter is not worth failing a call for.
@@ -53,7 +55,6 @@ export async function recentTotals(
   row: Pick<ConnectionRow, 'tenantId' | 'id'>,
   now: Date
 ): Promise<{ calls: number; errors: number; lastCallAt: Date | null }> {
-  const since = utcDay(new Date(now.getTime() - 24 * 60 * 60 * 1000))
   const [totals] = await db
     .select({
       calls: sql<number>`coalesce(sum(${integrationDailyCounters.calls}), 0)::int`,
@@ -65,7 +66,7 @@ export async function recentTotals(
       and(
         eq(integrationDailyCounters.tenantId, row.tenantId),
         eq(integrationDailyCounters.connectionId, row.id),
-        gte(integrationDailyCounters.day, since)
+        gte(integrationDailyCounters.day, dayBefore(now))
       )
     )
   return {
@@ -73,4 +74,29 @@ export async function recentTotals(
     errors: Number(totals?.errors ?? 0),
     lastCallAt: totals?.lastCallAt ? new Date(totals.lastCallAt) : null,
   }
+}
+
+/** {@link recentTotals} of every connection of `tenantId` that had a call, by connection, in one query. */
+export async function recentTotalsOf(
+  db: IntegrationsDatabase,
+  tenantId: string,
+  now: Date
+): Promise<Map<string, { calls: number; errors: number }>> {
+  const rows = await db
+    .select({
+      connectionId: integrationDailyCounters.connectionId,
+      calls: sql<number>`sum(${integrationDailyCounters.calls})::int`,
+      errors: sql<number>`sum(${integrationDailyCounters.errors})::int`,
+    })
+    .from(integrationDailyCounters)
+    .where(
+      and(
+        eq(integrationDailyCounters.tenantId, tenantId),
+        gte(integrationDailyCounters.day, dayBefore(now))
+      )
+    )
+    .groupBy(integrationDailyCounters.connectionId)
+  return new Map(
+    rows.map(r => [r.connectionId, { calls: Number(r.calls), errors: Number(r.errors) }])
+  )
 }

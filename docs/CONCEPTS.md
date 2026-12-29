@@ -74,8 +74,9 @@ decision is in kit-core's `identity/`, so an app may rewrite a login route and k
 **Known gaps**
 - **Sessions and limits**: nobody can list a person's sessions or end one of them elsewhere: they sign out of this one, or
   of all (Your account, "Sign out everywhere"). Past five sign-in mails to one mailbox
-  in 15 minutes the route still answers 202 and sends nothing. The login rate limit and the operation locks sit on KV,
-  so two simultaneous callers can both pass: a guard against a double click, not a mutex. A global admin who enters a
+  in 15 minutes the route still answers 202 and sends nothing. The login rate limit counts apart in each
+  Cloudflare location, and the operation locks sit on KV, so two simultaneous callers can both pass: a guard against a
+  double click, not a mutex. A global admin who enters a
   suspended organisation is refused `/api/admin/*` until they switch
 - **Native apps**: an app's session ends from the app, at its bound, or with all the person's others; signing the
   browser out leaves the app signed in; somebody under an SSO rule whose browser session is older than the upgrade signs
@@ -229,7 +230,8 @@ once, with no message of the person's. A page can carry a chat about what it sho
 and the page renders `ChatPanel`. Its threads are the person's own, one per record until they start another, listed in
 the Chat page under the record's kind with the same tools there. A person who may no longer open the record can send
 nothing more, and still reads there what they were told while they could: a decision, since it is their own
-conversation, as an email would be. One tool list serves chat, agents and MCP, each tool declaring whether it can send data out; the
+conversation, as an email would be. One tool list serves chat, agents and MCP, each tool declaring whether it can send data out; where
+connected services bring many, chat and runs send the model a "Tool card" for each and it loads the ones it needs; the
 "Autonomy tier" of a set is computed (the unit inventory, Settings → Domains, lists it), and "The trifecta" (a tool
 that reads content beside one that can send it out) is refused everywhere. An agent run is a row, then a durable
 Workflow instance that can ask a person, decide, spawn children and be replayed; a run whose requester was removed or
@@ -455,7 +457,9 @@ on/off switch, each call on one `tool.called` row saying whom it ran as: **code*
 offers the model the tools the code names, each starting with the approval the code sets and then the admin's choice
 (Always allow, Needs approval or Off, on the integration's card), and may hold several of a vendor's servers as
 products behind one sign-in (`servers`), each on or off for the organisation; an **AI tool connection** an admin adds at
-run time offers the tools whose permission the admin set, one choice each.
+run time offers the tools whose permission the admin set, one choice each. The lists of tools are kept for as long as
+the organisation chooses (Settings → Integrations, an hour at first) and fetched in the background: an answer uses the list it has, so a
+new tool can take that long to be offered, and a sign-in the vendor withdrew is found at the call.
 
 **Read:** `/rf-integrate` to connect a vendor, `.claude/rules/kit/integrations.md`, `pnpm integration new`, `packages/kit-integrations/README.md`;
 operating it, `SETUP.md` and `docs/DEPLOY.md`.

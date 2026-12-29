@@ -32,7 +32,10 @@ import { reasoningControl, thinkingIssue } from '@rocketflare/kit-contracts/ai/i
 import { recordActivityAs } from '@rocketflare/kit-core/activity/activity'
 import { asAppDatabase, type Database } from '@rocketflare/kit-core/db/client'
 import { BadRequestError, NotFoundError } from '@rocketflare/kit-core/http/errors'
-import { enforceRateLimit } from '@rocketflare/kit-core/http/middleware/rate-limit'
+import {
+  enforceRateLimit,
+  RATE_LIMITS_PER_MINUTE,
+} from '@rocketflare/kit-core/http/middleware/rate-limit'
 import type { Defer } from '@rocketflare/kit-core/http/route-helpers'
 import type { AuthContext } from '@rocketflare/kit-core/http/types'
 import {
@@ -292,7 +295,11 @@ export async function chatReadinessFor(deps: AiConfigResolveDeps): Promise<ChatR
 // ---- writes (manage AiConfig) ---------------------------------------------------------------------
 
 /** `POST /test`'s budget: 10 probes a minute per client IP, bucket `rl:ai-test:<ip>`. */
-export const AI_CONFIG_TEST_RATE_LIMIT = { name: 'ai-test', max: 10, windowSeconds: 60 } as const
+export const AI_CONFIG_TEST_RATE_LIMIT = {
+  name: 'ai-test',
+  max: RATE_LIMITS_PER_MINUTE.strict,
+  windowSeconds: 60,
+} as const
 
 /** A probe: the resolve deps, plus the limiter and the client it counts against. */
 interface AiConfigTestDeps extends AiConfigResolveDeps {

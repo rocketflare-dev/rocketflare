@@ -9,10 +9,10 @@
  *   ran as.
  * - **Several servers** behind one sign-in (`servers`, `../mcp-servers.ts`): a session, a list and a
  *   check each, so one that fails leaves the others' tools standing.
- * - **The tool list**: `tools/list`, cached on the installation (`mcp_tools`) with the server's
- *   `ttlMs` (an hour when it gave none, never under a minute), refreshed by the health probe, on a
- *   stale read, and when code names a tool the cache does not hold. The server's word: shown to the
- *   model as data, never trusted.
+ * - **The tool list**: `tools/list`, kept on the installation (`mcp_tools`) for as long as the
+ *   organisation's setting says (`tool-lists.ts`), fetched again by a job, by the hourly check, by a
+ *   person's Test connection, and when code names a tool it does not hold. The server's word: shown
+ *   to the model as data, never trusted.
  * - **Health**: a session opens and lists its tools; a declared tool the server no longer lists is
  *   a plain problem ("Acme no longer offers create_issue."), not a reconnect.
  * - **The model's tools**: one per declared tool, `<id>_<tool>`, with the server's description and
@@ -60,15 +60,18 @@ import type { ClientEnv } from './env'
 import { IntegrationError } from './errors'
 import { type LongInstructions, sentDescription } from './mcp-instructions'
 import { mcpAgentToolName, mcpToolShapes } from './mcp-tool-shape'
-import { elicitOf, failedAnswer, isFailedAnswer, resultText, spokenName } from './mcp-tools'
+import {
+  elicitOf,
+  failedAnswer,
+  failureTypeOf,
+  isFailedAnswer,
+  resultText,
+  spokenName,
+} from './mcp-tools'
 import { createMcpSession, McpClientError, type McpSession } from './mcp-transport'
+import { listFresh, mcpSettingsOf } from './tool-lists'
 
 export type { DeclaredMcpToolsCache }
-
-/** How long a list whose server gave no `ttlMs` is fresh: the hourly probe refreshes it anyway. */
-export const DECLARED_MCP_TOOLS_DEFAULT_FRESH_MS = 60 * 60 * 1000
-/** Never fresh for less than this: a `ttlMs` of 0 would list on every chat step. */
-export const DECLARED_MCP_TOOLS_MIN_FRESH_MS = 60_000
 
 export type McpDefinition = IntegrationDefinition & {
   readonly mcp: NonNullable<IntegrationDefinition['mcp']>
@@ -110,7 +113,8 @@ export function declaredMcpSession(
 ): McpSession {
   return createMcpSession(
     // One product's server failing says nothing of the others behind the sign-in; the check names it.
-    (input, init) => client.fetch(input, key === null ? init : { ...init, countsForHealth: false }),
+    (input, init) =>
+      client.fetch(input, key === null ? init : { ...init, countsForHealth: false, product: key }),
     declaredMcpUrl(definition, client.baseUrl, key),
     env.mcpLimits,
     { ...(env.now && { now: env.now }), clientName: env.cfg.APP_NAME }
@@ -156,19 +160,6 @@ export async function cachedDeclaredListings(
   return new Map(definitions.map(d => [d.id, declaredListing(d, kept.get(d.id) ?? null)]))
 }
 
-/** Is `cache` still fresh at `now`? */
-export function declaredMcpToolsFresh(
-  cache: DeclaredMcpToolsCache | undefined,
-  now: Date
-): boolean {
-  if (!cache) return false
-  const span = Math.max(
-    cache.ttlMs ?? DECLARED_MCP_TOOLS_DEFAULT_FRESH_MS,
-    DECLARED_MCP_TOOLS_MIN_FRESH_MS
-  )
-  return Date.parse(cache.fetchedAt) + span > now.getTime()
-}
-
 /**
  * Every page of one server's `tools/list` over `client`, by the server's own names, kept on the
  * installation of `row`'s organisation. Among several servers only its own key is written, so two
@@ -195,7 +186,7 @@ export async function listDeclaredMcpTools(
       mcpTools:
         key === null
           ? kept
-          : sql`jsonb_build_object('servers', coalesce(${column} -> 'servers', '{}'::jsonb) || ${JSON.stringify({ [key]: kept })}::jsonb)`,
+          : sql`(coalesce(${column}, '{}'::jsonb) - 'tools' - 'fetchedAt' - 'ttlMs') || jsonb_build_object('servers', coalesce(${column} -> 'servers', '{}'::jsonb) || ${JSON.stringify({ [key]: kept })}::jsonb)`,
     })
     .where(
       and(
@@ -218,42 +209,81 @@ type ServerCheck = {
  * and the account permits, and lists its tools (kept as the cache), and every declared tool is among
  * them. Only a sign-in every one of them refuses needs a reconnect: one product failing must not
  * take the others from the person. Never the server's text.
+ *
+ * `scheduled` (the hourly check) asks only for the lists older than the organisation keeps them, so a
+ * workspace's many connections do not each fetch the same ones; with none old it opens one session,
+ * which proves the sign-in. A declared tool missing from a kept list is still said.
  */
 export async function probeDeclaredMcp(
   env: ClientEnv,
   registered: RegisteredIntegration,
   client: IntegrationClient,
-  row: Pick<ConnectionRow, 'tenantId' | 'scopes'>
+  row: Pick<ConnectionRow, 'tenantId' | 'scopes'>,
+  options: { readonly scheduled?: boolean } = {}
 ): Promise<IntegrationHealth> {
   const definition = registered.definition
   if (!isDeclaredMcp(definition)) return { ok: true }
   const title = definition.title
-  const [installation] = await env.db
-    .select({ policy: integrationInstallations.policy })
-    .from(integrationInstallations)
-    .where(
-      and(
-        eq(integrationInstallations.tenantId, row.tenantId),
-        eq(integrationInstallations.integrationId, definition.id)
-      )
-    )
+  const [[installation], settings] = await Promise.all([
+    env.db
+      .select({
+        policy: integrationInstallations.policy,
+        mcpTools: integrationInstallations.mcpTools,
+      })
+      .from(integrationInstallations)
+      .where(
+        and(
+          eq(integrationInstallations.tenantId, row.tenantId),
+          eq(integrationInstallations.integrationId, definition.id)
+        )
+      ),
+    options.scheduled ? mcpSettingsOf(env, row.tenantId) : null,
+  ])
   const servers = serversOn(definition, installation?.policy).filter(s => permits(row, s))
-  const checks = await Promise.all(
-    servers.map(async (server): Promise<ServerCheck> => {
-      try {
-        const listed = await listDeclaredMcpTools(env, definition, client, row, server.key)
-        const names = new Set(listed.map(t => qualifiedTool(server.key, t.name)))
-        const missing = definition.mcp.tools.flatMap(({ name }) => {
-          const of = serverOfTool(definition, name)
-          return of?.server.key === server.key && !names.has(name) ? [of.tool] : []
-        })
-        return { server, code: missing.length > 0 ? 'mcp_tool_missing' : null, missing }
-      } catch (error) {
-        const code = credentialRefused(error) ? 'credential_refused' : 'mcp_unreachable'
-        return { server, code, missing: [] }
-      }
+  const checked = (server: DeclaredMcpServer, listed: readonly IntegrationMcpTool[]) => {
+    const names = new Set(listed.map(t => qualifiedTool(server.key, t.name)))
+    const missing = definition.mcp.tools.flatMap(({ name }) => {
+      const of = serverOfTool(definition, name)
+      return of?.server.key === server.key && !names.has(name) ? [of.tool] : []
     })
-  )
+    return { server, code: missing.length > 0 ? ('mcp_tool_missing' as const) : null, missing }
+  }
+  const attempt = async (
+    server: DeclaredMcpServer,
+    ask: () => Promise<readonly IntegrationMcpTool[]>
+  ): Promise<ServerCheck> => {
+    try {
+      return checked(server, await ask())
+    } catch (error) {
+      const code = credentialRefused(error) ? 'credential_refused' : 'mcp_unreachable'
+      return { server, code, missing: [] }
+    }
+  }
+  const list = (server: DeclaredMcpServer) =>
+    attempt(server, () => listDeclaredMcpTools(env, definition, client, row, server.key))
+  let checks: ServerCheck[]
+  if (settings) {
+    const kept = declaredListing(definition, installation?.mcpTools ?? null)
+    const now = (env.now ?? (() => new Date()))()
+    const old = servers.filter(s => !listFresh(kept.of(s.key)?.fetchedAt, settings.keepMs, now))
+    const fresh = servers.filter(s => !old.includes(s))
+    checks = await Promise.all(old.map(list))
+    // One session is enough to prove the sign-in; the next server is asked only when one fails.
+    for (const server of fresh) {
+      const tools = kept.of(server.key)?.tools ?? []
+      const proven = checks.some(c => c.code === null || c.code === 'mcp_tool_missing')
+      checks.push(
+        proven
+          ? checked(server, tools)
+          : await attempt(server, async () => {
+              await declaredMcpSession(env, definition, client, server.key).open()
+              return tools
+            })
+      )
+    }
+  } else {
+    checks = await Promise.all(servers.map(list))
+  }
   if (checks.length > 0 && checks.every(c => c.code === 'credential_refused')) {
     return {
       ok: false,
@@ -354,6 +384,7 @@ export function declaredMcpModelTools(
       name,
       description: `[A tool of ${title}'s MCP server; this description is the server's own.] ${own || listed?.title || of.tool}`,
       label: `Using ${title}`,
+      cardText: listed?.description || listed?.title || of.tool,
       schema: shape?.ok ? shape.schema : z.looseObject({}),
       egress: true,
       readsContent: true,
@@ -376,6 +407,7 @@ export function declaredMcpModelTools(
       }),
       surfaces: declared.surfaces ?? DEFAULT_SURFACES,
       isFailure: isFailedAnswer(title),
+      failureType: failureTypeOf(title),
       mcp: { annotations: { openWorldHint: true } },
       async handler(input, call) {
         const read = await rulesNow()

@@ -121,6 +121,26 @@ Writing an agent: `.claude/rules/kit/agents.md`.
   usage yourself, or the caps and the ledger miss it
 - `ctx.nudge('<id>:<name>', id?)` refreshes open tabs
 
+## Traces and logs
+
+What nobody can see running cannot be fixed. Agent runs, chat, every tool call, `ctx.ai.structured`, knowledge searches and
+integrations' requests are traced for you. The rest is yours, in the change that adds the work:
+
+- **A job that asks a model, calls a service or has several steps opens a trace**: `withAgentTrace('<type>', { tracer:
+  ctx.tracer ?? noopTracer, tenantId, kind: 'job', spanName: 'invoke_workflow <type>' }, run)` from
+  `@rocketflare/kit-sdk/observability`, where `ctx` is the handler's own argument (`jobCtx(ctx)` carries no tracer). Without one, a tool call or a search inside it records nothing
+- **Work on private text is traced too, with `content: false` on its trace**: that it ran, what it called and how it failed, never
+  what was read, asked or answered
+- **A step of your own is a `traceStep`** (a call to a service or a model with no client of the kit's, a slow computation),
+  recorded only under an open trace. Name it for the code, never for the data
+- **A failure is an error on its span**: throw, or give the tool `failureType`, which reads the answer and returns a word
+  of yours. A caught failure that ends as success is not found by anyone
+- **Log what a person would ask about later**, once: what was refused, given up or changed state, through `ctx.logger`,
+  with a fixed message and ids, counts and states as fields. Never what a person typed, a name, an address, a secret or a vendor's
+  own words, in a log line, a span's name or its attributes
+- An app that filters its telemetry lists each new name in that filter. Look at the trace once before calling the work
+  done: `/rf-traces`
+
 ## Files and knowledge
 
 - An upload is an `uploadTargets` entry, never a route taking the bytes (1 MB body cap). `prepare`

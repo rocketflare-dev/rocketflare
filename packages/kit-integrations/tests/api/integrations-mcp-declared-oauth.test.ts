@@ -169,9 +169,11 @@ describe('a declared MCP integration signs in by discovery', () => {
         headers: { 'content-type': 'application/json' },
       })
     const env = { db: db as never, cfg: APP, units, fetch: server.fetch }
-    await expect(accessTokenFor(env, registered, connection, { force: true })).resolves.toBe(
-      'access-2'
-    )
+    await expect(
+      accessTokenFor(env, registered, connection, { force: true })
+    ).resolves.toMatchObject({
+      token: 'access-2',
+    })
     const refresh = server.calls.filter(c => c.url.href === TOKEN_URL).at(-1)
     expect(Object.fromEntries(new URLSearchParams(refresh?.body ?? ''))).toMatchObject({
       grant_type: 'refresh_token',

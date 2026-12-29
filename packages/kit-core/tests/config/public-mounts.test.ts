@@ -50,7 +50,10 @@ function hostApp(mounts: readonly PluginPublicMount[]): Hono<AppEnv> {
   // The request's platform, as `api/index.ts` builds it: here only its limiter, over the env's KV.
   app.use(
     '*',
-    platformMiddleware(c => ({ ...EMPTY_PLATFORM, rateLimiter: cloudflareRateLimiter(c.env) }))
+    platformMiddleware(c => ({
+      ...EMPTY_PLATFORM,
+      rateLimiter: cloudflareRateLimiter(c.env, { APP_URL: 'http://localhost:3000' }),
+    }))
   )
   app.use('/api/*', apiBodyLimit({ overrides: publicBodyLimitOverrides(mounts) }))
   mountPublicRoutes(app, mounts)

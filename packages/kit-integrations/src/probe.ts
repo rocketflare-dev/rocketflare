@@ -50,7 +50,7 @@ export async function probeConnection(
       'scheduled' in acting
         ? { actor: acting.scheduled, userId: null, actingAs: 'system:kit-integrations' }
         : acting
-    return probeMcpConnection(env, row, party, options)
+    return probeMcpConnection(env, row, party, { ...options, scheduled: 'scheduled' in acting })
   }
   const registered = registeredIntegration(env.units, row.integrationId)
   const health = registered?.definition.health
@@ -71,7 +71,11 @@ export async function probeConnection(
     }
     const client = createIntegrationClient(env, { registered, row, acting: party, baseUrl })
     // A declared MCP integration's health is the kit's: the session opens, every declared tool is listed.
-    if (declaredMcp) return await probeDeclaredMcp(env, registered, client, row)
+    if (declaredMcp) {
+      return await probeDeclaredMcp(env, registered, client, row, {
+        scheduled: 'scheduled' in acting,
+      })
+    }
     return await (health as NonNullable<typeof health>)(client)
   } catch {
     return {

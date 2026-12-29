@@ -30,7 +30,11 @@ import { NotFoundError, UnauthorizedError } from '@rocketflare/kit-core/http/err
 import { resolveCookieAuth } from '@rocketflare/kit-core/http/middleware/auth'
 import { hostOf } from '@rocketflare/kit-core/http/middleware/host'
 import { platformOf } from '@rocketflare/kit-core/http/middleware/platform'
-import { authRateLimit, rateLimit } from '@rocketflare/kit-core/http/middleware/rate-limit'
+import {
+  authRateLimit,
+  RATE_LIMITS_PER_MINUTE,
+  rateLimit,
+} from '@rocketflare/kit-core/http/middleware/rate-limit'
 import { createRouter } from '@rocketflare/kit-core/http/router'
 import type { AppContext } from '@rocketflare/kit-core/http/types'
 import { validate } from '@rocketflare/kit-core/http/validate'
@@ -65,8 +69,12 @@ const openCors = cors({
 })
 
 /** Per IP — the hosted clients share theirs, so it is a backstop, not the limit. */
-const tokenIpLimit = rateLimit({ name: 'oauth-token', max: 600, windowSeconds: 60 })
-const TOKEN_CALLS_PER_GRANT_PER_MINUTE = 30
+const tokenIpLimit = rateLimit({
+  name: 'oauth-token',
+  max: RATE_LIMITS_PER_MINUTE.shared,
+  windowSeconds: 60,
+})
+const TOKEN_CALLS_PER_GRANT_PER_MINUTE = RATE_LIMITS_PER_MINUTE.low
 
 oauthRouter.use('*', mcpDeploymentGate)
 oauthRouter.use('/token', openCors, tokenIpLimit)

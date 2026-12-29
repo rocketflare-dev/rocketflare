@@ -24,6 +24,7 @@ import { platformMiddleware } from '@rocketflare/kit-core/http/middleware/platfo
 import {
   enforceRateLimit,
   operationLock,
+  RATE_LIMITS_PER_MINUTE,
   rateLimit,
 } from '@rocketflare/kit-core/http/middleware/rate-limit'
 import { createRouter } from '@rocketflare/kit-core/http/router'
@@ -35,9 +36,14 @@ import {
 import { EMPTY_PLATFORM, type Locks, type RateLimiter } from '@rocketflare/kit-core/platform/types'
 import { MemoryLocks, MemoryRateLimiter } from '@rocketflare/kit-core/testing/internal/limits'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { kvLocks, kvRateLimiter } from '../../src/internal/rate-limits'
+import { kvLocks, kvRateLimiter, rateLimitBindingName } from '../../src/internal/rate-limits'
 import { cloudflarePlatform } from '../../src/platform'
-import { createTestEnv, MemoryKV } from '../../src/testing/internal/bindings'
+import {
+  createTestEnv,
+  MemoryKV,
+  MemoryRateLimitBinding,
+  stubs,
+} from '../../src/testing/internal/bindings'
 
 const T0 = Date.UTC(2026, 11, 1, 12, 0, 0)
 
@@ -109,10 +115,24 @@ describe('Cloudflare: the KV rate limiter', () => {
     })
   })
 
-  it('throws what the store throws: each caller decides, and sign-in refuses', async () => {
+  it('lets an allowed check through when KV will not count it, unless the caller asked otherwise', async () => {
     const kv = new MemoryKV()
     vi.spyOn(kv, 'put').mockRejectedValue(new Error('429 Too Many Requests'))
-    await expect(kvRateLimiter(kv).check('k', { max: 5, windowSeconds: 60 })).rejects.toThrow('429')
+    const options = { max: 5, windowSeconds: 60 }
+    expect((await kvRateLimiter(kv).check('k', options)).allowed).toBe(true)
+    await expect(
+      kvRateLimiter(kv).check('k', { ...options, onStoreError: 'throw' })
+    ).rejects.toThrow('429')
+    // A mailbox's budget is somebody else's inbox: a burst of mail stays refused.
+    await expect(recipientMailAllowed(kvRateLimiter(kv), 'ann@example.test')).rejects.toThrow('429')
+  })
+
+  it('throws when it cannot read the count', async () => {
+    const kv = new MemoryKV()
+    vi.spyOn(kv, 'get').mockRejectedValue(new Error('down'))
+    await expect(kvRateLimiter(kv).check('k', { max: 5, windowSeconds: 60 })).rejects.toThrow(
+      'down'
+    )
   })
 
   it('is not atomic: two checks racing for the last slot are both allowed', async () => {
@@ -120,6 +140,65 @@ describe('Cloudflare: the KV rate limiter', () => {
     const options = { max: 1, windowSeconds: 60 }
     const both = await Promise.all([limiter.check('k', options), limiter.check('k', options)])
     expect(both.map(d => d.allowed)).toEqual([true, true])
+  })
+})
+
+describe('Cloudflare: the rate limiting bindings', () => {
+  const limiterWith = (bound: Record<string, unknown>) => {
+    const env = createTestEnv(bound)
+    const config = loadConfig(env)
+    const { rateLimiter } = cloudflarePlatform(env, config)
+    return { rateLimiter: rateLimiter as RateLimiter, kv: stubs(env).kv, url: config.APP_URL }
+  }
+
+  it('counts a limit that has a binding there, under a key of this app’s own, and never in KV', async () => {
+    const bound = new MemoryRateLimitBinding(10)
+    const { rateLimiter, kv, url } = limiterWith({ RATE_LIMIT_10_PER_MINUTE: bound })
+    const options = { max: 10, windowSeconds: 60 }
+    for (let i = 0; i < 10; i++)
+      expect((await rateLimiter.check('rl:auth:203.0.113.7', options)).allowed).toBe(true)
+    expect(await rateLimiter.check('rl:auth:203.0.113.7', options)).toEqual({
+      allowed: false,
+      remaining: 0,
+      retryAfterSeconds: 60,
+    })
+    expect(new Set(bound.keys)).toEqual(new Set([`${url} rl:auth:203.0.113.7`]))
+    expect(kv.store.size).toBe(0)
+  })
+
+  it('counts every other limit and window in KV', async () => {
+    const bound = new MemoryRateLimitBinding(10)
+    const { rateLimiter, kv } = limiterWith({ RATE_LIMIT_10_PER_MINUTE: bound })
+    await rateLimiter.check('a', { max: 11, windowSeconds: 60 })
+    await rateLimiter.check('b', { max: 10, windowSeconds: 900 })
+    await rateLimiter.check('c', { max: 10, windowSeconds: 10 })
+    expect(bound.keys).toEqual([])
+    expect([...kv.store.keys()].sort()).toEqual(['a', 'b', 'c'])
+  })
+
+  it('takes a binding of the app’s own by its name, for 10 seconds too', async () => {
+    const bound = new MemoryRateLimitBinding(5, 10)
+    const { rateLimiter, kv } = limiterWith({ RATE_LIMIT_5_PER_10_SECONDS: bound })
+    await rateLimiter.check('a', { max: 5, windowSeconds: 10 })
+    expect(bound.keys).toHaveLength(1)
+    expect(kv.store.size).toBe(0)
+  })
+
+  it('falls back to KV when the binding throws', async () => {
+    const limit = async () => {
+      throw new Error('unavailable')
+    }
+    const { rateLimiter, kv } = limiterWith({ RATE_LIMIT_10_PER_MINUTE: { limit } })
+    expect((await rateLimiter.check('a', { max: 10, windowSeconds: 60 })).allowed).toBe(true)
+    expect([...kv.store.keys()]).toEqual(['a'])
+  })
+
+  it('names one for every standard limit', () => {
+    expect(
+      Object.values(RATE_LIMITS_PER_MINUTE).map(max =>
+        rateLimitBindingName({ max, windowSeconds: 60 })
+      )
+    ).toEqual([10, 30, 60, 120, 300, 600, 3000].map(max => `RATE_LIMIT_${max}_PER_MINUTE`))
   })
 })
 

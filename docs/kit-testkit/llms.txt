@@ -28,8 +28,8 @@ JobsImplementation conformance/platform/jobs:57-69 interface — What a runtime 
 JobsInstance conformance/platform/jobs:70-86 interface — A fresh producer over an empty queue, and the probes the interface does not expose.
 QueuedJob conformance/platform/jobs:87-98 interface — One message as it waits on the runtime's queue.
 describeLimits conformance/platform/limits:11-18 const
-LimitsImplementation conformance/platform/limits:19-31 interface — What a runtime hands the limits suite.
-LimitsInstance conformance/platform/limits:32-47 interface — A fresh limiter and lock store, empty, over one clock the suite moves.
+LimitsImplementation conformance/platform/limits:19-32 interface — What a runtime hands the limits suite.
+LimitsInstance conformance/platform/limits:33-48 interface — A fresh limiter and lock store, empty, over one clock the suite moves.
 describeMailer conformance/platform/mailer:11-18 const
 MailerImplementation conformance/platform/mailer:19-31 interface — What a runtime hands the mailer suite.
 MailerInstance conformance/platform/mailer:32-47 interface — A fresh mailer, and the probes its interface hides.

@@ -3,7 +3,7 @@
  * tenant-scoped and call `tenantIsolation()`. The contracts: `@rocketflare/kit-contracts/integrations`.
  *
  * - `integration_org_settings` — one row per organisation that has set its policy; no row is every
- *   default (`mcp_servers = 'off'`). The unit's own row, like `mcp_settings`, rather than a key in
+ *   default (`mcp_servers = 'off'`, `mcp_tools_cache_minutes = 60`). The unit's own row, like `mcp_settings`, rather than a key in
  *   `tenant_settings.settings`: that bag is the app's, shallow-merged by a route that neither
  *   validates nor audits it, and kit-core cannot know this unit's fields.
  * - `integration_mcp_servers` — a server an admin added: its URL, how it signs in (never the key:
@@ -32,6 +32,7 @@ import type {
   IntegrationMcpTool,
   IntegrationMcpToolApproval,
   IntegrationOwnership,
+  McpToolsCacheMinutes,
 } from '@rocketflare/kit-contracts/integrations'
 import { tenantRef, timestamps } from '@rocketflare/kit-core/db/internal/columns'
 import { tenantIsolation } from '@rocketflare/kit-core/db/internal/rls'
@@ -41,6 +42,7 @@ import {
   boolean,
   check,
   foreignKey,
+  integer,
   jsonb,
   pgTable,
   text,
@@ -56,12 +58,21 @@ export const integrationOrgSettings = pgTable(
     tenantId: tenantRef(tenants).primaryKey(),
     /** Which remote MCP servers the organisation allows: `off`, `trusted_only` or `any`. */
     mcpServers: text('mcp_servers').$type<IntegrationMcpServerPolicy>().notNull().default('off'),
+    /** How long a server's list of tools is kept before it is asked for again. */
+    mcpToolsCacheMinutes: integer('mcp_tools_cache_minutes')
+      .$type<McpToolsCacheMinutes>()
+      .notNull()
+      .default(60),
     updatedByUserId: uuid('updated_by_user_id').references(() => users.id, {
       onDelete: 'set null',
     }),
     ...timestamps(),
   },
   table => [
+    check(
+      'integration_org_settings_mcp_tools_cache_chk',
+      sql`${table.mcpToolsCacheMinutes} IN (15, 60, 360, 1440)`
+    ),
     check(
       'integration_org_settings_mcp_servers_chk',
       sql`${table.mcpServers} IN ('off', 'trusted_only', 'any')`

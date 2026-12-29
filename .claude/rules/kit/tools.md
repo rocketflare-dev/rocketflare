@@ -115,6 +115,11 @@ ctx.journal`.
   name or another plugin's. App tools are not checked for a clash: check by hand
 - Descriptions and titles name no brand, secret or internal id, and say only when to call it and what it
   returns. `promptHint` is one sentence, paid for on every turn that offers the tool
+- **Many tools of connected services are sent as cards**: once all the definitions pass about 10,000 tokens,
+  the model reads one line for each tool with a `service` and loads those it wants with `load_tools`. Your own
+  tools are always sent. `toolCards: { always: ['web_search'] }` on a loop, `streamChat` or a chat context
+  keeps a service's tool sent in full, and `false` turns cards off. Code that reads which tools were called
+  ignores `LOAD_TOOLS` (`@rocketflare/kit-sdk/ai`): it reads nobody's data
 - `label` words the call for a person in chat, from its own input where it is a function
   (`({ page }) => `Reading ${page}``): no look-ups. A JSON result's `summary` words the finished row,
   and the model reads it too

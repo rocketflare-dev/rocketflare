@@ -62,6 +62,7 @@ import type { RegistryPromptKey } from '@rocketflare/kit-ai/prompts/internal/reg
 import { assertChatBudget } from '@rocketflare/kit-ai/spend/internal/budgets'
 import { recordUsage } from '@rocketflare/kit-ai/spend/usage'
 import {
+  type RunStreamingChatOptions,
   runStreamingChat,
   type StreamingToolCall,
   type Tool,
@@ -159,6 +160,8 @@ export interface StreamChatOptions {
   tools?: (ctx: StreamChatToolCtx) => Tool[] | Promise<Tool[]>
   /** Model turns allowed; clamped to the interactive cap (`CHAT_MAX_TOOL_TURNS`, `AGENT_MAX_TURNS`). */
   maxTurns?: number
+  /** Many tools of connected services are sent as cards; `false` sends all in full (`RunToolLoopOptions`). */
+  toolCards?: RunStreamingChatOptions['toolCards']
   /** The `ai_usage` label: `<plugin id>`, `<plugin id>:<what>` or `<plugin id>.<what>`. */
   feature: string
   /** Aborts the turn as if the client went away (nothing more is emitted). */
@@ -415,6 +418,7 @@ export async function streamChat(c: AppContext, options: StreamChatOptions): Pro
               messages: chatMessages,
               tools,
               maxTurns,
+              ...(options.toolCards !== undefined && { toolCards: options.toolCards }),
               signal: abort.signal,
               onDelta: delta => text.delta(delta),
               onToolStart: toolEvents.onToolStart,

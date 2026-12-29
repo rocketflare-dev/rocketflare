@@ -598,6 +598,28 @@ describe('R1 a declared MCP integration: the model’s tools with the approval s
     }
   })
 
+  it('names the service of each tool, and gives a card the server’s words and load_tools the whole', async () => {
+    const w = await world(db)
+    const whole = `Finds things. ${'x'.repeat(5_000)} THE-END`
+    const fake = fakeMcpServer({
+      tools: TOOLS.map(t => (t.name === 'search' ? { ...t, description: whole } : t)),
+    })
+    await declare(w, fake)
+    await addServer(w, fake)
+    const tools = await integrationTools(chatCtx(w, 'admin'), { fetch: fake.fetch })
+    const reader = tools.find(t => t.name === 'mcp_tool_instructions')
+    expect(reader).toMatchObject({ onlyWithoutCards: true })
+    expect(tools.filter(t => t !== reader).every(t => t.service)).toBe(true)
+    for (const name of ['tracker_search', 'acme_search']) {
+      const tool = tools.find(t => t.name === name)
+      expect(tool?.cardText).toBe(whole)
+      expect(tool?.longText?.text).toBe(whole)
+      expect(tool?.longText?.description).toContain('load_tools')
+      expect(tool?.longText?.description).not.toContain('mcp_tool_instructions')
+    }
+    expect(tools.find(t => t.name === 'tracker_close_issue')?.longText).toBeUndefined()
+  })
+
   it('offers no reader of instructions when none was cut', async () => {
     const w = await world(db)
     const fake = fakeMcpServer({ tools: TOOLS })

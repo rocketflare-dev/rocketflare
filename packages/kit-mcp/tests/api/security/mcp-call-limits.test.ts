@@ -8,6 +8,11 @@
 import { loadConfig } from '@kit-app/config'
 import { mcpToolCalls } from '@kit-app/db/schema'
 import type { Tool } from '@rocketflare/kit-ai/tool-loop/agent-loop'
+import { traceStep } from '@rocketflare/kit-core/observability/internal/context'
+import {
+  createTracer,
+  type RecordedSpan,
+} from '@rocketflare/kit-core/observability/internal/recorder'
 import { noopTracer } from '@rocketflare/kit-core/observability/internal/tracer'
 import type { TestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { stubs } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
@@ -233,5 +238,50 @@ describe('an answer over the size cap', () => {
     expect(result.structuredContent).toBeUndefined()
     expect(result.isError).toBe(true)
     expect(result.content[0]?.text.length).toBeLessThan(MCP_RESULT_MAX_CHARS + 500)
+  })
+})
+
+describe('the trace of a call', () => {
+  const traced = async (handler: () => Promise<string>, extra: object = {}) => {
+    const spans: RecordedSpan[] = []
+    const tracer = createTracer({
+      sinks: [async batch => void spans.push(...batch)],
+      captureContent: false,
+    })
+    const ctx = {
+      caller: {
+        grant: { id: 'grant', clientId: 'client' },
+        scopes: ['mcp:read'],
+        auth: { tenantId: 't', user: { id: 'u' }, tenant: { id: 't', name: 'Org', slug: 'org' } },
+      },
+      cfg: {},
+      db,
+      rateLimiter: null,
+      logger: { warn: () => {}, debug: () => {} },
+      tracer,
+      defer: () => {},
+    } as unknown as McpServerContext
+    const tool = { name: 'probe', description: 'x', schema: z.object({}), handler, ...extra }
+    await runMcpToolCall(ctx, tool as unknown as Tool, {})
+    await tracer.flush()
+    return { spans, tool: spans.find(s => s.name === 'execute_tool probe') }
+  }
+
+  it('is active while the tool runs, so what it does nests under it', async () => {
+    const { spans, tool } = await traced(() =>
+      traceStep({ name: 'integration.fetch zed', kind: 'span' }, async () => '{"ok":true}')
+    )
+    const inner = spans.find(s => s.name === 'integration.fetch zed')
+    expect(tool?.attributes['rocketflare.tool.held']).toBe(true)
+    expect(inner?.parentSpanId).toBe(tool?.spanId)
+    expect(inner?.traceId).toBe(tool?.traceId)
+  })
+
+  it('ends as an error of the type the tool gives it, and never with what it answered', async () => {
+    const { tool } = await traced(async () => '{"error":"not_answering","hint":"private words"}', {
+      failureType: () => 'mcp_unavailable',
+    })
+    expect(tool?.attributes['error.type']).toBe('mcp_unavailable')
+    expect(JSON.stringify(tool)).not.toContain('private words')
   })
 })

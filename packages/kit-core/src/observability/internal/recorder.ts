@@ -184,6 +184,7 @@ export function createTracer(options: RecorderOptions): Tracer {
               usage: g.usage,
               maxTokens: numberOr(g.metadata?.maxTokens),
               stopReason: stringOr(g.metadata?.stopReason),
+              tools: g.tools,
             }),
             'rocketflare.generation.name': g.name,
           },
@@ -227,7 +228,13 @@ export function createTracer(options: RecorderOptions): Tracer {
       if (ended) return
       ended = true
       const failed = result.error !== undefined && result.error !== null
-      const statusMessage = failed ? describeSpanError(result.error) : undefined
+      // A failed tool's words are its output, and may quote its input: kept only where content is.
+      const wordless = init.noContent || (init.kind === 'tool' && !options.captureContent)
+      const statusMessage = !failed
+        ? undefined
+        : wordless
+          ? errorType(result.error)
+          : describeSpanError(result.error)
       batch.push({
         traceId: scope.traceId,
         spanId,

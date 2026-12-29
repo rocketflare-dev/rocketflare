@@ -21,6 +21,10 @@ approvals): `.claude/rules/kit/agents.md`.
   null, never to a throw
 - Limits are a `policy` counted across attempts, never a turn counter in a caller
 - Never push two user turns in a row: Anthropic refuses them. Use `appendUserText`
+- **Tool cards (`tool-cards.ts`) change what a turn is sent, never what the loop holds**: admission
+  and `byName` keep the whole set. With no cards in play a request must stay exactly as it was, or runs in
+  flight are asked again. What is loaded and which turns were free are read from the transcript, never kept,
+  so a resume agrees; the cards must not change during a run, for the system prompt is hashed
 - `runStreamingChat` cannot park, so it drops every tool that declares a gate before the model sees the
   list. A chat tool that needs approval is an agent's
 

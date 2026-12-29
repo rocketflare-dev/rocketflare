@@ -85,6 +85,8 @@ export interface ChatParams {
   maxTokens: number
   tools?: ToolDefinition[]
   toolChoice?: ToolChoice
+  /** What a tool loop counted of its tools, for the call's span. No adapter reads it. */
+  toolNumbers?: { held: number; definitionTokens: number; cardTokens: number }
   temperature?: number
   /**
    * How hard the model reasons for this call, over the config's setting (`ModelCallOptions`): each
