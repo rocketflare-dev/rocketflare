@@ -1,3 +1,5 @@
+# FIXTURE for packages/kit-tools/tests/config/patch-toml.test.ts: a snapshot of the kit's apps/web/wrangler.staging.toml as it
+# shipped (unprovisioned). Never deployed; never edited by `pnpm provision`.
 # STAGING Worker config — standalone copy of wrangler.toml (the production file) — keep the
 # two files in sync: same bindings/classes/limits, differing ONLY in name, routes, [vars]
 # URLs/APP_ENV, and resource ids. packages/kit-testkit/checks/config/wrangler-parity.test.ts enforces this and
