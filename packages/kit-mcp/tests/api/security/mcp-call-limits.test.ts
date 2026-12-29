@@ -244,7 +244,10 @@ describe('an answer over the size cap', () => {
 describe('the trace of a call', () => {
   const traced = async (handler: () => Promise<string>, extra: object = {}) => {
     const spans: RecordedSpan[] = []
-    const tracer = createTracer({ sinks: [async batch => void spans.push(...batch)] })
+    const tracer = createTracer({
+      sinks: [async batch => void spans.push(...batch)],
+      captureContent: false,
+    })
     const ctx = {
       caller: {
         grant: { id: 'grant', clientId: 'client' },
@@ -266,7 +269,7 @@ describe('the trace of a call', () => {
 
   it('is active while the tool runs, so what it does nests under it', async () => {
     const { spans, tool } = await traced(() =>
-      traceStep({ name: 'integration.fetch zed', kind: 'step' }, async () => '{"ok":true}')
+      traceStep({ name: 'integration.fetch zed', kind: 'span' }, async () => '{"ok":true}')
     )
     const inner = spans.find(s => s.name === 'integration.fetch zed')
     expect(tool?.attributes['rocketflare.tool.held']).toBe(true)

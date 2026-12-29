@@ -172,7 +172,10 @@ describe('loading', () => {
 
   it('its span names what it loaded, and only counts the names it does not hold', async () => {
     const spans: RecordedSpan[] = []
-    const tracer = createTracer({ sinks: [async batch => void spans.push(...batch)] })
+    const tracer = createTracer({
+      sinks: [async batch => void spans.push(...batch)],
+      captureContent: false,
+    })
     const client = new FakeChatClient([load('mail_tool_2', 'words of a person'), done])
     await withAgentTrace('x', { tracer, tenantId: 't', content: false }, () => run(client))
     await tracer.flush()

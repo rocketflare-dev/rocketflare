@@ -162,7 +162,7 @@
     "kit-ai": {
       "name": "@rocketflare/kit-ai",
       "version": "1.26.0",
-      "digest": "e4b4c357601e343a9082bcfae4e9e63220e21e7e90f63c5c7582e8a85fd36fbf",
+      "digest": "9e1f53b1a9914750190d92a72672d2c814a7fc13dafe5b92b7c852e510d380b0",
       "dependencies": {
         "@ag-ui/encoder": "1.0.4",
         "@anthropic-ai/sdk": "1.23.0",
@@ -439,7 +439,7 @@
         "tests/config/rerank.test.ts": "50f17b909923122407be6767dca739cd72d5325b2e71e51877c10ebc44c338cc",
         "tests/config/search-text-config.test.ts": "be068dbb30e9985c703c610809611ff748cd5a1f49ade8ccc43cd5fa06966c3f",
         "tests/config/thinking-catalog.test.ts": "fa8c80d1db10c8b2ebaafdda5ac40ce5c01664c0c614536ca8081a232cf5c22c",
-        "tests/config/tool-cards.test.ts": "a9cb50c7f27e1d22f96834fb1b7d429eff363bc0c58b5a96437f78ebcd98f342",
+        "tests/config/tool-cards.test.ts": "258c9a7116cfb4b9b1fc38013365daf71f1e4701e4f8c63dd072f0fd0b42b322",
         "tests/config/tool-egress.test.ts": "48348fd59a0a6174ff853815a1fe3eaef57df431e0f363dd63768b6d738304a1",
         "tests/config/tool-governance.test.ts": "088c3c9126d347e54b5eaa457ba27921e92486418a496a05e829a8e48be6b5e2",
         "tests/config/tool-label-hint.test.ts": "5152de696e498e1b1e4e30f3cf240db1b117709f3f79a4e3c50f405cb0fe269b",
@@ -1465,7 +1465,7 @@
     "kit-mcp": {
       "name": "@rocketflare/kit-mcp",
       "version": "1.26.0",
-      "digest": "879d3712c0e04cc0a5298448b2989979b8ad4fff4c15a581eb897c7f408ba2bb",
+      "digest": "d3e3a6440c28d5402955112aae9fe59a39f1767d6d0db0079e5ea6e3efbdae14",
       "dependencies": {
         "@modelcontextprotocol/server": "2.4.0",
         "drizzle-orm": "0.45.4",
@@ -1511,7 +1511,7 @@
         "tests/api/mcp-server.test.ts": "6702008482254e3762dc524a07640afc145b5d0eee5a785766bbd8180713d58e",
         "tests/api/mcp-settings.test.ts": "00bdfe2f03730e18bf52171ed2d0ce1f8ff17ca61f92a241472e639faa8b4e01",
         "tests/api/mcp-without-approval.test.ts": "d29fd20f7239ec644806c077f9100aab9b6302ca01c29d51291355a80550810d",
-        "tests/api/security/mcp-call-limits.test.ts": "a0f7cde923efc80c7cb606ec1aa6c403777da45e0a1803c1223202500965dd8e",
+        "tests/api/security/mcp-call-limits.test.ts": "da4c6a51d060a4893127397503df9004bbd82982b87f306f364257debe615e73",
         "tests/api/security/mcp-oauth-clients.test.ts": "3b1a30bcb16c8e48fe648a657fecdc44d73c4e06f0d2c8176b7c57afe7741a6c",
         "tests/api/security/mcp-visibility.test.ts": "bd5114d7b7427e4fdefee25579620e3599d8537fb7fa6bb2c540c543c08269d1",
         "tests/config/mcp-cimd.test.ts": "601420f58c7182efae8cfaf2c0d77502b4469c9095f7f65c2b3b82a2ad0b4f72",
