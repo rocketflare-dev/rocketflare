@@ -657,7 +657,7 @@
     "kit-core": {
       "name": "@rocketflare/kit-core",
       "version": "1.26.0",
-      "digest": "6458dacf001abbef75755b28693381f280b2c31fb7838cea44d8566b97e30994",
+      "digest": "03d75156099b94dc33df1bb05879d958c4fad421851a825145463435a4c69c9a",
       "dependencies": {
         "@casl/ability": "7.1.1",
         "@hono/zod-validator": "0.9.1",
@@ -1087,16 +1087,16 @@
         "tests/config/jobs-dispatch.test.ts": "2cd7b6c3c00a6f5967f4f6d7bdfb974a4b850f75355a7b345a6b24d24a006511",
         "tests/config/kit-database.test.ts": "2bea047beb384387d9534fb1e1bdb991922118640408aaf6c8e5556ea7716f8d",
         "tests/config/lazy-handler.test.ts": "101e44bdfc5ad057f36c37d3484deb905af9e30c77f055b50a8568acced68d08",
-        "tests/config/lazy-router.test.ts": "54620b21607e268e6e8ff57ced9e054d62c100912868181d4aa02fb8dc2a1143",
+        "tests/config/lazy-router.test.ts": "8b43255da11c5bad8bdf919c09ea2993be896ac0a4ea6e03d5562ae5c71d09ee",
         "tests/config/logger-browser.test.ts": "1f26924a401a8819515128bd39280f6e436c0b988978f9556e4aa17258a9edfa",
         "tests/config/logger-errors.test.ts": "6a596d9a9507fd3f49ad98d85e1a158955b864bd4a8c67a9caf356551e2cee39",
         "tests/config/native-apps.test.ts": "cc5e38668e581b1118b75ea9f027af4c1dbc45d66d99218a27f1cb0929698ace",
         "tests/config/observability.test.ts": "52ad6b9562373760714b5b46e793417cdda1fe5cf0bb02a1f336771d20762763",
         "tests/config/outgoing-email.test.ts": "793b6815e9a3501525ec058e2e4ff5efec5dd13b2ecd2d2cc1824c54e8af4625",
-        "tests/config/outside-mounts.test.ts": "23cecb4c57e2bb983fad944c195c69e6a000c001cdd3704ffd75bb5206c1cf25",
+        "tests/config/outside-mounts.test.ts": "20eede5cc97b2fcbebeab84264f732ea53c068fa81290e66ab20b7d6bd09107f",
         "tests/config/permissions.test.ts": "14cb40fa6f56a404e03f6560e275c78f1e46c03be02e16c2a7a184796665c931",
         "tests/config/plugin-login-methods.test.ts": "3245888ea532807a146eec2ae3d195624aec55b23056425069db45ab62298d9a",
-        "tests/config/public-mounts.test.ts": "23fa65dbcbf2e817765e111c10393e0e8c50e63372fbe65db3a96a679742c311",
+        "tests/config/public-mounts.test.ts": "af35aafe735942d11138a599124296c3202fd1080688f39617165ea0cc6315ea",
         "tests/config/public-site-hosts.test.ts": "0fe6a21e9d02ca44ed77052b7023b9ca64d5b98d15e633d765b364f75b2237b2",
         "tests/config/request-logger-errors.test.ts": "8d396203ca8f8ddc54011375138e0846c89f5f01d8494f1acd3a310656a3b12e",
         "tests/config/request-memo.test.ts": "1ae55c094f6804362a26ed5fbc5e2b27f662f5956fdc08662507d9f666d81155",
@@ -1578,7 +1578,7 @@
     "kit-sdk": {
       "name": "@rocketflare/kit-sdk",
       "version": "1.26.0",
-      "digest": "62f0d3dc5757a82f00046442984e0afa8575d7549bf8486cddb9b78e23489198",
+      "digest": "8638a3737585069f1c3cd6311ed2068da439da8bebb05c361042e9e63f467a8e",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "hono": "4.13.16",
@@ -1680,7 +1680,7 @@
         "tests/config/schema-symbols-documents.test.ts": "a22a9f6e0e6b891f354961c89dc652e91b50c234b1cafc5acc6cb570a7288ccb",
         "tests/config/schema-symbols-kit-tables.test.ts": "db3904a95fe05f8759e683d315a79e85c1c50c7352028e4faf33bb2914bc08de",
         "tests/config/schema-symbols.test.ts": "1a7e68601aa98ce87e373ac7f7b29362ef5b0317276e8dc28c0c3a7b295941e8",
-        "tests/config/unit-rate-limit.test.ts": "58ec2d53615e669c845bf818d0dbcd59c3850f66555937d02f70c6ff119e605b",
+        "tests/config/unit-rate-limit.test.ts": "bad3a5453311f16c8af0d4cc48acf3648c7496eea453ca55c1c5150d5355071e",
         "tests/ui/plugin-home-cards.test.tsx": "c780300e7d6e4274ccb3c1d871d3217e049f107c0d5a321db340ee02670ca0b6",
         "tsconfig.json": "8a57b58278cc8cb4073582a5f5829606b14a5c540847d88ec175ebfb7078954b"
       }

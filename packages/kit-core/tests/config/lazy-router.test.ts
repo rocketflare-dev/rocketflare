@@ -335,7 +335,10 @@ describe('a public mount given as a loader', () => {
     app.onError(errorHandler)
     app.use(
       '*',
-      platformMiddleware(c => ({ ...EMPTY_PLATFORM, rateLimiter: cloudflareRateLimiter(c.env) }))
+      platformMiddleware(c => ({
+        ...EMPTY_PLATFORM,
+        rateLimiter: cloudflareRateLimiter(c.env, { APP_URL: 'http://localhost:3000' }),
+      }))
     )
     app.use('/api/*', apiBodyLimit({ overrides: publicBodyLimitOverrides(mounts) }))
     mountPublicRoutes(app, mounts)
