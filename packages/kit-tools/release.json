@@ -162,7 +162,7 @@
     "kit-ai": {
       "name": "@rocketflare/kit-ai",
       "version": "1.26.0",
-      "digest": "27cfdc609469bf503e4db6e21b0498d577d68f9203e94ed04adad9956211ae85",
+      "digest": "e2e9192e7c3a25db7711f8b360566bffb93db82bdcbbd03afa274ddffff7a9c6",
       "dependencies": {
         "@ag-ui/encoder": "1.0.4",
         "@anthropic-ai/sdk": "1.23.0",
@@ -338,7 +338,7 @@
         "tests/api/ai-config.test.ts": "2495b854974e059d1306fd4dd15b3bfb6ed66ccfc84d0695c83731268ad7275c",
         "tests/api/ai-prompt-models-rules.test.ts": "e2d24bb27b372f5cf2429d97e89ac1596690d3711f7d9647f3c4c5a0864be348",
         "tests/api/ai-prompts.test.ts": "d48169eb8caffb50921e146045fcfa640a660a888cd0554c373c445e3623eddf",
-        "tests/api/ai-resolution-invocation-cache.test.ts": "f3c7838da28745d692df5b0b3d445f62c7686585afe3c57ad50369c20f656ca7",
+        "tests/api/ai-resolution-invocation-cache.test.ts": "4e4d155ec32f99f2da06048f2f832644d3f73722fea575173be97d2fea638e40",
         "tests/api/ai-resolve-order.test.ts": "2e5891bec85b7a48483995fd3a9b5b16d89648e71d441cbb3c9f6e264b94081b",
         "tests/api/ai-routes-guards.test.ts": "8388bf73d00b392f166877844953d158d61124e021eead53f03fb938b108fe5d",
         "tests/api/ai-usage.test.ts": "b08ba50ba5803f9dc3cb456c63b6a88cb389011741c667f80ea5491042dfbedf",
@@ -2555,7 +2555,7 @@
     "kit-ui": {
       "name": "@rocketflare/kit-ui",
       "version": "1.26.0",
-      "digest": "e40106acccc3134cb8032e47ee18fd829679eeb274e80b6871b078a854d4d3a3",
+      "digest": "f12758d448c7a2488b7fbcd98cb70d6cd502e2d9823bef464db3807c04618fd2",
       "dependencies": {
         "@casl/ability": "7.1.1",
         "@heroicons/react": "2.2.0",
@@ -2893,7 +2893,7 @@
         "tests/ui/nav-guard.test.tsx": "ac63f0f475263ab06a4d08e6e98d51f5648ce1a081ecaa79102c35913b5e96b5",
         "tests/ui/nav-model.test.tsx": "45c313fe464ad0117d7ce558866a0eedb81c1f730de464308d6d5dbf7e607ff4",
         "tests/ui/notification-links.test.tsx": "a0766919b713a05827ce595d8ff658e1fa4ea3c6243c83a8d06a02a3f859f6ac",
-        "tests/ui/notifications-bell.test.tsx": "6b88363587aac35e15d4d47e2851ffc8e7d080ec1cda66ec058d128c59fe4677",
+        "tests/ui/notifications-bell.test.tsx": "9cd45b194bab249575b99fa7a019860bd313f5e82d19efaa82bba73946caeba8",
         "tests/ui/org-switcher.test.tsx": "b1b952bbaca3215ae2c60b71ca5913fd5cb09413359a77f9a17c39a175212ca2",
         "tests/ui/page-header-title.test.tsx": "3741ad685571df34d4fdb3b01773337fb9d21a420bec81d3cc20007353e3fbc5",
         "tests/ui/permission-gates.test.tsx": "09fda319fe304b4fa46673e24cf6b75630668ac5ea0fb2e01418048fc23d1533",

@@ -6,6 +6,12 @@ touches_surfaces: []
 requires_surfaces: []
 manual: false
 exports:
+  - row: kit-core/./notifications/notifications#InboxScope
+    change: compatible
+  - row: kit-core/./platform/types#RateLimiter
+    change: compatible
+  - row: kit-platform-cloudflare/./platform#cloudflarePlatform
+    change: compatible
   - row: kit-testkit/./conformance/platform/limits#LimitsImplementation
     change: compatible
 ---
