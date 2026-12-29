@@ -63,18 +63,36 @@ export const TOKEN_HELP: Record<string, { url: string; scopes: string }> = {
     url: 'https://console.neon.tech/app/settings/api-keys',
     scopes: 'a personal or organisation API key (creates projects and branches)',
   },
+  PROVISION_DATABASE_URL_STAGING: {
+    url: "your Postgres host's dashboard",
+    scopes:
+      "--database url only: staging's direct connection string, as the user that will own the tables, with ?sslmode=require",
+  },
+  PROVISION_DATABASE_URL_PRODUCTION: {
+    url: "your Postgres host's dashboard",
+    scopes: "--database url only: production's direct connection string, the same way",
+  },
   RESEND_API_KEY: {
     url: 'https://resend.com/api-keys',
     scopes: 'Full access (creates the domain and mints the per-environment sending key)',
   },
 }
 
-export const REQUIRED_TOKENS = [
-  'CLOUDFLARE_API_TOKEN',
-  'CLOUDFLARE_ACCOUNT_ID',
-  'NEON_API_KEY',
-  'RESEND_API_KEY',
-] as const
+/** The tokens a run needs: Neon's key or the environments' connection strings, by database host. */
+export function requiredTokens(input: {
+  database: 'neon' | 'url'
+  envs: readonly EnvName[]
+  skipEmail: boolean
+}): string[] {
+  return [
+    'CLOUDFLARE_API_TOKEN',
+    'CLOUDFLARE_ACCOUNT_ID',
+    ...(input.database === 'neon'
+      ? ['NEON_API_KEY']
+      : input.envs.map(env => `PROVISION_DATABASE_URL_${env.toUpperCase()}`)),
+    ...(input.skipEmail ? [] : ['RESEND_API_KEY']),
+  ]
+}
 
 /** Optional Worker secrets copied from the environment by `pnpm provision secrets`. */
 export const OPTIONAL_WORKER_SECRETS = [
@@ -170,6 +188,8 @@ export interface ProvisionCache {
   /** Per environment: a hostname, or the literal `workers.dev`. */
   hosts?: Partial<Record<EnvName, string>>
   adminEmails?: string
+  /** `--database`, as last chosen. */
+  databaseHost?: 'neon' | 'url'
   neon?: {
     projectId?: string
     branches?: Partial<Record<EnvName, string>>

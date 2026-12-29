@@ -2,7 +2,7 @@
 name: rf-provision
 description: Takes an app that runs locally to Cloudflare, Neon and Resend. Provisions every resource, patches both wrangler tomls, migrates, deploys staging, sets secrets and verifies email. Use when the person types it to deploy an app for the first time, add an environment, or re-run one provisioning phase. Runs after rf-setup and rf-adapt.
 disable-model-invocation: true
-argument-hint: "[--driver neon|postgres] [--deploy staging|both] [--envs staging|production|both] [--skip-email] [--rotate]"
+argument-hint: "[--database neon|url] [--driver neon|postgres] [--deploy staging|both] [--envs staging|production|both] [--skip-email] [--rotate]"
 ---
 
 # /rf-provision: from "runs on my laptop" to "deployed"
@@ -29,7 +29,8 @@ Before starting, the app runs locally (`/rf-setup`) and has its own name (`/rf-a
 ## Step 0: accounts and tokens (the person does this)
 
 Three accounts only they can create: **Cloudflare on the Workers Paid plan**, with their domain on the account (none:
-`workers.dev` for both hosts and `--skip-email`); **Neon**; and **Resend** for that domain (not needed with
+`workers.dev` for both hosts and `--skip-email`); **Neon**, or another Postgres
+with a database per environment; and **Resend** for that domain (not needed with
 `--skip-email` or `EMAIL_SENDER = "cloudflare"`). Free tiers of Neon and Resend are fine. Sign-up links: `SETUP.md` Part 3.
 
 Then, in their own terminal, `! pnpm provision tokens` (with `--skip-email` to leave Resend out). It shows where
@@ -37,24 +38,23 @@ to mint each token and its scopes, hides the input, checks each one and writes `
 refuses to run from your Bash. **No token is ever pasted into this chat.** Scopes: reference.md, "Token scopes".
 Two logins as well: `! gh auth login`, and `! pnpm web exec wrangler login` if `wrangler whoami` fails.
 
-## Step 1: the driver, then the answers
+## Step 1: the answers
 
-**Ask which database driver to deploy on.** It is awkward to change later (`docs/DEPLOY.md`, "Database
-driver"):
+**The database is Neon unless they ask for another host.** Do not offer a choice: a fresh copy's tomls say `neon`,
+and provisioning follows them.
 
-- **`neon`**, what the tomls say in a fresh copy: the database is Neon. No Hyperdrive, so many apps fit in one
-  account.
-- **`postgres`**: the database is not Neon.
+- **They ask for PlanetScale or another Postgres**, now or in `docs/app/skills/rf-provision.md`: pass
+  `--database url` to every phase, which deploys through Hyperdrive. First reference.md, "A Postgres that is not Neon".
+- **They ask for Hyperdrive in front of Neon**: `--driver postgres`.
 
-Say what the tomls say now (`grep DATABASE_DRIVER apps/web/wrangler.toml`; missing means `postgres`). To choose
-the other, pass `--driver <d>`. **A deployment that is already live never switches through `all`**: follow
-`docs/DEPLOY.md`, "Database driver", one command at a time, showing each toml diff for the person to commit.
+**A deployment that is already live never switches through `all`**: follow `docs/DEPLOY.md`, "Database driver", one
+command at a time, showing each toml diff for the person to commit.
 
 The script cannot ask questions from your Bash, so **ask the person first**, then pass the answers:
 
 | Question | Flag | Default |
 |---|---|---|
-| Neon region, **near the users**: every uncached request waits on it. An EU or UK one also keeps the files in Cloudflare's `eu` jurisdiction, **fixed once created** | `--region aws-eu-west-2` | none: ask |
+| Database region, **near the users**: every uncached request waits on it. An EU or UK one also keeps the files in Cloudflare's `eu` jurisdiction, **fixed once created** | `--region aws-eu-west-2` | none: ask |
 | Sending domain, a subdomain of a zone on the account | `--domain mail.example.com` | `mail.<apex of APP_URL>` |
 | Staging host | `--staging-host staging.example.com` | `workers.dev` |
 | Production host | `--production-host app.example.com` | `workers.dev` |
@@ -78,7 +78,7 @@ Run `all` only once `preflight` reads `Verify: preflight ok`. Use a long timeout
 |---|---|
 | `preflight` | a missing token: step 0. "not on this Cloudflare account": the domain in step 0, or `workers.dev` and `--skip-email`. "cannot read DNS records": the token lacks `Zone: DNS — Edit`. An unset plugin secret is added blank to `.provision.env` for the person to fill |
 | `email create` | "no Cloudflare zone": the apex must be on this account, or `--skip-email` |
-| `neon` | a wrong region name: `--region` |
+| `database` | on Neon, a wrong region name: `--region`. Otherwise it names what the person's database lacks |
 | `cloudflare <env>` | "requires Workers Paid": upgrade at the printed URL. "already has id": `--force` **only if they know the old resource is gone** |
 | `migrate <env>` | a schema error is a code problem: do not retry blindly |
 | `github <env>` | `gh` needs the `repo` scope, and the remote must be GitHub |

@@ -15,9 +15,14 @@ import {
 } from '@rocketflare/kit-testkit/integration'
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { useState } from 'react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ChatPanel, type ChatPanelProps } from '../../src/components/chat/ChatPanel'
 import { closeChatPanel, useChatPanel } from '../../src/hooks/useChatPanel'
+
+// Loaded here, under the hook's longer limit: on a busy machine the first import can outlast a `findBy`.
+beforeAll(async () => {
+  await import('../../src/components/chat/ChatPanelBody')
+})
 
 const CONV = '12121212-1212-4121-8121-121212121212'
 const REPLY = '78787878-7878-4787-8787-787878787878'

@@ -547,7 +547,8 @@ here: [`docs/DEPLOY.md`](docs/DEPLOY.md).
    [added as a site](https://dash.cloudflare.com/?to=/:account/add-site) with its nameservers moved. With no domain,
    use `--staging-host workers.dev --production-host workers.dev --skip-email`. Production then needs Google, Microsoft
    or OIDC sign-in: it never logs a magic link.
-2. **Neon**; the free tier is fine. Another Postgres: `docs/DEPLOY.md`, "Database driver".
+2. **Neon**; the free tier is fine. Another Postgres: `--database url` on every command below
+   (`docs/DEPLOY.md`, "Database host").
 3. **Resend**; the free tier is fine. Not needed with `--skip-email` or `EMAIL_SENDER = "cloudflare"` (2.1).
 
 **Then the scripted way**, `/rf-provision` in Claude Code, or by hand:
@@ -563,7 +564,7 @@ pnpm provision all                                 # 10–20 minutes; deploys st
 - **Never paste a token into a chat, and never put one in `.dev.vars`**: `pnpm dev` loads that file into the Worker.
   An exported variable of the same name wins over `.provision.env`. `tokens` shows where to create each; their scopes
   are in `docs/DEPLOY.md`, "Cloudflare API token scopes"
-- **Choose the Neon region near your users: it cannot be changed.** An EU or UK region also keeps stored files in
+- **Choose the database region near your users: it cannot be changed.** An EU or UK region also keeps stored files in
   Cloudflare's `eu` jurisdiction (`docs/DEPLOY.md`, "Data residency")
 - `--driver postgres` deploys through Hyperdrive instead of Neon's driver, `--envs production` leaves staging out, and
   `--skip-email` leaves Resend out. Every flag: `pnpm provision --help`
@@ -578,7 +579,7 @@ pnpm provision all                                 # 10–20 minutes; deploys st
 |---|---|
 | `preflight` | checks the tools, the tokens, and that each host and the sending domain is on the Cloudflare account. Saves your answers in `apps/web/.provision.json` (no secrets) |
 | `email create` | the Resend domain, its DNS records, `EMAIL_FROM` |
-| `neon` | the project, its `staging` branch and a password for each; `[placement]` and `DATA_JURISDICTION` in both tomls |
+| `database` | on Neon, the project, its `staging` branch and a password for each; under `--database url`, checks yours. `[placement]` and `DATA_JURISDICTION` in both tomls |
 | `cloudflare <env>` | 3.2 |
 | `migrate <env>` | the migrations, on that branch |
 | `github <env>` | 3.3 |
@@ -613,13 +614,13 @@ pnpm web provision:cloudflare production --apply
 For `DATABASE_DRIVER = "postgres"`, including a Postgres that is not Neon, it also creates the Hyperdrive config and
 needs that database's **direct** URL:
 ```bash
-DATABASE_DRIVER=postgres NEON_DATABASE_URL='<direct url>' pnpm web provision:cloudflare staging --apply
+DATABASE_DRIVER=postgres DIRECT_DATABASE_URL='<direct url>' pnpm web provision:cloudflare staging --apply
 ```
 It finds or creates the KV namespace, the jobs queue, its dead-letter queue and the R2 bucket, and writes the ids into
 the toml. Without `--apply` it prints the ids for you to paste. It refuses to replace a different id already there:
 pass `--force` only when you know the old resource is gone. The Workflow, the Durable Object and Workers AI need no
 create step. It does not set `R2_ACCOUNT_ID`, the buckets' CORS rule (both for direct uploads) or a plugin's bindings:
-`pnpm provision cloudflare <env>` does, over Neon.
+`pnpm provision cloudflare <env>` does.
 Verify: `REQUIRE_PROVISIONED=1 pnpm web test:config` passes. Commit the tomls: ids are not secrets.
 
 ### 3.3 GitHub Environments and secrets

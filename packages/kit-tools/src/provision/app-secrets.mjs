@@ -90,8 +90,8 @@ export function validateAppSecrets(raw) {
  * Worker; one naming a kit key would shadow or replace the kit's value (`RESEND_API_KEY` on the
  * Worker is the per-environment sending key, not the account key provisioning holds).
  *
- * `PROVISIONING_TOKENS` mirrors the tokens `provision` reads (`TOKEN_HELP`, `REQUIRED_TOKENS` and
- * `NEON_ORG_ID` in `../config.ts`); `KIT_WORKER_SECRETS` the secrets it sets itself
+ * `PROVISIONING_TOKENS` mirrors the tokens `provision` reads (`TOKEN_HELP` in `../config.ts`, and
+ * `NEON_ORG_ID`); `KIT_WORKER_SECRETS` the secrets it sets itself
  * (`OPTIONAL_WORKER_SECRETS`, the generated and derived ones, the identity webhook's);
  * `KIT_CONFIG_KEYS` every key a kit package's config slice reads. `app-secrets.test.ts` holds each
  * list to its source.
@@ -101,6 +101,8 @@ export const PROVISIONING_TOKENS = [
   'CLOUDFLARE_ACCOUNT_ID',
   'NEON_API_KEY',
   'NEON_ORG_ID',
+  'PROVISION_DATABASE_URL_STAGING',
+  'PROVISION_DATABASE_URL_PRODUCTION',
   'RESEND_API_KEY',
   'PROVISION_ENV_FILE',
 ]

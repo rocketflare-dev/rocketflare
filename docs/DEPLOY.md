@@ -39,8 +39,8 @@ its changelog for the features you need before choosing it.
 Workers Paid is required: Workflows and `[limits]` need it, and Hyperdrive may.
 
 **Placement puts requests near the database.** A page makes several queries in turn, so a Worker far from its database
-pays that distance each time. `pnpm provision neon` writes `[placement] region = "aws:<region>"` into both tomls from
-the Neon region. For a database that is not Neon's, or a Neon project on Azure, write it by hand (`aws:`, `gcp:` or
+pays that distance each time. `pnpm provision database` writes `[placement] region = "aws:<region>"` into both tomls from
+the database's region. For a database that is not on AWS, write it by hand (`aws:`, `gcp:` or
 `azure:`): it replaces `mode = "smart"`, which may never decide on a quiet app. Check it on a deployed response: the
 `cf-placement` header reads `remote-<colo>` when placed.
 
@@ -62,8 +62,8 @@ request's CPU limit (30 s by default), so a heavy task sends its work to `JOBS_Q
 `DATA_JURISDICTION` names. It promises nothing about where data is processed.** Placement is for speed and is not a
 residency control.
 
-`DATA_JURISDICTION` is in `[vars]`, the same in both tomls: `eu`, `us`, `fedramp` or blank. `pnpm provision neon`
-writes `eu` for an EU or UK Neon region and blank for any other. **A bucket or a namespace cannot change jurisdiction
+`DATA_JURISDICTION` is in `[vars]`, the same in both tomls: `eu`, `us`, `fedramp` or blank. `pnpm provision database`
+writes `eu` for an EU or UK AWS region and blank for another AWS one; off AWS, set it yourself. **A bucket or a namespace cannot change jurisdiction
 once created**: choose the region before provisioning. Cloudflare's `eu` does not name the UK, and
 `aws-eu-west-2` (London) is not in the EU: check which one your contract means.
 
@@ -115,6 +115,28 @@ say `neon`. Locally `.dev.vars` overrides it. How the two differ for code:
 
 **Choose** `neon` for a Neon database, above all with many apps in one account. Choose `postgres` for any other
 Postgres.
+
+### Database host
+
+`pnpm provision --database <host>` says where the databases are. It is remembered in `apps/web/.provision.json`, so on
+another machine pass it again.
+
+| | `neon` (the default) | `url` |
+|---|---|---|
+| For | Neon | any other Postgres that Hyperdrive reaches: AWS, Google Cloud, Azure, Supabase, PlanetScale |
+| Provisioning makes | the project, a branch per environment, the passwords | nothing: you make two databases |
+| It needs | `NEON_API_KEY` | `PROVISION_DATABASE_URL_STAGING` and `_PRODUCTION` in `apps/web/.provision.env` |
+| Driver | either | `postgres` |
+| `--rotate` | resets the passwords | hands Hyperdrive the URL in the file, after you change the password |
+
+Under `url`, each string is the database's **direct** host with `?sslmode=require`, never a transaction pooler, as the
+user that will own the tables. `pnpm provision database` connects and names what is missing: Postgres 17, `vector` and
+`pg_trgm`, and the right to create roles, which row-level security needs. Of the
+hosts other than Neon, only PlanetScale has been deployed on. A database only a private network reaches needs Hyperdrive set up by
+hand.
+
+**Not D1.** It is SQLite: it has no interactive transactions, documents no row-level security and no vector search, holds
+10 GB a database and takes 100 parameters a query. The kit's tables, queries and tenant isolation rest on Postgres.
 
 **Three stores are called `DATABASE_URL`**: the Worker secret (`neon`, pooled), the GitHub Environment secret (the
 migrations, direct or pooled) and `.dev.vars` (the local database). Never copy one into another.

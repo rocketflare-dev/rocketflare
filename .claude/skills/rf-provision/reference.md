@@ -16,6 +16,7 @@ In `apps/web/.provision.env` (git-ignored, mode 0600). An exported variable of t
 | `CLOUDFLARE_API_TOKEN` | Manage Account → API Tokens (account-owned, better for the GitHub secrets), or https://dash.cloudflare.com/profile/api-tokens | `docs/DEPLOY.md`, "Cloudflare API token scopes"; `tokens` prints them too |
 | `CLOUDFLARE_ACCOUNT_ID` | Workers & Pages → Overview | the 32-hex account id |
 | `NEON_API_KEY` | https://console.neon.tech/app/settings/api-keys | a personal or organisation key |
+| `PROVISION_DATABASE_URL_STAGING`, `_PRODUCTION` | the Postgres host's dashboard | instead of the Neon key, under `--database url` |
 | `RESEND_API_KEY` | https://resend.com/api-keys | **Full access**. It never reaches a Worker: `email verify` mints a sending key per environment |
 
 ## Worker secrets
@@ -26,9 +27,15 @@ plugin answers 503.
 
 ## A Postgres that is not Neon
 
-**Run none of `all`, `neon`, `cloudflare`, `migrate` or `github`**: each creates or uses a Neon project, and `github`
-points CI's migrations at it. Do `SETUP.md` §3.2 and §3.3 by hand, with `DATABASE_DRIVER=postgres` and their
-database's direct URL.
+Only when they ask for it. The person makes one database per environment in the region they want, then runs
+`! pnpm provision tokens --database url`, which asks for each direct URL. Pass `--database url` to every phase. What the
+database must offer, and what the URL must look like: `docs/DEPLOY.md`,
+"Database host". "which database host?" means nothing on this machine says: ask the person, never guess `neon`.
+
+**PlanetScale**: a **Postgres** database, not Vitess (MySQL), at version 17. Each environment is its own database, billed
+while it exists: say so before they create one. The URL is the default `postgres` role's, on port 5432: 6432 is its
+pooler, which provisioning refuses. The password is shown once. Changing it: `docs/DEPLOY.md`, "Database host",
+`--rotate`.
 
 ## Known limits
 

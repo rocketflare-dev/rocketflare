@@ -12,6 +12,7 @@ import { isEphemeralTestRun } from '@rocketflare/kit-testkit/internal/db-safety'
 import postgres from 'postgres'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { applyDbRoles } from '../../src/database/db-roles'
+import { roleOfUsername } from '../../src/database/internal/sql'
 
 /**
  * Skipped on a remote target (`pnpm test` on a Neon gate branch from a coding sandbox): this file drives
@@ -125,3 +126,68 @@ describe.skipIf(EPHEMERAL)(
     })
   }
 )
+
+/**
+ * A host that routes by the username: PlanetScale's is `postgres.<branch id>`, and the server only
+ * knows `postgres`. Here the login role carries the dotted name and becomes the plain one as it
+ * signs in, so the URL's username and `current_user` differ exactly as they do there.
+ */
+describe.skipIf(EPHEMERAL)(`db-roles where the username carries a routing suffix${SKIPPED}`, () => {
+  const plain = `rf_routed_owner_${crypto.randomUUID().replaceAll('-', '').slice(0, 12)}`
+  const routed = `${plain}.branch1`
+  const admin = postgres(testDatabaseUrl(), { max: 1, onnotice: () => {} })
+  const routedUrl = (username: string) => {
+    const url = new URL(testDatabaseUrl())
+    url.username = username
+    url.password = ownerPassword
+    return url.toString()
+  }
+
+  beforeAll(async () => {
+    await admin.unsafe(`CREATE ROLE ${plain} NOLOGIN NOSUPERUSER CREATEDB CREATEROLE`)
+    await admin.unsafe(`CREATE ROLE "${routed}" LOGIN PASSWORD '${ownerPassword}' NOSUPERUSER`)
+    await admin.unsafe(`GRANT ${plain} TO "${routed}"`)
+    await admin.unsafe(`ALTER ROLE "${routed}" SET role = '${plain}'`)
+    await admin.unsafe(`GRANT ${APP_ROLE} TO ${plain} WITH ADMIN OPTION`)
+    await admin.unsafe(`GRANT USAGE, CREATE ON SCHEMA public TO ${plain} WITH GRANT OPTION`)
+  })
+
+  afterAll(async () => {
+    await admin.unsafe(`DROP OWNED BY ${plain}, "${routed}"`)
+    await admin.unsafe(`DROP ROLE IF EXISTS "${routed}"`)
+    await admin.unsafe(`DROP ROLE IF EXISTS ${plain}`)
+    await admin.end({ timeout: 5 })
+  })
+
+  it('grants the role to who the server says the owner is', async () => {
+    await applyDbRoles({
+      databaseUrl: routedUrl(routed),
+      phase: 'role',
+      quiet: true,
+      enforced: true,
+    })
+    const [may] = await admin<{ plain: boolean }[]>`
+      SELECT pg_has_role(${plain}, ${APP_ROLE}, 'SET') AS plain`
+    expect(may).toEqual({ plain: true })
+  })
+
+  it('still refuses an app credential for another role', async () => {
+    await expect(
+      applyDbRoles({
+        databaseUrl: routedUrl(routed),
+        appDatabaseUrl: routedUrl('someone_else.branch1'),
+        phase: 'role',
+        quiet: true,
+      })
+    ).rejects.toThrow(/must connect as/)
+  })
+})
+
+describe('roleOfUsername', () => {
+  it("takes off only the suffix the owner's username carries", () => {
+    expect(roleOfUsername('app.b1', 'postgres.b1')).toBe('app')
+    expect(roleOfUsername('app', 'postgres.b1')).toBe('app')
+    expect(roleOfUsername('app.b2', 'postgres.b1')).toBe('app.b2')
+    expect(roleOfUsername('app.b1', 'postgres')).toBe('app.b1')
+  })
+})

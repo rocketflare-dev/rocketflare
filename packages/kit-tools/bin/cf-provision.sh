@@ -3,8 +3,8 @@
 # resources are detected by name and reused rather than duplicated. Prints the ids to paste into
 # the matching wrangler toml, or patches them in itself with `--apply`.
 #
-#   NEON_DATABASE_URL='postgresql://…' pnpm web provision:cloudflare <staging|production> [app-name] [--apply]   # from the repo root
-#   NEON_DATABASE_URL='postgresql://…' bash packages/kit-tools/bin/cf-provision.sh <staging|production> [--apply]
+#   DIRECT_DATABASE_URL='postgresql://…' pnpm web provision:cloudflare <staging|production> [app-name] [--apply]   # from the repo root
+#   DIRECT_DATABASE_URL='postgresql://…' bash packages/kit-tools/bin/cf-provision.sh <staging|production> [--apply]
 #
 #   <staging|production>  which toml the ids belong to (wrangler.staging.toml / wrangler.toml)
 #   [app-name]            worker base name; defaults to `name` in wrangler.toml
@@ -22,7 +22,7 @@
 #
 # Requires: pnpm, an authenticated wrangler session (`pnpm --filter ./apps/web exec wrangler login`
 # from the root, or CLOUDFLARE_API_TOKEN + CLOUDFLARE_ACCOUNT_ID in the environment), and — only
-# under DATABASE_DRIVER=postgres — NEON_DATABASE_URL, the DIRECT (non `-pooler`) host of that
+# under DATABASE_DRIVER=postgres — DIRECT_DATABASE_URL, the DIRECT (non `-pooler`) host of that
 # environment's Postgres. Hyperdrive pools itself; see docs/DEPLOY.md → Database driver.
 #
 # DATABASE_DRIVER comes from the environment (`pnpm provision cloudflare <env> --driver …`
@@ -79,7 +79,7 @@ for arg in "$@"; do
 done
 case "$ENV_NAME" in
   staging|production) ;;
-  *) echo "usage: [DATABASE_DRIVER=neon|postgres] [NEON_DATABASE_URL=…] [PLUGIN_RESOURCES='[{\"type\":\"kv\",\"name\":\"…\",\"binding\":\"…\"}]'] bash $0 <staging|production> [app-name] [--apply] [--force]" >&2; exit 2 ;;
+  *) echo "usage: [DATABASE_DRIVER=neon|postgres] [DIRECT_DATABASE_URL=…] [PLUGIN_RESOURCES='[{\"type\":\"kv\",\"name\":\"…\",\"binding\":\"…\"}]'] bash $0 <staging|production> [app-name] [--apply] [--force]" >&2; exit 2 ;;
 esac
 
 # apps/web — the package that owns the tomls and the wrangler devDependency (NOT the workspace root).
@@ -97,13 +97,15 @@ else
 fi
 
 HYPERDRIVE_NAME="${APP}-${ENV_NAME}"
+# NEON_DATABASE_URL is its older name, still read.
+DIRECT_DATABASE_URL="${DIRECT_DATABASE_URL:-${NEON_DATABASE_URL:-}}"
 DRIVER="${DATABASE_DRIVER:-$(sed -n 's/^DATABASE_DRIVER *= *"\([^"]*\)".*/\1/p' "$TOML" | head -1)}"
 DRIVER="${DRIVER:-postgres}"
 case "$DRIVER" in
   neon|postgres) ;;
   *) echo "DATABASE_DRIVER must be neon or postgres (got \"$DRIVER\")" >&2; exit 2 ;;
 esac
-# DATA_JURISDICTION (`pnpm provision neon` writes it from the database's region): the buckets and
+# DATA_JURISDICTION (`pnpm provision database` writes it from the database's region): the buckets and
 # the KV namespace are created in it. A jurisdiction is fixed at creation, so an existing resource
 # is never moved (docs/DEPLOY.md § Moving an existing app into a jurisdiction).
 JURISDICTION="$(sed -n 's/^DATA_JURISDICTION *= *"\([^"]*\)".*/\1/p' "$TOML" | head -1)"
@@ -140,12 +142,12 @@ if ! wr whoami >/dev/null 2>&1; then
   exit 1
 fi
 if [ "$DRIVER" = "postgres" ]; then
-  if [ -z "${NEON_DATABASE_URL:-}" ]; then
-    echo "NEON_DATABASE_URL is required under DATABASE_DRIVER=postgres (direct host of the ${ENV_NAME} Postgres)." >&2
+  if [ -z "${DIRECT_DATABASE_URL:-}" ]; then
+    echo "DIRECT_DATABASE_URL is required under DATABASE_DRIVER=postgres (direct host of the ${ENV_NAME} Postgres)." >&2
     exit 1
   fi
-  case "$NEON_DATABASE_URL" in
-    *-pooler.*) echo "warning: NEON_DATABASE_URL uses the -pooler host; Hyperdrive should point at the DIRECT host." >&2 ;;
+  case "$DIRECT_DATABASE_URL" in
+    *-pooler.*) echo "warning: DIRECT_DATABASE_URL uses the -pooler host; Hyperdrive should point at the DIRECT host." >&2 ;;
   esac
 fi
 
@@ -211,7 +213,7 @@ ensure_hyperdrive() {
   local status
   set +e
   # No read cache: it answers a read after the row it read has changed, and nothing clears it.
-  OUT="$(wr hyperdrive create "$name" --caching-disabled --connection-string="$NEON_DATABASE_URL" 2>&1 | redact)"
+  OUT="$(wr hyperdrive create "$name" --caching-disabled --connection-string="$DIRECT_DATABASE_URL" 2>&1 | redact)"
   status=$?
   set -e
   RESULT_ID=""

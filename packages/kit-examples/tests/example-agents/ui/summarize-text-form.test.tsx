@@ -45,8 +45,8 @@ describe('the summarize-text run form', () => {
   it('validates with the shared schema, and its input is the trimmed draft with defaults', async () => {
     const onInput = vi.fn()
     renderWithProviders(<Harness onInput={onInput} />)
-    // The fields arrive from the form's lazy module.
-    const text = await screen.findByLabelText('Text to summarise')
+    // The fields arrive from the form's lazy module, whose first import is slow on a busy machine.
+    const text = await screen.findByLabelText('Text to summarise', undefined, { timeout: 15_000 })
 
     // Empty text → a field error, no input
     fireEvent.click(screen.getByRole('button', { name: 'Run' }))

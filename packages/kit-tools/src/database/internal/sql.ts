@@ -143,3 +143,14 @@ export function isNeonUrl(url: string): boolean {
 export function toDirectNeonHost(connectionString: string): string {
   return connectionString.replace(/-pooler(?=\.[^/]*)/, '')
 }
+
+/**
+ * The role a URL's username names. Some hosts route by the username, `<role>.<branch or project>`
+ * (PlanetScale's `postgres.<branch id>`), and the server knows only the role: the suffix is taken
+ * off when the owner's URL carries the same one, so any other dotted name is still refused.
+ */
+export function roleOfUsername(username: string, ownerUsername: string): string {
+  const dot = ownerUsername.lastIndexOf('.')
+  const suffix = dot > 0 ? ownerUsername.slice(dot) : ''
+  return suffix && username.endsWith(suffix) ? username.slice(0, -suffix.length) : username
+}

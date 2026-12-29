@@ -93,6 +93,10 @@ End with `AskUserQuestion`, the first as the default:
 | **Check it really works** | `pnpm test` |
 | **Make it mine** | `/rf-start` for a new app with a design, or `/rf-adapt <slug>` for the rename alone |
 | **Add a capability** | `/rf-plugin add`, which shows what exists |
-| **Deploy it** | `/rf-provision`, which **they type**. It needs Cloudflare (Workers Paid), Neon and usually Resend |
+| **Deploy it** | `/rf-provision`, which **they type**. It needs Cloudflare (Workers Paid), a Postgres host (Neon by default) and usually Resend |
+
+**They ask for PlanetScale, or another Postgres host**: nothing changes here, because the local database stays in Docker.
+Write the choice in `docs/app/skills/rf-provision.md` (`The database is on PlanetScale: pass --database url.`), so
+the deploy uses it, and leave both tomls alone: provisioning edits them. Do not raise it yourself: the default is Neon.
 
 Leave the stack running unless they ask you to stop it.
