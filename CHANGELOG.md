@@ -7,6 +7,11 @@ copy of the kit forward without recreating anything its owner deleted.
 If you are running a copy: `pnpm kit:upgrade` tells you which of these you are missing. The 0.x
 notes are on the [`0.52` branch](https://github.com/rocketflare-dev/rocketflare/tree/0.52/docs/upgrades).
 
+## 1.27.1 — 2026-12-29
+
+`apps/web/migrations/meta/` now keeps only the newest drizzle snapshot, so a migration shows in a pull request as the lines its schema change made, not a copy of the whole schema.
+[Porting note](docs/upgrades/1.27.1.md).
+
 ## 1.27.0 — 2026-12-29
 
 Agents and chat with many connected services load the tools they need instead of being sent them all, their lists of tools no longer make an answer wait, and rate limits no longer slow down sign-in and public routes.
