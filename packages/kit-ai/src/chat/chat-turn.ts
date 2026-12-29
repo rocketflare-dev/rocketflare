@@ -83,7 +83,7 @@ import type { ConversationRow, MessageRow } from '../schema'
 import { conversations, messages } from '../schema'
 import { assertChatBudget } from '../spend/internal/budgets'
 import { recordUsage } from '../spend/usage'
-import { runStreamingChat, type Tool } from '../tool-loop/agent-loop'
+import { runStreamingChat, type Tool, type ToolCardsOption } from '../tool-loop/agent-loop'
 import {
   recheckedAfterCards,
   toolsForTurn,
@@ -131,6 +131,7 @@ import {
 } from './internal/approvals'
 import {
   chatMaxTurns,
+  chatToolCards,
   contextOf,
   contextTools,
   type OpenedChatContext,
@@ -166,6 +167,8 @@ interface ChatTurnParams {
    * assistant turns in the window — what a tool's source rule (`Tool.egressGuard`) is judged on.
    */
   egress?: EgressProvenance
+  /** How many tools of connected services are sent (`RunStreamingChatOptions.toolCards`). */
+  toolCards?: ToolCardsOption
   /** Set the thread's title from the user turn when it is the first one. */
   isFirstUserTurn: boolean
   /** Events emitted straight after `RUN_STARTED`, before the ids (`MESSAGES_SNAPSHOT`). */
@@ -393,6 +396,7 @@ export function streamChatTurn(c: AppContext, params: ChatTurnParams): Response 
               return awaitingApprovalResult(tool.name, question !== undefined)
             },
             ...(params.egress && { egress: params.egress }),
+            ...(params.toolCards !== undefined && { toolCards: params.toolCards }),
           })
         }
       )
@@ -858,6 +862,7 @@ export async function prepareChatTurn(
       return tools.map(({ tool, built }) => keptOwner(tool, built))
     },
     egress: { requesterUrls, earlierCalls },
+    toolCards: chatToolCards(context?.definition, earlierCalls),
     // `AGENT_MAX_TURNS` (30) is a budget for a Workflow step with a ten-minute timeout; an
     // interactive reply shares the Worker's CPU and subrequest budget, so it gets a lower cap.
     maxTurns: chatMaxTurns(cfg.AGENT_MAX_TURNS, context?.definition),

@@ -71,6 +71,11 @@ export const ATTR = {
   feedbackRating: 'rocketflare.feedback.rating',
   feedbackTarget: 'rocketflare.feedback.target',
   provider: 'rocketflare.provider',
+  /** On a model call made in a tool loop: numbers only, the last two estimated. */
+  toolsHeld: 'rocketflare.tools.held',
+  toolsSent: 'rocketflare.tools.sent',
+  toolDefinitionTokens: 'rocketflare.tools.definition_tokens',
+  toolCardTokens: 'rocketflare.tools.card_tokens',
   tags: 'rocketflare.tags',
   decisionKey: 'rocketflare.decision.key',
   decisionMethod: 'rocketflare.decision.method',
@@ -237,6 +242,7 @@ export function generationAttributes(params: {
   usage?: TokenUsage
   maxTokens?: number
   stopReason?: string
+  tools?: { held: number; sent: number; definitionTokens: number; cardTokens: number }
 }): SpanAttributes {
   const usage = params.usage
   const total = usage
@@ -260,6 +266,10 @@ export function generationAttributes(params: {
     [ATTR.oiPromptTokens]: usage?.inputTokens,
     [ATTR.oiCompletionTokens]: usage?.outputTokens,
     [ATTR.oiTotalTokens]: total,
+    [ATTR.toolsHeld]: params.tools?.held,
+    [ATTR.toolsSent]: params.tools?.sent,
+    [ATTR.toolDefinitionTokens]: params.tools?.definitionTokens,
+    [ATTR.toolCardTokens]: params.tools?.cardTokens,
   }
 }
 

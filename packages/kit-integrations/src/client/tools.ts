@@ -81,7 +81,12 @@ import {
   listDeclaredMcpTools,
   type McpDefinition,
 } from './mcp-declared'
-import { instructionsTool, type LongInstructions, MCP_INSTRUCTIONS_TOOL } from './mcp-instructions'
+import {
+  instructionsTool,
+  type LongInstructions,
+  MCP_INSTRUCTIONS_TOOL,
+  withLongText,
+} from './mcp-instructions'
 import { policyOf, remoteMcpTools, spokenName } from './mcp-tools'
 import { delegating, running } from './running'
 
@@ -139,6 +144,7 @@ export async function integrationTools(
     const text = longRemote.get(name)
     if (text) long.set(name, text)
   }
+  withLongText([...declared, ...remote], long)
   const reader = instructionsTool(long)
   return [...declared, ...remote, ...(reader ? [ownTool(reader, KIT_UNIT_IDS.integrations)] : [])]
 }
@@ -400,6 +406,7 @@ function wrap(
   const base: Tool = {
     ...tool,
     name,
+    service: definition.title,
     ...(tool.egress && !tool.egressAccepted && !tool.egressGuard
       ? { egressAccepted: `the organisation connected ${definition.title}` }
       : {}),

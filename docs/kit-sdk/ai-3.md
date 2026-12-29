@@ -6,6 +6,24 @@ Agent tools and agents, as a plugin writes them.
 
 The contents are in [`@rocketflare/kit-sdk/ai`](ai.md).
 
+## ToolApproval
+
+interface. Declared in `packages/kit-ai/src/tool-loop/agent-loop.ts`.
+
+An answered gate, as the loop consumes it — keyed by `toolCallId` in RunToolLoopOptions.approvals, built by the runtime from the resolved rows.
+
+```ts
+interface ToolApproval
+```
+
+- `interruptId: string`
+- `status: 'resolved' | 'cancelled'` — AG-UI's own vocabulary.
+- `input?: unknown` — Replaces the model's arguments when the approver edited them (`allowEdits`); re-validated server-side.
+- `note?: string`
+- `onReject: 'cancel_run' | 'tell_model'` — What this rejection means — `rejectionFor(spec)`, resolved once by the runtime.
+- `approvedCall: { name: string; input: unknown } | null` — The call the person was shown (`spec.tool`).
+- `approvedByUserId?: string | null` — Who answered — what the audit record names as the approver.
+
 ## ToolApprovalCard
 
 type. Declared in `packages/kit-ai/src/tool-loop/agent-loop.ts`.
@@ -65,6 +83,16 @@ interface ToolCallToAuthorize
 - `input: unknown`
 - `toolUseId: string`
 - `turn: number`
+
+## ToolCardsOption
+
+type. Declared in `packages/kit-ai/src/tool-loop/internal/tool-cards.ts`.
+
+How a loop sends many tools (`toolCards` on `runToolLoop`, `runStreamingChat` and what calls them).
+
+```ts
+type ToolCardsOption = | false | { /** Tools of a service that are sent in full on every turn, by the name the model calls. */ readonly always?: readonly string[] /** Tools an earlier reply of the same conversation used, newest first: sent at once, up to a limit. */ readonly used?: readonly string[] }
+```
 
 ## toolCtx
 

@@ -6,13 +6,13 @@ Agent tools and agents, as a plugin writes them.
 
 **Functions:** [`agentCtx`](#agentctx) · [`anyTermTsquery`](#anytermtsquery) · [`candidatePoolSize`](#candidatepoolsize) · [`chatModelAvailable`](#chatmodelavailable) · [`defineChatContext`](#definechatcontext) · [`defineTool`](#definetool) · [`describeAiError`](#describeaierror) · [`fuseByRank`](#fusebyrank) · [`isolateName`](ai-2.md#isolatename) · [`isRetryableAiError`](ai-2.md#isretryableaierror) · [`jobAi`](ai-2.md#jobai) · [`listAgents`](ai-2.md#listagents) · [`listBindableAgents`](ai-2.md#listbindableagents) · [`recordUsage`](ai-2.md#recordusage) · [`sameApprovalState`](ai-2.md#sameapprovalstate) · [`toolCtx`](ai-3.md#toolctx) · [`toolInputSchema`](ai-3.md#toolinputschema) · [`unitAi`](ai-3.md#unitai)
 
-**Constants:** [`APPROVAL_CARD_LIMITS`](#approval_card_limits)
+**Constants:** [`APPROVAL_CARD_LIMITS`](#approval_card_limits) · [`LOAD_TOOLS`](ai-2.md#load_tools)
 
 **Classes:** [`AiError`](#aierror) · [`AiNotConfiguredError`](#ainotconfigurederror) · [`StructuredOutputError`](ai-2.md#structuredoutputerror)
 
-**Interfaces:** [`AgentContext`](#agentcontext) · [`AgentCtx`](#agentctx-1) · [`AgentDecide`](#agentdecide) · [`AgentEvent`](#agentevent) · [`AgentInterruptAnswer`](#agentinterruptanswer) · [`AgentInterruptAsk`](#agentinterruptask) · [`AgentSummary`](#agentsummary) · [`ChatContextInput`](#chatcontextinput) · [`ChatMessage`](#chatmessage) · [`Decision`](#decision) · [`EgressGuard`](#egressguard) · [`FusedItem`](#fuseditem) · [`InterruptRequest`](ai-2.md#interruptrequest) · [`JobAi`](ai-2.md#jobai-1) · [`MapOptions`](ai-2.md#mapoptions) · [`McpToolAnnotations`](ai-2.md#mcptoolannotations) · [`ModelCallOptions`](ai-2.md#modelcalloptions) · [`OnceOptions`](ai-2.md#onceoptions) · [`PersonCtx`](ai-2.md#personctx) · [`PickOptions`](ai-2.md#pickoptions) · [`PickResult`](ai-2.md#pickresult) · [`SiftOptions`](ai-2.md#siftoptions) · [`SiftResult`](ai-2.md#siftresult) · [`StreamingToolCall`](ai-2.md#streamingtoolcall) · [`StructuredCallOptions`](ai-2.md#structuredcalloptions) · [`Tool`](ai-2.md#tool) · [`ToolApproval`](ai-2.md#toolapproval) · [`ToolCallInfo`](ai-3.md#toolcallinfo) · [`ToolCallToAuthorize`](ai-3.md#toolcalltoauthorize) · [`ToolCtx`](ai-3.md#toolctx-1) · [`ToolLoopCheckpoint`](ai-3.md#toolloopcheckpoint) · [`ToolLoopResult`](ai-3.md#toolloopresult) · [`ToolLoopStep`](ai-3.md#toolloopstep) · [`ToolMcpOptions`](ai-3.md#toolmcpoptions) · [`ToolRequester`](ai-3.md#toolrequester) · [`UnitAi`](ai-3.md#unitai-1) · [`UnitAiDeps`](ai-3.md#unitaideps) · [`UsageInput`](ai-3.md#usageinput)
+**Interfaces:** [`AgentContext`](#agentcontext) · [`AgentCtx`](#agentctx-1) · [`AgentDecide`](#agentdecide) · [`AgentEvent`](#agentevent) · [`AgentInterruptAnswer`](#agentinterruptanswer) · [`AgentInterruptAsk`](#agentinterruptask) · [`AgentSummary`](#agentsummary) · [`ChatContextInput`](#chatcontextinput) · [`ChatMessage`](#chatmessage) · [`Decision`](#decision) · [`EgressGuard`](#egressguard) · [`FusedItem`](#fuseditem) · [`InterruptRequest`](ai-2.md#interruptrequest) · [`JobAi`](ai-2.md#jobai-1) · [`MapOptions`](ai-2.md#mapoptions) · [`McpToolAnnotations`](ai-2.md#mcptoolannotations) · [`ModelCallOptions`](ai-2.md#modelcalloptions) · [`OnceOptions`](ai-2.md#onceoptions) · [`PersonCtx`](ai-2.md#personctx) · [`PickOptions`](ai-2.md#pickoptions) · [`PickResult`](ai-2.md#pickresult) · [`SiftOptions`](ai-2.md#siftoptions) · [`SiftResult`](ai-2.md#siftresult) · [`StreamingToolCall`](ai-2.md#streamingtoolcall) · [`StructuredCallOptions`](ai-2.md#structuredcalloptions) · [`Tool`](ai-2.md#tool) · [`ToolApproval`](ai-3.md#toolapproval) · [`ToolCallInfo`](ai-3.md#toolcallinfo) · [`ToolCallToAuthorize`](ai-3.md#toolcalltoauthorize) · [`ToolCtx`](ai-3.md#toolctx-1) · [`ToolLoopCheckpoint`](ai-3.md#toolloopcheckpoint) · [`ToolLoopResult`](ai-3.md#toolloopresult) · [`ToolLoopStep`](ai-3.md#toolloopstep) · [`ToolMcpOptions`](ai-3.md#toolmcpoptions) · [`ToolRequester`](ai-3.md#toolrequester) · [`UnitAi`](ai-3.md#unitai-1) · [`UnitAiDeps`](ai-3.md#unitaideps) · [`UsageInput`](ai-3.md#usageinput)
 
-**Types:** [`AgentToolContext`](#agenttoolcontext) · [`AiErrorCode`](#aierrorcode) · [`ApprovalCard`](#approvalcard) · [`ApprovalCardRow`](#approvalcardrow) · [`ApprovalCardState`](#approvalcardstate) · [`BindableAgent`](#bindableagent) · [`ChatContextTools`](#chatcontexttools) · [`ChatModelContext`](#chatmodelcontext) · [`DefinedTool`](#definedtool) · [`ImageBlock`](#imageblock) · [`ImageMediaType`](ai-2.md#imagemediatype) · [`McpToolScope`](ai-2.md#mcptoolscope) · [`ModelPrivacy`](ai-2.md#modelprivacy) · [`PluginAgent`](ai-2.md#pluginagent) · [`PluginStructuredOptions`](ai-2.md#pluginstructuredoptions) · [`PluginToolLoopOptions`](ai-2.md#plugintoolloopoptions) · [`StopReason`](ai-2.md#stopreason) · [`ToolApprovalCard`](ai-3.md#toolapprovalcard) · [`ToolAuthorization`](ai-3.md#toolauthorization) · [`ToolLoopExhaustion`](ai-3.md#toolloopexhaustion) · [`ToolSurface`](ai-3.md#toolsurface)
+**Types:** [`AgentToolContext`](#agenttoolcontext) · [`AiErrorCode`](#aierrorcode) · [`ApprovalCard`](#approvalcard) · [`ApprovalCardRow`](#approvalcardrow) · [`ApprovalCardState`](#approvalcardstate) · [`BindableAgent`](#bindableagent) · [`ChatContextTools`](#chatcontexttools) · [`ChatModelContext`](#chatmodelcontext) · [`DefinedTool`](#definedtool) · [`ImageBlock`](ai-2.md#imageblock) · [`ImageMediaType`](ai-2.md#imagemediatype) · [`McpToolScope`](ai-2.md#mcptoolscope) · [`ModelPrivacy`](ai-2.md#modelprivacy) · [`PluginAgent`](ai-2.md#pluginagent) · [`PluginStructuredOptions`](ai-2.md#pluginstructuredoptions) · [`PluginToolLoopOptions`](ai-2.md#plugintoolloopoptions) · [`StopReason`](ai-2.md#stopreason) · [`ToolApprovalCard`](ai-3.md#toolapprovalcard) · [`ToolAuthorization`](ai-3.md#toolauthorization) · [`ToolCardsOption`](ai-3.md#toolcardsoption) · [`ToolLoopExhaustion`](ai-3.md#toolloopexhaustion) · [`ToolSurface`](ai-3.md#toolsurface)
 
 ## AgentContext
 
@@ -329,6 +329,7 @@ interface ChatContextInput< Ref extends ZodType<Record<string, unknown>>, Hint e
 - `readOnly?: boolean` — Only questions.
 - `instructions?: string` — What the assistant is here for, in the unit's fixed words; never data.
 - `maxTurns?: number` — Model turns one reply may take, 1 to 20 (chat's own is 6).
+- `toolCards?: ChatContextDefinition['toolCards']` — Where the chat has many tools of connected services, it is sent a card for each and loads those it needs.
 
 ## ChatContextTools
 
@@ -472,13 +473,3 @@ interface FusedItem<T>
 - `rank: number`
 - `denseRank: number | null`
 - `lexicalRank: number | null`
-
-## ImageBlock
-
-type. Declared in `packages/kit-ai/src/models/types.ts`.
-
-An image a person's turn carries, for a model that reads images.
-
-```ts
-type ImageBlock = | { type: 'image'; mediaType: ImageMediaType; data: string } | { type: 'image'; url: string }
-```

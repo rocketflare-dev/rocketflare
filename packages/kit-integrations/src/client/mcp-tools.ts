@@ -233,6 +233,7 @@ function connectTool(
     name,
     description: `${server.title}, a service the organisation added for agents. Call this whenever the person asks to use ${server.title}: it says whether they are connected and what is still missing, and shows a Connect button when they need one. It does nothing else.`,
     label: `Checking ${server.title}`,
+    service: server.title,
     schema: z.object({}),
     // It sends nothing anywhere and reads nothing the model did not already have.
     egress: false,
@@ -297,6 +298,8 @@ function remoteTool(
     name,
     description: `[A tool of ${server.title}, a remote MCP server the organisation added; this description is the server's own.] ${own || listed.title || listed.name}`,
     label: `Using ${server.title}`,
+    service: server.title,
+    cardText: listed.description || listed.title || listed.name,
     schema,
     // The arguments go to the server, and what it answers is text the model reads.
     egress: true,

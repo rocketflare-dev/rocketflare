@@ -6,6 +6,16 @@ Agent tools and agents, as a plugin writes them.
 
 The contents are in [`@rocketflare/kit-sdk/ai`](ai.md).
 
+## ImageBlock
+
+type. Declared in `packages/kit-ai/src/models/types.ts`.
+
+An image a person's turn carries, for a model that reads images.
+
+```ts
+type ImageBlock = | { type: 'image'; mediaType: ImageMediaType; data: string } | { type: 'image'; url: string }
+```
+
 ## ImageMediaType
 
 type. Declared in `packages/kit-ai/src/models/types.ts`.
@@ -91,6 +101,16 @@ The agents that opt in (`bindable`) to being started by `event` — what an edit
 
 ```ts
 async function listBindableAgents( ctx: Pick<PluginContext, 'units'>, event: EventName | string ): Promise<BindableAgent[]>
+```
+
+## LOAD_TOOLS
+
+const. Declared in `packages/kit-ai/src/tool-loop/internal/tool-cards.ts`.
+
+The tool that loads others by name.
+
+```ts
+const LOAD_TOOLS = 'load_tools'
 ```
 
 ## MapOptions
@@ -326,6 +346,7 @@ Members of `RunToolLoopOptions` (`packages/kit-ai/src/tool-loop/agent-loop.ts`),
 - `onInterrupt?: (requests: InterruptRequest[]) => Promise<'throw' | 'return'>` — Called with the open gates before the loop stops for them.
 - `beforeTurn?: (turn: number) => Promise<ChatMessage[] | undefined>` — Awaited at the top of every turn, BEFORE the model is called.
 - `policy?: AgentPolicy` — The run's limits and what running out means (`AgentMeta.policy`) — pass the agent's `meta.policy`.
+- `toolCards?: ToolCardsOption` — How the tools of connected services (Tool.service) are sent when there are many.
 - `onExhausted?: (reason: ToolLoopExhaustion) => void | Promise<void>` — Awaited once before the `'final-answer'` salvage call, so a caller can show it is recovering.
 - `authorizeTool?: (call: ToolCallToAuthorize) => ToolAuthorization | Promise<ToolAuthorization>` — Decide, before anything else happens to it, whether a tool call may run at all — a deny by POLICY, where `requiresApproval` asks a PERSON.
 - `key?: string` — This loop's name in the journal, stable across attempts.
@@ -476,21 +497,7 @@ interface Tool<Input = unknown>
 - `mcp?: ToolMcpOptions` — How the tool reads to an MCP client.
 - `remoteMcp?: { readonly serverId: string; readonly slug: string }` — **A remote MCP server's tool**, offered here by `kit:integrations`.
 - `ownChoice?: { readonly integrationId: string /** The AI tool connection's server; null for an integration the code declares. */ readonly mcpServerId: string | null readonly toolName: string /** The tool's {@link Tool.alwaysAllowWarning}: show it before that answer is taken. */ readonly warning?: string }` — Set only by `kit:integrations`, when a call would use the requester's own account.
-
-## ToolApproval
-
-interface. Declared in `packages/kit-ai/src/tool-loop/agent-loop.ts`.
-
-An answered gate, as the loop consumes it — keyed by `toolCallId` in RunToolLoopOptions.approvals, built by the runtime from the resolved rows.
-
-```ts
-interface ToolApproval
-```
-
-- `interruptId: string`
-- `status: 'resolved' | 'cancelled'` — AG-UI's own vocabulary.
-- `input?: unknown` — Replaces the model's arguments when the approver edited them (`allowEdits`); re-validated server-side.
-- `note?: string`
-- `onReject: 'cancel_run' | 'tell_model'` — What this rejection means — `rejectionFor(spec)`, resolved once by the runtime.
-- `approvedCall: { name: string; input: unknown } | null` — The call the person was shown (`spec.tool`).
-- `approvedByUserId?: string | null` — Who answered — what the audit record names as the approver.
+- `service?: string` — The connected service this tool acts in, by the name a person knows it by ("Google").
+- `cardText?: string` — What the tool's card takes its one sentence from.
+- `longText?: { readonly text: string; readonly description: string }` — Set where Tool.description holds only the opening of a service's own words.
+- `onlyWithoutCards?: true` — The tool is of no use where there are cards, because `load_tools` does what it does.

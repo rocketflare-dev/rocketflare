@@ -67,6 +67,8 @@ export interface GenerationParams {
   metadata?: Record<string, unknown>
   /** `false`: record the call without its prompt or completion (a strict-privacy call). */
   content?: false
+  /** How many tools the loop held and sent, and the estimated tokens of what described them. */
+  tools?: { held: number; sent: number; definitionTokens: number; cardTokens: number }
 }
 
 export interface SpanParams {

@@ -548,6 +548,7 @@ describe('GenAI agent span conventions', () => {
           output: 'hello',
           startTime: new Date(),
           endTime: new Date(),
+          tools: { held: 136, sent: 9, definitionTokens: 2100, cardTokens: 4000 },
         })
         return 'ok'
       })
@@ -568,6 +569,13 @@ describe('GenAI agent span conventions', () => {
     const llm = body.resourceSpans[0]?.scopeSpans[0]?.spans.find(span =>
       span.attributes.some(a => a.key === 'gen_ai.input.messages')
     )
+    const numbers = llm?.attributes.filter(a => a.key.startsWith('rocketflare.tools.'))
+    expect(numbers?.map(a => [a.key, Number(Object.values(a.value)[0])])).toEqual([
+      ['rocketflare.tools.held', 136],
+      ['rocketflare.tools.sent', 9],
+      ['rocketflare.tools.definition_tokens', 2100],
+      ['rocketflare.tools.card_tokens', 4000],
+    ])
     const ref = llm?.attributes.find(a => a.key === 'gen_ai.input.messages_ref')?.value.stringValue
     expect(ref).toBe(`https://app.example.test/api/traces/${llm?.traceId}#${llm?.spanId}`)
     expect(JSON.stringify(await run('false'))).not.toContain('_ref')
