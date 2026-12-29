@@ -164,7 +164,8 @@ environment, or places the two differently, says so with its reason in `apps/web
 
 **A deploy registers these from the toml**, with nothing to create: the `AgentRunWorkflow` Workflow
 (`AGENT_RUN_WORKFLOW`, named `<app>-agent-run`), the `NotificationsHub` Durable Object (`NOTIFICATIONS_HUB`), Workers
-AI (`AI`), static assets (`ASSETS`), the Worker's binding to itself (`SELF`) and `CF_VERSION_METADATA`. To cap how many
+AI (`AI`), static assets (`ASSETS`), the Worker's binding to itself (`SELF`), the rate limiters
+(`RATE_LIMIT_<limit>_PER_MINUTE`; they do not appear in Cloudflare's dashboard) and `CF_VERSION_METADATA`. To cap how many
 agent runs execute at once in the account, add `concurrency = { limit = N }` to `[[workflows]]` in **both** tomls: a
 deploy without it removes the cap.
 

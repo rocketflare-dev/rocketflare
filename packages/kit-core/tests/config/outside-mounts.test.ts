@@ -271,7 +271,10 @@ describe('outside mounts — the tables the host mounts them in', () => {
     app.onError(errorHandler)
     app.use(
       '*',
-      platformMiddleware(c => ({ ...EMPTY_PLATFORM, rateLimiter: cloudflareRateLimiter(c.env) }))
+      platformMiddleware(c => ({
+        ...EMPTY_PLATFORM,
+        rateLimiter: cloudflareRateLimiter(c.env, { APP_URL: 'http://localhost:3000' }),
+      }))
     )
     const tables = outsideMountTables([
       {

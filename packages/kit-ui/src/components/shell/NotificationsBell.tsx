@@ -1,6 +1,5 @@
 /**
- * Header bell: unread count from `/api/notifications/unread-count`, the five newest unread
- * in a dropdown, mark-all-read, and a link to the full page. Subscribes to query state only;
+ * Header bell: the five newest unread in a dropdown and how many there are in all, from one request, mark-all-read, and a link to the full page. Subscribes to query state only;
  * the websocket store invalidates the keys. Notifications are tenant-scoped (403 `no_tenant`
  * without one), so the bell renders nothing for a global admin browsing `/admin` with no membership.
  */
@@ -8,11 +7,7 @@ import { BellIcon } from '@heroicons/react/24/outline'
 import { Link } from 'react-router'
 import { timeAgo } from '../../display/format'
 import { useAuth } from '../../hooks/useAuth'
-import {
-  useMarkNotificationsRead,
-  useNotifications,
-  useUnreadCount,
-} from '../../hooks/useNotifications'
+import { useMarkNotificationsRead, useNotifications } from '../../hooks/useNotifications'
 import { useNotificationLink } from '../../navigation/notificationLink'
 import { EmptyState } from '../shared/EmptyState'
 
@@ -23,11 +18,10 @@ export function NotificationsBell() {
 }
 
 function TenantNotificationsBell() {
-  const { data: unread } = useUnreadCount()
   const { data } = useNotifications({ unreadOnly: true, pageSize: 5 })
   const markRead = useMarkNotificationsRead()
   const notificationLink = useNotificationLink()
-  const count = unread?.count ?? 0
+  const count = data?.pagination.total ?? 0
   const items = data?.items ?? []
 
   return (

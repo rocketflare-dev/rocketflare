@@ -36,7 +36,10 @@ notificationsRouter.get('/unread-count', async c => {
 })
 
 notificationsRouter.post('/read', validate('json', markNotificationsReadRequestSchema), async c => {
-  const { db, tenantId, auth } = withAuthAndDb(c)
-  const updated = await markMyNotificationsRead({ db, tenantId, auth }, c.req.valid('json'))
+  const { db, tenantId, auth, realtime } = withAuthAndDb(c)
+  const updated = await markMyNotificationsRead(
+    { db, tenantId, auth, realtime },
+    c.req.valid('json')
+  )
   return c.json({ updated })
 })

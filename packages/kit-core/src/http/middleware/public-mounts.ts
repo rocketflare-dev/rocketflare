@@ -20,13 +20,16 @@ import { type MountedRouter, mountRouter } from '../lazy-router'
 import type { AppEnv } from '../types'
 import { type BodyLimitOverride, isUnderPrefix } from './body-limit'
 import type { PluginPublicMount, PluginPublicMountOptions } from './internal/public-types'
-import { rateLimit } from './rate-limit'
+import { RATE_LIMITS_PER_MINUTE, rateLimit } from './rate-limit'
 
 /**
  * 120 requests / 60 s / IP — two a second sustained is generous for a consent callback, a SAML
  * ACS or a SCIM client, and still bounds what one address can make the handler verify.
  */
-export const PUBLIC_MOUNT_RATE_LIMIT = { max: 120, windowSeconds: 60 } as const
+export const PUBLIC_MOUNT_RATE_LIMIT = {
+  max: RATE_LIMITS_PER_MINUTE.relaxed,
+  windowSeconds: 60,
+} as const
 
 /** The bucket a public mount's limiter writes, so two plugins (or two prefixes) never share one. */
 function publicMountRateLimitName(prefix: string): string {

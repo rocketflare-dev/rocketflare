@@ -16,7 +16,7 @@ import {
 import { cloudflareJobs, type JobsBindings } from './jobs'
 import { cloudflareMailer, type MailerBindings } from './mailer'
 import { cloudflarePublicSiteSwitches } from './public-site-switches'
-import { cloudflareRealtime, type HubBindings } from './realtime'
+import { cloudflareRealtime, type HubBindings, type HubInstrumentation } from './realtime'
 import { cloudflareRuns, cloudflareVersionId, type RunBindings } from './runs'
 import { cloudflareBucket, cloudflareStorage, type StorageBindings } from './storage'
 
@@ -30,21 +30,27 @@ export type CloudflareBindings = AiBindings &
   RunBindings &
   StorageBindings
 
+export interface CloudflarePlatformOptions {
+  /** Wraps every call to the realtime hub: an app's own tracer puts a span around it. */
+  readonly instrumentHub?: HubInstrumentation
+}
+
 /**
  * The runtime's platform: `jobs` is the raw `JOBS_QUEUE` producer. The app gives it its job
  * contracts (`platformWithContracts`, `kit.platform`) before any kit code is handed it.
  */
 export function cloudflarePlatform(
   env: CloudflareBindings,
-  config: CoreConfig
+  config: CoreConfig,
+  options: CloudflarePlatformOptions = {}
 ): Platform<JobsQueue> {
   return {
     jobs: cloudflareJobs(env),
     storage: cloudflareStorage(env, config),
     bucket: (binding, s3Name) => cloudflareBucket(env, config, binding, s3Name),
-    realtime: cloudflareRealtime(env, config),
+    realtime: cloudflareRealtime(env, config, options.instrumentHub),
     runs: cloudflareRuns(env),
-    rateLimiter: cloudflareRateLimiter(env),
+    rateLimiter: cloudflareRateLimiter(env, config),
     locks: cloudflareLocks(env),
     publicSiteSwitches: cloudflarePublicSiteSwitches(env),
     ai: cloudflareAi(env),

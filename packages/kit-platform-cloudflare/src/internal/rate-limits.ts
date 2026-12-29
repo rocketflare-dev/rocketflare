@@ -1,18 +1,31 @@
 /**
- * `RateLimiter` and `Locks` over the `RATE_LIMIT_KV` namespace. The only file that reads or writes
- * it for either; kit code holds `platform.rateLimiter` / `platform.locks` and never sees the KV.
+ * `RateLimiter` and `Locks` on Cloudflare; kit code holds `platform.rateLimiter` / `platform.locks`
+ * and never sees a binding.
  *
- * - **Rate limit**: a sliding window over a JSON array of hit times (ms) stored under the caller's
+ * - **Rate limit, by binding**: Cloudflare's rate limiting binding, for a limit the tomls bind one
+ *   for (`[[ratelimits]]`, found by name: `RATE_LIMIT_<max>_PER_MINUTE`, or `RATE_LIMIT_<max>_PER_10_SECONDS`).
+ *   It counts in the memory of the Cloudflare location and adds almost no wait. It answers yes or no only:
+ *   `remaining` is then the most there can be, and `retryAfterSeconds` the whole period. Keys start with
+ *   the app's `APP_URL`: a `namespace_id` is shared by every Worker of the account that names it.
+ * - **Rate limit, over `RATE_LIMIT_KV`**: every other limit (another number, a longer window), an app
+ *   without the bindings, and a binding that throws. A sliding window over a JSON array of hit times (ms) stored under the caller's
  *   key verbatim (`rl:<name>:<ip>`, `rl:auth-email:<hash>`, `rl:mcp:…`). A refused request records
- *   nothing; `retryAfterSeconds` is when the oldest hit in the window leaves it (at least 1).
+ *   nothing; `retryAfterSeconds` is when the oldest hit in the window leaves it (at least 1). KV refuses a
+ *   second write to one key within a second: the request was allowed, so it goes on uncounted, unless
+ *   the caller asked for `onStoreError: 'throw'`.
  * - **Locks**: `op_lock:<key>` holds `{ startedAt }` for `max(60, ttlSeconds)`; `release` deletes it.
  *
- * Neither is atomic: each is a KV read, then a write, and KV is eventually consistent across
+ * No KV half is atomic: each is a KV read, then a write, and KV is eventually consistent across
  * locations. Two requests racing can both pass the last slot of a window, or both take a lock.
  * Right for login throttling and for keeping a double-click from running a deletion twice; not
  * for billing, and not a mutex a correctness argument may rest on.
  */
-import type { Locks, RateLimitDecision, RateLimiter } from '@rocketflare/kit-core/platform/types'
+import type {
+  Locks,
+  RateLimitDecision,
+  RateLimiter,
+  RateLimitRequest,
+} from '@rocketflare/kit-core/platform/types'
 
 /** The part of a KV namespace both use — `KVNamespace` deployed, `MemoryKV` in tests. */
 export interface RateLimitKv {
@@ -21,9 +34,32 @@ export interface RateLimitKv {
   delete(key: string): Promise<void>
 }
 
-/** The namespace as this file uses it. */
+/** The namespace as this file uses it. The rate limiting bindings are found by name (`bindingFor`). */
 export interface RateLimitBindings {
   RATE_LIMIT_KV?: KVNamespace
+}
+
+/** The part of a rate limiting binding this file uses: `RateLimit` deployed, a fake in tests. */
+export interface RateLimitBinding {
+  limit(options: { key: string }): Promise<{ success: boolean }>
+}
+
+/** The binding's name for a limit it can hold; null for a period Cloudflare does not count in. */
+export function rateLimitBindingName({
+  max,
+  windowSeconds,
+}: Pick<RateLimitRequest, 'max' | 'windowSeconds'>): string | null {
+  if (windowSeconds === 60) return `RATE_LIMIT_${max}_PER_MINUTE`
+  if (windowSeconds === 10) return `RATE_LIMIT_${max}_PER_10_SECONDS`
+  return null
+}
+
+function bindingFor(env: object, options: RateLimitRequest): RateLimitBinding | null {
+  const name = rateLimitBindingName(options)
+  const bound = name ? (env as Record<string, unknown>)[name] : undefined
+  return typeof (bound as RateLimitBinding | undefined)?.limit === 'function'
+    ? (bound as RateLimitBinding)
+    : null
 }
 
 /** The sliding window over `kv`: read the hits, drop stale ones, decide, write back. */
@@ -44,9 +80,13 @@ export function kvRateLimiter(kv: RateLimitKv): RateLimiter {
       }
       hits.push(now)
       // KV enforces a 60s minimum TTL; the window filter above is what actually bounds the count.
-      await kv.put(key, JSON.stringify(hits), {
-        expirationTtl: Math.max(60, options.windowSeconds),
-      })
+      try {
+        await kv.put(key, JSON.stringify(hits), {
+          expirationTtl: Math.max(60, options.windowSeconds),
+        })
+      } catch (error) {
+        if (options.onStoreError === 'throw') throw error
+      }
       return { allowed: true, remaining: options.max - hits.length, retryAfterSeconds: 0 }
     },
   }
@@ -69,9 +109,28 @@ export function kvLocks(kv: RateLimitKv): Locks {
   }
 }
 
-/** The limiter, or `null` without the binding (tests, zero-config dev): nothing is then limited. */
-export function cloudflareRateLimiter(env: RateLimitBindings): RateLimiter | null {
-  return env.RATE_LIMIT_KV ? kvRateLimiter(env.RATE_LIMIT_KV) : null
+/** The limiter, or `null` without `RATE_LIMIT_KV` (tests, zero-config dev): nothing is then limited. */
+export function cloudflareRateLimiter(
+  env: RateLimitBindings,
+  config: { readonly APP_URL: string }
+): RateLimiter | null {
+  if (!env.RATE_LIMIT_KV) return null
+  const kv = kvRateLimiter(env.RATE_LIMIT_KV)
+  return {
+    async check(key, options) {
+      const binding = bindingFor(env, options)
+      if (!binding) return kv.check(key, options)
+      let success: boolean
+      try {
+        ;({ success } = await binding.limit({ key: `${config.APP_URL} ${key}` }))
+      } catch {
+        return kv.check(key, options)
+      }
+      return success
+        ? { allowed: true, remaining: options.max - 1, retryAfterSeconds: 0 }
+        : { allowed: false, remaining: 0, retryAfterSeconds: options.windowSeconds }
+    },
+  }
 }
 
 /** The lock store, or `null` without the binding: a locked operation then simply runs. */

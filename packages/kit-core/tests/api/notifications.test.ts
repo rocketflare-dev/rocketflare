@@ -3,6 +3,10 @@
  */
 
 import {
+  createTestEnv,
+  stubs,
+} from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import {
   createTestSession,
   createTestTenantWithUser,
   createTestUser,
@@ -94,6 +98,31 @@ describe('/api/notifications', () => {
         )
       ).count
     ).toBe(0)
+  })
+
+  it('marking read tells that person’s other windows, and nobody when nothing changed', async () => {
+    const { user, tenant } = await createTestTenantWithUser(db, 'member')
+    const cookie = sessionCookieHeader(await createTestSession(db, user.id, tenant.id))
+    await notify(db, { tenantId: tenant.id, userId: user.id, type: 'system', title: 'one' })
+    const env = createTestEnv()
+    const read = () =>
+      request(
+        '/api/notifications/read',
+        { method: 'POST', headers: cookie },
+        { json: { all: true }, env }
+      )
+    expect(await json(await read())).toEqual({ updated: 1 })
+    const told = {
+      tenantId: tenant.id,
+      args: [
+        'broadcastToUsers',
+        [user.id],
+        expect.objectContaining({ type: 'notification.read', tenantId: tenant.id }),
+      ],
+    }
+    expect(stubs(env).hub.broadcasts).toEqual([told])
+    expect(await json(await read())).toEqual({ updated: 0 })
+    expect(stubs(env).hub.broadcasts).toEqual([told])
   })
 
   it('401 unauthenticated; 400 for a bad read body', async () => {

@@ -74,8 +74,9 @@ decision is in kit-core's `identity/`, so an app may rewrite a login route and k
 **Known gaps**
 - **Sessions and limits**: nobody can list a person's sessions or end one of them elsewhere: they sign out of this one, or
   of all (Your account, "Sign out everywhere"). Past five sign-in mails to one mailbox
-  in 15 minutes the route still answers 202 and sends nothing. The login rate limit and the operation locks sit on KV,
-  so two simultaneous callers can both pass: a guard against a double click, not a mutex. A global admin who enters a
+  in 15 minutes the route still answers 202 and sends nothing. The login rate limit counts apart in each
+  Cloudflare location, and the operation locks sit on KV, so two simultaneous callers can both pass: a guard against a
+  double click, not a mutex. A global admin who enters a
   suspended organisation is refused `/api/admin/*` until they switch
 - **Native apps**: an app's session ends from the app, at its bound, or with all the person's others; signing the
   browser out leaves the app signed in; somebody under an SSO rule whose browser session is older than the upgrade signs

@@ -6,6 +6,8 @@
 
 **Functions:** [`clearFlowCookie`](#clearflowcookie) · [`cookieJar`](#cookiejar) · [`createRouter`](#createrouter) · [`pageWindow`](#pagewindow) · [`rateLimit`](#ratelimit) · [`readFlowCookie`](#readflowcookie) · [`requestCtx`](#requestctx) · [`setFlowCookie`](#setflowcookie) · [`validate`](#validate)
 
+**Constants:** [`RATE_LIMITS_PER_MINUTE`](#rate_limits_per_minute)
+
 **Interfaces:** [`CookieJar`](#cookiejar-1) · [`DetachedCtx`](#detachedctx) · [`PersonCtx`](#personctx) · [`PluginPublicMountOptions`](#pluginpublicmountoptions) · [`PublicSiteCsp`](#publicsitecsp) · [`PublicSiteFormPath`](#publicsiteformpath) · [`PublicSitesDeclaration`](#publicsitesdeclaration) · [`RequestCtx`](#requestctx-1) · [`RequestVisibility`](#requestvisibility) · [`UnitCookieJar`](#unitcookiejar) · [`UnitRateLimitOptions`](#unitratelimitoptions)
 
 **Types:** [`AppRouter`](#approuter) · [`PluginMount`](#pluginmount) · [`PluginPublicMount`](#pluginpublicmount)
@@ -210,6 +212,16 @@ interface PublicSitesDeclaration
 - `visitors?: true | PublicSiteVisitors` — Let external people (a role the app registered with `external: true`) sign in on these hosts.
 - `previews?: (pathname: string) => boolean` — Which paths show the site to its own staff and to nobody else, such as an unpublished page.
 - `` cache?: { generation: (env: RegisteredBindings, config: AppConfig) => Promise<string | null> /** A function receives the request's pathname, for a path that may live longer than a page. */ ttlSeconds: number | ((pathname: string) => number) /** * Stored separately for each value: a format negotiated from `Accept`, for example. Return * `null` for no variant. Keep the set of values small and fixed, … `` — Omitted = no caching.
+
+## RATE_LIMITS_PER_MINUTE
+
+const. Declared in `packages/kit-core/src/http/middleware/rate-limit.ts`.
+
+The standard limits, in requests a minute.
+
+```ts
+const RATE_LIMITS_PER_MINUTE = { … } as const
+```
 
 ## rateLimit
 

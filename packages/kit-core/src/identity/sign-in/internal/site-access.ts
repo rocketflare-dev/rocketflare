@@ -47,7 +47,7 @@ import {
 } from '../../../http/errors'
 import type { PublicSiteBinding } from '../../../http/internal/public-site-hosts'
 import { publicSiteBindingFor } from '../../../http/middleware/public-site-claims'
-import { enforceRateLimit } from '../../../http/middleware/rate-limit'
+import { enforceRateLimit, RATE_LIMITS_PER_MINUTE } from '../../../http/middleware/rate-limit'
 import { platformReplacingStampAs } from '../../../jobs/internal/job-actor'
 import { requireJobsQueue } from '../../../jobs/internal/producer'
 import type { Logger } from '../../../observability/logger'
@@ -95,7 +95,7 @@ export interface SiteVisitorDeps extends SiteAccessDeps {
 }
 
 /** Requests for a link from one IP address, on one host, whatever the address asked for. */
-export const SITE_LINK_RATE_LIMIT = { max: 10, windowSeconds: 60 }
+export const SITE_LINK_RATE_LIMIT = { max: RATE_LIMITS_PER_MINUTE.strict, windowSeconds: 60 }
 
 /** The largest `profile` a registration may carry, as JSON in UTF-8 bytes. */
 export const SITE_PROFILE_MAX_BYTES = 4096

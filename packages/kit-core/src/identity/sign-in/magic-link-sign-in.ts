@@ -130,6 +130,8 @@ export async function recipientMailAllowed(
   const decision = await limiter.check(`rl:auth-email:${bucket}`, {
     max: RECIPIENT_MAIL_MAX,
     windowSeconds: RECIPIENT_MAIL_WINDOW_SECONDS,
+    // A burst KV will not count must not become a burst of mail to one person.
+    onStoreError: 'throw',
   })
   return decision.allowed
 }

@@ -333,13 +333,25 @@ export interface RunEngine<Params = unknown> {
 
 export interface RateLimitDecision {
   allowed: boolean
+  /** The most that can be left: a runtime that counts approximately may not know better. */
   remaining: number
+  /** A wait after which a check is admitted again; never more than the window. */
   retryAfterSeconds: number
 }
 
-/** A sliding-window counter per key. */
+export interface RateLimitRequest {
+  max: number
+  windowSeconds: number
+  /**
+   * What an allowed check does when it could not be counted. Default: it is allowed. `throw`: it
+   * fails, for a limit whose cost falls on somebody else (mail to one address).
+   */
+  onStoreError?: 'throw'
+}
+
+/** A counter per key over a window. */
 export interface RateLimiter {
-  check(key: string, options: { max: number; windowSeconds: number }): Promise<RateLimitDecision>
+  check(key: string, options: RateLimitRequest): Promise<RateLimitDecision>
 }
 
 /**

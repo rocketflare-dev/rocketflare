@@ -27,6 +27,7 @@ interface LimitsImplementation
 ```
 
 - `readonly name: string` — The runtime's name, in the suite's title.
+- `readonly approximate?: true` — The limiter counts approximately.
 - `create(): LimitsInstance`
 
 ## LimitsInstance
@@ -40,7 +41,7 @@ interface LimitsInstance
 ```
 
 - `readonly rateLimiter: RateLimiter`
-  - `check(key: string, options: { max: number; windowSeconds: number }): Promise<RateLimitDecision>`
+  - `check(key: string, options: RateLimitRequest): Promise<RateLimitDecision>`
 - `readonly locks: Locks`
   - `acquire(key: string, ttlSeconds: number): Promise<boolean>`
   - `release(key: string): Promise<void>`
