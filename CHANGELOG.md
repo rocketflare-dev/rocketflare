@@ -7,6 +7,11 @@ copy of the kit forward without recreating anything its owner deleted.
 If you are running a copy: `pnpm kit:upgrade` tells you which of these you are missing. The 0.x
 notes are on the [`0.52` branch](https://github.com/rocketflare-dev/rocketflare/tree/0.52/docs/upgrades).
 
+## 1.27.0 — 2026-12-29
+
+Agents and chat with many connected services load the tools they need instead of being sent them all, their lists of tools no longer make an answer wait, and rate limits no longer slow down sign-in and public routes.
+[Porting note](docs/upgrades/1.27.0.md).
+
 ## 1.26.0 — 2026-12-28
 
 A person whose role is confined to part of an app can finish an upload there again, an upgrade no longer brings 458,000 lines of test fixtures, and its report asks about several things earlier notes missed.
