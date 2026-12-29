@@ -660,7 +660,7 @@
     "kit-core": {
       "name": "@rocketflare/kit-core",
       "version": "1.26.0",
-      "digest": "9ac236c41f958d5eed95781eedae29e695c989ccdcdf1ff389dafd34cf9ea94f",
+      "digest": "22da878e298242fedb9322e91cdd1966ab645217a262aab50e5c364ab4056835",
       "dependencies": {
         "@casl/ability": "7.1.1",
         "@hono/zod-validator": "0.9.1",
@@ -846,7 +846,7 @@
         "src/notifications/tables/notifications.ts": "4e7c2f74fd77c7470b5d43725c985b6ce7f49cf30d23fef983baa59f1e0bfbc1",
         "src/observability/internal/context.ts": "19fb5a5c5bad7e78980a47e6bdbb3db4123e7131ea6a4f7b170f9af264be4577",
         "src/observability/internal/genai-attributes.ts": "255da0475f90d4f9bfaf2d77bedf9be3ae943299d948d51453209e3d748571d4",
-        "src/observability/internal/recorder.ts": "b6d65d1a3637de9d1c0946fdd04a67e3b733428e592779569bedb992942d617a",
+        "src/observability/internal/recorder.ts": "47d2517edb1b2d906e550546ef3bab95bba00a9b4799ff6f75dfb9dbdbb7cc2b",
         "src/observability/internal/span-store.ts": "0e6410106b40b20f0588bce3df29b45a3719904d6d95cca73e77831b8f9f3705",
         "src/observability/internal/trace-ids.ts": "fc6a7e5c28fa91054f0bc7414af27c1e3fa07a6c3bd6023196408e656ff4ae3d",
         "src/observability/internal/tracer.ts": "ff4fbb2b3467af7abdc08ccfaa7fbe8183f267cf6be5da0820bd8550dfb09ee3",
@@ -1094,7 +1094,7 @@
         "tests/config/logger-browser.test.ts": "1f26924a401a8819515128bd39280f6e436c0b988978f9556e4aa17258a9edfa",
         "tests/config/logger-errors.test.ts": "6a596d9a9507fd3f49ad98d85e1a158955b864bd4a8c67a9caf356551e2cee39",
         "tests/config/native-apps.test.ts": "cc5e38668e581b1118b75ea9f027af4c1dbc45d66d99218a27f1cb0929698ace",
-        "tests/config/observability.test.ts": "9ddbdd5be6051433cc4d7cefbe01b2b62999cb411f0d1c5f94e9f7785ecd29c7",
+        "tests/config/observability.test.ts": "bfecedb6c57701b3ecc9f789307112a83ae3422444f90ce6a2251d76cdf8d29f",
         "tests/config/outgoing-email.test.ts": "793b6815e9a3501525ec058e2e4ff5efec5dd13b2ecd2d2cc1824c54e8af4625",
         "tests/config/outside-mounts.test.ts": "20eede5cc97b2fcbebeab84264f732ea53c068fa81290e66ab20b7d6bd09107f",
         "tests/config/permissions.test.ts": "14cb40fa6f56a404e03f6560e275c78f1e46c03be02e16c2a7a184796665c931",

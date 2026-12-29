@@ -129,6 +129,8 @@ integrations' requests are traced for you. The rest is yours, in the change that
 - **A job that asks a model, calls a service or has several steps opens a trace**: `withAgentTrace('<type>', { tracer:
   ctx.tracer ?? noopTracer, tenantId, kind: 'job', spanName: 'invoke_workflow <type>' }, run)` from
   `@rocketflare/kit-sdk/observability`, where `ctx` is the handler's own argument (`jobCtx(ctx)` carries no tracer). Without one, a tool call or a search inside it records nothing
+- **Work on private text is traced too, with `content: false` on its trace**: that it ran, what it called and how it failed, never
+  what was read, asked or answered
 - **A step of your own is a `traceStep`** (a call to a service or a model with no client of the kit's, a slow computation),
   recorded only under an open trace. Name it for the code, never for the data
 - **A failure is an error on its span**: throw, or give the tool `failureType`, which reads the answer and returns a word

@@ -378,6 +378,28 @@ describe('nesting', () => {
     ])
   })
 
+  it('keeps a failed tool’s words only where content is kept: else the kind of failure alone', async () => {
+    const said = async (captureContent: boolean, content?: false) => {
+      const { tracer, spans } = collectingTracer(captureContent)
+      const trace = tracer.startTrace({ name: 'x', ...(content === false && { content }) })
+      trace
+        .span({ name: 'execute_tool a', kind: 'tool' })
+        .end({ error: 'no channel private words' })
+      trace.span({ name: 'work', kind: 'span' }).end({ error: new TypeError('private words') })
+      trace.end()
+      await tracer.flush()
+      return spans.filter(s => !s.root)
+    }
+    expect((await said(true))[0]?.statusMessage).toContain('private words')
+    const [tool, work] = await said(false)
+    expect(tool).toMatchObject({ status: 'error', statusMessage: 'error' })
+    expect(JSON.stringify(tool)).not.toContain('private words')
+    expect(work?.statusMessage).toContain('private words')
+    const strict = await said(true, false)
+    expect(strict.map(s => s.statusMessage)).toEqual(['error', 'TypeError'])
+    expect(JSON.stringify(strict)).not.toContain('private words')
+  })
+
   it('a tool that answers an error is an error span; the error of the body fails the root and rethrows', async () => {
     const { tracer, spans } = collectingTracer()
     const bad: Tool<{ n: number }> = {
