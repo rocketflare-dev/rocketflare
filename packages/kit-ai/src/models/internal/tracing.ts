@@ -55,6 +55,9 @@ export function traceChatClient(
       level: error ? 'ERROR' : 'DEFAULT',
       statusMessage: error ? (error instanceof Error ? error.message : String(error)) : undefined,
       metadata: { maxTokens: params.maxTokens, stopReason: result?.stopReason },
+      ...(params.toolNumbers && {
+        tools: { ...params.toolNumbers, sent: params.tools?.length ?? 0 },
+      }),
     })
   }
   return {

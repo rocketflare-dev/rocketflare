@@ -230,7 +230,8 @@ once, with no message of the person's. A page can carry a chat about what it sho
 and the page renders `ChatPanel`. Its threads are the person's own, one per record until they start another, listed in
 the Chat page under the record's kind with the same tools there. A person who may no longer open the record can send
 nothing more, and still reads there what they were told while they could: a decision, since it is their own
-conversation, as an email would be. One tool list serves chat, agents and MCP, each tool declaring whether it can send data out; the
+conversation, as an email would be. One tool list serves chat, agents and MCP, each tool declaring whether it can send data out; where
+connected services bring many, chat and runs send the model a "Tool card" for each and it loads the ones it needs; the
 "Autonomy tier" of a set is computed (the unit inventory, Settings → Domains, lists it), and "The trifecta" (a tool
 that reads content beside one that can send it out) is refused everywhere. An agent run is a row, then a durable
 Workflow instance that can ask a person, decide, spawn children and be replayed; a run whose requester was removed or

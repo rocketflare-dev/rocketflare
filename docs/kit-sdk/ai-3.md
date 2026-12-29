@@ -6,6 +6,67 @@ Agent tools and agents, as a plugin writes them.
 
 The contents are in [`@rocketflare/kit-sdk/ai`](ai.md).
 
+## Tool
+
+interface. Declared in `packages/kit-ai/src/tool-loop/agent-loop.ts`.
+
+A tool the model may call.
+
+```ts
+interface Tool<Input = unknown>
+```
+
+- `name: string`
+- `description: string`
+- `label?: string | { bivarianceHack(input: NoInfer<Input>): string }['bivarianceHack']` — What the kit chat shows a person while this tool runs (`'Looking up a customer'`), in place of the wire name.
+- `promptHint?: string` — One sentence for the model about when to use this tool, appended to the system prompt on the turns this tool is offered (chat and agent runs) and on no other — so an app need not rewrite the `chat` prompt to explain its tools.
+- `schema: ZodType<Input>` — zod schema for the input — validated before `handler` runs and rendered to JSON Schema for the model.
+- `handler?(input: Input, call?: ToolCallInfo): Promise<string>` — Method syntax on purpose.
+- `sideEffects?: boolean` — The handler changes something outside the run — sends, writes, charges.
+- `egress: boolean` — **Can this tool send your data outside your organisation — by email, a webhook, a web request, or by publishing a page?** `true` for a handler that emails, calls a webhook, fetches a URL, calls a remote MCP tool, or writes something another organisation or the public can see (a published page).
+- `readsContent?: boolean` — The tool returns this organisation's text for the model to read — a document, a message, a record's free text.
+- `egressGuard?: EgressGuard` — **A source rule on an egress tool that requests a URL** (`fetch_page`).
+- `egressAccepted?: string` — **A recorded acceptance of this tool's egress**, naming who receives it and why that is acceptable (`'the query goes to the organisation's contracted search provider'`).
+- `durable?: boolean` — The handler is safe to run again with the same ToolCallInfo.idempotencyKey — the system it writes to deduplicates on it.
+- `requiresApproval?: boolean` — Gate this call on a person.
+- `requiresApprovalWhen?(input: Input): boolean` — Gate only the calls that matter (`input => input.recipients.length > 10`), overriding Tool.requiresApproval.
+- `asksInRuns?: true` — In an agent run it asks a person before every call, as requiresApproval does, though in chat it does not.
+- `ownContextCheck?: string` — In a chat on a page (`defineChatContext`), the kit refuses a call that acts and names another record than the open one in a field the context's ref has too (`leadId`).
+- `approvalMessage?: string` — The question a person is asked.
+- `approvalCard?( input: Input, call?: Pick<ToolCallInfo, 'context' | 'thread'> ): Promise<ToolApprovalCard> | ToolApprovalCard` — **What the person reads before they approve this call in chat**, worked out here from the parsed input.
+- `alwaysAllowWarning?: string` — On an integration's tool.
+- `allowEdits?: boolean` — May the approver change the arguments before approving? The route re-validates the edit.
+- `onReject?: 'cancel_run' | 'tell_model'` — What a rejection does.
+- `surfaces?: readonly ToolSurface[]` — Where the tool is offered.
+- `isFailure?: (text: string) => boolean` — Does this answer say the call failed? Asked after a call a person approved in chat, so its card never says "done" over a failure.
+- `failureType?: (text: string) => string | null` — What kind of failure this answer says it was, for the tool's span (`error.type`).
+- `cards?(result: string, input: Input): readonly UnitChatCard[]` — **Cards for the chat** (`UnitChatCard`).
+- `mcp?: ToolMcpOptions` — How the tool reads to an MCP client.
+- `remoteMcp?: { readonly serverId: string; readonly slug: string }` — **A remote MCP server's tool**, offered here by `kit:integrations`.
+- `ownChoice?: { readonly integrationId: string /** The AI tool connection's server; null for an integration the code declares. */ readonly mcpServerId: string | null readonly toolName: string /** The tool's {@link Tool.alwaysAllowWarning}: show it before that answer is taken. */ readonly warning?: string }` — Set only by `kit:integrations`, when a call would use the requester's own account.
+- `service?: string` — The connected service this tool acts in, by the name a person knows it by ("Google").
+- `cardText?: string` — What the tool's card takes its one sentence from.
+- `longText?: { readonly text: string; readonly description: string }` — Set where Tool.description holds only the opening of a service's own words.
+- `onlyWithoutCards?: true` — The tool is of no use where there are cards, because `load_tools` does what it does.
+
+## ToolApproval
+
+interface. Declared in `packages/kit-ai/src/tool-loop/agent-loop.ts`.
+
+An answered gate, as the loop consumes it — keyed by `toolCallId` in RunToolLoopOptions.approvals, built by the runtime from the resolved rows.
+
+```ts
+interface ToolApproval
+```
+
+- `interruptId: string`
+- `status: 'resolved' | 'cancelled'` — AG-UI's own vocabulary.
+- `input?: unknown` — Replaces the model's arguments when the approver edited them (`allowEdits`); re-validated server-side.
+- `note?: string`
+- `onReject: 'cancel_run' | 'tell_model'` — What this rejection means — `rejectionFor(spec)`, resolved once by the runtime.
+- `approvedCall: { name: string; input: unknown } | null` — The call the person was shown (`spec.tool`).
+- `approvedByUserId?: string | null` — Who answered — what the audit record names as the approver.
+
 ## ToolApprovalCard
 
 type. Declared in `packages/kit-ai/src/tool-loop/agent-loop.ts`.
@@ -65,6 +126,16 @@ interface ToolCallToAuthorize
 - `input: unknown`
 - `toolUseId: string`
 - `turn: number`
+
+## ToolCardsOption
+
+type. Declared in `packages/kit-ai/src/tool-loop/tool-cards.ts`.
+
+How a loop sends many tools (`toolCards` on `runToolLoop`, `runStreamingChat` and what calls them).
+
+```ts
+type ToolCardsOption = | false | { /** Tools of a service that are sent in full on every turn, by the name the model calls. */ readonly always?: readonly string[] /** Tools an earlier reply of the same conversation used, newest first: sent at once, up to a limit. */ readonly used?: readonly string[] }
+```
 
 ## toolCtx
 

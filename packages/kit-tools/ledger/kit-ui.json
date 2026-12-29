@@ -66,7 +66,7 @@
     "kit-ui/./components/agents/timeline/RunTimeline#RunTimeline": { "kind": "function", "tier": "public", "hash": "fb2bda2816b2", "refs": ["TimelineEvent"] },
     "kit-ui/./components/agents/timeline/timelineModel#PREAMBLE_KEY": { "kind": "const", "tier": "public", "hash": "8fd70e9f993d", "refs": [] },
     "kit-ui/./components/agents/timeline/timelineModel#RunLayoutSplit": { "kind": "type", "tier": "public", "hash": "01e14694410c", "refs": [] },
-    "kit-ui/./components/agents/timeline/timelineModel#RunWorkStats": { "kind": "interface", "tier": "public", "hash": "bb81bd96d18e", "refs": [] },
+    "kit-ui/./components/agents/timeline/timelineModel#RunWorkStats": { "kind": "interface", "tier": "public", "hash": "c71923c24acb", "refs": [] },
     "kit-ui/./components/agents/timeline/timelineModel#TAIL_KEY": { "kind": "const", "tier": "public", "hash": "22b63d5e07d8", "refs": [] },
     "kit-ui/./components/agents/timeline/timelineModel#TimelineEvent": { "kind": "interface", "tier": "public", "hash": "4a8543d8830b", "refs": ["AgentRunEventType"] },
     "kit-ui/./components/agents/timeline/timelineModel#TimelineGroup": { "kind": "interface", "tier": "public", "hash": "26df2202b43b", "refs": ["AgentStepEventData","TimelineRow"] },

@@ -792,6 +792,8 @@ export const LAYOUT = Object.freeze({
         'the words a person is shown for one call, made from its input, private',
       'tool-loop/internal/tool-person.ts':
         "the person a tool may call a unit's services as, kit-internal: chat and the MCP server attach them, kit-sdk's `ctx.asPerson()` reads them",
+      'tool-loop/tool-cards.ts':
+        'Tool cards and load_tools: what of many connected tools a turn is sent',
       'tool-loop/internal/question.ts':
         'a question the service behind a tool puts to the person before it acts, kit-internal: chat asks it, kit-integrations raises it',
       'tool-loop/internal/untrusted.ts':

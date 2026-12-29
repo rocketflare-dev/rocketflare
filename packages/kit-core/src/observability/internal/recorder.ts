@@ -184,6 +184,7 @@ export function createTracer(options: RecorderOptions): Tracer {
               usage: g.usage,
               maxTokens: numberOr(g.metadata?.maxTokens),
               stopReason: stringOr(g.metadata?.stopReason),
+              tools: g.tools,
             }),
             'rocketflare.generation.name': g.name,
           },

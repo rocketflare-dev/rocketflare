@@ -158,6 +158,7 @@ const TOOL_LABELS: Record<string, string> = {
   get_document: 'Reading a document',
   list_documents: 'Listing documents',
   lookup_facts: 'Looking up facts',
+  load_tools: 'Choosing its tools',
 }
 
 /** The verbs a read names (`crm_list_opportunities`): "Looking up …". */

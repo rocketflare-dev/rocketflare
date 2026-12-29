@@ -13,7 +13,7 @@ import type { ToolRequester } from '@rocketflare/kit-core/permissions/internal/m
 import type { Platform } from '@rocketflare/kit-core/platform/types'
 import type { CoreUnit } from '@rocketflare/kit-core/units/units'
 import type { ZodType } from 'zod'
-import type { Tool } from '../agent-loop'
+import type { Tool, ToolCardsOption } from '../agent-loop'
 
 /** The slice of `AgentContext` the tools need — structural so tests pass `{ db, cfg, env, scope }`. */
 export interface AgentToolContext {
@@ -143,4 +143,5 @@ export interface ChatContextDefinition {
   readonly readOnly?: boolean
   readonly instructions?: string
   readonly maxTurns?: number
+  readonly toolCards?: Exclude<ToolCardsOption, undefined>
 }

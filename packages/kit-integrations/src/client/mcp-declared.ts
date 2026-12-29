@@ -384,6 +384,7 @@ export function declaredMcpModelTools(
       name,
       description: `[A tool of ${title}'s MCP server; this description is the server's own.] ${own || listed?.title || of.tool}`,
       label: `Using ${title}`,
+      cardText: listed?.description || listed?.title || of.tool,
       schema: shape?.ok ? shape.schema : z.looseObject({}),
       egress: true,
       readsContent: true,
