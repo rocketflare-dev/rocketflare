@@ -121,6 +121,8 @@ describe('traces', () => {
       tags: 'rocketflare.tags',
       tenantId: 'rocketflare.tenant_id',
       toolHeld: 'rocketflare.tool.held',
+      toolsLoaded: 'rocketflare.tools.loaded',
+      toolsNotFound: 'rocketflare.tools.not_found',
     })
     expect(rootAttributes({ name: 'triage', metadata: { agent_version: 3 } })).toMatchObject({
       'rocketflare.agent_version': 3,

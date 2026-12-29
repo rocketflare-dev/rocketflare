@@ -181,6 +181,7 @@ export function loopEventSink(emit: Emit): (event: ToolLoopEvent) => Promise<voi
           name: event.name,
           toolCallId: event.toolUseId,
           isError: event.isError,
+          ...(event.failure && { failure: event.failure }),
           result: summariseToolResult(event.name, event.resultText),
         },
       })

@@ -691,7 +691,7 @@
     "kit-ai/./tool-loop/agent-loop#ToolCardsOption": { "kind": "type", "tier": "public", "hash": "3ad0e178b704", "refs": [] },
     "kit-ai/./tool-loop/agent-loop#ToolLoopAdmission": { "kind": "class", "tier": "public", "hash": "25d3449fff27", "refs": ["Tool"] },
     "kit-ai/./tool-loop/agent-loop#ToolLoopCheckpoint": { "kind": "interface", "tier": "public", "hash": "baf5fb1e8222", "refs": ["ChatMessage","TokenUsage"] },
-    "kit-ai/./tool-loop/agent-loop#ToolLoopEvent": { "kind": "type", "tier": "public", "hash": "cd2c54b9fbfe", "refs": [] },
+    "kit-ai/./tool-loop/agent-loop#ToolLoopEvent": { "kind": "type", "tier": "public", "hash": "ca5282936076", "refs": [] },
     "kit-ai/./tool-loop/agent-loop#ToolLoopExhaustedError": { "kind": "class", "tier": "public", "hash": "7e5797db3481", "refs": ["ToolLoopExhaustion"] },
     "kit-ai/./tool-loop/agent-loop#ToolLoopExhaustion": { "kind": "type", "tier": "public", "hash": "4ecb4a6fa79c", "refs": [] },
     "kit-ai/./tool-loop/agent-loop#ToolLoopJournal": { "kind": "interface", "tier": "public", "hash": "864fc0855eaa", "refs": ["ToolLoopEvent","ToolLoopRecord","ToolQuestionAnswer"] },

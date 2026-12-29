@@ -17,10 +17,12 @@
  * - **The words on a card are the service's**, so they are cut, made one line, and put between lines
  *   nobody can forge; what is too long for a definition is answered by `load_tools`, marked as data.
  *
- * Pure but for one hash. The loops are its only callers.
+ * Pure but for one hash, and what `load_tools` notes on its own span. The loops are its only callers.
  */
 import type { JsonSchema } from '@rocketflare/kit-contracts/ai/interrupts'
 import { hashToken } from '@rocketflare/kit-core/crypto/internal/hash'
+import { activeSpan } from '@rocketflare/kit-core/observability/internal/context'
+import { ATTR } from '@rocketflare/kit-core/observability/internal/genai-attributes'
 import { z } from 'zod'
 import type { ChatMessage, SystemPrompt, ToolDefinition } from '../models/types'
 import { estimateTokens } from '../spend/tokens'
@@ -399,6 +401,10 @@ function loaderTool(
       const fresh = wanted.filter(name => carded.has(name) && !already.has(name))
       const had = wanted.filter(name => already.has(name))
       const unknown = wanted.filter(name => !carded.has(name) && !already.has(name))
+      activeSpan()?.setAttributes({
+        [ATTR.toolsLoaded]: fresh,
+        [ATTR.toolsNotFound]: unknown.length,
+      })
       const none = unknown.length
         ? `You have no tool named ${unknown.map(name => oneLine(name, 80)).join(', ')}, so nothing was loaded for it. Use the names on the cards.`
         : ''

@@ -303,7 +303,7 @@ describe('selectWorkStats', () => {
       errors: 1,
       retries: 1,
     })
-    expect(stats.tools).toEqual([{ name: 'search_knowledge', calls: 1, totalMs: 1000 }])
+    expect(stats.tools).toEqual([{ name: 'search_knowledge', calls: 1, failed: 1, totalMs: 1000 }])
   })
 })
 

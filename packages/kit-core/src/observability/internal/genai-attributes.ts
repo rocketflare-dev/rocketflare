@@ -73,6 +73,10 @@ export const ATTR = {
   provider: 'rocketflare.provider',
   /** On a model call made in a tool loop: numbers only, the last two estimated. */
   toolsHeld: 'rocketflare.tools.held',
+  /** On a `load_tools` span: the names it loaded, each one the caller holds. */
+  toolsLoaded: 'rocketflare.tools.loaded',
+  /** On a `load_tools` span: how many names it was asked for that are on no card. */
+  toolsNotFound: 'rocketflare.tools.not_found',
   toolsSent: 'rocketflare.tools.sent',
   toolDefinitionTokens: 'rocketflare.tools.definition_tokens',
   toolCardTokens: 'rocketflare.tools.card_tokens',

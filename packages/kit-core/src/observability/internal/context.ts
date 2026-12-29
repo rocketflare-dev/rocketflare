@@ -109,10 +109,10 @@ export async function traceToolCall<T extends { text: string; isError: boolean; 
     const outcome = await withActiveSpan(span, fn)
     span.end({
       output: outcome.text,
-      error: outcome.isError
-        ? outcome.text
-        : outcome.failure
-          ? new SpanFailure(outcome.failure)
+      error: outcome.failure
+        ? new SpanFailure(outcome.failure, outcome.isError ? outcome.text : undefined)
+        : outcome.isError
+          ? outcome.text
           : undefined,
     })
     return outcome

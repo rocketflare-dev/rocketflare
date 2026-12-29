@@ -814,6 +814,8 @@ export type ToolLoopEvent =
       name: string
       resultText: string
       isError: boolean
+      /** What went wrong, in a word: a service that failed answers, so `isError` may be false. */
+      failure?: string
     }
 
 export interface ToolLoopStep {
@@ -1330,9 +1332,24 @@ type HandlerResult = {
   text: string
   isError: boolean
   question?: ToolQuestion
-  /** {@link Tool.failureType} of an answer that says it failed. */
+  /** What went wrong, in a word for the span: {@link Tool.failureType}'s, or one of the runner's own. */
   failure?: string
 }
+
+/** A call the loop turned away: no handler runs, and a trace still says it was asked for and why not. */
+const refusedCall = (
+  tool: Tool | undefined,
+  block: ToolUseBlock,
+  refusal: { text: string; isError: boolean },
+  failure = 'refused'
+): Promise<HandlerResult> =>
+  traceToolCall(
+    block.name,
+    block.id,
+    block.input,
+    async () => ({ ...refusal, failure }),
+    tool !== undefined
+  )
 
 async function executeHandler(
   tool: Tool | undefined,
@@ -1340,12 +1357,13 @@ async function executeHandler(
   input: unknown,
   call: ToolCallInfo
 ): Promise<HandlerResult> {
-  if (!tool) return { text: `Unknown tool: ${name}`, isError: true }
+  if (!tool) return { text: `Unknown tool: ${name}`, isError: true, failure: 'unknown_tool' }
   const parsed = tool.schema.safeParse(input)
   if (!parsed.success) {
     return {
       text: `Invalid input for ${name}: ${JSON.stringify(parsed.error.issues)}`,
       isError: true,
+      failure: 'invalid_input',
     }
   }
   if (!tool.handler)
@@ -1784,6 +1802,7 @@ export async function runToolLoop(
   type ToolOutcome = {
     text: string
     isError: boolean
+    failure?: string
     served?: boolean
     ask?: InterruptRequest
   }
@@ -1917,7 +1936,8 @@ export async function runToolLoop(
       const edited = tool?.egressGuard ? guardedUrlOf(tool, input) : null
       const problem = edited ? urlCredentialProblem(edited) : null
       if (problem) {
-        return { text: `This call was refused by policy: ${edited}: ${problem}.`, isError: true }
+        const text = `This call was refused by policy: ${edited}: ${problem}.`
+        return refusedCall(tool, block, { text, isError: true })
       }
       // `authorize` judged the model's input; an approver's edit is judged too, by the same policy,
       // immediately before the handler would run it.
@@ -1929,12 +1949,12 @@ export async function runToolLoop(
             await opts.authorizeTool({ name: block.name, input, toolUseId: block.id, turn })
           )
           if (!decision.allow) {
-            return {
+            return refusedCall(tool, block, {
               text: decision.reason
                 ? `This call was refused by policy: ${decision.reason}`
                 : `This call was refused by policy: ${block.name} may not run here.`,
               isError: true,
-            }
+            })
           }
         }
         return callHandler(tool, block, input, answer)
@@ -2005,6 +2025,7 @@ export async function runToolLoop(
                 name: block.name,
                 resultText: outcome.text,
                 isError: outcome.isError,
+                ...(outcome.failure && { failure: outcome.failure }),
               })
             } catch (err) {
               emitError = err
@@ -2033,12 +2054,12 @@ export async function runToolLoop(
           const reason = denied.get(block.id)
           outcomes[index] = {
             kind: 'result',
-            outcome: {
+            outcome: await refusedCall(byName.get(block.name), block, {
               text: reason
                 ? `This call was refused by policy: ${reason}`
                 : `This call was refused by policy: ${block.name} may not run here.`,
               isError: true,
-            },
+            }),
           }
           await flushEmits()
           continue
@@ -2048,10 +2069,12 @@ export async function runToolLoop(
         if (budget <= 0 && !loads) {
           outcomes[index] = {
             kind: 'result',
-            outcome: {
-              text: 'Not run: this run has used all of its tool calls.',
-              isError: true,
-            },
+            outcome: await refusedCall(
+              byName.get(block.name),
+              block,
+              { text: 'Not run: this run has used all of its tool calls.', isError: true },
+              'call_limit'
+            ),
           }
           await flushEmits()
           continue
@@ -2542,7 +2565,8 @@ export async function runStreamingChat(
       let ran = false
       let outcome: { text: string; isError: boolean }
       if (tool && verdict && !verdict.ok) {
-        outcome = { text: egressRefusalResult(tool, verdict), isError: false }
+        const text = egressRefusalResult(tool, verdict)
+        outcome = await refusedCall(tool, block, { text, isError: false })
       } else if (tool && askApproval && gated?.success) {
         outcome = askedResult(await askApproval({ tool, toolUseId: block.id, input: gated.data }))
       } else {

@@ -121,8 +121,11 @@ export interface TraceHandle {
 
 /** Ends a span as failed when nothing was thrown: `code` is its `error.type`, a word of ours. */
 export class SpanFailure extends Error {
-  constructor(readonly code: string) {
-    super(code)
+  constructor(
+    readonly code: string,
+    message = code
+  ) {
+    super(message)
     this.name = 'SpanFailure'
   }
 }

@@ -7,6 +7,11 @@
  *   - what is loaded comes from the transcript, so a resumed or retried loop goes on with the same;
  *   - turns that only load do not count towards the limits, up to a ceiling.
  */
+import {
+  createTracer,
+  type RecordedSpan,
+} from '@rocketflare/kit-core/observability/internal/recorder'
+import { withAgentTrace } from '@rocketflare/kit-core/observability/internal/tracing'
 import { ADMIT_ALL, FakeChatClient } from '@rocketflare/kit-testkit/fixtures/ai'
 import { describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
@@ -163,6 +168,21 @@ describe('loading', () => {
     expect(loaded?.isError).toBe(false)
     expect(loaded?.content).toContain('no tool named nope')
     expect(did?.content).toBe('did 2')
+  })
+
+  it('its span names what it loaded, and only counts the names it does not hold', async () => {
+    const spans: RecordedSpan[] = []
+    const tracer = createTracer({ sinks: [async batch => void spans.push(...batch)] })
+    const client = new FakeChatClient([load('mail_tool_2', 'words of a person'), done])
+    await withAgentTrace('x', { tracer, tenantId: 't', content: false }, () => run(client))
+    await tracer.flush()
+    const span = spans.find(s => s.name === `execute_tool ${LOAD_TOOLS}`)
+    expect(span?.attributes).toMatchObject({
+      'rocketflare.tool.held': true,
+      'rocketflare.tools.loaded': ['mail_tool_2'],
+      'rocketflare.tools.not_found': 1,
+    })
+    expect(JSON.stringify(span?.attributes)).not.toContain('words of a person')
   })
 
   it('a name it does not hold loads nothing', async () => {
