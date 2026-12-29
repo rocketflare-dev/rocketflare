@@ -227,6 +227,7 @@
     "kit-sdk/./http#PublicSiteCsp": { "kind": "interface", "tier": "public", "hash": "1731edb8df8e", "refs": [] },
     "kit-sdk/./http#PublicSiteFormPath": { "kind": "interface", "tier": "public", "hash": "d9e34290d43a", "refs": [] },
     "kit-sdk/./http#PublicSitesDeclaration": { "kind": "interface", "tier": "public", "hash": "206aeff638ab", "refs": ["AppConfig","MountedRouter","PublicSiteCsp","PublicSiteFormPath","PublicSiteVisitors","RegisteredBindings"] },
+    "kit-sdk/./http#RATE_LIMITS_PER_MINUTE": { "kind": "const", "tier": "public", "hash": "f5d9170e5ba6", "refs": [] },
     "kit-sdk/./http#RequestCtx": { "kind": "interface", "tier": "public", "hash": "e5515b4218b8", "refs": ["DetachedCtx","PersonCtx"] },
     "kit-sdk/./http#RequestVisibility": { "kind": "interface", "tier": "public", "hash": "8d0e659b17d8", "refs": ["GroupRef","ResourceVisibility","SetResourceGroupsInput"] },
     "kit-sdk/./http#UnitCookieJar": { "kind": "interface", "tier": "public", "hash": "5f4725017257", "refs": ["CookieJar"] },

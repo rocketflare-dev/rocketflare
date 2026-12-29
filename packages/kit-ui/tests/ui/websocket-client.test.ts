@@ -10,6 +10,7 @@ import {
   HEARTBEAT_MS,
   isUpgradeClose,
   MAX_BACKOFF_MS,
+  PONG_TIMEOUT_MS,
   UPGRADE_RECONNECT_MAX_MS,
   UPGRADE_RECONNECT_MIN_MS,
   websocketClient,
@@ -119,6 +120,56 @@ describe('websocketClient', () => {
     expect(latest().sent).toEqual([JSON.stringify({ type: 'ping' })])
     // Idempotent for the same tenant.
     websocketClient.connect('tenant-a')
+    expect(FakeSocket.instances).toHaveLength(1)
+  })
+
+  it('ends a socket that answers no ping within 10 s, and reconnects', () => {
+    websocketClient.connect('tenant-a')
+    const dead = latest()
+    dead.open()
+    vi.advanceTimersByTime(HEARTBEAT_MS + PONG_TIMEOUT_MS - 1)
+    expect(status()).toBe('open')
+    vi.advanceTimersByTime(1)
+    expect(status()).toBe('closed')
+    expect(dead.closedWith).not.toBeNull()
+    vi.advanceTimersByTime(1000)
+    expect(FakeSocket.instances).toHaveLength(2)
+    latest().open()
+    expect(status()).toBe('open')
+  })
+
+  it('keeps a socket that answers, by a pong or anything else', () => {
+    websocketClient.connect('tenant-a')
+    latest().open()
+    for (const answer of [{ type: 'pong' }, '{not json']) {
+      vi.advanceTimersByTime(HEARTBEAT_MS)
+      latest().message(answer)
+      vi.advanceTimersByTime(PONG_TIMEOUT_MS)
+      expect(status()).toBe('open')
+      vi.advanceTimersByTime(HEARTBEAT_MS - PONG_TIMEOUT_MS)
+      latest().message({ type: 'pong' })
+    }
+    expect(FakeSocket.instances).toHaveLength(1)
+  })
+
+  it('asks at once when the page is seen again or the network returns, and not after disconnect', () => {
+    websocketClient.connect('tenant-a')
+    const socket = latest()
+    socket.open()
+    const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden')
+    document.dispatchEvent(new Event('visibilitychange'))
+    expect(socket.sent).toHaveLength(0)
+    visibility.mockReturnValue('visible')
+    document.dispatchEvent(new Event('visibilitychange'))
+    expect(socket.sent).toHaveLength(1)
+    socket.message({ type: 'pong' })
+    window.dispatchEvent(new Event('online'))
+    expect(socket.sent).toHaveLength(2)
+    vi.advanceTimersByTime(PONG_TIMEOUT_MS)
+    expect(status()).toBe('closed')
+    websocketClient.disconnect()
+    window.dispatchEvent(new Event('online'))
+    vi.advanceTimersByTime(60_000)
     expect(FakeSocket.instances).toHaveLength(1)
   })
 

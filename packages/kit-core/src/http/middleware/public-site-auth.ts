@@ -67,13 +67,13 @@ import type { PublicSitesDeclaration, VisitorPageContent } from './internal/publ
 import { platformOf } from './platform'
 import { siteLook } from './public-site-look'
 import { KIT_LOOK, sitePage } from './public-site-page'
-import { clientIp, enforceRateLimit } from './rate-limit'
+import { clientIp, enforceRateLimit, RATE_LIMITS_PER_MINUTE } from './rate-limit'
 import { unitsOf } from './units'
 
 /** An address, a path and a Turnstile token; or a link's token. */
 const BODY_BYTES = 16 * 1024
 /** All of these POSTs together, per IP address and host. Asking for a link has its own, smaller. */
-const RATE_LIMIT = { max: 30, windowSeconds: 60 }
+const RATE_LIMIT = { max: RATE_LIMITS_PER_MINUTE.low, windowSeconds: 60 }
 
 type PageKind = VisitorPageContent['kind']
 

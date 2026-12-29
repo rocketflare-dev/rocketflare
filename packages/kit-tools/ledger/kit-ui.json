@@ -916,6 +916,7 @@
     "kit-ui/./streams/internal/websocketClient#EventListener": { "kind": "type", "tier": "kit-internal", "hash": "f03dd721ec39", "refs": ["RealtimeEvent"] },
     "kit-ui/./streams/internal/websocketClient#HEARTBEAT_MS": { "kind": "const", "tier": "kit-internal", "hash": "824a9f002150", "refs": [] },
     "kit-ui/./streams/internal/websocketClient#MAX_BACKOFF_MS": { "kind": "const", "tier": "kit-internal", "hash": "824a9f002150", "refs": [] },
+    "kit-ui/./streams/internal/websocketClient#PONG_TIMEOUT_MS": { "kind": "const", "tier": "kit-internal", "hash": "70466aaf2391", "refs": [] },
     "kit-ui/./streams/internal/websocketClient#UPGRADE_CLOSE_CODES": { "kind": "const", "tier": "kit-internal", "hash": "b6b0b679165c", "refs": [] },
     "kit-ui/./streams/internal/websocketClient#UPGRADE_RECONNECT_MAX_MS": { "kind": "const", "tier": "kit-internal", "hash": "1fe138c8486a", "refs": [] },
     "kit-ui/./streams/internal/websocketClient#UPGRADE_RECONNECT_MIN_MS": { "kind": "const", "tier": "kit-internal", "hash": "cebd4f21f3f0", "refs": [] },

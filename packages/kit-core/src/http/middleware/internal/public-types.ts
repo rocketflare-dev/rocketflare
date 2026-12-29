@@ -20,6 +20,7 @@ export interface PluginPublicMountOptions {
    * Per-IP KV sliding window, its bucket named after the prefix (no two mounts share one).
    * Omitted → `PUBLIC_MOUNT_RATE_LIMIT` (120 / 60 s / IP). `false` turns it off — for a webhook
    * sender with fixed IPs that batches, where the handler's proof of the caller is the gate.
+   * One of `RATE_LIMITS_PER_MINUTE` over 60 seconds adds almost no wait; any other is counted in KV.
    * A no-op without the `RATE_LIMIT_KV` binding, like every kit rate limit.
    */
   rateLimit?: { max: number; windowSeconds: number } | false
@@ -46,7 +47,7 @@ export interface PublicSiteFormPath {
   path: string
   /** Own body cap. At most the app's `PUBLIC_BODY_MAX_BYTES` (10 MiB by default); default 64 KiB. */
   bodyLimitBytes?: number
-  /** Per-IP window; own bucket. Default `PUBLIC_MOUNT_RATE_LIMIT`. */
+  /** Per-IP window; own bucket. Default `PUBLIC_MOUNT_RATE_LIMIT`; best one of `RATE_LIMITS_PER_MINUTE`. */
   rateLimit?: { max: number; windowSeconds: number }
 }
 

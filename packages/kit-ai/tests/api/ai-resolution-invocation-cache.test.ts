@@ -13,7 +13,7 @@ import { loadConfig } from '@kit-app/config'
 import { registeredSchema } from '@kit-app/db/registered-schema'
 import { aiConfigs } from '@kit-app/db/schema'
 import { kit } from '@kit-app/kit'
-import { upsertAiConfigRequestSchema } from '@rocketflare/kit-contracts/ai/config'
+import { type AiScope, upsertAiConfigRequestSchema } from '@rocketflare/kit-contracts/ai/config'
 import { buildAbility } from '@rocketflare/kit-core/permissions/internal/abilities'
 import { cloudflareDatabase } from '@rocketflare/kit-platform-cloudflare/database'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
@@ -29,9 +29,10 @@ import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { assignAgentModelAs, revertAgentModelAs } from '../../src/models/agent-models'
 import { deleteAiConfig, saveAiConfig } from '../../src/models/configs'
-import { planChat } from '../../src/models/internal/resolve'
+import { findDefaultConfig, planChat } from '../../src/models/internal/resolve'
 
 const db = setupTestDatabase()
+const AI_SCOPES: AiScope[] = ['chat', 'embeddings', 'decisions', 'rerank']
 const env = createTestEnv({ ANTHROPIC_API_KEY: '' })
 const cfg = loadConfig(env)
 
@@ -97,6 +98,29 @@ describe('the AI resolution in one invocation', () => {
     })
     expect(result).toEqual(['claude-sonnet-4-5', 'claude-sonnet-4-5'])
     expect(statementsOn(statements, 'agent_models', 'from')).toBe(1)
+    expect(statementsOn(statements, 'ai_configs', 'from')).toBe(1)
+  })
+
+  it('reads every scope’s default in one statement, each scope its own row', async () => {
+    const org = await organisation()
+    await saveAiConfig(writeDeps(db, org), config('Main', 'claude-sonnet-4-5'))
+    // One that is not the default is never answered.
+    await saveAiConfig(writeDeps(db, org), {
+      ...config('Other', 'claude-haiku-4-5'),
+      isDefault: false,
+    })
+    const { result, statements } = await inInvocation(invocationDb =>
+      Promise.all(
+        AI_SCOPES.map(async scope => [
+          scope,
+          (await findDefaultConfig(invocationDb, org.tenantId, scope))?.model,
+        ])
+      )
+    )
+    expect(Object.fromEntries(result)).toEqual({
+      ...Object.fromEntries(AI_SCOPES.map(scope => [scope, undefined])),
+      chat: 'claude-sonnet-4-5',
+    })
     expect(statementsOn(statements, 'ai_configs', 'from')).toBe(1)
   })
 

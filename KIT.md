@@ -58,7 +58,7 @@ The names units import and the guides name, by package and subpath (generated). 
 |emit:{DeliveredEvent,eventCtx,EventCtx,EventHandler,EventName}
 |errors:{ApiError,ForbiddenError}
 |events:{recordActivityAs}
-|http:{cookieJar,createRouter,PersonCtx,rateLimit,requestCtx,RequestCtx,setFlowCookie,validate}
+|http:{cookieJar,createRouter,PersonCtx,RATE_LIMITS_PER_MINUTE,rateLimit,requestCtx,RequestCtx,setFlowCookie,validate}
 |identity:{identityFor,IdpAppRole,provisionFor,resolveOwnerTenant,SsoRequirement}
 |integrations:{apiKeyAuth,defineIntegration,integrationWebhookRouter,oauth2Auth}
 |jobs:{jobCtx,JobCtx,JobHandler,perTenantTask}

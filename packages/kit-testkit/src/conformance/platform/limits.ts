@@ -28,8 +28,12 @@
  *   is allowed again: waiting that long admits one, waiting one second less does not. The 429's
  *   `Retry-After` is this number.
  * - R6 PROMISED: keys are independent and taken verbatim (any string: colons, a hex digest).
+ * - A runtime may count APPROXIMATELY (`approximate`), as Cloudflare's rate limiting bindings do. It
+ *   keeps R2, R3 and R6, but a window need not slide (no R4), `remaining` of an allowed check is only
+ *   the most there can be (R1), and `retryAfterSeconds` is a wait long enough, not the shortest (R5).
  * - PROMISED, NOT CHECKED HERE: one key's count is shared by every instance of the app. Cloudflare
- *   shares it through KV, which another location sees within about a minute.
+ *   shares it through KV, which another location sees within about a minute; its bindings count in
+ *   each location apart.
  * - NOT PROMISED: atomicity. Two checks racing for the last slot may both be allowed (Cloudflare's
  *   is a KV read then a write, and the in-memory fake races the same way); a runtime may be
  *   stricter. No caller rests a correctness argument on a limit: login throttling, mail budgets and
@@ -80,6 +84,8 @@ export interface LimitsInstance {
 export interface LimitsImplementation {
   /** The runtime's name, in the suite's title. */
   readonly name: string
+  /** The limiter counts approximately: the exact rules (R4, and R1's and R5's numbers) are not its. */
+  readonly approximate?: true
   create(): LimitsInstance
 }
 
@@ -90,8 +96,19 @@ export const describeLimits = conformance(
   (implementation: LimitsImplementation) => `limits: ${implementation.name}`,
   implementation => {
     const create = () => implementation.create()
+    const exact = it.skipIf(implementation.approximate === true)
 
-    it('R1 allows the first max checks of a window, counting remaining down to 0', async () => {
+    it('R1 allows the first max checks of a window', async () => {
+      const { rateLimiter } = create()
+      const options = { max: 3, windowSeconds: 60 }
+      for (let left = 2; left >= 0; left--) {
+        const decision = await rateLimiter.check('rl:r1:b', options)
+        expect(decision).toMatchObject({ allowed: true, retryAfterSeconds: 0 })
+        expect(decision.remaining).toBeGreaterThanOrEqual(left)
+      }
+    })
+
+    exact('R1 allows the first max checks of a window, counting remaining down to 0', async () => {
       const { rateLimiter } = create()
       const options = { max: 3, windowSeconds: 60 }
       const decisions = []
@@ -134,7 +151,7 @@ export const describeLimits = conformance(
       })
     })
 
-    it('R4 slides: each hit leaves exactly windowSeconds after it, one at a time', async () => {
+    exact('R4 slides: each hit leaves exactly windowSeconds after it, one at a time', async () => {
       const { rateLimiter, advance } = create()
       const options = { max: 2, windowSeconds: 60 }
       await rateLimiter.check('rl:r4', options) // t = 0
@@ -154,7 +171,17 @@ export const describeLimits = conformance(
       expect((await rateLimiter.check('rl:r4', options)).allowed).toBe(true)
     })
 
-    it('R5 answers the smallest wait that admits a check again', async () => {
+    it('R5 answers a wait that admits a check again', async () => {
+      const { rateLimiter, advance } = create()
+      const options = { max: 1, windowSeconds: 60 }
+      await rateLimiter.check('rl:r5:b', options)
+      advance(20 * SECOND)
+      const refused = await rateLimiter.check('rl:r5:b', options)
+      advance(refused.retryAfterSeconds * SECOND)
+      expect((await rateLimiter.check('rl:r5:b', options)).allowed).toBe(true)
+    })
+
+    exact('R5 answers the smallest wait that admits a check again', async () => {
       const { rateLimiter, advance } = create()
       const options = { max: 2, windowSeconds: 60 }
       await rateLimiter.check('rl:r5', options) // t = 0
