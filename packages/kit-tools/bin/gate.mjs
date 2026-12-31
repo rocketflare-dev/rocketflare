@@ -38,6 +38,7 @@ import {
   testTiers,
   tiersLine,
 } from '../src/gate/test-tiers.mjs'
+import { readTypecheckScope, typecheckCommand } from '../src/gate/typecheck-scope.mjs'
 import { isKitRepository } from '../src/repository/kit-repository.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..')
@@ -102,6 +103,12 @@ const steps = Object.fromEntries(
     },
   ])
 )
+if (args.changed === null && args.steps.includes('typecheck')) {
+  // In an app: without the kit packages that are still their release's.
+  const scope = readTypecheckScope(ROOT, { kitRepository: KIT_REPOSITORY })
+  steps.typecheck.runs[0].command = typecheckCommand(scope.skip)
+  if (scope.why) steps.typecheck.display += `\n· ${scope.why}`
+}
 let partial = false
 // `TEST_FILES_FROM` narrows the test step to a list (packages/kit-tools/bin/test.mjs): said, so a
 // narrowed gate never reads as the full one.

@@ -33,6 +33,7 @@ export const GATE_STEPS = Object.freeze([
     database: false,
   },
   // `pnpm -r typecheck`: web runs `wrangler types` first, so it always compiles against fresh types.
+  // In an app the gate leaves out the kit packages that are still their release's (`typecheck-scope.mjs`).
   // Then (`after`) the kit's own program, the fixture app: the kit wires it here, never in an app's
   // script (`kitAppTypecheckPlan`).
   {
