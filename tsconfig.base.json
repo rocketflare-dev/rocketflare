@@ -12,6 +12,9 @@
     "allowImportingTsExtensions": true,
     "isolatedModules": true,
     "noEmit": true,
+    // One type checker per project, not TypeScript 7's default of 4: each holds its own copy of the
+    // types, which runs a 2-core, 8 GB CI runner out of memory.
+    "checkers": 1,
     "resolveJsonModule": true
   }
 }

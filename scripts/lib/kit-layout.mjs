@@ -1761,6 +1761,9 @@ export const LAYOUT = Object.freeze({
       'gate/gate-record.mjs':
         'the record of the last full `pnpm gate` that passed, keyed to the working tree it ran on, so a runner about to gate the same tree can skip it',
       'gate/gate-record.d.mts': 'with its module',
+      'gate/typecheck-scope.mjs':
+        "which unchanged kit packages an app's gate leaves out of its typecheck step",
+      'gate/typecheck-scope.d.mts': 'with its module',
       'gate/host-git.mjs':
         'where the real git is behind the macOS launcher, for the PATH of a test run',
       'gate/host-git.d.mts': 'with its module',
