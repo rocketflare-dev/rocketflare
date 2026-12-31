@@ -2061,7 +2061,7 @@
     "kit-tools": {
       "name": "@rocketflare/kit-tools",
       "version": "1.27.2",
-      "digest": "21793e27627710ba247acfe81b4e35dc6fcfe0660c4381628cb3c605fc24ec79",
+      "digest": "21b71d8e9dac7132cf05cdceb407bdb1803deacd9ad01143de17d541ad31199a",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "oxc-parser": "0.160.0",
@@ -2228,8 +2228,8 @@
         "src/gate/test-record.mjs": "ac76c3f01931cc2c80b18b9478b36c76c6c169dc9cb1a9a4c9acc3d05473007e",
         "src/gate/test-tiers.d.mts": "ac267a411166d0888f8172ba2fabd46cd2d21c843b1f6318ca6d9b4cd05d70d8",
         "src/gate/test-tiers.mjs": "b36a127672fb3d91e0ba7b474591fcf42f8387c5f2beb03e9b99970ac927bb77",
-        "src/gate/typecheck-scope.d.mts": "1e68014591834dba071ba5b5b36d7d1a530ab52386adb835d2e3030fc1f197cd",
-        "src/gate/typecheck-scope.mjs": "7fa33398ce4a166df087a0e5e1d198d4463f7410c693111f042852d3c191a67f",
+        "src/gate/typecheck-scope.d.mts": "103583fd82a7bcdd7e51469aae7ea2bf625184faf322f45f8f12d8503d006ae8",
+        "src/gate/typecheck-scope.mjs": "dfa46da553a713a5da98eb70ec78632bae0c8ae0afd6e074c7fcf4cdc40ce7f9",
         "src/guard/internal/kit-guard-rules.d.mts": "b7bb64847f474b52999f0e8027ecd8fb443be898d39005626e049013062580ac",
         "src/guard/internal/kit-guard-rules.mjs": "c9bc3e789c6bbb9a18e74f561154c66c039614fc32ae5c9ea89361410bbd0aa8",
         "src/guard/kit-guard-lib.d.mts": "63c0c4756c55e83ad014f79dcec539cfc0ffc029a2d511b6cd000a1ae27908fe",

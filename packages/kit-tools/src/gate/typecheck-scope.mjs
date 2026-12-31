@@ -8,7 +8,7 @@
  * An installed plugin always runs: its release was checked against another kit release. In the kit
  * repository, or when the tree cannot be verified, nothing is skipped.
  */
-import { readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { lockfileEntries } from '../upgrade/release-manifest.mjs'
 import { EXIT, verifyTree } from '../upgrade/verify-lib.mjs'
@@ -95,6 +95,38 @@ export function typecheckCommand(skip) {
   ]
 }
 
+/** An import of `name` or a subpath of it: a comment or a string that only mentions it is not one. */
+const importLine = name =>
+  new RegExp(String.raw`(?:^(?:import|export|\})[^'\n]*|\bimport\()'${name}['/]`, 'm')
+
+/**
+ * Every workspace package with the workspace packages its own typecheck loads: its
+ * `dependencies`, and a dev dependency only when a file of its `src/` imports it. Every kit package
+ * has the test kit and the app's shared package as dev dependencies, for its tests, which are not
+ * in its program.
+ * @param {string} root
+ * @returns {{ dir: string, name: string, deps: string[] }[]}
+ */
+export function typecheckPackages(root) {
+  return workspacePackages(root).map(({ dir, name, deps }) => {
+    const manifest = JSON.parse(readFileSync(path.join(root, dir, 'package.json'), 'utf8'))
+    const runtime = new Set(Object.keys(manifest.dependencies ?? {}))
+    const dev = deps.filter(d => !runtime.has(d))
+    const src = path.join(root, dir, 'src')
+    const named = new Set()
+    if (dir.startsWith('packages/kit-') && dev.length > 0 && existsSync(src)) {
+      for (const entry of readdirSync(src, { recursive: true, withFileTypes: true })) {
+        if (!entry.isFile() || !/\.[cm]?tsx?$/.test(entry.name)) continue
+        const text = readFileSync(path.join(entry.parentPath, entry.name), 'utf8')
+        for (const d of dev) {
+          if (importLine(d).test(text)) named.add(d)
+        }
+      }
+    }
+    return { dir, name, deps: deps.filter(d => runtime.has(d) || named.has(d)) }
+  })
+}
+
 /** The decision for the checkout at `root`. */
 export function readTypecheckScope(root, { kitRepository }) {
   if (kitRepository) return { skip: [], why: null }
@@ -106,6 +138,6 @@ export function readTypecheckScope(root, { kitRepository }) {
     kitRepository,
     script,
     unchanged: unchangedKitPackages(root),
-    packages: workspacePackages(root),
+    packages: typecheckPackages(root),
   })
 }

@@ -18,6 +18,8 @@ export function typecheckScope(input: {
   packages: { dir: string; name: string; deps: string[] }[]
 }): TypecheckScope
 
+export function typecheckPackages(root: string): { dir: string; name: string; deps: string[] }[]
+
 export function typecheckCommand(skip: string[]): string[]
 
 export function readTypecheckScope(root: string, options: { kitRepository: boolean }): TypecheckScope
