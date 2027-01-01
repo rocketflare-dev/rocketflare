@@ -15,8 +15,10 @@
  * A full gate that passes records the tree it ran on (`../src/gate/gate-record.mjs`,
  * `.test-results/gate-passed.json`), so a runner about to gate the same tree can skip it; a full
  * gate that fails deletes the record.
+ *
+ * Each part's time goes to `.test-results/timings.ndjson` (`../src/gate/timings.mjs`).
  */
-import { spawnSync } from 'node:child_process'
+import { spawn } from 'node:child_process'
 import { appendFileSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -41,10 +43,12 @@ import {
   testTiers,
   tiersLine,
 } from '../src/gate/test-tiers.mjs'
+import { openTimings, packageWatcher } from '../src/gate/timings.mjs'
 import { readTypecheckScope, typecheckCommand } from '../src/gate/typecheck-scope.mjs'
 import { pullRequestChange } from '../src/gate/untested-change.mjs'
 import { isKitRepository } from '../src/repository/kit-repository.mjs'
 
+const startedAt = Date.now()
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..')
 const KIT_APP_TYPECHECK_BIN = 'packages/kit-tools/bin/kit-app-typecheck.mjs'
 /** The kit repository's gate runs verify `--strict` (`gateSteps`). */
@@ -94,7 +98,7 @@ if (args.list) {
   process.exit(0)
 }
 
-/** @type {Record<string, { display: string, runs: { cwd: string, command: string[], env?: Record<string, string> }[] }>} */
+/** @type {Record<string, { display: string, runs: { cwd: string, command: string[], packageDir?: string }[] }>} */
 const steps = Object.fromEntries(
   gateSteps({ kitRepository: KIT_REPOSITORY }).map(s => [
     s.id,
@@ -223,6 +227,7 @@ function changedSteps(plan, base) {
         ...plan.typecheck.map(dir => ({
           cwd: '.',
           command: ['pnpm', '--filter', `./${dir}`, 'typecheck'],
+          packageDir: dir,
         })),
         // A kit package changed: the fixture app program reads it (it decides whether to run).
         ...(plan.typecheck.some(dir => dir.startsWith('packages/kit-'))
@@ -247,6 +252,7 @@ function changedSteps(plan, base) {
       runs: plan.build.map(dir => ({
         cwd: '.',
         command: ['pnpm', '--filter', `./${dir}`, 'build'],
+        packageDir: dir,
       })),
     },
   }
@@ -256,33 +262,83 @@ function changedSteps(plan, base) {
 const full = !untested && isFullGate(args, process.env)
 const startTree = full ? workingTree(ROOT) : null
 
+const timings = openTimings(ROOT)
+timings.startFresh()
+const gatePart = timings.begin({ kind: 'gate', name: 'gate', started: startedAt })
+process.once('exit', code => gatePart.end(code === 0 ? 'passed' : 'failed'))
+
+/** The steps that run one script in every package, whose output says when each starts and ends. */
+const PACKAGE_STEPS = ['typecheck', 'build']
+
+/**
+ * One command of a step: its exit status. Its output goes straight to ours. Only where no terminal
+ * is attached, and nothing it prints could look different, does a package step's stdout pass
+ * through here to be read.
+ */
+function runCommand(run, id, stepKey) {
+  const [bin, ...rest] = run.command
+  const watcher =
+    PACKAGE_STEPS.includes(id) && !run.packageDir && !process.stdout.isTTY
+      ? packageWatcher(id, p => timings.write([{ key: timings.key(), parent: stepKey, ...p }]))
+      : null
+  const part = run.packageDir
+    ? timings.begin({ kind: 'package', name: run.packageDir, parent: stepKey })
+    : null
+  return new Promise(resolve => {
+    const child = spawn(bin, rest, {
+      cwd: path.join(ROOT, run.cwd),
+      env: { ...process.env, ...timings.envFor(stepKey) },
+      stdio: ['inherit', watcher ? 'pipe' : 'inherit', 'inherit'],
+    })
+    child.stdout?.on('data', chunk => {
+      process.stdout.write(chunk)
+      watcher?.data(chunk)
+    })
+    const finish = status => {
+      part?.end(status === 0 ? 'passed' : 'failed')
+      if (!watcher) return resolve(status)
+      watcher.end()
+      // The next command writes to the same place: ours first.
+      process.stdout.write('', () => resolve(status))
+    }
+    child.on('error', () => finish(1))
+    child.on('close', code => finish(code ?? 1))
+  })
+}
+
 const failed = []
-const timings = []
+const stepTimes = []
 for (const id of args.steps) {
   const step = steps[id]
   if (!step) continue
+  const part = timings.begin({ kind: 'step', name: id, parent: gatePart.key })
+  if (failed.length && !args.keepGoing) {
+    part.end('skipped')
+    continue
+  }
   console.log(`\n━━ gate: ${id} ━━ ${step.display}`)
   if (step.runs.length === 0) {
     console.log('· nothing to do for this change')
-    timings.push(`${id} skipped`)
+    stepTimes.push(`${id} skipped`)
+    part.end('skipped')
     continue
   }
   const started = Date.now()
   let status = 0
   for (const run of step.runs) {
-    const [bin, ...rest] = run.command
-    status = spawnSync(bin, rest, { cwd: path.join(ROOT, run.cwd), stdio: 'inherit' }).status ?? 1
+    status = await runCommand(run, id, part.key)
     if (status !== 0) break
   }
   const seconds = Math.round((Date.now() - started) / 1000)
-  timings.push(`${id} ${seconds}s${status === 0 ? '' : ' ✖'}`)
-  if (status !== 0) {
-    failed.push(id)
-    if (!args.keepGoing) break
-  }
+  stepTimes.push(`${id} ${seconds}s${status === 0 ? '' : ' ✖'}`)
+  part.end(
+    status === 0 ? 'passed' : 'failed',
+    id === 'test' ? { ran: partial || untested ? 'some' : 'all' } : {}
+  )
+  if (status !== 0) failed.push(id)
 }
 
-console.log(`\ngate: ${timings.join(' · ')}`)
+console.log(`\ngate: ${stepTimes.join(' · ')}`)
 if (args.steps.includes('test')) {
   const tiers = packageTests()
   console.log(`· ${tiersLine(tiers)}`)
