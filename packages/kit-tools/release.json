@@ -660,7 +660,7 @@
     "kit-core": {
       "name": "@rocketflare/kit-core",
       "version": "1.28.1",
-      "digest": "e699752fe98d4c2fd1bc2c25e46c9174604a4dfa45c5b0ff297a4c600b5c2b78",
+      "digest": "029d02d31b13d17f79348281e3c55f61f9113ed1cf82139616dde121b495208d",
       "dependencies": {
         "@casl/ability": "7.1.1",
         "@hono/zod-validator": "0.9.1",
@@ -1092,7 +1092,7 @@
         "tests/config/lazy-handler.test.ts": "101e44bdfc5ad057f36c37d3484deb905af9e30c77f055b50a8568acced68d08",
         "tests/config/lazy-router.test.ts": "8b43255da11c5bad8bdf919c09ea2993be896ac0a4ea6e03d5562ae5c71d09ee",
         "tests/config/logger-browser.test.ts": "1f26924a401a8819515128bd39280f6e436c0b988978f9556e4aa17258a9edfa",
-        "tests/config/logger-errors.test.ts": "6a596d9a9507fd3f49ad98d85e1a158955b864bd4a8c67a9caf356551e2cee39",
+        "tests/config/logger-errors.test.ts": "a7d4405e92c11d22a263c535d1c2ac656c64d27e92b24eb3b77811052a694394",
         "tests/config/native-apps.test.ts": "cc5e38668e581b1118b75ea9f027af4c1dbc45d66d99218a27f1cb0929698ace",
         "tests/config/observability.test.ts": "bfecedb6c57701b3ecc9f789307112a83ae3422444f90ce6a2251d76cdf8d29f",
         "tests/config/outgoing-email.test.ts": "793b6815e9a3501525ec058e2e4ff5efec5dd13b2ecd2d2cc1824c54e8af4625",

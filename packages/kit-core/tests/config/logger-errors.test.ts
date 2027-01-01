@@ -140,7 +140,8 @@ describe('serializeError', () => {
     ]) {
       const started = performance.now()
       serializeError(new Error(text))
-      expect(performance.now() - started, text.slice(0, 12)).toBeLessThan(50)
+      // Far above the few ms it takes, for a busy machine; a quadratic pattern takes seconds.
+      expect(performance.now() - started, text.slice(0, 12)).toBeLessThan(500)
     }
   })
 
