@@ -106,7 +106,7 @@ exist; a relative path is from the repository root. `src/gate/timings.mjs` write
 | `result` | `passed`, `failed`, `skipped` (had nothing to do, or the run stopped before it or during it) |
 | `file` | on a file and a test: its path from the repository root |
 | `message` | on a failure, when there is one: its first line, 300 characters at most |
-| `tests`, `files` | on a suite with a report, how many ran; a file has `tests` |
+| `tests`, `files` | on a suite, how many ran; a file has `tests` |
 | `ran` | on a suite, and on the `test` step: `all`, `some` (a selection) or `none` |
 | `kit` | on a part with no parent: the kit release |
 
@@ -118,8 +118,11 @@ exist; a relative path is from the repository root. `src/gate/timings.mjs` write
 - Parts overlap: packages, suites and files run side by side, so a part's children can add up to more than it
 - A file is timed from its first test to its last, without its imports. A test's `start` is worked out from the tests
   before it, since Vitest reports only its length
-- Some runs give less: only a full run and `--failed` ask Vitest for a report, so a suite of any other run, and
-  the other packages' tests, have no parts inside them. Packages are told apart only where stdout is no terminal
+- Every run that `bin/test.mjs` starts has its files and tests: a full run from Vitest's `json` reporter, any other from
+  `runReport()` (`src/gate/run-report.mjs`), a plugin in the run's Vitest config. **A workspace package with tests of its
+  own gets them only with `plugins: [runReport()]` in its config**, as `apps/cli/vitest.config.ts` has
+- The suite `the other packages` is a run for each package, so its files are directly inside it, with no phases.
+  Packages in `typecheck` and `build` are told apart only where stdout is no terminal
 - **No secret in a line**: every text has the values of the run's secret-like variables (`*_KEY`, `*_TOKEN`, `*SECRET*`,
   `*PASSWORD*`, a URL with a password) replaced before it is cut. A secret the run never had in its environment is not known
 - **Writing never fails, delays or changes the run.** An error is dropped. A test never inherits either variable, so a gate

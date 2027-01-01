@@ -24,6 +24,7 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { runReport } from '@rocketflare/kit-tools/gate/run-report'
 import { applyCheckoutDatabase, KIT_APP_DATABASE_SUFFIX } from '@rocketflare/kit-tools/gate/test-db'
 import { fixtureTestDirs } from '@rocketflare/kit-tools/gate/test-tiers'
 import { kitFile } from '@rocketflare/kit-tools/repository/kit-files'
@@ -218,7 +219,7 @@ const plainProject = (name: 'pkg-cli', kind: 'cli') => ({
 
 export default defineConfig({
   root: TESTKIT,
-  plugins: [fixtureBoundaryPlugin()],
+  plugins: [fixtureBoundaryPlugin(), runReport()],
   test: {
     globals: true,
     watch: false,

@@ -1448,6 +1448,7 @@ const TOOLS_ENTRIES = Object.freeze([
   'dev/agent-replay',
   'dev/job-payloads',
   'dev/tool-egress',
+  'gate/run-report',
   'gate/test-db',
   'gate/test-tiers',
   'plugins/plugin-dev',

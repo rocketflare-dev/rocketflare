@@ -7,6 +7,7 @@
  * only when a run asks for them (`pnpm test --kit kit-evals`, or `TEST_KIT_PACKAGES`).
  */
 import path from 'node:path'
+import { runReport } from '@rocketflare/kit-tools/gate/run-report'
 import { packageTestDirs } from '@rocketflare/kit-tools/gate/test-tiers'
 import { kitFile } from '@rocketflare/kit-tools/repository/kit-files'
 import { defineConfig } from 'vitest/config'
@@ -14,6 +15,7 @@ import { defineConfig } from 'vitest/config'
 const web = path.resolve(import.meta.dirname, '../web')
 
 export default defineConfig({
+  plugins: [runReport()],
   resolve: {
     alias: {
       '@': path.join(web, 'src'),

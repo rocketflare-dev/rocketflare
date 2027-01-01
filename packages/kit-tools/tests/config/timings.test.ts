@@ -18,7 +18,9 @@ import {
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { stripVTControlCharacters } from 'node:util'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { RUN_REPORTS_ENV, readRunReports, runReport } from '../../src/gate/run-report.mjs'
 import {
   openTimings,
   packageWatcher,
@@ -376,6 +378,96 @@ describe('the parts of a suite', () => {
   })
 })
 
+/** The plugin a run that asks Vitest for no report hands its outcome over with. */
+describe('the run’s own report', () => {
+  const VITEST = path.join(
+    path.dirname(fileURLToPath(import.meta.resolve('vitest'))),
+    '../vitest.mjs'
+  )
+
+  it('adds one reporter beside those the run chose, and none without the folder', () => {
+    const hook = (reporters: unknown[]) => {
+      const { configureVitest } = runReport() as unknown as {
+        configureVitest(context: unknown): void
+      }
+      configureVitest({ vitest: { config: { reporters } } })
+      return reporters
+    }
+    expect(hook(['minimal'])).toEqual(['minimal'])
+    process.env[RUN_REPORTS_ENV] = root
+    expect(hook(['minimal', 'github-actions'])).toEqual([
+      'minimal',
+      'github-actions',
+      expect.objectContaining({ onTestRunEnd: expect.any(Function) }),
+    ])
+    expect(process.env[RUN_REPORTS_ENV]).toBeUndefined()
+    expect(hook(['minimal'])).toEqual(['minimal'])
+  })
+
+  it('says what Vitest’s json reporter says, and prints nothing', () => {
+    const plugin = path.join(KIT_TOOLS, 'src/gate/run-report.mjs')
+    writeFileSync(
+      path.join(root, 'vitest.config.mjs'),
+      `import { runReport } from ${JSON.stringify(plugin)}
+       const project = name => ({ extends: true, test: { name, include: [name + '.test.js'] } })
+       export default { plugins: [runReport()], test: { globals: true, watch: false,
+         projects: [project('a'), project('b')] } }`
+    )
+    writeFileSync(
+      path.join(root, 'a.test.js'),
+      `describe('one > two', () => { describe('three', () => {
+         it('fails', () => { throw new Error('said so') }); it('passes', () => {}); it.skip('waits', () => {}) }) })`
+    )
+    writeFileSync(path.join(root, 'b.test.js'), "throw new Error('does not load')")
+    const reports = path.join(root, 'reports')
+    mkdirSync(reports)
+    const run = (env: Record<string, string>, ...args: string[]) => {
+      const r = spawnSync(process.execPath, [VITEST, 'run', ...args], {
+        cwd: root,
+        encoding: 'utf8',
+        env: { ...process.env, ...env },
+      })
+      expect(r.status).toBe(1)
+      return stripVTControlCharacters(r.stdout + r.stderr).replace(
+        /\d+(\.\d+)?m?s\b|\d\d:\d\d:\d\d|\([^)]*%[^)]*\)/g,
+        ''
+      )
+    }
+    const sorted = (text: string) => text.split('\n').sort()
+    expect(sorted(run({ [RUN_REPORTS_ENV]: reports }))).toEqual(sorted(run({})))
+    rmSync(reports, { recursive: true })
+    mkdirSync(reports)
+
+    run({ [RUN_REPORTS_ENV]: reports }, '--reporter=json', '--outputFile=json.json')
+    const json = JSON.parse(readFileSync(path.join(root, 'json.json'), 'utf8'))
+    const told = readRunReports(reports) as { testResults: Record<string, unknown>[] }[]
+    expect(told).toHaveLength(1)
+    const facts = (report: { testResults: Record<string, unknown>[] }) =>
+      report.testResults
+        .map(({ name, status, message, assertionResults }) => ({
+          name,
+          status,
+          message,
+          tests: (assertionResults as Record<string, unknown>[]).map(t => [
+            t.fullName,
+            t.status,
+            t.failureMessages,
+          ]),
+        }))
+        .sort((a, b) => String(a.name).localeCompare(String(b.name)))
+    expect(facts(told[0] as never)).toEqual(facts(json))
+    expect(facts(json)[0]?.tests).toHaveLength(3)
+  })
+
+  it('leaves out one it cannot read', () => {
+    const reports = path.join(root, 'reports')
+    mkdirSync(reports)
+    writeFileSync(path.join(reports, 'half.json'), '{"testResults": [')
+    expect(readRunReports(reports)).toEqual([])
+    expect(readRunReports(path.join(root, 'gone'))).toEqual([])
+  })
+})
+
 /**
  * The real `gate.mjs` and `test.mjs` in a tree of their own: two packages, and a stand-in for
  * `dotenv … vitest` that writes the report it is asked for. The remote target needs no Docker.
@@ -388,7 +480,9 @@ const now = Date.now()
 if (process.env.RF_TIMINGS_FILE || process.env.RF_TIMINGS_PARENT) process.exit(7)
 if (process.env.STUB === 'no-report') process.exit(1)
 const failed = process.env.STUB === 'fail'
-if (out) fs.writeFileSync(out.slice(18), JSON.stringify({ startTime: now, testResults: [{
+const reports = process.env.RF_TEST_REPORTS
+if (!out === !reports) process.exit(8)
+fs.writeFileSync(out ? out.slice(18) : reports + '/r.json', JSON.stringify({ startTime: now, testResults: [{
   name: process.cwd() + '/tests/a.test.ts', status: failed ? 'failed' : 'passed',
   startTime: now + 2, endTime: now + 12,
   assertionResults: [{ fullName: 'a works', status: failed ? 'failed' : 'passed', duration: 10,
@@ -423,9 +517,9 @@ setTimeout(() => process.exit(failed ? 1 : 0), 30)
     writeFileSync(dotenv, VITEST, { mode: 0o755 })
   })
 
-  const gate = (args: string[], env: Record<string, string>) => {
-    const { NODE_ENV: _, ...inherited } = process.env
-    return spawnSync(process.execPath, ['packages/kit-tools/bin/gate.mjs', ...args], {
+  const gate = (args: string[], env: Record<string, string>, command = 'gate') => {
+    const { NODE_ENV: _, INIT_CWD: __, ...inherited } = process.env
+    return spawnSync(process.execPath, [`packages/kit-tools/bin/${command}.mjs`, ...args], {
       cwd: root,
       encoding: 'utf8',
       env: {
@@ -474,11 +568,23 @@ setTimeout(() => process.exit(failed ? 1 : 0), 30)
     expect(of(lines, 'suite').at(-1)).toMatchObject({ result: 'skipped', ran: 'none' })
   })
 
+  it('give a narrowed run its files and tests too', () => {
+    expect(gate(['config'], { STUB: 'fail' }, 'test').status).toBe(1)
+    const lines = linesOf(local())
+    expectSoundTree(lines)
+    expect(of(lines, 'step')).toMatchObject([{ name: 'test', parent: null, ran: 'some' }])
+    expect(of(lines, 'phase').map(l => l.name)).toEqual(['startup', 'setup', 'files'])
+    expect(of(lines, 'test')).toMatchObject([
+      { name: 'a works', file: 'apps/web/tests/a.test.ts', message: 'Error: <redacted> refused' },
+    ])
+  })
+
   it('end with the same output and exit code when nothing can be written or read', () => {
     writeFileSync(path.join(root, '.test-results'), 'a file where the folder goes')
     const r = gate(['lint', 'typecheck'], { RF_TIMINGS_FILE: path.join(root, 'no/folder') })
     expect(r.status, r.stderr).toBe(0)
-    expect(r.stdout).toContain('apps/cli typecheck: Done')
+    // In colour on a terminal and on GitHub.
+    expect(stripVTControlCharacters(r.stdout)).toContain('apps/cli typecheck: Done')
     expect(r.stdout).not.toMatch(/ENOTDIR|ENOENT/)
     rmSync(path.join(root, '.test-results'))
     expect(gate(['test'], { STUB: 'no-report' }).status).toBe(1)

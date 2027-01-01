@@ -8,6 +8,7 @@
  * needs that the config lacks fails the run. Run from `apps/web` (vitest's cwd there).
  */
 import path from 'node:path'
+import { runReport } from '@rocketflare/kit-tools/gate/run-report'
 import { loadConfigFromFile } from 'vite'
 import { collectAlwaysTier, type ProjectsConfig } from './isolation.ts'
 
@@ -16,7 +17,11 @@ const APP_CONFIG = path.join(webRoot, 'vitest.config.ts')
 
 const loaded = await loadConfigFromFile({ command: 'serve', mode: 'test' }, APP_CONFIG, webRoot)
 if (!loaded) throw new Error(`pnpm test: no vitest config at ${APP_CONFIG}`)
-const config = { ...loaded.config, root: loaded.config.root ?? webRoot }
+const config = {
+  ...loaded.config,
+  root: loaded.config.root ?? webRoot,
+  plugins: [...(loaded.config.plugins ?? []), runReport()],
+}
 const { added } = collectAlwaysTier(config as ProjectsConfig, webRoot)
 
 // Said once per run, however many projects load this file.

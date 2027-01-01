@@ -1775,6 +1775,9 @@ export const LAYOUT = Object.freeze({
       'gate/internal/test-db-history.mjs':
         'whether a per-checkout test database’s applied migrations are a prefix of the checkout’s journal; kit-internal: the test kit’s setup reads it',
       'gate/internal/test-db-history.d.mts': 'with its module',
+      'gate/run-report.mjs':
+        'the Vitest plugin that hands each test’s outcome to the `pnpm test` that started the run',
+      'gate/run-report.d.mts': 'with its module',
       'gate/running-postgres.mjs': 'the test Postgres `pnpm test` finds already running',
       'gate/running-postgres.d.mts': 'with its module',
       'gate/test-server.mjs': 'the test Postgres a run finds, or starts with Docker',

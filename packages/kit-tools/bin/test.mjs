@@ -68,6 +68,7 @@ import {
   vitestCommand,
   WEB_DIR,
 } from '../src/gate/internal/test-plan.mjs'
+import { RUN_REPORTS_ENV, readRunReports } from '../src/gate/run-report.mjs'
 import { applyCheckoutDatabase, envTestDatabaseUrl, envTestValue } from '../src/gate/test-db.mjs'
 import { acquireTestLock, lockFile } from '../src/gate/test-lock.mjs'
 import {
@@ -482,6 +483,10 @@ async function takeStep(step, i) {
   }
   console.log(`\n▶ ${step.label}`)
   const reportFile = path.join(resultsDir, `step-${i}.json`)
+  // Any other run hands its outcome over without a word (`run-report.mjs`).
+  const reportsDir = path.join(resultsDir, `runs-${i}`)
+  const silent = !(recording && step.projects)
+  if (silent) mkdirSync(reportsDir, { recursive: true })
   const command =
     recording && step.projects
       ? withResultsReporter(step.command, reportFile, {
@@ -491,7 +496,11 @@ async function takeStep(step, i) {
   const startedMs = Date.now()
   const boxed = inBox(step)
   const count = process.env.TEST_MAX_WORKERS || (boxed ? box.workers : workers?.[laneOf(step)])
-  const env = { ...(count ? { TEST_MAX_WORKERS: String(count) } : {}), ...step.env }
+  const env = {
+    ...(count ? { TEST_MAX_WORKERS: String(count) } : {}),
+    ...(silent ? { [RUN_REPORTS_ENV]: reportsDir } : {}),
+    ...step.env,
+  }
   const { status, output } = await runStep(
     boxed ? box.wrap(command, { cwd: step.cwd, env }) : command,
     {
@@ -511,9 +520,10 @@ async function takeStep(step, i) {
     if (existsSync(reportFile)) report = JSON.parse(readFileSync(reportFile, 'utf8'))
   } catch {}
   const endedMs = Date.now()
-  const timing = stepTiming(report, { started: startedMs, ended: endedMs })
-  stepTimes[i] = { label: step.label, ...timing }
-  timeSuite({ suitePart, step, report, timing, status, started: startedMs, ended: endedMs })
+  const at = { started: startedMs, ended: endedMs }
+  stepTimes[i] = { label: step.label, ...stepTiming(report, at) }
+  const reports = silent ? readRunReports(reportsDir) : [report].filter(Boolean)
+  timeSuite({ suitePart, step, reports, status, ...at })
   if (status === 130 || interrupted) {
     rmSync(resultsDir, { recursive: true, force: true })
     fail(`${step.label} was interrupted (the record of the last run is unchanged)`)
@@ -531,16 +541,17 @@ async function takeStep(step, i) {
 }
 
 /** The suite's line and its parts'. A report in a shape not met before costs the parts, not the run. */
-function timeSuite({ suitePart, step, report, timing, status, started, ended }) {
+function timeSuite({ suitePart, step, reports, status, started, ended }) {
   let inner = null
   try {
-    if (report) {
+    if (reports.length) {
       inner = suiteParts({
         suite: suitePart.key,
-        report,
+        report: { testResults: reports.flatMap(r => r.testResults) },
         root: ROOT,
         key: timings.key,
-        timing,
+        // The other packages are several runs in one step: they share no phases.
+        timing: step.projects ? stepTiming(reports[0], { started, ended }) : {},
         started,
         ended,
       })
@@ -557,8 +568,8 @@ function timeSuite({ suitePart, step, report, timing, status, started, ended }) 
       ran: narrowed(step) ? 'some' : 'all',
       ...inner?.counts,
       message:
-        status !== 0 && inner && !blamed
-          ? `exited with ${status}, and no test file failed`
+        status !== 0 && !blamed
+          ? `exited with ${status}, and no test file is reported as failed`
           : undefined,
     },
     ...(inner?.parts ?? []),
