@@ -41,6 +41,10 @@ describe('driver-specific code (the driver seam)', () => {
     expect(found.join('\n')).toMatch(/cast to \{ count \}/)
   })
 
+  it('catches SET on the second line of a raw string, whose escape hides the word boundary', () => {
+    expect(findDriverViolations('a.ts', "sql.raw('\\nSET work_mem = 1')")).toHaveLength(1)
+  })
+
   it('catches a SQLSTATE read by hand', () => {
     const sample = `
       function f(err: any) {

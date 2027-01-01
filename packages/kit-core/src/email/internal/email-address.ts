@@ -27,3 +27,10 @@ export function emailSubaddress(address: string): string | null {
   const plus = local.indexOf('+')
   return plus === -1 || plus === local.length - 1 ? null : local.slice(plus + 1)
 }
+
+/**
+ * Whether `value` is one bare address, `local@domain.tld`, with nothing a header could split on: what
+ * a message's `bcc` and `replyTo` and the `EMAIL_REPLY_TO` var must be. A leaf, as the config reads it.
+ */
+export const isBareAddress = (value: string): boolean =>
+  /^[^\s@<>()[\]\\,;:"]+@[^\s@<>()[\]\\,;:"]+\.[^\s@<>()[\]\\,;:".]+$/.test(value)

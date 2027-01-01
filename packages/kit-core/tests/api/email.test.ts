@@ -92,6 +92,25 @@ describe('sendEmail', () => {
     expect(log.error).toHaveBeenCalled()
   })
 
+  it('EMAIL_REPLY_TO is the Reply-To under either sender; unset, none is sent', async () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(async () => new Response(JSON.stringify({ id: 'msg_1' })))
+    const msg = { to: 'b@example.test', subject: 'Hi', html: '<p>Hi</p>', text: 'Hi' }
+    const binding = new RecordingSendEmail()
+    for (const EMAIL_REPLY_TO of ['help@example.test', undefined]) {
+      const resend = createTestEnv({ RESEND_API_KEY: 're_test_123', EMAIL_REPLY_TO })
+      const cloudflare = createTestEnv({ EMAIL_SENDER: 'cloudflare', EMAIL_REPLY_TO })
+      await sendEmail(loadConfig(resend), logger(), msg)
+      await sendEmail(loadConfig(cloudflare), logger(), msg, mailerOver(binding))
+    }
+    const [set, unset] = fetchSpy.mock.calls.map(call => JSON.parse(String(call[1]?.body)))
+    expect(set.reply_to).toBe('help@example.test')
+    expect(unset).not.toHaveProperty('reply_to')
+    expect(binding.sent[0]).toMatchObject({ replyTo: 'help@example.test' })
+    expect(binding.sent[1]).not.toHaveProperty('replyTo')
+  })
+
   it('EMAIL_SENDER=cloudflare: sends through the EMAIL binding, never Resend', async () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch')
     const cfg = loadConfig(

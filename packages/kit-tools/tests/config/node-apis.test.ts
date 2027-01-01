@@ -43,6 +43,11 @@ describe('the Node API scanner', () => {
     ])
   })
 
+  it('catches a name spelled by character code, which the text search before the parse cannot see', () => {
+    expect(findNodeApis('a.ts', "import '\\x6eode:fs'")).toHaveLength(1)
+    expect(findNodeApis('a.ts', 'export const a = \\u0070rocess.env')).toHaveLength(1)
+  })
+
   it('reads a package file and leaves the CLI and the test fakes alone', () => {
     const root = mkdtempSync(path.join(tmpdir(), 'node-apis-'))
     try {

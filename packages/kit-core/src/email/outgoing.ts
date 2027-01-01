@@ -4,6 +4,7 @@
  * sends it. A leaf: a runtime's mailer imports it without reading the rest of kit-core's email.
  */
 import type { OutgoingEmail } from '../platform/types'
+import { isBareAddress } from './internal/email-address'
 
 /** A message a mailer refuses before sending: `send` rejects with it and nothing is sent. */
 export class OutgoingEmailError extends Error {
@@ -40,8 +41,6 @@ export const MAILER_OWNED_HEADERS: ReadonlySet<string> = new Set([
 const HEADER_NAME = /^[!-9;-~]+$/
 /** A line break, or any control character but a tab: a value that would start a new header. */
 const BREAKS_LINE = /(?!\t)[\p{Cc}\u2028\u2029]/u
-/** One bare address: `local@domain.tld`, nothing a header could split on. */
-const ADDRESS = /^[^\s@<>()[\]\\,;:"]+@[^\s@<>()[\]\\,;:"]+\.[^\s@<>()[\]\\,;:".]+$/
 
 /**
  * Refuse a message no mailer may send: a line break in `to`, `from`, `subject` or a header value;
@@ -54,7 +53,7 @@ export function checkOutgoingEmail(message: OutgoingEmail): void {
   }
   for (const field of ['bcc', 'replyTo'] as const) {
     const value = message[field]
-    if (value !== undefined && !ADDRESS.test(value)) {
+    if (value !== undefined && !isBareAddress(value)) {
       refuse(`${field} is not one email address`)
     }
   }

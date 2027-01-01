@@ -259,6 +259,9 @@ locally and `wrangler secret put` deployed (3.5). A `[vars]` entry goes in both 
    ```
 3. `EMAIL_FROM` in `[vars]`: an address on that domain.
 
+**Replies:** `EMAIL_REPLY_TO = "help@example.com"` in `[vars]`, under either sender, when nobody reads the `EMAIL_FROM`
+mailbox. Unset: a reply goes to `EMAIL_FROM`.
+
 Keep `EMAIL_SENDER=resend` in `.dev.vars`: under `cloudflare` the local server simulates the binding and never shows
 you the sign-in link.
 

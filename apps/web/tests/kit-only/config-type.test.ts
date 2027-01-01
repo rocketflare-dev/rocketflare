@@ -63,6 +63,7 @@ interface AppConfigBefore {
   DEPLOYMENT_ID?: string | undefined
   DEV_COOKIE_SCOPE: 'port' | 'host'
   EMAIL_FROM: string
+  EMAIL_REPLY_TO?: string | undefined
   EMAIL_SENDER: 'resend' | 'cloudflare'
   EMBEDDINGS_API_KEY?: string | undefined
   EVENTS_RETENTION_DAYS: number

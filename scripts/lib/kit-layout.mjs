@@ -1761,6 +1761,8 @@ export const LAYOUT = Object.freeze({
       'gate/gate-record.mjs':
         'the record of the last full `pnpm gate` that passed, keyed to the working tree it ran on, so a runner about to gate the same tree can skip it',
       'gate/gate-record.d.mts': 'with its module',
+      'checks/escapes.ts':
+        'new in 1.x: which sources the scanners must parse whatever their text search says',
       'gate/typecheck-scope.mjs':
         "which unchanged kit packages an app's gate leaves out of its typecheck step",
       'gate/typecheck-scope.d.mts': 'with its module',

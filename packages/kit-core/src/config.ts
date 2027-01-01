@@ -28,6 +28,7 @@ import {
   optionalSecret,
   optionalString,
 } from './config/internal/vars'
+import { isBareAddress } from './email/internal/email-address'
 import { MAX_PUBLIC_MOUNT_BODY_BYTES } from './http/middleware/body-limit'
 import type { ValidationMessages } from './http/validate'
 import { emailDomainAllowed } from './identity/email-domains'
@@ -129,6 +130,14 @@ const coreShape = (defaults: CoreConfigDefaults) => ({
   DEPLOYMENT_ID: z.string().min(1).optional(),
   LOG_LEVEL: z.enum(LOG_LEVELS).default('info'),
   EMAIL_FROM: z.string().min(1).default(defaults.EMAIL_FROM),
+  /**
+   * Where a reply to the app's email goes, under either sender: one bare address of a mailbox
+   * somebody reads, as `EMAIL_FROM` is usually a no-reply. Missing or blank: no Reply-To.
+   */
+  EMAIL_REPLY_TO: z.preprocess(
+    value => (typeof value === 'string' ? value.trim() || undefined : value),
+    z.string().refine(isBareAddress, 'must be one bare address (help@example.com)').optional()
+  ),
   /**
    * Who sends email: `resend` (the `RESEND_API_KEY` secret) or `cloudflare` (the platform's own
    * sender, `platform.mailer`: the `EMAIL` `send_email` binding). Missing or blank = `resend`.
