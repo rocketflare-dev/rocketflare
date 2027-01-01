@@ -55,7 +55,7 @@ The commands in `bin/` are run by path, never imported:
 | `bin/dev-db.mjs` | `pnpm dev:db:up`, `dev:db:down`, `dev:db:status` |
 | `bin/dev-server.mjs` | `pnpm dev`, `dev:stop`, `dev:status` |
 | `bin/examples.mjs` | `pnpm examples` |
-| `bin/gate.mjs` | `pnpm gate` |
+| `bin/gate.mjs` | `pnpm gate`. With eight cores and no terminal, typecheck runs beside the tests (`stepsSideBySide`) |
 | `bin/guard.mjs` | the hooks in `.claude/settings.json` |
 | `bin/integration.mjs` | `pnpm integration new <id>` |
 | `bin/kit-app-typecheck.mjs` | the gate's typecheck step |
@@ -115,7 +115,7 @@ exist; a relative path is from the repository root. `src/gate/timings.mjs` write
   failed one have a line
 - **A part is written when it ends, so after the parts inside it.** A run that was killed leaves parts whose parent never
   came, and may leave half a line: skip what does not parse
-- Parts overlap: packages, suites and files run side by side, so a part's children can add up to more than it
+- Parts overlap: packages, suites and files run side by side, and so may `typecheck` and `test`, so a part's children can add up to more than it
 - A file is timed from its first test to its last, without its imports. A test's `start` is worked out from the tests
   before it, since Vitest reports only its length
 - Every run that `bin/test.mjs` starts has its files and tests: a full run from Vitest's `json` reporter, any other from
