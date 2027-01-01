@@ -4,6 +4,7 @@ import {
   BASE_TEST_TIMEOUT_MS,
   latencyFactor,
 } from '@rocketflare/kit-testkit/setup/latency'
+import { runReport } from '@rocketflare/kit-tools/gate/run-report'
 import { packageTestDirs } from '@rocketflare/kit-tools/gate/test-tiers'
 import { defineConfig } from 'vitest/config'
 
@@ -15,6 +16,7 @@ const LATENCY_FACTOR = latencyFactor(process.env)
  * (`pkg-cli`), never here.
  */
 export default defineConfig({
+  plugins: [runReport()],
   test: {
     environment: 'node',
     include: [

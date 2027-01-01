@@ -11,10 +11,16 @@ import { existsSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { KIT_APP_PROGRAM, kitAppFailureLines, kitAppTypecheckPlan } from '../src/gate/gate-lib.mjs'
+import { firstError, openTimings } from '../src/gate/timings.mjs'
 import { isKitRepository } from '../src/repository/kit-repository.mjs'
 import { EXIT, editedPackageIds, verifyTree } from '../src/upgrade/verify-lib.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..')
+const timings = openTimings(ROOT)
+// Only inside a gate: by itself it is no run to keep the times of.
+const part = timings.parent
+  ? timings.begin({ kind: 'package', name: KIT_APP_PROGRAM, parent: timings.parent })
+  : null
 const kitRepository = isKitRepository(ROOT)
 const hasProgram = existsSync(path.join(ROOT, KIT_APP_PROGRAM))
 
@@ -30,6 +36,7 @@ if (hasProgram && !kitRepository) {
 const plan = kitAppTypecheckPlan({ hasProgram, kitRepository, edited })
 if (!plan.run) {
   console.log(`· the kit's fixture app program: skipped (${plan.why})`)
+  part?.end('skipped')
   process.exit(0)
 }
 console.log(`· the kit's fixture app program (${KIT_APP_PROGRAM}): ${plan.why}`)
@@ -42,6 +49,7 @@ const r = spawnSync(
 process.stdout.write(r.stdout ?? '')
 process.stderr.write(r.stderr ?? '')
 const status = r.status ?? 1
+part?.end(status === 0 ? 'passed' : 'failed', { message: status === 0 ? '' : firstError(r.stdout) })
 if (status !== 0 && plan.edited.length > 0) {
   for (const line of kitAppFailureLines(`${r.stdout ?? ''}${r.stderr ?? ''}`, plan.edited)) {
     console.error(line)

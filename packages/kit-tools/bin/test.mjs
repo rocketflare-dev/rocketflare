@@ -37,6 +37,8 @@
  * A run that uses the shared test servers takes the machine-wide lock first
  * (`src/gate/test-lock.mjs`): a second checkout's run waits, naming the holder.
  * `--no-wait` fails instead; `RF_TEST_LOCK=off` skips the lock.
+ *
+ * Each suite's time goes to `.test-results/timings.ndjson` (`../src/gate/timings.mjs`).
  */
 import { spawn, spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -62,9 +64,11 @@ import {
   TEST_FILES_ENV,
   testPorts,
   VITEST_CONFIG,
+  vitest,
   vitestCommand,
   WEB_DIR,
 } from '../src/gate/internal/test-plan.mjs'
+import { RUN_REPORTS_ENV, readRunReports } from '../src/gate/run-report.mjs'
 import { applyCheckoutDatabase, envTestDatabaseUrl, envTestValue } from '../src/gate/test-db.mjs'
 import { acquireTestLock, lockFile } from '../src/gate/test-lock.mjs'
 import {
@@ -86,9 +90,12 @@ import {
   testTiers,
   tiersLine,
 } from '../src/gate/test-tiers.mjs'
+import { openTimings, slowestTests, suiteParts } from '../src/gate/timings.mjs'
 import { pluginContent } from '../src/gate/untested-change.mjs'
 
+const startedAt = Date.now()
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..')
+const timings = openTimings(ROOT)
 const COMPOSE_TEXT = existsSync(path.join(ROOT, COMPOSE_FILE))
   ? readFileSync(path.join(ROOT, COMPOSE_FILE), 'utf8')
   : ''
@@ -294,12 +301,14 @@ const suites = positional.filter(a => a in SUITES)
 const files = positional
   .filter(a => !(a in SUITES) && a !== 'web')
   .map(a => (existsSync(path.resolve(callerDir, a)) ? path.resolve(callerDir, a) : a))
+const changed = changedArg
+  ? await changedPlan(changedArg.slice(changedArg.indexOf('=') + 1), {
+      readers: changedArg.startsWith('--readers='),
+    })
+  : null
 const plan =
   (failedMode && failedPlan()) ||
-  (changedArg &&
-    (await changedPlan(changedArg.slice(changedArg.indexOf('=') + 1), {
-      readers: changedArg.startsWith('--readers='),
-    }))) ||
+  changed ||
   (listFile && (await listedPlan(listFile))) ||
   (positional.length === 1 && positional[0] === 'web'
     ? planTests(process.env, { kitOnly, webOnly: true })
@@ -392,11 +401,30 @@ if (recording && plan.compose && kitOnly && existsSync(BOX_MODULE)) {
   }
 }
 
+timings.startFresh()
+const inGate = timings.parent !== null
+// Run by itself, this process is the outermost part; in a gate, the gate's own step is.
+const testPart = inGate
+  ? { key: timings.parent, end() {} }
+  : timings.begin({
+      kind: 'step',
+      name: 'test',
+      started: startedAt,
+      ran: failedMode || changed || listFile || positional.length ? 'some' : 'all',
+    })
+/** Every test that ran, for the slowest. */
+const ranTests = []
+// However the run ends, `fail` included.
+process.once('exit', code => {
+  timings.write(slowestTests(ranTests, timings.key))
+  testPart.end(code === 0 ? 'passed' : 'failed')
+})
+
 const resultsDir = mkdtempSync(path.join(box ? box.reports : tmpdir(), 'rf-test-results-'))
 /** @type {import('../src/gate/test-record.mjs').StepResult[]} */
 const results = []
 /** Each step that ran, with its time: the summary says how much of it came before any test. */
-let timings = []
+let stepTimes = []
 let failedStep = null
 const failedSteps = []
 // `--kit`: the package's tests are what was asked for, so an app step that fails before them does
@@ -436,13 +464,29 @@ function runStep(command, { cwd, env, beside }) {
   })
 }
 
+/** Whether the step's run was narrowed: a vitest step names its files after its projects. */
+const narrowed = step =>
+  Boolean(step.projects) && step.command.length > vitest(step.projects).length
+
 async function takeStep(step, i) {
+  const suitePart = {
+    key: timings.key(),
+    parent: testPart.key,
+    kind: 'suite',
+    name: step.baseLabel ?? step.label,
+  }
   if (failedStep && !keepGoing) {
     results[i] = { status: 'not-run' }
+    const now = Date.now()
+    timings.write([{ ...suitePart, started: now, ended: now, result: 'skipped', ran: 'none' }])
     return
   }
   console.log(`\n▶ ${step.label}`)
   const reportFile = path.join(resultsDir, `step-${i}.json`)
+  // Any other run hands its outcome over without a word (`run-report.mjs`).
+  const reportsDir = path.join(resultsDir, `runs-${i}`)
+  const silent = !(recording && step.projects)
+  if (silent) mkdirSync(reportsDir, { recursive: true })
   const command =
     recording && step.projects
       ? withResultsReporter(step.command, reportFile, {
@@ -452,7 +496,11 @@ async function takeStep(step, i) {
   const startedMs = Date.now()
   const boxed = inBox(step)
   const count = process.env.TEST_MAX_WORKERS || (boxed ? box.workers : workers?.[laneOf(step)])
-  const env = { ...(count ? { TEST_MAX_WORKERS: String(count) } : {}), ...step.env }
+  const env = {
+    ...(count ? { TEST_MAX_WORKERS: String(count) } : {}),
+    ...(silent ? { [RUN_REPORTS_ENV]: reportsDir } : {}),
+    ...step.env,
+  }
   const { status, output } = await runStep(
     boxed ? box.wrap(command, { cwd: step.cwd, env }) : command,
     {
@@ -471,10 +519,11 @@ async function takeStep(step, i) {
   try {
     if (existsSync(reportFile)) report = JSON.parse(readFileSync(reportFile, 'utf8'))
   } catch {}
-  timings[i] = {
-    label: step.label,
-    ...stepTiming(report, { started: startedMs, ended: Date.now() }),
-  }
+  const endedMs = Date.now()
+  const at = { started: startedMs, ended: endedMs }
+  stepTimes[i] = { label: step.label, ...stepTiming(report, at) }
+  const reports = silent ? readRunReports(reportsDir) : [report].filter(Boolean)
+  timeSuite({ suitePart, step, reports, status, ...at })
   if (status === 130 || interrupted) {
     rmSync(resultsDir, { recursive: true, force: true })
     fail(`${step.label} was interrupted (the record of the last run is unchanged)`)
@@ -489,6 +538,42 @@ async function takeStep(step, i) {
   if (hint) console.error(`\n· ${hint}`)
   failedStep ??= step.label
   failedSteps.push(step.label)
+}
+
+/** The suite's line and its parts'. A report in a shape not met before costs the parts, not the run. */
+function timeSuite({ suitePart, step, reports, status, started, ended }) {
+  let inner = null
+  try {
+    if (reports.length) {
+      inner = suiteParts({
+        suite: suitePart.key,
+        report: { testResults: reports.flatMap(r => r.testResults) },
+        root: ROOT,
+        key: timings.key,
+        // The other packages are several runs in one step: they share no phases.
+        timing: step.projects ? stepTiming(reports[0], { started, ended }) : {},
+        started,
+        ended,
+      })
+    }
+  } catch {}
+  if (inner) for (const t of inner.tests) ranTests.push(t)
+  const blamed = inner?.parts.some(p => p.kind === 'file' && p.result === 'failed')
+  timings.write([
+    {
+      ...suitePart,
+      started,
+      ended,
+      result: status === 0 ? 'passed' : 'failed',
+      ran: narrowed(step) ? 'some' : 'all',
+      ...inner?.counts,
+      message:
+        status !== 0 && !blamed
+          ? `exited with ${status}, and no test file is reported as failed`
+          : undefined,
+    },
+    ...(inner?.parts ?? []),
+  ])
 }
 
 // Ctrl-C reaches the children too: wait for the one it ends, which says so.
@@ -513,13 +598,13 @@ await Promise.all(
 rmSync(resultsDir, { recursive: true, force: true })
 // The fixed cost a step pays before any test (`stepTiming`: vitest and its config, then global
 // setup and the workers), said so a rise in it shows.
-timings = timings.filter(Boolean)
-if (timings.length) {
-  const width = Math.max(...timings.map(t => t.label.length))
+stepTimes = stepTimes.filter(Boolean)
+if (stepTimes.length) {
+  const width = Math.max(...stepTimes.map(t => t.label.length))
   console.log(
     '\n· step times (startup: vitest and its config · setup: global setup, workers, first imports)'
   )
-  for (const t of timings) console.log(`  ${t.label.padEnd(width)}  ${timingText(t)}`)
+  for (const t of stepTimes) console.log(`  ${t.label.padEnd(width)}  ${timingText(t)}`)
 }
 if (recording) {
   const record = buildRecord({

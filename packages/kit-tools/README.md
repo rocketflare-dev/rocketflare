@@ -88,6 +88,46 @@ The commands in `bin/` are run by path, never imported:
 A command parses its arguments, finds the repository from its own path and calls its library. It reads the
 app's names from `.rocketflare.json` and `apps/web/src/brand.ts`, never from a literal.
 
+### Timings
+
+`pnpm gate` and `pnpm test` write where their time went, one JSON object a line, for any CI or program to read:
+always to `.test-results/timings.ndjson` (git-ignored, started afresh by each run), and to the file `RF_TIMINGS_FILE`
+names when it is set. That one is only appended to, so the commands of one CI job can share it. Its folder must
+exist; a relative path is from the repository root. `src/gate/timings.mjs` writes it.
+
+| Field | Holds |
+|---|---|
+| `v` | `1`. A change to what a field means raises it; a new field or `kind` does not |
+| `key` | unique in the file, across processes and repeated runs |
+| `parent` | the key of the part it ran inside, or null |
+| `kind` | `gate`, `step`, `package`, `suite`, `phase`, `file`, `test` |
+| `name` | the step's id, the package's folder, the suite's label, the file's path, the test's full name |
+| `start`, `seconds` | epoch milliseconds; the length, to a thousandth |
+| `result` | `passed`, `failed`, `skipped` (had nothing to do, or the run stopped before it or during it) |
+| `file` | on a file and a test: its path from the repository root |
+| `message` | on a failure, when there is one: its first line, 300 characters at most |
+| `tests`, `files` | on a suite, how many ran; a file has `tests` |
+| `ran` | on a suite, and on the `test` step: `all`, `some` (a selection) or `none` |
+| `kit` | on a part with no parent: the kit release |
+
+- The tree: gate → steps → packages (`typecheck`, `build`) or suites → phases (`startup`, `setup`, `files`) → the files,
+  inside `files` → tests. `pnpm test` by itself starts at the step `test`. Only the 50 slowest tests of a run and every
+  failed one have a line
+- **A part is written when it ends, so after the parts inside it.** A run that was killed leaves parts whose parent never
+  came, and may leave half a line: skip what does not parse
+- Parts overlap: packages, suites and files run side by side, so a part's children can add up to more than it
+- A file is timed from its first test to its last, without its imports. A test's `start` is worked out from the tests
+  before it, since Vitest reports only its length
+- Every run that `bin/test.mjs` starts has its files and tests: a full run from Vitest's `json` reporter, any other from
+  `runReport()` (`src/gate/run-report.mjs`), a plugin in the run's Vitest config. **A workspace package with tests of its
+  own gets them only with `plugins: [runReport()]` in its config**, as `apps/cli/vitest.config.ts` has
+- The suite `the other packages` is a run for each package, so its files are directly inside it, with no phases.
+  Packages in `typecheck` and `build` are told apart only where stdout is no terminal
+- **No secret in a line**: every text has the values of the run's secret-like variables (`*_KEY`, `*_TOKEN`, `*SECRET*`,
+  `*PASSWORD*`, a URL with a password) replaced before it is cut. A secret the run never had in its environment is not known
+- **Writing never fails, delays or changes the run.** An error is dropped. A test never inherits either variable, so a gate
+  it starts is not mixed in
+
 ### The release manifest and `kit:verify`
 
 `release.json` lists every file of every package the kit ships, with its hash. It is generated, never edited.

@@ -343,7 +343,8 @@ later 1.x release, merging three ways.
 - **13.5 The guard**: root `KIT.md`, "Changing the kit's code"; its tiers and off switch,
   `packages/kit-tools/README.md`, "The guard"
 - **13.6 The gate in an app**, "The always tier", harm fails and opinion warns: `.claude/rules/kit/testing.md`, "Where
-  a test lives"; `.claude/rules/kit/code-quality.md`, "The gate"
+  a test lives"; `.claude/rules/kit/code-quality.md`, "The gate". Where its time went, as JSON lines a CI can
+  collect (`RF_TIMINGS_FILE`): `packages/kit-tools/README.md`, "Timings"
 - **13.7 Upgrading within 1.x**: `/rf-upgrade` (what happens to each kind of file:
   `.claude/skills/rf-upgrade/porting.md`); what the upgrader must keep, `packages/kit-tools/README.md`
 - **13.8 Crossing from 0.x: the replant**: an app on 0.x does not upgrade to 1.x: a new 1.x app is made on a branch of

@@ -26,6 +26,7 @@
     "./dev/tool-egress": "./src/dev/tool-egress.ts",
     "./gate/internal/test-db-history": "./src/gate/internal/test-db-history.mjs",
     "./gate/internal/test-plan": "./src/gate/internal/test-plan.mjs",
+    "./gate/run-report": "./src/gate/run-report.mjs",
     "./gate/test-db": "./src/gate/test-db.mjs",
     "./gate/test-tiers": "./src/gate/test-tiers.mjs",
     "./guard/internal/kit-guard-rules": "./src/guard/internal/kit-guard-rules.mjs",
