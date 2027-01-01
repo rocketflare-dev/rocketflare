@@ -1777,6 +1777,8 @@ export const LAYOUT = Object.freeze({
       'gate/internal/test-db-history.d.mts': 'with its module',
       'gate/running-postgres.mjs': 'the test Postgres `pnpm test` finds already running',
       'gate/running-postgres.d.mts': 'with its module',
+      'gate/test-server.mjs': 'the test Postgres a run finds, or starts with Docker',
+      'gate/test-server.d.mts': 'with its module',
       'gate/untested-change.mjs': 'the pull requests CI gates without the whole test suite',
       'gate/untested-change.d.mts': 'with its module',
       'upgrade/release-manifest.mjs':

@@ -46,8 +46,8 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      # The test database from the compose file every gate uses — one definition, no `services:`.
-      - run: docker compose -f apps/web/docker-compose.test.yml up -d --wait
+      # A Postgres the machine already runs, or else the compose file's, started with Docker.
+      - run: pnpm test:db:up
       - name: pnpm eval --compare
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}

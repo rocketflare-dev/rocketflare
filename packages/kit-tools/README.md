@@ -72,6 +72,7 @@ The commands in `bin/` are run by path, never imported:
 | `bin/security-sandbox.mjs` | `pnpm security:sandbox` |
 | `bin/startup.mjs` | `pnpm startup` |
 | `bin/test-db-connection.ts` | `pnpm web db:check` |
+| `bin/test-db-up.mjs` | `pnpm test:db:up` |
 | `bin/test-db-prune.ts` | `pnpm test:db:prune` |
 | `bin/test-tiers.mjs` | a person, with `--write`, after a package is added or removed |
 | `bin/test.mjs` | `pnpm test` |

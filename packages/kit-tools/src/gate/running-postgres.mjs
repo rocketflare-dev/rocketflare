@@ -1,7 +1,7 @@
 /**
  * The test Postgres `pnpm test` finds already running: a container of this checkout's or another's,
- * or a server someone started without Docker. `packages/kit-tools/bin/test.mjs` asks here before it makes any Docker
- * call, and starts the compose file's only when nothing answers.
+ * or a server someone started without Docker. `test-server.mjs` asks here before it makes any Docker call, and
+ * starts the compose file's only when nothing answers.
  *
  * The suite needs no more of the server than `serverProblems` lists: its global setup makes each
  * checkout's databases, the extensions and the app role (`ensureTestDatabase` in the test kit).

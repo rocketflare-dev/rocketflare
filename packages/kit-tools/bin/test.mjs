@@ -49,7 +49,6 @@ import { hostGitDir } from '../src/gate/host-git.mjs'
 import { testsReaching } from '../src/gate/import-graph.mjs'
 import {
   COMPOSE_FILE,
-  envTestDatabasePort,
   failureHint,
   laneOf,
   laneWorkers,
@@ -60,14 +59,12 @@ import {
   planSuites,
   planTests,
   SUITES,
-  TARGET_HINT,
   TEST_FILES_ENV,
   testPorts,
   VITEST_CONFIG,
   vitestCommand,
   WEB_DIR,
 } from '../src/gate/internal/test-plan.mjs'
-import { isLocalUrl, runningPostgres } from '../src/gate/running-postgres.mjs'
 import { applyCheckoutDatabase, envTestDatabaseUrl, envTestValue } from '../src/gate/test-db.mjs'
 import { acquireTestLock, lockFile } from '../src/gate/test-lock.mjs'
 import {
@@ -79,6 +76,7 @@ import {
   timingText,
   withResultsReporter,
 } from '../src/gate/test-record.mjs'
+import { localTestUrl, openTestPostgres } from '../src/gate/test-server.mjs'
 import {
   alwaysLines,
   KIT_TESTS_ENV,
@@ -99,18 +97,6 @@ const ENV_TEST_TEXT = existsSync(ENV_TEST_FILE) ? readFileSync(ENV_TEST_FILE, 'u
 // The port this checkout's compose file publishes: a copy may move it off the kit's :5433 so it
 // never shares another checkout's server (#178).
 const PORTS = testPorts(COMPOSE_TEXT)
-
-function run(command, { cwd = ROOT, env = {}, quiet = false } = {}) {
-  const [bin, ...args] = command
-  const result = spawnSync(bin, args, {
-    cwd,
-    env: { ...process.env, ...env },
-    stdio: quiet ? 'ignore' : 'inherit',
-  })
-  // Interrupted (Ctrl-C reaches the child too): 130, which the record treats as no result.
-  if (result.signal) return 130
-  return result.status ?? 1
-}
 
 function fail(message) {
   console.error(`\n✖ pnpm test: ${message}`)
@@ -137,16 +123,6 @@ if (nodeMajor < 26) {
 function holderOf(port) {
   const out = capture(['docker', 'ps', '--filter', `publish=${port}`, '--format', '{{.Names}}'])
   return out ? out.split('\n')[0] : null
-}
-
-/**
- * The URL the suite connects to when its database is on this machine, else null: a `DATABASE_URL`
- * already exported wins over `.env.test`'s, as dotenv has it, and a remote one is the suite's to
- * refuse (`checkTestDatabaseEnv`), never this file's to open.
- */
-function localTestUrl() {
-  const url = process.env.DATABASE_URL || envTestDatabaseUrl(ENV_TEST_TEXT)
-  return url && isLocalUrl(url) ? url : null
 }
 
 /**
@@ -370,7 +346,7 @@ const suiteRun =
   !changedArg &&
   positional.length > 0 &&
   !(positional.length === 1 && positional[0] === 'web')
-const TEST_URL = localTestUrl()
+const TEST_URL = localTestUrl(ENV_TEST_TEXT)
 const TEST_PORT = TEST_URL ? Number(new URL(TEST_URL).port || 5432) : PORTS.postgres
 if (plan.target === 'local' && (plan.compose || (suiteRun && files.length === 0))) {
   const lock = await acquireTestLock({
@@ -382,40 +358,10 @@ if (plan.target === 'local' && (plan.compose || (suiteRun && files.length === 0)
   if ('error' in lock) fail(lock.error)
 }
 
-/** Starts the compose file's Postgres. It is never torn down: the next run finds it running. */
-function startTestPostgres() {
-  // The suite connects where `.env.test` says; the runner starts what the compose file says. When
-  // they disagree, the database comes up on one port and every test waits on the other, failing
-  // as "Database not ready after 15 attempts" with nothing naming the cause.
-  const envPort = envTestDatabasePort(ENV_TEST_TEXT)
-  if (envPort !== null && envPort !== PORTS.postgres) {
-    fail(
-      `${WEB_DIR}/.env.test connects to :${envPort}, but ${COMPOSE_FILE} publishes the test ` +
-        `Postgres on :${PORTS.postgres}. Make them the same port (DATABASE_URL and APP_DATABASE_URL).`
-    )
-  }
-  if (run(['docker', 'info'], { quiet: true }) !== 0) {
-    fail(`no test Postgres is running, and Docker is not there to start one. ${TARGET_HINT}`)
-  }
-  // `--wait` blocks until the health check passes.
-  if (run(['docker', 'compose', '-f', COMPOSE_FILE, 'up', '-d', '--wait']) !== 0) {
-    fail('the test database did not start (docker compose up failed above)')
-  }
-}
-
 if (plan.compose) {
-  const found = TEST_URL ? await runningPostgres(TEST_URL) : { absent: true }
-  if ('problem' in found) {
-    fail(
-      `${found.problem}. Stop it, and the runner starts the right one with Docker; or point ` +
-        `DATABASE_URL and APP_DATABASE_URL in ${WEB_DIR}/.env.test at another.`
-    )
-  }
-  if ('absent' in found) startTestPostgres()
-  else {
-    console.log(`· test server: ${found.server}, already running`)
-    if (found.note) console.log(`· ${found.note}`)
-  }
+  const opened = await openTestPostgres(ROOT)
+  if ('problem' in opened) fail(opened.problem)
+  for (const line of opened.lines) console.log(`· ${line}`)
 }
 
 /**
