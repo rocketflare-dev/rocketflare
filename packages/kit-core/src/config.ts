@@ -136,10 +136,7 @@ const coreShape = (defaults: CoreConfigDefaults) => ({
    */
   EMAIL_REPLY_TO: z.preprocess(
     value => (typeof value === 'string' ? value.trim() || undefined : value),
-    z
-      .string()
-      .refine(isBareAddress, 'EMAIL_REPLY_TO must be one bare address (help@example.com)')
-      .optional()
+    z.string().refine(isBareAddress, 'must be one bare address (help@example.com)').optional()
   ),
   /**
    * Who sends email: `resend` (the `RESEND_API_KEY` secret) or `cloudflare` (the platform's own

@@ -660,7 +660,7 @@
     "kit-core": {
       "name": "@rocketflare/kit-core",
       "version": "1.28.0",
-      "digest": "2fa90f1da098e1953b12e4b6c30efc4d03d1236b86a342090c2128719b3975e7",
+      "digest": "53e066108a274c9e8bea3f1b33cb27a043ff9774c7f9643e96e0a00064bce385",
       "dependencies": {
         "@casl/ability": "7.1.1",
         "@hono/zod-validator": "0.9.1",
@@ -687,7 +687,7 @@
         "src/activity/internal/tables/activity-events.ts": "252e23f0a06ebb3b45d220e08326bcba38f76ac3b40913be197d4a8b6c185071",
         "src/admin/admin-console.ts": "9772666f6c66329f803a6c3d636ece373f4182dd129e47dcbb946908e3e7053d",
         "src/admin/internal/admin.ts": "09c5edb62b7fba826ed6c0de2c477a5b4fbf87016b7aacbfc1e1d79620e24f56",
-        "src/config.ts": "8cebe0cb7f40d3cb42e45689594b6788fa03db7b713311003def6de8091c2095",
+        "src/config.ts": "6dcbb2310f6e78f8693af31b54b2a358d922f01643a82f45ff7db29bb9d8cc5a",
         "src/config/build.ts": "9583c976787e8caacaee0beadc857d1b42f4cb5f5e9922f0ca3c9068b12e2522",
         "src/config/internal/vars.ts": "1b8f65d547fb883f82951f8ceaf9bc70e71c84463118a79f8369890c103f2894",
         "src/config/registry.ts": "cde5ecb65b537d33f2ae76d080a549dc4c2c3209e1e2157d36523f0fa1353b84",
@@ -2061,7 +2061,7 @@
     "kit-tools": {
       "name": "@rocketflare/kit-tools",
       "version": "1.28.0",
-      "digest": "10f803b1430f700510ed458aab270b3f6df617d2123b5cae1be8303c1c124f8f",
+      "digest": "d80b8176afb5d5b1125965333cf621d88a0b93b0d017c628a4bcd646751f3bb5",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "oxc-parser": "0.160.0",
@@ -2286,7 +2286,7 @@
         "src/plugins/reference/sdk-reference.mjs": "7bd050cf64d228dcfabf096bcd452557ba491d209a03d4c55f91d846ca852466",
         "src/plugins/thin-rules.mjs": "83aa4abf9e2cc5110be7cad035dc150f65f751f955992255be18101b2dddbe38",
         "src/provision/app-secrets.d.mts": "1a913f93bce733e388c4b2e8f27028054d3f8bd9e88357178e6bacf653bba342",
-        "src/provision/app-secrets.mjs": "a4760e806fcf78e68820ef8f52bd56da0ec63fe5d97fe469be650c5fe8d9d605",
+        "src/provision/app-secrets.mjs": "1b2506ff065939d1e4b473abc55755cccfbd147396c00378245fe6afe06d73b8",
         "src/provision/cloudflare-dns.ts": "7f6aaff394e88e3bbc6a09d499de439c7a426e045b7a71faebe6586b4f1faddc",
         "src/provision/config.ts": "3603afb6009c9c71db1e99de707ab36019abf23e3d1a6ddaa09688d88816577d",
         "src/provision/database-host.ts": "2523edf7fdc8dedfb4019da766a6009f1c53d3aeac9cc42e00ef4fbd396c0349",

@@ -21,6 +21,7 @@ The app's email can name a reply address with `EMAIL_REPLY_TO`, and the kit's co
 ## How to apply
 
 - Remove the app's own reply-to edit from `packages/kit-core/src/config.ts` and `packages/kit-core/src/email/outbound.ts`, and keep the `EMAIL_REPLY_TO` value in both tomls. A value with a display name (`Help <help@example.com>`) must become the bare address, or the app refuses to start. <!-- applies: grep apps/web/wrangler*.toml ^EMAIL_REPLY_TO -->
+- Remove `EMAIL_REPLY_TO` from the app's own config slice (`apps/web/src/config.ts`, or a plugin's or domain's `config`): `coreConfig` declares it now, and two slices may not declare one key. <!-- applies: grep apps/web/src/** EMAIL_REPLY_TO\s*: -->
 - Set `EMAIL_REPLY_TO` in both tomls if nobody reads the `EMAIL_FROM` mailbox. <!-- applies: info -->
 
 ## Conflicts to expect

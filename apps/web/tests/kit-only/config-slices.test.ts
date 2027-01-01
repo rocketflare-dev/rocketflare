@@ -32,6 +32,7 @@ type CoreKeys =
   | 'DEPLOYMENT_ID'
   | 'LOG_LEVEL'
   | 'EMAIL_FROM'
+  | 'EMAIL_REPLY_TO'
   | 'EMAIL_SENDER'
   | 'TENANCY_MODE'
   | 'SIGNUP_MODE'
@@ -154,6 +155,7 @@ const KEYS = {
     'DEPLOYMENT_ID',
     'LOG_LEVEL',
     'EMAIL_FROM',
+    'EMAIL_REPLY_TO',
     'EMAIL_SENDER',
     'TENANCY_MODE',
     'SIGNUP_MODE',

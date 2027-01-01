@@ -31,7 +31,8 @@
  * organisation), the same; and for `CHAT_APPROVAL_TTL_SECONDS` (how long a chat approval waits),
  * the same; and for `PUBLIC_SITE_ANY_EMAIL_HOSTS`, `REGISTRATION_EMAILS_PER_TENANT_PER_DAY` and
  * `EXTERNAL_INVITATION_EMAILS_PER_*_PER_DAY` (external people on a public site), the same; and for
- * `PLATFORM_DECISIONS_ENGINE` (what answers a decision without a TypeSafe key), the same.
+ * `PLATFORM_DECISIONS_ENGINE` (what answers a decision without a TypeSafe key), the same; and for
+ * `EMAIL_REPLY_TO` (where a reply to the app's email goes), the same.
  */
 import { readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
@@ -96,6 +97,7 @@ const VALID: Record<string, string> = {
   DEPLOYMENT_ID: '20261201120000',
   LOG_LEVEL: 'debug',
   EMAIL_FROM: 'Acme <hello@example.org>',
+  EMAIL_REPLY_TO: 'help@example.org',
   EMAIL_SENDER: 'cloudflare',
   TENANCY_MODE: 'single',
   SIGNUP_MODE: 'open',
@@ -214,6 +216,7 @@ const INVALID_STRINGS: Record<string, string[]> = {
   APP_LOGO_URL: ['logo.svg', 'http://insecure.example.org/a.svg'],
   APP_FAVICON_URL: ['ftp://x/y.ico'],
   LOG_LEVEL: ['verbose'],
+  EMAIL_REPLY_TO: ['Help <help@example.org>'],
   EMAIL_SENDER: ['sendgrid'],
   TENANCY_MODE: ['many'],
   SIGNUP_MODE: ['anyone'],

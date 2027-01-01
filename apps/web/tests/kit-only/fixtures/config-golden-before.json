@@ -35,6 +35,7 @@
     "DEPLOYMENT_ID",
     "DEV_COOKIE_SCOPE",
     "EMAIL_FROM",
+    "EMAIL_REPLY_TO",
     "EMAIL_SENDER",
     "EMBEDDINGS_API_KEY",
     "EVENTS_RETENTION_DAYS",
@@ -325,6 +326,7 @@
       "DEPLOYMENT_ID": "20261201120000",
       "DEV_COOKIE_SCOPE": "host",
       "EMAIL_FROM": "Acme <hello@example.org>",
+      "EMAIL_REPLY_TO": "help@example.org",
       "EMAIL_SENDER": "cloudflare",
       "EMBEDDINGS_API_KEY": "emb",
       "EVENTS_RETENTION_DAYS": 3,
@@ -1036,6 +1038,11 @@
     "EMAIL_FROM": {
       "ok": {
         "EMAIL_FROM": "Acme <hello@example.org>"
+      }
+    },
+    "EMAIL_REPLY_TO": {
+      "ok": {
+        "EMAIL_REPLY_TO": "help@example.org"
       }
     },
     "EMAIL_SENDER": {
@@ -1886,6 +1893,20 @@
     "EMAIL_FROM='  '": {
       "ok": {
         "EMAIL_FROM": "  "
+      }
+    },
+    "EMAIL_REPLY_TO=''": {
+      "ok": {
+        "EMAIL_REPLY_TO": {
+          "$undefined": true
+        }
+      }
+    },
+    "EMAIL_REPLY_TO='  '": {
+      "ok": {
+        "EMAIL_REPLY_TO": {
+          "$undefined": true
+        }
       }
     },
     "EMAIL_SENDER=''": {
@@ -4474,6 +4495,45 @@
             "path": ["EMAIL_FROM"],
             "code": "invalid_type",
             "message": "Invalid input: expected string, received object"
+          }
+        ]
+      }
+    },
+    "EMAIL_REPLY_TO=<number 0>": {
+      "error": {
+        "name": "ConfigError",
+        "message": "Invalid environment configuration:\n  - EMAIL_REPLY_TO: Invalid input: expected string, received number",
+        "issues": [
+          {
+            "path": ["EMAIL_REPLY_TO"],
+            "code": "invalid_type",
+            "message": "Invalid input: expected string, received number"
+          }
+        ]
+      }
+    },
+    "EMAIL_REPLY_TO=<object>": {
+      "error": {
+        "name": "ConfigError",
+        "message": "Invalid environment configuration:\n  - EMAIL_REPLY_TO: Invalid input: expected string, received object",
+        "issues": [
+          {
+            "path": ["EMAIL_REPLY_TO"],
+            "code": "invalid_type",
+            "message": "Invalid input: expected string, received object"
+          }
+        ]
+      }
+    },
+    "EMAIL_REPLY_TO=\"Help <help@example.org>\"": {
+      "error": {
+        "name": "ConfigError",
+        "message": "Invalid environment configuration:\n  - EMAIL_REPLY_TO: must be one bare address (help@example.com)",
+        "issues": [
+          {
+            "path": ["EMAIL_REPLY_TO"],
+            "code": "custom",
+            "message": "must be one bare address (help@example.com)"
           }
         ]
       }
