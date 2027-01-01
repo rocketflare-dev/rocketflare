@@ -132,6 +132,7 @@ example is `packages/plugin-example-feature/plugin.json`. Namespacing by id:
 | `workerExports` | the Durable Object and Workflow classes its worker entry re-exports |
 | `dev` | `aliases` and `processes`, its dev server and build wiring; `browserPlugins`, [below](#a-vite-plugin-for-the-browsers-files) |
 | `skills`, `claudeHooks`, `hostFiles` | `apps/web/src/plugins/KIT.md`, "What a plugin owns" |
+| `content` | the host paths that hold words and data the app only shows, such as a guide's pages: a change to them alone is gated as documents. `docs/plugin-api.md` |
 | `schema.tables` | every table. One missing is checked by nothing, and gets no migration step |
 | `schema.rlsExcluded` | a table with no `tenant_id`, with the reason |
 | `migrations[]` | descriptions, never files: the app generates its own |

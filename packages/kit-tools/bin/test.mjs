@@ -88,6 +88,7 @@ import {
   testTiers,
   tiersLine,
 } from '../src/gate/test-tiers.mjs'
+import { pluginContent } from '../src/gate/untested-change.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..')
 const COMPOSE_TEXT = existsSync(path.join(ROOT, COMPOSE_FILE))
@@ -199,7 +200,15 @@ async function changedPlan(base, { readers = false } = {}) {
   if (decided.test.web) {
     // The import scan answers in under a second; vitest compiles every file to say the same, and
     // is asked only when the scan is not sure.
-    const reached = testsReaching(ROOT, changed)
+    // Content a plugin declares is data: what imports the app does not depend on its words.
+    const manifests = packages
+      .map(p => `${p.dir}/plugin.json`)
+      .filter(f => existsSync(path.join(ROOT, f)))
+    const contentOf = pluginContent(manifests, f => readFileSync(path.join(ROOT, f), 'utf8'))
+    const reached = testsReaching(
+      ROOT,
+      changed.filter(f => !contentOf(f))
+    )
     if ('fallback' in reached) console.log(`· asking vitest what to run: ${reached.fallback}`)
     const [all, asked] = await Promise.all([
       vitestList([]),
@@ -209,7 +218,14 @@ async function changedPlan(base, { readers = false } = {}) {
     const sources = Object.fromEntries(
       [...new Set(all.map(t => t.file))].map(f => [f, readFileSync(path.join(ROOT, f), 'utf8')])
     )
-    const chosen = selectTests({ all, related, sources, changed, fsHelpers: fsHelpers(ROOT) })
+    const chosen = selectTests({
+      all,
+      related,
+      sources,
+      changed,
+      fsHelpers: fsHelpers(ROOT),
+      contentOf,
+    })
     // vitest runs in apps/web: hand it absolute paths, which match exactly one file each.
     projects = Object.fromEntries(
       Object.entries(chosen).map(([p, files]) => [p, files.map(f => path.join(ROOT, f))])

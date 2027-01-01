@@ -141,6 +141,10 @@ function renderOutsideRoots() {
   upgrade, left in place by remove. \`apps/web/public/\` is served at \`/\` in dev and copied into
   \`dist/ui\` by the build (\`serveHostPublic\`): \`apps/web/public/<id>/x.png\` is \`/<id>/x.png\`. In a plugin package \`from\` is a package path (a \`seed/\`
   folder), and only the scaffold imports \`@/host/<id>/*\`: the assembly hands it to the engine.
+- **\`content\`** — paths in those three places, a file or a folder, whose Markdown, JSON and pictures the
+  app only shows. CI gates a pull request of nothing else as it gates documents: it runs the plugin's tests
+  in the app and those that import or read the content, not the rest. So keep the content as data, loaded on
+  first use and never imported as code, and ship a test in the scaffold that a generated file matches its source.
 - **\`dev\`** and **\`appOwned\`** — the dev wiring the kit reads from the manifest
   (aliases, dev and build processes; \`.claude/skills/rf-plugin/reference.md\`, "The manifest"; \`coreEdits\` is
   refused), and paths inside the plugin's own roots that the developer owns

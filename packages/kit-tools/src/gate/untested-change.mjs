@@ -1,6 +1,6 @@
 /**
  * Which pull requests CI gates without the whole test suite: one whose every change is a document
- * nothing ships, or the version of a release. `pnpm gate --pull-request` then runs every other step, and the
+ * nothing ships, content a plugin's manifest declares, or the version of a release. `pnpm gate --pull-request` then runs every other step, and the
  * tests that read the changed files (`selectTests` in `./gate-changed.mjs`).
  *
  * The list is closed: a path, a file mode or a diff it does not know means the full gate. The
@@ -10,6 +10,7 @@ import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import path from 'node:path'
+import { isPluginContent } from '../plugins/internal/plugin-lib.mjs'
 import { isKitRepository } from '../repository/kit-repository.mjs'
 import { globToRegExp, readsFiles } from './gate-changed.mjs'
 
@@ -30,6 +31,29 @@ export function isDocument(file) {
   if (CODE_DIRS.test(file) || AGENT_FILES.test(file)) return false
   if (file.split('/').some(s => s.startsWith('.'))) return false
   return file.endsWith('.md') || DOCS_ASSET.test(file)
+}
+
+const PLUGIN_MANIFEST = /^packages\/plugin-[^/]+\/plugin\.json$/
+
+/**
+ * Which plugin's `content` a file is: its id, or null. The words and data a plugin's manifest lists are
+ * shown by the app and decide nothing in it, wherever they are and whatever names them.
+ * @param {string[]} files every tracked path
+ * @param {(file: string) => string | null} read
+ * @returns {(file: string) => string | null}
+ */
+export function pluginContent(files, read) {
+  const manifests = files
+    .filter(f => PLUGIN_MANIFEST.test(f))
+    .flatMap(f => {
+      try {
+        return [JSON.parse(read(f) ?? '')]
+      } catch {
+        return []
+      }
+    })
+  return file =>
+    AGENT_FILES.test(file) ? null : (manifests.find(m => isPluginContent(m, file))?.id ?? null)
 }
 
 /** The paths at which two JSON values differ, a whole value where their shapes do. */
@@ -131,10 +155,12 @@ const NOT_SHIPPED =
  */
 export function needsEveryTest({ entries, before, after, files }) {
   if (entries.length === 0) return 'the pull request changes nothing'
+  const contentOf = pluginContent(files, after)
   const documents = []
   for (const { file, status, oldMode, newMode } of entries) {
     if (![oldMode, newMode].every(m => m === PLAIN_FILE || m === NO_FILE))
       return `${file} is not a plain file`
+    if (contentOf(file) && 'AMD'.includes(status)) continue
     if (isDocument(file) && 'AMD'.includes(status)) documents.push(file)
     else if (status !== 'M' || !isVersionBump(file, before(file) ?? '', after(file) ?? ''))
       return `${file} is neither a document nor a version alone`

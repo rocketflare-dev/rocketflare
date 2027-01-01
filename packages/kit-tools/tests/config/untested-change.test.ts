@@ -10,6 +10,7 @@ import {
   isVersionBump,
   namesDocument,
   parseRawDiff,
+  pluginContent,
   pullRequestChange,
 } from '../../src/gate/untested-change.mjs'
 
@@ -118,6 +119,12 @@ describe('the pull request CI checked out', () => {
       "import help from '../../../docs/shipped.md?raw'\nexport { help }\n"
     )
     write('apps/web/src/tool.ts', 'export const tool = 1\n'.repeat(20))
+    const content = ['docs/book', 'apps/web/src/host/book/book.json', 'apps/web/public/book']
+    write('packages/plugin-book/plugin.json', JSON.stringify({ id: 'book', content }))
+    write('packages/plugin-book/src/server.ts', "export const DIR = 'docs/book'\n")
+    write('docs/book/start.md', '# Start\n')
+    write('apps/web/src/host/book/book.json', '{}\n')
+    write('apps/web/src/host/book/helper.ts', 'export const a = 1\n')
     git('add', '-A')
     git('commit', '-qm', 'base')
     git('update-ref', 'refs/remotes/origin/main', 'HEAD')
@@ -178,6 +185,36 @@ describe('the pull request CI checked out', () => {
     expect(pullRequest(gone)).toEqual(why('help.ts names docs/shipped.md'))
   })
 
+  it('needs few tests for content a plugin declares, whatever code names it, and every one for its code', () => {
+    const base = git('rev-parse', 'origin/main')
+    const book = () => {
+      edit('docs/book/start.md')()
+      write('apps/web/src/host/book/book.json', '{"a":1}\n')
+      write('apps/web/public/book/a.svg', '<svg/>\n')
+    }
+    expect(pullRequest(book)).toEqual({
+      base,
+      files: [
+        'apps/web/public/book/a.svg',
+        'apps/web/src/host/book/book.json',
+        'docs/book/start.md',
+      ],
+    })
+    const withCode = () => {
+      book()
+      write('apps/web/src/host/book/helper.ts', 'export const a = 2\n')
+    }
+    expect(pullRequest(withCode)).toEqual(why('helper.ts is neither'))
+    const declares = () => {
+      book()
+      write(
+        'packages/plugin-book/plugin.json',
+        JSON.stringify({ id: 'book', content: ['docs/book'] })
+      )
+    }
+    expect(pullRequest(declares)).toEqual(why('a.svg is neither'))
+  })
+
   it('needs every test when the diff is not certain', () => {
     const doc = edit('docs/plan.md')
     expect(pullRequest(doc, { GITHUB_EVENT_NAME: 'push' })).toEqual(why('no pull request'))
@@ -214,4 +251,56 @@ it('runs the test that reads a deleted document', () => {
     changed: ['docs/plan.md'],
   })
   expect(picked).toEqual({ config: [reader.file] })
+})
+
+describe('content a plugin declares', () => {
+  const of = (content: unknown, id = 'book') =>
+    pluginContent(['packages/plugin-book/plugin.json', 'docs/x.md'], () =>
+      JSON.stringify({ id, content })
+    )
+
+  it('is words, data and pictures below its paths', () => {
+    const contentOf = of(['docs/book', 'apps/web/src/host/book'])
+    expect(contentOf('docs/book/a/b.md')).toBe('book')
+    expect(contentOf('apps/web/src/host/book/book.json')).toBe('book')
+    for (const file of [
+      'apps/web/src/host/book/code.ts',
+      'apps/web/src/host/book/page.html',
+      'docs/book/CLAUDE.md',
+      'docs/book/.hidden/a.md',
+      'docs/bookshop/a.md',
+    ]) {
+      expect(contentOf(file), file).toBeNull()
+    }
+  })
+
+  it('is nothing when the manifest claims what is not its own', () => {
+    for (const content of [
+      ['docs'],
+      ['docs/other'],
+      ['docs/book/../../apps'],
+      ['apps/web/src'],
+      'docs/book',
+      [1],
+    ]) {
+      expect(of(content)('docs/book/a.md'), JSON.stringify(content)).toBeNull()
+    }
+    expect(of(['docs/book'], '..')('docs/book/a.md')).toBeNull()
+  })
+
+  it("runs the plugin's tests in the app, and those that import it", () => {
+    const file = 'apps/web/src/host/book/book.json'
+    const own = { file: 'apps/web/src/plugins/book/tests/api/a.test.ts', project: 'api' }
+    const words = { file: 'apps/web/tests/config/words.test.ts', project: 'config' }
+    const other = { file: 'apps/web/tests/api/b.test.ts', project: 'api' }
+    expect(
+      selectTests({
+        all: [own, words, other],
+        related: [],
+        sources: { [words.file]: "import book from '@/host/book/book.json'\n" },
+        changed: [file],
+        contentOf: of(['apps/web/src/host/book']),
+      })
+    ).toEqual({ api: [own.file], config: [words.file] })
+  })
 })
