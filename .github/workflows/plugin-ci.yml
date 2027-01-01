@@ -71,7 +71,7 @@ jobs:
   # Which kit versions is this plugin proved against — its floor, and the kit's own ceiling?
   versions:
     name: Resolve kit versions
-    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || vars.RF_RUNNER || 'ubuntu-latest' }}
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || vars.RF_RUNNER_TRIAL || 'ubuntu-latest' }}
     timeout-minutes: 10
     outputs:
       pairs: ${{ steps.resolve.outputs.pairs }}
@@ -294,7 +294,7 @@ jobs:
     needs: versions
     # A kit before 1.31.0 starts its test database with Docker alone, which not every runner has, so it
     # is proved on a GitHub machine, as a fork's code is.
-    runs-on: ${{ (github.event.pull_request.head.repo.fork || matrix.docker) && 'ubuntu-latest' || vars.RF_RUNNER || 'ubuntu-latest' }}
+    runs-on: ${{ (github.event.pull_request.head.repo.fork || matrix.docker) && 'ubuntu-latest' || vars.RF_RUNNER_TRIAL || 'ubuntu-latest' }}
     timeout-minutes: 30
     strategy:
       fail-fast: false # which END broke — the floor or the ceiling — is the whole diagnosis

@@ -103,7 +103,7 @@ export const EXPRESSIONS = {
         ? 'there are no CI plugins to install'
         : `${copyJobPaths(ctx, 'plugins')?.reason ?? 'no plugin path changed'}; \`--plugins\` runs it anyway`,
   },
-  "github.event.pull_request.head.repo.fork && 'ubuntu-latest' || vars.RF_RUNNER || 'ubuntu-latest'":
+  "github.event.pull_request.head.repo.fork && 'ubuntu-latest' || vars.RF_RUNNER_TRIAL || 'ubuntu-latest'":
     { why: 'runs-on: this machine', value: () => 'local' },
 }
 

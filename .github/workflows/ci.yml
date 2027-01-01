@@ -33,7 +33,7 @@ jobs:
   gate:
     name: Gate
     # A fork's code runs on GitHub's own machines, whatever `RF_RUNNER` names.
-    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || vars.RF_RUNNER || 'ubuntu-latest' }}
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || vars.RF_RUNNER_TRIAL || 'ubuntu-latest' }}
     timeout-minutes: 15
     # Nothing in this job writes. deploy.yml's `ci` job grants the same: a called workflow may not
     # ask for more than its caller grants.
