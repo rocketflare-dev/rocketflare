@@ -103,6 +103,7 @@ import {
   barrelLines,
   CLAUDE_SETTINGS_FILE,
   claudeHookProblems,
+  contentProblems,
   dependenciesToInstall,
   describeClaudeHook,
   hasBarrelLine,
@@ -469,7 +470,7 @@ export function unsupportedManifestProblems(pluginJson, files = null) {
       'declares "coreEdits", which a plugin package cannot carry in this kit: its scaffold is the app\'s own files, and its dev wiring is the manifest\'s `dev` block'
     )
   // Claude Code hooks and host files: the tree plugin's rules, and each names a file it ships.
-  out.push(...claudeHookProblems(m), ...hostFileProblems(m))
+  out.push(...claudeHookProblems(m), ...hostFileProblems(m), ...contentProblems(m))
   if (files) {
     const shipped = new Set(files)
     for (const h of pluginClaudeHooks(m)) {

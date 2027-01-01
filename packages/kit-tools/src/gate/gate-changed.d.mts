@@ -47,6 +47,7 @@ export function selectTests(input: {
   sources: Record<string, string>
   changed: string[]
   fsHelpers?: string[]
+  contentOf?: (file: string) => string | null
 }): Record<string, string[]>
 
 export function changedLint(

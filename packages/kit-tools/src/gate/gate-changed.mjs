@@ -195,6 +195,13 @@ function readerRuns(file, changed) {
   return true
 }
 
+const WEB_SRC = 'apps/web/src/'
+
+/** Whether a test is the plugin's own in the app, or names the content by its path. */
+const showsContent = (test, source, file, plugin) =>
+  test.startsWith(`${WEB_SRC}plugins/${plugin}/`) ||
+  (file.startsWith(WEB_SRC) && source.includes(file.slice(WEB_SRC.length)))
+
 /**
  * The web test files `--changed` runs, per vitest project.
  * @param {{
@@ -203,10 +210,20 @@ function readerRuns(file, changed) {
  *   sources: Record<string, string>,
  *   changed: string[],
  *   fsHelpers?: string[],
- * }} input `file` paths are repo-relative; `related` is vitest's own `--changed` answer
+ *   contentOf?: (file: string) => string | null,
+ * }} input `file` paths are repo-relative; `contentOf` is `pluginContent`'s answer: a change to one runs
+ *   that plugin's tests in the app and the tests that import it. `related` is vitest's own `--changed` answer
  * @returns {Record<string, string[]>}
  */
-export function selectTests({ all, related, sources, changed, fsHelpers = [] }) {
+export function selectTests({
+  all,
+  related,
+  sources,
+  changed,
+  fsHelpers = [],
+  contentOf = () => null,
+}) {
+  const content = changed.filter(contentOf)
   const relatedKeys = new Set(related.map(t => `${t.project}\0${t.file}`))
   const out = {}
   for (const t of all) {
@@ -214,6 +231,7 @@ export function selectTests({ all, related, sources, changed, fsHelpers = [] }) 
     const covers = coveredGlobs(source)
     const run =
       changed.includes(t.file) ||
+      content.some(f => showsContent(t.file, source, f, contentOf(f))) ||
       (covers
         ? changed.some(f => matchesAny(f, covers))
         : relatedKeys.has(`${t.project}\0${t.file}`) ||

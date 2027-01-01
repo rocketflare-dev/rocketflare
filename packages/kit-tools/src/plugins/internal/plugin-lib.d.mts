@@ -131,6 +131,8 @@ export interface HostFile {
 export function hostFileRoots(id: string): string[]
 export function pluginHostFiles(manifest: unknown): HostFile[]
 export function hostFileProblems(manifest: unknown): string[]
+export function contentProblems(manifest: unknown): string[]
+export function isPluginContent(manifest: unknown, file: string): boolean
 export function hostFileTarget(
   relPath: string,
   hostFiles: readonly HostFile[]
@@ -262,6 +264,8 @@ export interface PluginManifest {
   claudeHooks?: Record<string, Array<{ matcher?: string; command: string; timeout?: number }>>
   /** Files seeded once into `docs/<id>/`, `apps/web/public/<id>/` or `apps/web/src/host/<id>/`. */
   hostFiles?: HostFile[]
+  /** Host paths of words and data the app only shows: a change to them alone is gated as documents. */
+  content?: string[]
   /** D42: the events its shared entry declares, each `<id>.<name>` (never `kit.`). */
   events?: string[]
   /** The roles its shared entry offers, each `<id>_<name>`; the app registers them in `APP_ROLES`. */

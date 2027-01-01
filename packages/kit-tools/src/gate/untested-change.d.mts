@@ -7,6 +7,10 @@ export interface DiffEntry {
 }
 
 export function isDocument(file: string): boolean
+export function pluginContent(
+  files: string[],
+  read: (file: string) => string | null
+): (file: string) => string | null
 export function isVersionBump(file: string, before: string, after: string): boolean
 export function namesDocument(file: string, text: string, document: string): boolean
 export function needsEveryTest(input: {

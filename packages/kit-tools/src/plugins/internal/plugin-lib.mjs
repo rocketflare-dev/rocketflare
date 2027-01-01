@@ -959,6 +959,36 @@ export function hostFileProblems(manifest) {
   return problems
 }
 
+/** What a plugin may call content: words, data and pictures, never code. */
+const CONTENT_FILE = /\.(md|json|svg|png|jpe?g|gif|webp)$/
+
+/**
+ * Everything wrong with a manifest's `content`, as sentences: the host paths (a file, or a folder and
+ * all below it) that hold words or data the app only shows. A pull request of nothing else is gated as
+ * documents are (`../../gate/untested-change.mjs`).
+ */
+export function contentProblems(manifest) {
+  const declared = manifest?.content
+  if (declared === undefined) return []
+  if (!Array.isArray(declared)) return ['content must be an array of paths']
+  const roots = PLUGIN_ID_RE.test(manifest.id) ? hostFileRoots(manifest.id) : []
+  return declared.flatMap(p => {
+    const problem = repoPathProblem(p)
+    if (problem) return [`content path ${JSON.stringify(p)} ${problem}`]
+    if (roots.some(r => p === r.slice(0, -1) || p.startsWith(r))) return []
+    return [
+      `content path ${JSON.stringify(p)} is outside ${roots.join(', ') || 'the host-file roots'}`,
+    ]
+  })
+}
+
+/** Whether `file` is content a plugin's manifest declares. A manifest with a problem declares none. */
+export function isPluginContent(manifest, file) {
+  if (!Array.isArray(manifest?.content) || contentProblems(manifest).length > 0) return false
+  if (!CONTENT_FILE.test(file) || file.split('/').some(s => s.startsWith('.'))) return false
+  return manifest.content.some(p => file === p || file.startsWith(`${p}/`))
+}
+
 /**
  * The host path a plugin-repo file seeds, or null when no `hostFiles` entry covers it. An entry's
  * `from` is a file (exact match) or a directory (everything beneath it, at the same relative path
