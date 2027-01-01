@@ -35,7 +35,6 @@ Read `apps/web/src/plugins/*/preflight.md` too: installed plugins add rows to th
 | database unreachable, container up | `DATABASE_URL` disagrees with `apps/web/docker-compose.dev.yml`, usually after a rename: fix `.dev.vars` |
 | `4/10 database` fails with `(neon driver)` | the Neon proxy is down: `pnpm dev:db:up --neon` restarts it, `--postgres` goes back to the default driver |
 | `DATABASE_DRIVER=neon needs the DATABASE_URL secret` | locally, missing from `.dev.vars`: `/rf-setup`. Deployed: the person runs `pnpm provision secrets <env>` |
-| the driver tests under `neon` cannot connect | `pnpm web test:db:up:neon`: the test Postgres with its proxy |
 | migrations pending, or the `rocketflare_app` role missing | `pnpm db:migrate`: role, migrations, grants; safe to repeat |
 | wrangler not logged in | they run `pnpm web exec wrangler login`, or work offline: chat answers 503 until a key exists (`SETUP.md` §2.5) |
 | port 3000 (or `DEV_PORT`) held by this repository | `pnpm dev:stop`: stops only this checkout's dev processes |

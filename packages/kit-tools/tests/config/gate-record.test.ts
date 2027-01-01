@@ -46,12 +46,13 @@ describe('the conditions', () => {
       target: 'local',
       suiteDriver: 'postgres',
     })
-    expect(
-      gateConditions({ TEST_KIT_PACKAGES: 'all', GATE_SUITE_DRIVER: 'neon' }, { node: 'v26.1.0' })
-    ).toMatchObject({ testKitPackages: 'all', suiteDriver: 'neon' })
-    expect(gateConditions({ TEST_DATABASE_BRANCH: 'gate-x' }, { node: 'v26' }).target).toBe(
-      'remote'
+    expect(gateConditions({ TEST_KIT_PACKAGES: 'all' }, { node: 'v26' }).testKitPackages).toBe(
+      'all'
     )
+    expect(gateConditions({ TEST_DATABASE_BRANCH: 'gate-x' }, { node: 'v26' })).toMatchObject({
+      target: 'remote',
+      suiteDriver: 'neon',
+    })
   })
 })
 

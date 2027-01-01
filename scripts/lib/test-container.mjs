@@ -15,7 +15,7 @@
  *   file (`.dev.vars`) never is.
  * - **It sits at the checkout's own path**, so the per-checkout test databases have the names they
  *   have on the Mac, and a report's file paths mean the same files.
- * - It shares the Postgres container's network, and forwards the Neon proxy's port to it.
+ * - It shares the Postgres container's network.
  *
  * `openTestContainer` answers `{ why }` when it cannot, and the run goes ahead on the Mac.
  * (`apps/web/tests/kit-only/test-container.test.ts`)
@@ -62,11 +62,6 @@ export function staleVolumes(volumes, exists = existsSync) {
     .map(([name]) => name)
 }
 
-/** The container's own process: the Neon proxy's port on this side, forwarded to its container. */
-const FORWARD = `const n=require('net');const [,port,host,to]=process.argv
-n.createServer(c=>{const u=n.connect(+to,host);c.setNoDelay();u.setNoDelay();c.pipe(u).pipe(c)
-c.on('error',()=>u.destroy());u.on('error',()=>c.destroy())}).listen(+port,'127.0.0.1')`
-
 /** The working tree in the volume: HEAD checked out, then the snapshot's files over it. */
 const SYNC = `set -e
 [ -d .git ] || git init -q .
@@ -82,15 +77,12 @@ pnpm install --frozen-lockfile --prefer-offline --store-dir /store
 echo "$KEY" > node_modules/.container-install`
 
 /**
- * @param {{ root: string, postgres: string, proxy: string, proxyPort: number,
- *   databaseUrl: string, appDatabaseUrl?: string, log?: (line: string) => void }} options
- *   `postgres` and `proxy` are the names of the running test containers
+ * @param {{ root: string, postgres: string, databaseUrl: string, appDatabaseUrl?: string,
+ *   log?: (line: string) => void }} options `postgres` is the running test container's name
  */
 export function openTestContainer({
   root,
   postgres,
-  proxy,
-  proxyPort,
   databaseUrl,
   appDatabaseUrl = '',
   log = line => console.log(line),
@@ -169,12 +161,8 @@ export function openTestContainer({
     '-w',
     at,
     image,
-    'node',
-    '-e',
-    FORWARD,
-    String(proxyPort),
-    proxy,
-    String(insidePort(proxy) ?? 4444),
+    'sleep',
+    'infinity',
   ])
   if (up.status !== 0) return failed('the container did not start', up)
   const close = () => docker(['rm', '-f', name])

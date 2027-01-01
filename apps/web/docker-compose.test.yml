@@ -4,13 +4,8 @@
 # `full_page_writes` off stop every commit waiting on a disk flush (the suite writes a great deal,
 # and several checkouts' runs share this server), and 512 MB of shared buffers keeps the working
 # set in memory. A crash loses nothing a test run does not recreate.
-# The ONE definition of the test database: `pnpm test` starts it (with `--profile neon --wait`), and
+# The ONE definition of the test database: `pnpm test` starts it, and
 # CI, plugin CI and the evals workflow all start it from here rather than a `services:` block.
-#
-# `neon-proxy-test` (profile `neon`) is the Neon HTTP/WebSocket proxy the `neon` driver talks to
-#: `pnpm test` starts it for the driver conformance pass; `pnpm test:db:up` alone does not.
-# Our build on a mirror of a community image packaging Neon's open-source proxy, PINNED BY DIGEST (rules/database.md). It
-# creates a `neon_control_plane` schema in the database it fronts; nothing in the kit reads it.
 #
 # `name:` pins the Compose project per app (the rename moves it with the slug). Without it the
 # project was `web` — the directory — in every copy of the kit, so `pnpm test:db:up` in one copy
@@ -38,32 +33,3 @@ services:
       interval: 5s
       timeout: 5s
       retries: 5
-
-  neon-proxy-test:
-    profiles: ["neon"]
-    image: ghcr.io/rocketflare-dev/local-neon-proxy@sha256:fbc2c4dd398d7f8b530bc11e0dbc7e24176d4db7bca2f4d88f21b5b4e50580f8
-    container_name: rocketflare-test-neon-proxy
-    # Our image (docker/Dockerfile.neon-proxy): the mirrored proxy with docker/neon-proxy-start.sh
-    # baked in as the entrypoint, ~10x faster locally than the image's own script. Baked, not
-    # mounted: Colima and remote Docker contexts cannot see a checkout outside $HOME.
-    environment:
-      PG_CONNECTION_STRING: postgres://test:test@postgres-test:5432/rocketflare_test
-      PROXY_ROLE_PASSWORD: test
-    # Every HTTP query makes the proxy's `postgres` auth backend open a FRESH TCP connection to
-    # Postgres (its control-plane lookup), and each one then waits 60 s in TIME_WAIT on the proxy's
-    # side. The whole suite under neon opens ~450 a second, so in about a minute the container's
-    # 28,232 ephemeral ports run out and every query answers 500 "Control plane request failed"
-    # (the proxy logs "Cannot assign requested address"). Reusing a TIME_WAIT port for a new
-    # outgoing connection lifts that ceiling ~60x; namespaced, so the host is untouched.
-    sysctls:
-      net.ipv4.tcp_tw_reuse: 1
-    ports:
-      - "4433:4444"
-    depends_on:
-      postgres-test:
-        condition: service_healthy
-    healthcheck:
-      test: ["CMD-SHELL", "curl -sf -X POST http://localhost:4444/sql -H 'Neon-Connection-String: postgresql://test:test@localhost/rocketflare_test' -d '{\"query\":\"select 1\",\"params\":[]}' >/dev/null"]
-      interval: 2s
-      timeout: 5s
-      retries: 15

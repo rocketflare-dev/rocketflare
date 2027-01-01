@@ -2,8 +2,7 @@
  * The database the driver checks (`checks/driver/`, the always tier) hand the driver conformance
  * suites (`./database`): `openDatabase`, the Worker's own path, over the app's schema, under the
  * driver the environment selects. The app is read through the test kit (`testApp()`: its schema
- * and its config loader), never imported. `pnpm test` runs the `driver` project under the suite
- * driver, and again under the other driver where the app runs both (kit-tools' `driverSeam`).
+ * and its config loader), never imported.
  *
  * Choosing what to dial per driver is setup, and lives here: under `neon` the proxy is what the
  * driver dials, so the unreachable database points THAT at the dead port. The suites themselves

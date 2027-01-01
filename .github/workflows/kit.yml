@@ -18,9 +18,7 @@ name: Kit
 #               the runner, the rename), and before every release (`pnpm kit:release`): the tests
 #               themselves run in ci.yml's gate on every change;
 #   plugins     the gate with every CI plugin installed — `defaultPlugins` (empty) plus the
-#               canaries in .github/ci-plugins.json (analytics and web-knowledge, opt-in for a clone). The
-#               driver seam is proven as in every gate: the `driver` conformance pass under both
-#               drivers (packages/kit-core/src/db/README.md). `pnpm kit:release` runs it locally
+#               canaries in .github/ci-plugins.json (analytics and web-knowledge, opt-in for a clone). `pnpm kit:release` runs it locally
 #               before every tag, whatever changed.
 #
 # ci.yml's gate is the one full suite. A copy job runs only what can come out differently on its
@@ -363,8 +361,7 @@ jobs:
         env:
           DATABASE_URL: postgresql://test:test@localhost:5433/rocketflare_test
         run: |
-          docker compose -f apps/web/docker-compose.test.yml --profile neon up -d --wait
+          docker compose -f apps/web/docker-compose.test.yml up -d --wait
           pnpm db:migrate:ci
-      # The same gate a copy runs, over the listed tests: the suite under `postgres`, the `driver`
-      # conformance pass under `neon` through the proxy.
+      # The same gate a copy runs, over the listed tests.
       - run: TEST_FILES_FROM="$RUNNER_TEMP/copy-tests.txt" pnpm gate

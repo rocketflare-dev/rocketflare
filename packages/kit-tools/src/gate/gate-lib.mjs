@@ -43,7 +43,7 @@ export const GATE_STEPS = Object.freeze([
     display: "pnpm -r typecheck, then the kit's fixture app program",
     database: false,
   },
-  // packages/kit-tools/bin/test.mjs: the target, the database and the conformance pass (lib/test-plan.mjs).
+  // packages/kit-tools/bin/test.mjs: the target and the database (internal/test-plan.mjs).
   { id: 'test', command: ['pnpm', 'test'], display: 'pnpm test', database: true },
   // web: vite build (the UI and the Worker) + a dry-run `wrangler deploy -c dist/api/wrangler.json`; cli: tsc.
   { id: 'build', command: ['pnpm', 'build'], display: 'pnpm -r build', database: false },

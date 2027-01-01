@@ -570,11 +570,10 @@ function tomlDriver(text) {
 
 /**
  * The drivers this app runs, and so whether the driver seam is harm here. The drivers are each
- * deployment's (`DATABASE_DRIVER` in each toml, missing = postgres) and its tests' (the suite
- * driver: `GATE_SUITE_DRIVER`, or postgres; neon on a remote branch). Two drivers: a hole in the
- * seam passes the tests and fails a deployment, so the seam FAILS, and `pnpm test` runs the driver
- * project under both. One: nothing the app runs can meet a hole, so the second pass is skipped with
- * a warning (`checkSeverity('kit-choice')`: in the kit it fails, and runs, all the same).
+ * deployment's (`DATABASE_DRIVER` in each toml, missing = postgres) and its tests' (postgres; neon
+ * on a remote branch). Two drivers: a hole in the seam passes the tests and fails a deployment, so
+ * driver-specific code FAILS (the `driver-results` kit check). One: nothing the app runs can meet a
+ * hole, so it warns (`checkSeverity('kit-choice')`: in the kit it fails all the same).
  * @param {string} root
  * @param {Record<string, string | undefined>} env
  */
@@ -585,7 +584,7 @@ export function driverSeam(root, env = process.env) {
   }))
   // The suite driver as `internal/test-plan.mjs`'s `resolveTarget` decides it (a remote branch is
   // neon), read here without importing the plan: the rename and the replant load this file alone.
-  const suite = env.TEST_DATABASE_BRANCH ? 'neon' : env.GATE_SUITE_DRIVER || 'postgres'
+  const suite = env.TEST_DATABASE_BRANCH ? 'neon' : 'postgres'
   const drivers = [...new Set([...deployed.map(d => d.driver), suite])].sort()
   return {
     drivers,

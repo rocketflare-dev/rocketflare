@@ -105,10 +105,20 @@ Commands, conventions and where a test lives: `.claude/rules/kit/testing.md`. Th
   `apps/web/tests/kit-only/fixtures/mcp-conformance-client.ts`) at every revision the client speaks, offline, and
   `apps/web/tests/kit-only/mcp-conformance.test.ts` runs it in `kit-only`.
   A known failure is a line in `scripts/mcp-conformance-baseline.yml` with its reason; bump the pin on purpose.
-- **The local Neon proxy** (`ghcr.io/rocketflare-dev/local-neon-proxy`) is our image, pinned by digest in both compose
-  files, which are bumped together. Its start script is baked in: edit `apps/web/docker/neon-proxy-start.sh`, rebuild and
-  push with the command in the header of `apps/web/docker/Dockerfile.neon-proxy`, then put the new digest in both. Never
+- **The local Neon proxy** (`ghcr.io/rocketflare-dev/local-neon-proxy`) is our image, for `pnpm dev:db:up --neon` only.
+  It is pinned by digest in `apps/web/docker-compose.dev.yml`. Its start script is baked in: edit `apps/web/docker/neon-proxy-start.sh`, rebuild and
+  push with the command in the header of `apps/web/docker/Dockerfile.neon-proxy`, then put the new digest there. Never
   bind-mount the script: some Docker contexts cannot see the checkout, and mount an empty directory.
+
+### <a name="real-neon"></a> Real Neon (`pnpm kit:neon <project>`)
+
+The gate and CI run on one plain Postgres, so nothing there meets the driver most apps deploy on. Run this on your own
+laptop after a change to `packages/kit-core/src/db/client.ts`, to the driver checks or their suites, or to the version of
+`@neondatabase/serverless`, and before a release that holds one. **Never in CI**: no workflow or secret for it.
+
+It needs a Neon project kept for this, with nothing in it, and `NEON_API_KEY` exported or in `apps/web/.provision.env`.
+It runs `pnpm test driver` on a throwaway branch and deletes the branch. If it says it could not, delete the
+`gate-driver-…` branch in Neon's console.
 
 ### <a name="load-test"></a> Load test (`scripts/load-test/load.mjs`)
 
@@ -265,7 +275,8 @@ Maintainers only, from an up-to-date `main`, with `gh` logged in and Docker runn
      before you tag, once its budget is agreed (`.claude/skills/rf-security/guide.md`, "Cadence")
    - a summary of several sentences: cut it to one, in the note and in `CHANGELOG.md`
    - a note over 150 lines: fold each additive feature into one block (`docs/upgrades/README.md`, "Writing one")
-3. **Verify**: `node packages/kit-tools/bin/release-check.mjs --tag X.Y.Z && pnpm gate`.
+3. **Verify**: `node packages/kit-tools/bin/release-check.mjs --tag X.Y.Z && pnpm gate`. When the release changes the
+   database client or the Neon package, `pnpm kit:neon <project>` too ([Real Neon](#real-neon)).
 4. **Commit, check, tag and push** with the line the release prints:
 
    ```bash

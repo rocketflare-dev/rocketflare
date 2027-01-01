@@ -20,8 +20,8 @@ import {
 const ROOT = '/repo'
 const everything = () => true
 
-function fullPlan(): TestPlan {
-  const p = planTests({}, { kitOnly: false })
+function fullPlan(fixture = false): TestPlan {
+  const p = planTests({}, { kitOnly: false, fixture })
   if ('error' in p) throw new Error(p.error)
   return p
 }
@@ -87,13 +87,12 @@ describe('the record', () => {
     expect(r.steps.map(s => [s.status, s.files.length])).toEqual([
       ['failed', 1],
       ['not-run', 0],
-      ['not-run', 0],
     ])
   })
 })
 
 describe('pnpm test --failed', () => {
-  const plan = fullPlan()
+  const plan = fullPlan(true)
   const record = buildRecord({
     root: ROOT,
     plan,
@@ -101,15 +100,15 @@ describe('pnpm test --failed', () => {
       { status: 'failed', files: [] }, // the other packages: no file list
       { status: 'failed', files: ['apps/web/tests/api/a.test.ts'] },
       { status: 'failed', files: [] }, // crashed outside any file
-      // the driver pass under neon never ran
+      // the packages' two steps never ran
     ],
     testKitPackages: 'all',
   })
 
   it('runs each failed file in its own step, projects and driver; the rest whole', () => {
     const p = rerun(record)
-    expect(p.steps).toHaveLength(4)
-    const [others, api, isolated, driver] = p.steps
+    expect(p.steps).toHaveLength(5)
+    const [others, api, isolated, unreached] = p.steps
     expect(others.command).toEqual(plan.steps[0].command)
     expect(api.command).toEqual([
       ...plan.steps[1].command,
@@ -119,8 +118,8 @@ describe('pnpm test --failed', () => {
     expect(api.env.DATABASE_DRIVER).toBe('postgres')
     expect(isolated.command).toEqual(plan.steps[2].command)
     expect(isolated.label).toMatch(/whole: it failed outside any test file/)
-    expect(driver.env.DATABASE_DRIVER).toBe('neon')
-    expect(driver.label).toMatch(/whole: the run stopped before it/)
+    expect(unreached.command).toEqual(plan.steps[3].command)
+    expect(unreached.label).toMatch(/whole: the run stopped before it/)
     expect(p.compose).toBe(true)
   })
 
@@ -139,6 +138,7 @@ describe('pnpm test --failed', () => {
       results: [
         { status: 'passed' },
         { status: 'failed', files: [] }, // the narrowed api step crashed: still those files
+        { status: 'passed' },
         { status: 'passed' },
         { status: 'passed' },
       ],
@@ -214,7 +214,7 @@ describe("a step's time", () => {
 
 describe('a record read in another worktree', () => {
   it('re-runs a step it never reached over that worktree’s files', () => {
-    const plan = fullPlan()
+    const plan = fullPlan(true)
     const [step, ...rest] = plan.steps
     if (!step) throw new Error('no step')
     const narrowed = { ...step, command: [...step.command, `${ROOT}/apps/web/tests/a.test.ts`] }

@@ -42,7 +42,7 @@ export const SETUP_ACTIONS = {
  * (missing → the step is skipped with that said).
  */
 export const STEP_OVERRIDES = {
-  'ci.yml#gate#Pre-pull the test database images': {
+  'ci.yml#gate#Pre-pull the test database image': {
     skip: 'the local runner starts the shared test servers before any job',
   },
   'ci.yml#gate#gitleaks': {
@@ -141,10 +141,9 @@ export const REWRITES = [
   },
   {
     id: 'test-servers',
-    why: 'the shared test servers are already up (the local runner starts them first)',
-    pattern:
-      /^(\s*)docker compose -f apps\/web\/docker-compose\.test\.yml --profile neon up -d --wait\s*$/gm,
-    replace: (_ctx, _match, indent) => `${indent}: # ci:local: the test servers are already up`,
+    why: 'the shared test server is already up (the local runner starts it first)',
+    pattern: /^(\s*)docker compose -f apps\/web\/docker-compose\.test\.yml up -d --wait\s*$/gm,
+    replace: (_ctx, _match, indent) => `${indent}: # ci:local: the test server is already up`,
   },
 ]
 

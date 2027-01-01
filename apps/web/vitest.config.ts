@@ -299,8 +299,7 @@ export default defineConfig({
       {
         // D35: the driver seam's conformance suite, a kit check (the always tier:
         // `packages/kit-testkit/checks/driver`), against a real database under whichever driver
-        // the environment selects — `pnpm test` runs it again under the other driver where the
-        // app runs two (kit-tools' `driverSeam`). An app's own `tests/driver/` joins it.
+        // the environment selects. An app's own `tests/driver/` joins it.
         extends: true,
         test: {
           name: 'driver',

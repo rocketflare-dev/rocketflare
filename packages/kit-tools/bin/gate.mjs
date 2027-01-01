@@ -82,8 +82,8 @@ if (args.list) {
     console.log(
       `driver seam: ${kitChecks.drivers.join(', ')} — ${
         kitChecks.driverSeam === 'fail'
-          ? 'the driver project runs under each'
-          : 'one driver, so its second pass is skipped with a warning'
+          ? 'driver-specific code outside the seam fails'
+          : 'one driver, so driver-specific code only warns'
       }`
     )
   }

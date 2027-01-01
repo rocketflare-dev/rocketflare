@@ -1290,7 +1290,6 @@ export const DIVERGENCES = [
     reason:
       'Provisioned as a real app is: Hyperdrive (`DATABASE_DRIVER = "postgres"`) and Cloudflare Email Sending (`[[send_email]] EMAIL`) in both tomls, the binding types regenerated.',
     source: 'F23, F30',
-    expect: ['driver-seam'],
     apply: (_root, ctx) => {
       TOMLS.forEach((toml, i) => {
         ctx.edit(
@@ -1405,11 +1404,7 @@ export const DIVERGENCES = [
       'The test database moved off :5433 (another project holds it): the copy runs its own test servers.',
     source: 'F52, F60',
     apply: (_root, ctx) => {
-      ctx.edit(
-        'apps/web/docker-compose.test.yml',
-        ['"5433:5432"', '"5743:5432"'],
-        ['"4433:4444"', '"4743:4444"']
-      )
+      ctx.edit('apps/web/docker-compose.test.yml', ['"5433:5432"', '"5743:5432"'])
       const env = ctx.read('apps/web/.env.test')
       if (!env.includes('localhost:5433')) throw new Error('.env.test: no localhost:5433')
       ctx.write('apps/web/.env.test', env.replaceAll('localhost:5433', 'localhost:5743'))

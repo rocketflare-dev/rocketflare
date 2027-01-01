@@ -39,8 +39,9 @@ services:
     environment:
       PG_CONNECTION_STRING: postgres://rocketflare:rocketflare_pass@postgres-dev:5432/rocketflare_dev
       PROXY_ROLE_PASSWORD: rocketflare_pass
-    # Reuse TIME_WAIT ports for the proxy's per-query control-plane connections to Postgres, as
-    # docker-compose.test.yml explains: without it a busy minute exhausts the container's ports.
+    # Every HTTP query makes the proxy open a FRESH TCP connection to Postgres (its control-plane
+    # lookup), which then waits 60 s in TIME_WAIT. Without reusing those ports a busy minute runs the
+    # container out of them, and every query answers 500 "Control plane request failed".
     sysctls:
       net.ipv4.tcp_tw_reuse: 1
     ports:

@@ -1,6 +1,5 @@
 /**
- * What a handle may do is held by the driver seam, on every driver (a kit check: `pnpm test` runs
- * this project under each driver the app runs), under row-level security and without it:
+ * What a handle may do is held by the driver seam, on every driver (a kit check), under row-level security and without it:
  *
  * - `readOnlyDatabase`: reads answer as the handle's own do, and Postgres refuses every write,
  *   however it is written and whatever the handle is turned into.

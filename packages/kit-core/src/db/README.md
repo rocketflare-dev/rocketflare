@@ -45,8 +45,9 @@ What each one does:
 - `pnpm dev:db:up --neon` puts this checkout's database behind the local proxy, `--postgres` takes it back.
   The proxy opens a Postgres connection per query, so a failure only under heavy parallel load may be its
   own; nothing reads the `neon_control_plane` schema it creates
-- `pnpm test` runs the suite under `postgres`, then the driver checks under `neon`. No CI job runs the whole
-  suite under `neon`: run `GATE_SUITE_DRIVER=neon pnpm gate test` before switching a deployment
+- **No gate runs under `neon`**: the tests run on one plain Postgres. After a change to `client.ts`, and before
+  switching a deployment, run `pnpm test driver` or the whole suite on a throwaway Neon branch
+  (`.claude/rules/kit/testing.md`, "Commands", "No Docker")
 
 **A test that fails under one driver is a seam bug: fix `client.ts` or the guard.** Never skip the test or
 branch it on the driver. For a new divergence:

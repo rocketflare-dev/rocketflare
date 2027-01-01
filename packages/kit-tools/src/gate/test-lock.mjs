@@ -1,13 +1,12 @@
 /**
  * One heavy test run at a time on the shared test servers. Every checkout of the kit publishes its
- * test Postgres and Neon proxy on the same ports (:5433 / :4433 unless its compose file moved
- * them), so two full runs from two checkouts share one Postgres and one proxy: each slows the
- * other into hook and test time limits, and the failures force more full runs. `pnpm test` (when
+ * test Postgres on the same port (:5433 unless its compose file moved it), so two full runs from
+ * two checkouts share one Postgres: each slows the other into hook and test time limits, and the failures force more full runs. `pnpm test` (when
  * it uses the servers), the gate's test step through it, and `pnpm ci:local` take this lock;
  * the second waits, naming who holds it.
  *
  * The lock is a file in the OS temp folder, keyed by the test Postgres port (a copy that moved
- * its ports has its own lock), created with `wx` so only one process wins, holding the holder's
+ * it has its own lock), created with `wx` so only one process wins, holding the holder's
  * pid, checkout, command and a random token. A holder whose pid is dead is stale and is taken
  * over. The token is exported as `RF_TEST_LOCK_TOKEN`, so a holder's children (ci:local's jobs,
  * the gate's `pnpm test`) pass through instead of waiting on their own parent.

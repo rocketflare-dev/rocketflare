@@ -22,7 +22,8 @@
  * drivers differ. Every divergence is either normalised here — a raw result's shape (`rows()`,
  * `affected()`), a raw array's value (`ARRAY_PARSERS`), a driver error's code (`pgErrorCode()`) —
  * or banned outside it by `packages/kit-testkit/checks/config/driver-results.test.ts`, and the driver kit check
- * (`packages/kit-testkit/checks/driver/`) proves the result under both drivers in every gate.
+ * (`packages/kit-testkit/checks/driver/`) proves the result: under `postgres` in every gate, under `neon` on a
+ * Neon branch (`db/README.md`).
  *
  * **Tenant isolation** (`db/README.md`, "Row-level security"). A handle is one of two kinds:
  *

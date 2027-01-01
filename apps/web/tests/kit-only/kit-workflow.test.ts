@@ -103,9 +103,6 @@ describe('kit.yml', () => {
     expect(KIT).not.toMatch(/^ {4}paths(-ignore)?:/m)
     expect(plugins).toContain('node scripts/default-plugins.mjs --ci --tsv')
     expect(plugins).toMatch(/- run: TEST_FILES_FROM="\$RUNNER_TEMP\/copy-tests.txt" pnpm gate\s*$/)
-    // The driver seam is proven by the `driver` suite under both drivers in every gate; the whole
-    // suite through the local proxy tested the proxy more than the seam, so no job runs it.
-    expect(plugins).not.toContain('GATE_SUITE_DRIVER')
   })
 
   it('never skips a gate step', () => {

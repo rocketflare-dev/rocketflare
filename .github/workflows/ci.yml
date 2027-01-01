@@ -5,10 +5,8 @@ name: CI
 # check of its own beyond gitleaks, so what passes here is exactly what passes on a laptop. Keep
 # it that way.
 #
-# `pnpm test` (the gate's `test` step) starts the test Postgres and the Neon proxy from
-# `apps/web/docker-compose.test.yml` itself, runs the suite under `postgres`, then the `driver`
-# project under `neon` — the conformance pass that proves the driver seam this app deploys on
-# (packages/kit-core/src/db/README.md). No `services:` block, no restart hack: the compose file is the one
+# `pnpm test` (the gate's `test` step) starts the test Postgres from
+# `apps/web/docker-compose.test.yml` itself. No `services:` block, no restart hack: the compose file is the one
 # definition of the test database.
 #
 # The same files are gated once. A passing run keeps a record named after the git tree it checked out (for a
@@ -46,11 +44,11 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0 # full history for the gitleaks scan
-      # The two test images, pulled in the background while pnpm installs (~15-20 s a run). Whatever
+      # The test Postgres image, pulled in the background while pnpm installs (~15-20 s a run). Whatever
       # has not arrived by the time `pnpm test` runs `docker compose up`, that pulls itself.
-      - name: Pre-pull the test database images
+      - name: Pre-pull the test database image
         run: |
-          nohup docker compose -f apps/web/docker-compose.test.yml --profile neon pull --quiet \
+          nohup docker compose -f apps/web/docker-compose.test.yml pull --quiet \
             > "$RUNNER_TEMP/pull.log" 2>&1 &
       # pnpm version comes from `packageManager` in the root package.json. Must precede setup-node
       # so `cache: pnpm` can find the store.

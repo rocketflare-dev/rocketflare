@@ -43,7 +43,7 @@ conformance suites: `packages/kit-testkit/README.md`.
 - Every checkout shares the server on :5433 and has its own database there, named from its path;
   `pnpm test:db:prune` drops those of removed checkouts
 - **No Docker**: `TEST_DATABASE_BRANCH=gate-<name>-<n>` with `TEST_DATABASE_ENDPOINT=<the URL's ep-… id>`
-  runs the suite on a throwaway Neon branch. Tests refuse any other remote database, because setup
+  runs the suite on a throwaway Neon branch, under the `neon` driver. Tests refuse any other remote database, because setup
   truncates every table
 
 ## Where a test lives

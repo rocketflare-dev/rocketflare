@@ -510,6 +510,7 @@
     ".github/workflows/plugin-ci.yml",
     ".github/workflows/plugin-matrix.yml",
     "scripts/models-smoke.ts",
+    "scripts/neon-conformance.ts",
     ".claude/skills/kit-models/**",
     "scripts/release.mjs",
     "scripts/release.d.mts",

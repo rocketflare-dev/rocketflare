@@ -710,8 +710,8 @@ describe('the driver seam: harm where the app runs two drivers', () => {
     write('apps/web/wrangler.staging.toml', toml(null))
     write('.rocketflare.json', JSON.stringify(APP))
     expect(driverSeam(root, {})).toMatchObject({ drivers: ['postgres'], severity: 'warn' })
-    // Its suite under neon is a second driver.
-    expect(driverSeam(root, { GATE_SUITE_DRIVER: 'neon' })).toMatchObject({
+    // Its suite on a Neon branch is a second driver.
+    expect(driverSeam(root, { TEST_DATABASE_BRANCH: 'gate-ab12cd-1' })).toMatchObject({
       drivers: ['neon', 'postgres'],
       severity: 'fail',
     })

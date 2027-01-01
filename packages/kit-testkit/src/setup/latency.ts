@@ -1,7 +1,7 @@
 /**
  * How much every vitest time limit scales on this target (`vitest.config.ts` — the ONE place
  * timeouts scale). Computed from the target: 1 locally under `postgres`, 4 under `neon` through
- * the local proxy, 12 on a real Neon gate branch (`TEST_DATABASE_EPHEMERAL=1`).
+ * a local proxy, 12 on a real Neon gate branch (`TEST_DATABASE_EPHEMERAL=1`).
  *
  * `TEST_LATENCY_FACTOR` raises it for a slow MACHINE rather than a slow link — a coding sandbox
  * whose agent runs one test by hand, outside the gate, on a fraction of a laptop's CPU. It never

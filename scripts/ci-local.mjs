@@ -49,7 +49,7 @@
  * another checkout's `pnpm test` or `ci:local` waits for it; its own jobs inherit it.
  *
  * Never touches a container, database or port it did not create: other checkouts' test servers on
- * :5433/:4433 are reused as `pnpm test` reuses them, and only containers whose compose working
+ * :5433 are reused as `pnpm test` reuses them, and only containers whose compose working
  * directory is one of this run's worktrees are removed.
  *
  * Exit 0 every job passed · 1 a job failed · 2 usage, or a workflow step it cannot map.
@@ -279,34 +279,24 @@ function holderOf(port) {
   return out ? out.split('\n')[0] : null
 }
 
-/** Start the shared test servers when nothing holds their ports. Returns the Postgres container and whether we started it. */
+/** Start the shared test server when nothing holds its port. Returns the Postgres container and whether we started it. */
 function ensureTestServers() {
   if (capture('docker', ['info', '--format', '{{.ID}}']) === null) die('Docker is not running')
   let pg = holderOf(PORTS.postgres)
-  let proxy = holderOf(PORTS.proxy)
   let started = false
-  if (!pg && !proxy) {
-    console.log(
-      `· starting the test servers (${COMPOSE_FILE}) on :${PORTS.postgres} / :${PORTS.proxy}`
-    )
-    const r = spawnSync(
-      'docker',
-      ['compose', '-f', COMPOSE_FILE, '--profile', 'neon', 'up', '-d', '--wait'],
-      { cwd: ROOT, stdio: 'inherit' }
-    )
-    if (r.status !== 0) die('the test servers did not start')
+  if (!pg) {
+    console.log(`· starting the test server (${COMPOSE_FILE}) on :${PORTS.postgres}`)
+    const r = spawnSync('docker', ['compose', '-f', COMPOSE_FILE, 'up', '-d', '--wait'], {
+      cwd: ROOT,
+      stdio: 'inherit',
+    })
+    if (r.status !== 0) die('the test server did not start')
     started = true
     pg = holderOf(PORTS.postgres)
-    proxy = holderOf(PORTS.proxy)
   }
-  if (!pg || !proxy) {
-    die(
-      `:${PORTS.postgres} is held by ${pg ?? 'nothing'} and :${PORTS.proxy} by ${proxy ?? 'nothing'}: ` +
-        'a pair of test servers is half up (`pnpm dev:db:status`)'
-    )
-  }
+  if (!pg) die(`nothing publishes :${PORTS.postgres} (\`pnpm dev:db:status\`)`)
   if (psql(pg, 'select 1') === null) die(`cannot reach Postgres in ${pg} as ${PG_USER}`)
-  console.log(`· test servers: ${pg} + ${proxy}${started ? ' (started by this run)' : ''}`)
+  console.log(`· test server: ${pg}${started ? ' (started by this run)' : ''}`)
   return { pg, started }
 }
 
@@ -961,7 +951,7 @@ async function main() {
   if (!opts.keep) {
     // The worktrees and the scratch folder go in the exit hook above.
     if (started) {
-      spawnSync('docker', ['compose', '-f', COMPOSE_FILE, '--profile', 'neon', 'down', '-v'], {
+      spawnSync('docker', ['compose', '-f', COMPOSE_FILE, 'down', '-v'], {
         cwd: ROOT,
         stdio: 'ignore',
       })

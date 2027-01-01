@@ -47,7 +47,6 @@ import { testsReaching } from '../src/gate/import-graph.mjs'
 import {
   COMPOSE_FILE,
   envTestDatabasePort,
-  explainProxyLog,
   failureHint,
   laneOf,
   laneWorkers,
@@ -57,7 +56,6 @@ import {
   planSelectedTests,
   planSuites,
   planTests,
-  proxyUrl,
   SUITES,
   TARGET_HINT,
   TEST_FILES_ENV,
@@ -79,7 +77,6 @@ import {
 } from '../src/gate/test-record.mjs'
 import {
   alwaysLines,
-  driverSeam,
   KIT_TESTS_ENV,
   kitChecksInputs,
   kitRequest,
@@ -94,10 +91,9 @@ const COMPOSE_TEXT = existsSync(path.join(ROOT, COMPOSE_FILE))
   : ''
 const ENV_TEST_FILE = path.join(ROOT, WEB_DIR, '.env.test')
 const ENV_TEST_TEXT = existsSync(ENV_TEST_FILE) ? readFileSync(ENV_TEST_FILE, 'utf8') : ''
-// The ports this checkout's compose file publishes: a copy may move them off the kit's :5433 /
-// :4433 so it never shares another checkout's servers (#178).
+// The port this checkout's compose file publishes: a copy may move it off the kit's :5433 so it
+// never shares another checkout's server (#178).
 const PORTS = testPorts(COMPOSE_TEXT)
-const PROXY = proxyUrl(PORTS.proxy)
 
 function run(command, { cwd = ROOT, env = {}, quiet = false } = {}) {
   const [bin, ...args] = command
@@ -139,24 +135,15 @@ function holderOf(port) {
 }
 
 /**
- * Another checkout's test containers already hold the ports (every copy of the kit publishes
- * :5433 and :4433 unless it moved them in its compose file): reuse them instead of failing
- * `compose up`. This checkout's own database there is created by the suite's global setup
- * (`ensureTestDatabase`), as it is in our own containers. Returns true when the shared servers are
- * in use.
+ * Another checkout's test container already holds the port (every copy of the kit publishes :5433
+ * unless it moved it in its compose file): reuse it instead of failing `compose up`. This
+ * checkout's own database there is created by the suite's global setup (`ensureTestDatabase`), as
+ * it is in our own container. Returns true when the shared server is in use.
  */
-function reuseSharedTestServers() {
+function reuseSharedTestServer() {
   const ours = new Set([...COMPOSE_TEXT.matchAll(/container_name:\s*(\S+)/g)].map(m => m[1]))
   const pg = holderOf(PORTS.postgres)
-  const proxy = holderOf(PORTS.proxy)
-  if ((!pg || ours.has(pg)) && (!proxy || ours.has(proxy))) return false
-  if (!pg || !proxy) {
-    fail(
-      `:${PORTS.postgres} is held by ${pg ?? 'nothing'} and :${PORTS.proxy} by ${proxy ?? 'nothing'} — ` +
-        "another checkout's test containers are half up. `pnpm dev:db:status` lists them; start or " +
-        'stop that pair.'
-    )
-  }
+  if (!pg || ours.has(pg)) return false
   const url = new URL(envTestDatabaseUrl(ENV_TEST_TEXT) ?? '')
   const user = decodeURIComponent(url.username)
   const psql = sql => ['docker', 'exec', pg, 'psql', '-U', user, '-d', 'postgres', '-tAc', sql]
@@ -165,7 +152,7 @@ function reuseSharedTestServers() {
       `cannot reach Postgres in ${pg} as ${user} — is it another app's test server with other credentials?`
     )
   }
-  console.log(`· test servers: reusing ${pg} + ${proxy}`)
+  console.log(`· test server: reusing ${pg}`)
   return true
 }
 
@@ -231,16 +218,8 @@ async function changedPlan(base) {
   return planSelectedTests(process.env, {
     projects,
     packages: decided.test.packages,
-    proxy: PROXY,
-    seam: SEAM,
   })
 }
-
-/**
- * Whether the driver seam is harm here (`driverSeam`): two drivers run the `driver` project under
- * both; one skips the second pass with a kit-check warning.
- */
-const SEAM = driverSeam(ROOT, process.env)
 
 // `--kit <id>[,<id>…]|all`: kit packages' own tests for this run (CONCEPTS §13.6). The same switch
 // as `TEST_KIT_PACKAGES`, which it sets, so the vitest configs and the record read one answer.
@@ -314,8 +293,6 @@ async function listedPlan(file) {
     all: await vitestList([]),
     patterns,
     root: ROOT,
-    proxy: PROXY,
-    seam: SEAM,
   })
 }
 const listFile =
@@ -330,16 +307,15 @@ const plan =
   (changedArg && (await changedPlan(changedArg.slice('--changed='.length)))) ||
   (listFile && (await listedPlan(listFile))) ||
   (positional.length === 1 && positional[0] === 'web'
-    ? planTests(process.env, { kitOnly, webOnly: true, proxy: PROXY, seam: SEAM })
+    ? planTests(process.env, { kitOnly, webOnly: true })
     : positional.length
       ? planSuites(process.env, {
           suites,
           files,
           kitOnly,
-          proxy: PROXY,
           fixture: FIXTURE_PACKAGES,
         })
-      : planTests(process.env, { kitOnly, fixture: FIXTURE, proxy: PROXY, seam: SEAM }))
+      : planTests(process.env, { kitOnly, fixture: FIXTURE }))
 if ('error' in plan) fail(plan.error)
 /** A full run (a listed one too) and a `--failed` run replace the record; the inner loop and `--changed` do not. */
 const recording =
@@ -399,37 +375,17 @@ if (plan.compose) {
   if (run(['docker', 'info'], { quiet: true }) !== 0) {
     fail(`Docker is not running, and a local target needs it. ${TARGET_HINT}`)
   }
-  // `--wait` blocks until both health checks pass; a no-op when they are already up. Never torn
+  // `--wait` blocks until the health check passes; a no-op when it is already up. Never torn
   // down: the next run reuses it, and `pnpm test:db:down` is there for whoever wants it gone.
-  const up = reuseSharedTestServers()
+  const up = reuseSharedTestServer()
     ? 0
-    : run(['docker', 'compose', '-f', COMPOSE_FILE, '--profile', 'neon', 'up', '-d', '--wait'], {
-        quiet: false,
-      })
+    : run(['docker', 'compose', '-f', COMPOSE_FILE, 'up', '-d', '--wait'])
   if (up !== 0) {
     fail(
       'the test database did not start (docker compose up failed above). Another checkout holding ' +
-        `:${PORTS.postgres} or :${PORTS.proxy} is the usual cause: \`pnpm dev:db:status\` lists them.`
+        `:${PORTS.postgres} is the usual cause: \`pnpm dev:db:status\` lists them.`
     )
   }
-}
-
-/**
- * A step under `neon` failed on a local target: print what the proxy logged meanwhile. Its every
- * backend failure reaches the tests as one 500, "Control plane request failed", which names no
- * cause; the proxy's own log does (`explainProxyLog`).
- */
-function explainProxy(sinceSeconds) {
-  const proxy = holderOf(PORTS.proxy)
-  if (!proxy) return
-  const result = spawnSync('docker', ['logs', '--since', String(sinceSeconds), proxy], {
-    encoding: 'utf8',
-    maxBuffer: 256 * 1024 * 1024,
-  })
-  const lines = explainProxyLog(`${result.stdout ?? ''}\n${result.stderr ?? ''}`)
-  if (!lines.length) return
-  console.error(`\n· the Neon proxy (${proxy}) logged, while that step ran:`)
-  for (const line of lines) console.error(`  ${line}`)
 }
 
 /**
@@ -444,8 +400,6 @@ if (recording && plan.compose && kitOnly && existsSync(BOX_MODULE)) {
     const opened = openTestContainer({
       root: ROOT,
       postgres: holderOf(PORTS.postgres),
-      proxy: holderOf(PORTS.proxy),
-      proxyPort: PORTS.proxy,
       databaseUrl: envTestDatabaseUrl(ENV_TEST_TEXT),
       appDatabaseUrl: envTestValue(ENV_TEST_TEXT, 'APP_DATABASE_URL') ?? '',
     })
@@ -508,7 +462,6 @@ async function takeStep(step, i) {
     return
   }
   console.log(`\n▶ ${step.label}`)
-  const started = Math.floor(Date.now() / 1000)
   const reportFile = path.join(resultsDir, `step-${i}.json`)
   const command =
     recording && step.projects
@@ -554,7 +507,6 @@ async function takeStep(step, i) {
   results[i] = { status: 'failed', files }
   const hint = failureHint(step)
   if (hint) console.error(`\n· ${hint}`)
-  if (plan.target === 'local' && step.env.DATABASE_DRIVER === 'neon') explainProxy(started)
   failedStep ??= step.label
   failedSteps.push(step.label)
 }

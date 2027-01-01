@@ -145,7 +145,8 @@ migrations, direct or pooled) and `.dev.vars` (the local database). Never copy o
 
 1. `pnpm provision secrets <env> --driver neon` sets the `DATABASE_URL` secret, which a `postgres` Worker ignores.
 2. `pnpm provision cloudflare <env> --driver neon` rewrites **both** tomls. Commit them.
-3. `GATE_SUITE_DRIVER=neon pnpm gate test` runs the whole suite under `neon`.
+3. `TEST_DATABASE_BRANCH=gate-<name>-<n> TEST_DATABASE_ENDPOINT=<the URL's ep-… id> DATABASE_URL=… pnpm test` runs the
+   whole suite under `neon`, on a throwaway Neon branch you delete afterwards: it truncates every table.
 4. Deploy, check `/api/ready`, and compare response times before production.
 5. **Keep the Hyperdrive configs for about a week**: rolling back to a `postgres` version needs its config to exist.
 

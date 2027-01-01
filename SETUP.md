@@ -181,7 +181,7 @@ the key as `key=`.
 
 ### 1.8 Tests
 ```bash
-pnpm test             # every suite; starts its own Postgres on :5433 and the Neon proxy on :4433
+pnpm test             # every suite; starts its own Postgres on :5433
 pnpm test api|ui|config|driver [file…]   # one suite
 ```
 Verify: every project is green. The parity test passes with the tomls' placeholder ids: they are refused only with
