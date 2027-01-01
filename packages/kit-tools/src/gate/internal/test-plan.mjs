@@ -5,8 +5,8 @@
  *
  * The TARGET is decided from the environment, never by probing a database:
  *
- * - **local** (the default): the compose Postgres on :5433, started by the runner if it is not up,
- *   and everything under `postgres`.
+ * - **local** (the default): the Postgres `.env.test` names, which the runner starts with Docker when
+ *   nothing answers there (`../running-postgres.mjs`), and everything under `postgres`.
  * - **remote**: `TEST_DATABASE_BRANCH` names a throwaway Neon gate branch, reached over 443 with no
  *   Docker, and everything runs under `neon` straight to it: the one way the tests meet the driver
  *   most apps deploy on. `pnpm test driver` there is the driver seam's conformance suite alone.
@@ -61,10 +61,11 @@ export function envTestDatabasePort(envTestText, env = process.env) {
 
 const DRIVERS = ['postgres', 'neon']
 
-/** The hint a refusal ends with: the two ways to give `pnpm test` a database. */
+/** The hint a refusal ends with: the ways to give `pnpm test` a database. */
 export const TARGET_HINT =
-  'Run it locally with Docker (the runner starts the test Postgres itself), or ' +
-  'against a Neon gate branch by setting DATABASE_URL, TEST_DATABASE_BRANCH=gate-<short>-<attempt> ' +
+  'Run it locally with Docker (the runner starts the test Postgres itself), against a Postgres 17 ' +
+  'with pgvector already running where apps/web/.env.test connects, or against a Neon gate branch ' +
+  'by setting DATABASE_URL, TEST_DATABASE_BRANCH=gate-<short>-<attempt> ' +
   'and TEST_DATABASE_ENDPOINT=<the ep-… id in the URL> (docs/CONCEPTS.md §4).'
 
 /**
@@ -316,7 +317,7 @@ export function planTests(env, tree) {
   const banner =
     target === 'remote'
       ? `test target: remote Neon branch ${env.TEST_DATABASE_BRANCH} (no Docker; the whole suite under neon)`
-      : `test target: local compose (the suite under ${suiteDriver})`
+      : `test target: local Postgres (the suite under ${suiteDriver})`
 
   const steps = [
     ...(tree.webOnly

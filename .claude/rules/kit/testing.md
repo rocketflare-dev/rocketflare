@@ -42,9 +42,11 @@ conformance suites: `packages/kit-testkit/README.md`.
   `TEST_PARALLEL=off` runs them in turn
 - Every checkout shares the server on :5433 and has its own database there, named from its path;
   `pnpm test:db:prune` drops those of removed checkouts
-- **No Docker**: `TEST_DATABASE_BRANCH=gate-<name>-<n>` with `TEST_DATABASE_ENDPOINT=<the URL's ep-… id>`
-  runs the suite on a throwaway Neon branch, under the `neon` driver. Tests refuse any other remote database, because setup
-  truncates every table
+- **No Docker**: a Postgres 17 with pgvector already running at `.env.test`'s `DATABASE_URL` is used as it
+  is; its user must be able to create databases and roles. Or
+  `TEST_DATABASE_BRANCH=gate-<name>-<n>` with `TEST_DATABASE_ENDPOINT=<the URL's ep-… id>` runs the suite
+  on a throwaway Neon branch, under the `neon` driver. Tests refuse any other remote database, because
+  setup truncates every table
 
 ## Where a test lives
 

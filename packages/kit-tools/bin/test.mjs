@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
  * `pnpm test` — the one full test run, and the `test` step of `pnpm gate`. What it runs, and on
- * which target, is decided in `packages/kit-tools/src/gate/internal/test-plan.mjs`; this file prints the target, starts the
- * compose database when the target is local, and runs the steps. On a machine with cores to share
+ * which target, is decided in `packages/kit-tools/src/gate/internal/test-plan.mjs`; this file prints the target, uses the
+ * Postgres already running for a local one or starts the compose file's, and runs the steps. On a machine with cores to share
  * the steps run side by side, one lane a test database (`laneWorkers`); a failure starts no further
  * step, and the ones running finish. `TEST_PARALLEL=off` runs them in turn.
  *
@@ -64,6 +64,7 @@ import {
   vitestCommand,
   WEB_DIR,
 } from '../src/gate/internal/test-plan.mjs'
+import { isLocalUrl, runningPostgres } from '../src/gate/running-postgres.mjs'
 import { applyCheckoutDatabase, envTestDatabaseUrl, envTestValue } from '../src/gate/test-db.mjs'
 import { acquireTestLock, lockFile } from '../src/gate/test-lock.mjs'
 import {
@@ -135,25 +136,13 @@ function holderOf(port) {
 }
 
 /**
- * Another checkout's test container already holds the port (every copy of the kit publishes :5433
- * unless it moved it in its compose file): reuse it instead of failing `compose up`. This
- * checkout's own database there is created by the suite's global setup (`ensureTestDatabase`), as
- * it is in our own container. Returns true when the shared server is in use.
+ * The URL the suite connects to when its database is on this machine, else null: a `DATABASE_URL`
+ * already exported wins over `.env.test`'s, as dotenv has it, and a remote one is the suite's to
+ * refuse (`checkTestDatabaseEnv`), never this file's to open.
  */
-function reuseSharedTestServer() {
-  const ours = new Set([...COMPOSE_TEXT.matchAll(/container_name:\s*(\S+)/g)].map(m => m[1]))
-  const pg = holderOf(PORTS.postgres)
-  if (!pg || ours.has(pg)) return false
-  const url = new URL(envTestDatabaseUrl(ENV_TEST_TEXT) ?? '')
-  const user = decodeURIComponent(url.username)
-  const psql = sql => ['docker', 'exec', pg, 'psql', '-U', user, '-d', 'postgres', '-tAc', sql]
-  if (capture(psql('select 1')) === null) {
-    fail(
-      `cannot reach Postgres in ${pg} as ${user} — is it another app's test server with other credentials?`
-    )
-  }
-  console.log(`· test server: reusing ${pg}`)
-  return true
+function localTestUrl() {
+  const url = process.env.DATABASE_URL || envTestDatabaseUrl(ENV_TEST_TEXT)
+  return url && isLocalUrl(url) ? url : null
 }
 
 /**
@@ -351,9 +340,11 @@ const suiteRun =
   !changedArg &&
   positional.length > 0 &&
   !(positional.length === 1 && positional[0] === 'web')
+const TEST_URL = localTestUrl()
+const TEST_PORT = TEST_URL ? Number(new URL(TEST_URL).port || 5432) : PORTS.postgres
 if (plan.target === 'local' && (plan.compose || (suiteRun && files.length === 0))) {
   const lock = await acquireTestLock({
-    file: lockFile(PORTS.postgres),
+    file: lockFile(TEST_PORT),
     checkout: ROOT,
     command: `pnpm test ${argv.join(' ')}`.trim(),
     wait: !noWait,
@@ -361,7 +352,8 @@ if (plan.target === 'local' && (plan.compose || (suiteRun && files.length === 0)
   if ('error' in lock) fail(lock.error)
 }
 
-if (plan.compose) {
+/** Starts the compose file's Postgres. It is never torn down: the next run finds it running. */
+function startTestPostgres() {
   // The suite connects where `.env.test` says; the runner starts what the compose file says. When
   // they disagree, the database comes up on one port and every test waits on the other, failing
   // as "Database not ready after 15 attempts" with nothing naming the cause.
@@ -373,18 +365,26 @@ if (plan.compose) {
     )
   }
   if (run(['docker', 'info'], { quiet: true }) !== 0) {
-    fail(`Docker is not running, and a local target needs it. ${TARGET_HINT}`)
+    fail(`no test Postgres is running, and Docker is not there to start one. ${TARGET_HINT}`)
   }
-  // `--wait` blocks until the health check passes; a no-op when it is already up. Never torn
-  // down: the next run reuses it, and `pnpm test:db:down` is there for whoever wants it gone.
-  const up = reuseSharedTestServer()
-    ? 0
-    : run(['docker', 'compose', '-f', COMPOSE_FILE, 'up', '-d', '--wait'])
-  if (up !== 0) {
+  // `--wait` blocks until the health check passes.
+  if (run(['docker', 'compose', '-f', COMPOSE_FILE, 'up', '-d', '--wait']) !== 0) {
+    fail('the test database did not start (docker compose up failed above)')
+  }
+}
+
+if (plan.compose) {
+  const found = TEST_URL ? await runningPostgres(TEST_URL) : { absent: true }
+  if ('problem' in found) {
     fail(
-      'the test database did not start (docker compose up failed above). Another checkout holding ' +
-        `:${PORTS.postgres} is the usual cause: \`pnpm dev:db:status\` lists them.`
+      `${found.problem}. Stop it, and the runner starts the right one with Docker; or point ` +
+        `DATABASE_URL and APP_DATABASE_URL in ${WEB_DIR}/.env.test at another.`
     )
+  }
+  if ('absent' in found) startTestPostgres()
+  else {
+    console.log(`· test server: ${found.server}, already running`)
+    if (found.note) console.log(`· ${found.note}`)
   }
 }
 
@@ -397,12 +397,16 @@ let box = null
 if (recording && plan.compose && kitOnly && existsSync(BOX_MODULE)) {
   const { openTestContainer, REPORTS_DIR, wantsContainer } = await import(BOX_MODULE)
   if (wantsContainer()) {
-    const opened = openTestContainer({
-      root: ROOT,
-      postgres: holderOf(PORTS.postgres),
-      databaseUrl: envTestDatabaseUrl(ENV_TEST_TEXT),
-      appDatabaseUrl: envTestValue(ENV_TEST_TEXT, 'APP_DATABASE_URL') ?? '',
-    })
+    // It shares the Postgres container's network, so a server outside Docker has none to share.
+    const postgres = holderOf(TEST_PORT)
+    const opened = postgres
+      ? openTestContainer({
+          root: ROOT,
+          postgres,
+          databaseUrl: envTestDatabaseUrl(ENV_TEST_TEXT),
+          appDatabaseUrl: envTestValue(ENV_TEST_TEXT, 'APP_DATABASE_URL') ?? '',
+        })
+      : { why: 'the test Postgres is in no container' }
     if ('why' in opened)
       console.log(`· test container: not used (${opened.why}); running on the Mac`)
     else {

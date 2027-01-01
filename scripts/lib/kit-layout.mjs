@@ -1775,6 +1775,8 @@ export const LAYOUT = Object.freeze({
       'gate/internal/test-db-history.mjs':
         'whether a per-checkout test database’s applied migrations are a prefix of the checkout’s journal; kit-internal: the test kit’s setup reads it',
       'gate/internal/test-db-history.d.mts': 'with its module',
+      'gate/running-postgres.mjs': 'the test Postgres `pnpm test` finds already running',
+      'gate/running-postgres.d.mts': 'with its module',
       'upgrade/release-manifest.mjs':
         'the release manifest: the hash rule, which files count, its format, read and written',
       'upgrade/release-manifest.d.mts': 'with its module',
