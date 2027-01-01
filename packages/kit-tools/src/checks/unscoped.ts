@@ -30,6 +30,7 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { getTableConfig, PgTable } from 'drizzle-orm/pg-core'
 import ts from 'typescript6'
+import { hidesWords } from './escapes'
 
 /**
  * The kit's files with a query on a tenant table inside a function that never names a tenant, and
@@ -117,6 +118,17 @@ export function unscopedQueries(
     .map(({ file, table, line }) => ({ file, table, line }))
 }
 
+/** A word of every form `queriedTable` knows. */
+const QUERY_WORDS = /\b(?:from|insert|update|delete|query)\b/
+
+/** Matches a text holding any of `words` as a whole identifier; with no words, no text. */
+const anyWord = (words: ReadonlySet<string>): RegExp =>
+  words.size === 0
+    ? /(?!)/
+    : new RegExp(
+        `(?<![\\w$])(?:${[...words].map(w => w.replace(/\$/g, '\\$&')).join('|')})(?![\\w$])`
+      )
+
 /** Every drizzle query on a tenant table, each with whether its enclosing function names a tenant. */
 export function tenantQueries(
   tables: ReadonlySet<string>,
@@ -124,8 +136,11 @@ export function tenantQueries(
   root: string
 ): Array<TenantQuery & { scoped: boolean }> {
   const found: Array<TenantQuery & { scoped: boolean }> = []
+  const named = anyWord(tables)
   for (const rel of files) {
     const text = readFileSync(path.join(root, rel), 'utf8')
+    // A query names its table and its method: a file without both holds none, and is not parsed.
+    if (!hidesWords(text) && !(QUERY_WORDS.test(text) && named.test(text))) continue
     const sf = ts.createSourceFile(rel, text, ts.ScriptTarget.Latest, true)
 
     const visit = (node: ts.Node): void => {

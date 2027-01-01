@@ -153,8 +153,8 @@ importers:
         specifier: 1.0.4
         version: 1.0.4(zod@4.6.7)
       '@anthropic-ai/sdk':
-        specifier: ^1.23.0
-        version: 1.23.0(zod@4.6.7)
+        specifier: ^1.25.0
+        version: 1.25.0(zod@4.6.7)
       '@casl/ability':
         specifier: ^7.1.1
         version: 7.1.1
@@ -407,8 +407,8 @@ importers:
         specifier: 1.0.4
         version: 1.0.4(zod@4.6.7)
       '@anthropic-ai/sdk':
-        specifier: ^1.23.0
-        version: 1.23.0(zod@4.6.7)
+        specifier: ^1.25.0
+        version: 1.25.0(zod@4.6.7)
       '@rocketflare/kit-contracts':
         specifier: workspace:*
         version: link:../kit-contracts
@@ -1202,8 +1202,8 @@ packages:
     resolution: {integrity: sha512-U4+70Pc5ZS9osnCBCE5Jha/ciHM+Yp+CNMNC/7HvYbNRk1Ldd+f7qO65W5qfhu/TCv+/ozljlXXe9Nj8419DMA==}
     engines: {node: '>=10'}
 
-  '@anthropic-ai/sdk@1.23.0':
-    resolution: {integrity: sha512-R0eEORr+MLywbXVkUHniDBcCpsan3kLsBrgTS9UUkrCXpO63ZNkN45CfbfRYGZQb47bg2tsBkjYESmUgxJad9A==}
+  '@anthropic-ai/sdk@1.25.0':
+    resolution: {integrity: sha512-+PBRxK7amKUKyBpP32pyTOZlStogmvBf36RBeBK5osjWmpCupq9Z6FrdN+UiIR6+KdwbCR6196UWH9YOJAiuQQ==}
     hasBin: true
     peerDependencies:
       zod: ^3.25.0 || ^4.0.0
@@ -5038,7 +5038,7 @@ snapshots:
 
   '@alloc/quick-lru@5.3.0': {}
 
-  '@anthropic-ai/sdk@1.23.0(zod@4.6.7)':
+  '@anthropic-ai/sdk@1.25.0(zod@4.6.7)':
     dependencies:
       '@opentelemetry/api': 1.10.0
       json-schema-to-ts: 3.1.1

@@ -315,6 +315,9 @@ describe('installed plugins', () => {
     const issues: string[] = []
     for (const file of tracked) {
       const source = readFileSync(path.join(REPO_ROOT, file), 'utf8')
+      // Every path to a plugin has `plugin` in it, in the importing file's own path or in the
+      // specifier: a file with neither reaches none, and is not parsed.
+      if (!file.includes('plugin') && !source.includes('plugin')) continue
       for (const { specifier } of staticImports(source)) {
         const issue = deepImportIssue(file, specifier)
         if (issue) issues.push(issue)

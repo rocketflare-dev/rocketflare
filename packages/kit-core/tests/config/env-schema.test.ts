@@ -88,6 +88,17 @@ describe('loadConfig', () => {
       )
   })
 
+  it('EMAIL_REPLY_TO is one bare address, trimmed; none when missing or blank', () => {
+    expect(loadConfig(base).EMAIL_REPLY_TO).toBeUndefined()
+    expect(loadConfig({ ...base, EMAIL_REPLY_TO: ' ' }).EMAIL_REPLY_TO).toBeUndefined()
+    expect(loadConfig({ ...base, EMAIL_REPLY_TO: ' help@example.test ' }).EMAIL_REPLY_TO).toBe(
+      'help@example.test'
+    )
+    for (const value of ['Help <help@example.test>', 'a@example.test, b@example.test', 'help']) {
+      expect(() => loadConfig({ ...base, EMAIL_REPLY_TO: value })).toThrow(/EMAIL_REPLY_TO/)
+    }
+  })
+
   it('hasEmail follows EMAIL_SENDER: the Resend key under resend, the platform mailer under cloudflare', () => {
     const mailer = new RecordingMailer()
     const resend = loadConfig({ ...base, RESEND_API_KEY: 're_test_123' })

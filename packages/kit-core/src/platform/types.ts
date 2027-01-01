@@ -450,7 +450,7 @@ export interface OutgoingEmail {
   text: string
   /** One bare address that receives a blind copy. No kit caller sends it. */
   bcc?: string
-  /** One bare address replies go to, when not `from`. No kit caller sends it. */
+  /** One bare address replies go to, when not `from`: the kit sends `EMAIL_REPLY_TO`. */
   replyTo?: string
   /**
    * Extra headers, for example `List-Unsubscribe` and `List-Unsubscribe-Post` (RFC 8058). A name the

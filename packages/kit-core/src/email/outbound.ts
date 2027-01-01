@@ -132,6 +132,7 @@ async function sendViaResend(
       subject: message.subject,
       html: message.html,
       text: message.text,
+      ...(cfg.EMAIL_REPLY_TO ? { reply_to: cfg.EMAIL_REPLY_TO } : {}),
     }),
   })
   if (!res.ok) {
@@ -155,6 +156,7 @@ async function sendViaMailer(
     subject: message.subject,
     html: message.html,
     text: message.text,
+    ...(cfg.EMAIL_REPLY_TO ? { replyTo: cfg.EMAIL_REPLY_TO } : {}),
   })
   return { delivered: true, id }
 }

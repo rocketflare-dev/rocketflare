@@ -40,6 +40,12 @@ let given: Record<string, string> = {}
 /** The app's own (`kit-checks.ts`). */
 let own: Readonly<Record<string, string>> = {}
 let tables = new Set<string>()
+/** Every tenant query of the sources: one scan, read by two tests. */
+let scanned: ReturnType<typeof tenantQueries> | undefined
+const allQueries = () => {
+  scanned ??= tenantQueries(tables, sourceFiles(), WEB_ROOT)
+  return scanned
+}
 
 beforeAll(async () => {
   const app = await loadTestApp()
@@ -72,7 +78,7 @@ describe('cross-tenant query allow-list', () => {
     'examines the tenant queries of the app and of every kit package',
     () => {
       // A scan that lost a package after a move would pass with its queries out of sight.
-      const queries = tenantQueries(tables, sourceFiles(), WEB_ROOT)
+      const queries = allQueries()
       for (const id of ['kit-core', 'kit-ai', 'kit-agents', 'kit-mcp']) {
         expect(
           queries.filter(q => q.file.startsWith(`../../packages/${id}/src/`)).length,
@@ -105,7 +111,7 @@ describe('cross-tenant query allow-list', () => {
   it(
     'only the allow-listed files query a tenant table without naming the tenant',
     () => {
-      const findings = tenantQueries(tables, sourceFiles(), WEB_ROOT).filter(f => !f.scoped)
+      const findings = allQueries().filter(f => !f.scoped)
       const offenders = [...new Set(findings.map(f => f.file))].sort()
       const allowed = { ...given, ...own }
 

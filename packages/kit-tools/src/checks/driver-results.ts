@@ -40,6 +40,7 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import ts from 'typescript6'
 import { kitFile } from '../repository/kit-files.mjs'
+import { hidesWords } from './escapes'
 import type { CheckFinding } from './node-apis'
 
 /**
@@ -179,8 +180,23 @@ function insideTransaction(node: ts.Node): boolean {
   return false
 }
 
+/**
+ * Whether a text holds a word every violation needs: one test a rule, each wider than its rule. A
+ * text that passes none is clean and is not parsed.
+ */
+function mayViolate(text: string): boolean {
+  return (
+    /\b(?:execute|constraint_name)\b/.test(text) ||
+    (/\bas\b/.test(text) && /\b(?:count|rowCount|rows)\b/.test(text)) ||
+    /['"](?:postgres|@neondatabase\/|drizzle-orm\/(?:postgres-js|neon-))/.test(text) ||
+    (/\bcode\b/.test(text) && /['"`][0-9][0-9A-Z]{4}['"`]/.test(text)) ||
+    (/\bsql\b/.test(text) && /(?:set|set_config|listen|temp|temporary)\b|advisory/i.test(text))
+  )
+}
+
 /** Every violation in one file; `file` is how the findings name it. */
 export function findDriverViolations(file: string, text: string): CheckFinding[] {
+  if (!mayViolate(text) && !hidesWords(text)) return []
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true)
   const found: CheckFinding[] = []
   const at = (node: ts.Node, message: string) => {

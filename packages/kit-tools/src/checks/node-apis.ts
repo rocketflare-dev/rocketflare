@@ -24,6 +24,7 @@ import { builtinModules } from 'node:module'
 import path from 'node:path'
 import ts from 'typescript6'
 import { PLUGIN_NODE_SUBPATHS } from '../repository/source-roots.mjs'
+import { hidesWords } from './escapes'
 
 /** One finding of a source scanner. */
 export interface CheckFinding {
@@ -165,7 +166,9 @@ function nodeOnlyPluginFiles(files: readonly string[], root: string): Set<string
     }
     const entries = (subs: (sub: string) => boolean) =>
       [...entryOf].filter(([sub]) => subs(sub)).map(([, file]) => file)
-    const node = reach(entries(sub => PLUGIN_NODE_SUBPATHS.includes(sub)))
+    const nodeEntries = entries(sub => PLUGIN_NODE_SUBPATHS.includes(sub))
+    if (nodeEntries.length === 0) continue
+    const node = reach(nodeEntries)
     const runtime = reach(entries(sub => !PLUGIN_NODE_SUBPATHS.includes(sub)))
     for (const f of node) if (!runtime.has(f)) out.add(f)
   }
@@ -183,8 +186,14 @@ function refusedModule(specifier: string): string | null {
   return null
 }
 
+/** `process`, or a string that starts as a refused module does: a text without either is clean. */
+const NODE_WORDS = new RegExp(
+  `\\bprocess\\b|['"\`](?:node:|(?:${[...BUILTINS, ...NODE_ONLY_PACKAGES].join('|')})(?:/|['"\`]))`
+)
+
 /** Every Node-only use in one file. */
 export function findNodeApis(file: string, text: string): CheckFinding[] {
+  if (!NODE_WORDS.test(text) && !hidesWords(text)) return []
   const sf = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true)
   const found: CheckFinding[] = []
   const at = (node: ts.Node, message: string) =>
