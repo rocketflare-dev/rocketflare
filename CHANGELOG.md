@@ -7,6 +7,11 @@ copy of the kit forward without recreating anything its owner deleted.
 If you are running a copy: `pnpm kit:upgrade` tells you which of these you are missing. The 0.x
 notes are on the [`0.52` branch](https://github.com/rocketflare-dev/rocketflare/tree/0.52/docs/upgrades).
 
+## 1.30.0 — 2027-01-01
+
+A plugin can declare which of its files are content, such as a user guide, and CI then treats a pull request of only those as it treats documents.
+[Porting note](docs/upgrades/1.30.0.md).
+
 ## 1.29.0 — 2027-01-01
 
 CI runs few tests for a pull request of only documents or a release's version, and `pnpm test` needs one Postgres: an already running one will do, and the local Neon proxy is gone.
