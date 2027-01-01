@@ -23,6 +23,7 @@ import { createHash } from 'node:crypto'
 import { readFileSync, realpathSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { isLocalUrl } from './running-postgres.mjs'
 
 /** The repository root this file belongs to — never the caller's cwd. */
 export const CHECKOUT_ROOT = path.resolve(
@@ -31,7 +32,6 @@ export const CHECKOUT_ROOT = path.resolve(
 )
 export const ENV_TEST_FILE = path.join(CHECKOUT_ROOT, 'apps/web/.env.test')
 
-const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '::1', '[::1]'])
 /** `COMMENT ON DATABASE` of a per-checkout database starts with this; prune reads nothing else. */
 export const COMMENT_PREFIX = 'rocketflare-test-checkout:'
 
@@ -121,15 +121,9 @@ function databaseOf(url) {
 
 /** `url` pointed at `name`, when it is local and names `base`; otherwise `url` unchanged. */
 export function rewriteDatabaseUrl(url, base, name) {
-  if (!url) return url
-  let parsed
-  try {
-    parsed = new URL(url)
-  } catch {
-    return url
-  }
-  if (!LOCAL_HOSTS.has(parsed.hostname)) return url
+  if (!url || !isLocalUrl(url)) return url
   if (databaseOf(url) !== base) return url
+  const parsed = new URL(url)
   parsed.pathname = `/${name}`
   return parsed.toString()
 }

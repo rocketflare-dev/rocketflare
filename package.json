@@ -26,6 +26,7 @@
     "kit:verify": "node packages/kit-tools/bin/verify.mjs",
     "kit:release": "node scripts/release.mjs",
     "kit:models-smoke": "tsx scripts/models-smoke.ts",
+    "kit:neon": "tsx scripts/neon-conformance.ts",
     "kit:boundaries": "node scripts/kit-boundaries.mjs",
     "kit:thin-pages": "node scripts/kit-thin-pages.mjs",
     "kit:ledger": "node scripts/kit-ledger.mjs",

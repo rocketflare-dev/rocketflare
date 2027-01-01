@@ -39,14 +39,13 @@ describe('pnpm test: the always tier is collected by the kit, not by the app con
 })
 
 describe('the test ports are read, never assumed (#178)', () => {
-  // This checkout's own ports, whatever they are: a copy may move them (the kit's own :5433 /
-  // :4433 are pinned kit-only, `apps/web/tests/kit-only/kit-files-parse.test.ts`).
+  // This checkout's own ports, whatever they are: a copy may move them (the kit's own :5433
+  // is pinned kit-only, `apps/web/tests/kit-only/kit-files-parse.test.ts`).
   it("reads this checkout's compose file and .env.test, and they agree", () => {
     const compose = readFileSync(path.join(REPO, 'apps/web/docker-compose.test.yml'), 'utf8')
     const envTest = readFileSync(path.join(REPO, 'apps/web/.env.test'), 'utf8')
     const ports = testPorts(compose)
     expect(ports.postgres).toBeGreaterThan(0)
-    expect(ports.proxy).toBeGreaterThan(0)
     expect(envTestDatabasePort(envTest)).toBe(ports.postgres)
   })
 })

@@ -1,8 +1,7 @@
 /**
  * `pnpm gate` and `pnpm test` (docs/CONCEPTS.md §4): the step list is the contract a runner reads,
- * and the test plan is what makes the driver seam hold in every copy — the `driver` project runs
- * under BOTH drivers on a local target, and the remote target is decided by an explicit variable,
- * never by the shape of a URL. The facts about this checkout's own files (the root and web
+ * and the test plan decides what runs where: everything under `postgres` on a local target, and a
+ * remote target only by an explicit variable, never by the shape of a URL. The facts about this checkout's own files (the root and web
  * scripts, the test ports, the runner config's place from `apps/web`) are kit-only:
  * `apps/web/tests/kit-only/kit-tools/gate.test.ts`.
  */
@@ -24,15 +23,12 @@ import type { TestPlan } from '../../src/gate/internal/test-plan.d.mts'
 import {
   DEFAULT_TEST_PORTS,
   envTestDatabasePort,
-  explainProxyLog,
   failureHint,
   laneOf,
   laneWorkers,
   PARALLEL_CORES,
-  PROXY_URL,
   parseTestList,
   planListedTests,
-  planSelectedTests,
   planSuites,
   planTests,
   resolveTarget,
@@ -82,10 +78,8 @@ describe('pnpm test: the always tier is collected by the kit, not by the app con
   })
 
   it('explains a driver run that found no test file; says nothing for another step', () => {
-    const driverPass = plan({}).steps.find(
-      s => s.projects?.length === 1 && s.projects[0] === 'driver'
-    )
-    expect(failureHint(driverPass ?? {})).toMatch(
+    const driver = plan({}).steps.find(s => s.projects?.includes('driver'))
+    expect(failureHint(driver ?? {})).toMatch(
       /No test files found.*packages\/kit-testkit\/checks\/driver/
     )
     expect(failureHint({ projects: ['api'] })).toBeNull()
@@ -231,6 +225,7 @@ describe('pnpm gate', () => {
       keepGoing: false,
       changed: null,
       failed: false,
+      pullRequest: false,
       steps: ['verify', 'lint', 'typecheck', 'test', 'build'],
     })
     expect(parseGateArgs(['--failed', 'test', 'build'])).toMatchObject({
@@ -259,6 +254,9 @@ describe('pnpm gate', () => {
     expect(parseGateArgs(['--failed', '--changed'])).toMatchObject({
       error: expect.stringMatching(/do not combine/),
     })
+    expect(parseGateArgs(['--pull-request', '--changed'])).toMatchObject({
+      error: expect.stringMatching(/does not combine/),
+    })
     expect(parseGateArgs(['--list', '--failed'])).toMatchObject({ error: expect.any(String) })
     expect(parseGateArgs(['--fast'])).toMatchObject({
       error: expect.stringMatching(/unknown option/),
@@ -286,42 +284,30 @@ describe('pnpm test: the target', () => {
     expect(resolveTarget({ GATE_SUITE_DRIVER: 'mysql' })).toMatchObject({
       error: expect.stringMatching(/neon or postgres/),
     })
+    // No proxy in front of the local Postgres: never a quiet run under postgres instead.
+    expect(resolveTarget({ GATE_SUITE_DRIVER: 'neon' })).toMatchObject({
+      error: expect.stringMatching(/needs a Neon database/),
+    })
+    expect(resolveTarget({ ...GATE_BRANCH, GATE_SUITE_DRIVER: 'neon' })).toMatchObject({
+      target: 'remote',
+    })
   })
 })
 
 describe('pnpm test: the plan', () => {
-  it('local: the suite under postgres, then the driver project under neon through the proxy', () => {
+  it('local: one Postgres, and every project once, under postgres', () => {
     const p = plan({})
     expect(p.compose).toBe(true)
     expect(p.steps[0]?.command).toEqual(['pnpm', '-r', '--filter', '!./apps/web', 'test'])
     expect(webRuns(p)).toEqual([
       'api+api-isolated+api-fixtures+driver @ postgres',
       'ui+ui-isolated+config+config-isolated @ postgres',
-      'driver @ neon',
     ])
-    expect(p.steps.at(-1)?.env.NEON_LOCAL_PROXY).toBe(PROXY_URL)
     // The shared registry is the project's own setting (vitest.config.ts), not a flag.
     expect(p.steps[1]?.command).not.toContain('--no-isolate')
   })
 
-  it('the conformance pass is pinned: the driver project runs under BOTH drivers locally', () => {
-    for (const env of [{}, { GATE_SUITE_DRIVER: 'neon' }, { GATE_SUITE_DRIVER: 'postgres' }]) {
-      const drivers = webRuns(plan(env))
-        .filter(r => r.split(' @ ')[0]?.split('+').includes('driver'))
-        .map(r => r.split(' @ ')[1])
-      expect(new Set(drivers)).toEqual(new Set(['postgres', 'neon']))
-    }
-  })
-
-  it('GATE_SUITE_DRIVER=neon: the suite under neon, the conformance pass under postgres', () => {
-    expect(webRuns(plan({ GATE_SUITE_DRIVER: 'neon' }))).toEqual([
-      'api+api-isolated+api-fixtures+driver @ neon',
-      'ui+ui-isolated+config+config-isolated @ neon',
-      'driver @ postgres',
-    ])
-  })
-
-  it('remote: no Docker, the whole suite under neon, and the skipped half said out loud', () => {
+  it('remote: no Docker, and the whole suite under neon', () => {
     const p = plan(GATE_BRANCH)
     expect(p.compose).toBe(false)
     expect(p.banner).toMatch(/gate-ab12cd-1/)
@@ -335,46 +321,13 @@ describe('pnpm test: the plan', () => {
       // The branch's own DATABASE_URL stands: the plan never sets one.
       expect(step.env.DATABASE_URL).toBeUndefined()
     }
-    expect(p.notes.join('\n')).toMatch(/skipped — remote target, no TCP/)
   })
 
   it('pnpm test web: the full web plan, without the other packages', () => {
     const p = planTests({}, { kitOnly: false, webOnly: true })
     if ('error' in p) throw new Error(p.error)
     expect(p.steps.map(s => s.label)).not.toContain('the other packages')
-    expect(p.steps).toHaveLength(3)
-  })
-
-  it('an app on one driver: no second pass, and a kit-check warning saying why', () => {
-    const seam = { drivers: ['postgres'], severity: 'warn' as const }
-    const p = planTests({}, { kitOnly: false, seam })
-    if ('error' in p) throw new Error(p.error)
-    expect(webRuns(p)).toEqual([
-      'api+api-isolated+api-fixtures+driver @ postgres',
-      'ui+ui-isolated+config+config-isolated @ postgres',
-    ])
-    expect(p.notes).toEqual([
-      expect.stringMatching(
-        /^⚠ \[kit-check\] driver-seam: the driver project under neon skipped — this app runs one driver \(postgres\)/
-      ),
-    ])
-    expect(p.banner).toBe(
-      'test target: local compose (the suite under postgres; this app runs one driver, so no neon pass)'
-    )
-    // Two drivers, or the kit: the pass runs, and fails the run when it fails.
-    for (const fails of [{ drivers: ['neon', 'postgres'], severity: 'fail' as const }, undefined]) {
-      const both = planTests({}, { kitOnly: false, seam: fails })
-      if ('error' in both) throw new Error(both.error)
-      expect(webRuns(both).at(-1)).toBe('driver @ neon')
-    }
-    // A run narrowed to driver files says the same.
-    const selected = planSelectedTests(
-      {},
-      { projects: { driver: ['/w/d.test.ts'] }, packages: [], seam }
-    )
-    if ('error' in selected) throw new Error(selected.error)
-    expect(webRuns(selected)).toEqual(['driver @ postgres'])
-    expect(selected.notes.join('\n')).toMatch(/\[kit-check\] driver-seam/)
+    expect(p.steps).toHaveLength(2)
   })
 
   it('names the kit-only project only when the checkout carries it', () => {
@@ -419,12 +372,19 @@ describe('pnpm test: the lanes', () => {
   })
 
   it('shares the cores out, two left free, no lane without a worker', () => {
-    for (const cores of [8, 10, 18, 64]) {
+    for (const cores of [9, 10, 16, 18, 64]) {
       const lanes = Object.values(laneWorkers(kit(), { cores, kitOnly: true }) ?? {})
       expect(lanes).toHaveLength(4)
       expect(Math.min(...lanes)).toBeGreaterThanOrEqual(1)
       expect(lanes.reduce((n, w) => n + w, 0)).toBeLessThanOrEqual(cores - 2)
     }
+  })
+
+  it('runs in turn where the lanes would leave many of the cores idle', () => {
+    const app = planTests({}, { kitOnly: false, fixture: false })
+    if ('error' in app) throw new Error(app.error)
+    expect(laneWorkers(kit(), { cores: 8, kitOnly: true })).toBeNull()
+    expect(laneWorkers(app, { cores: 8, kitOnly: false })).toEqual({ 'app-db': 3, app: 2 })
   })
 
   it('runs in turn on a small machine, a remote target, or when told to', () => {
@@ -468,7 +428,7 @@ describe('pnpm test <suite…>: the inner loop', () => {
     expect(projects(p)).toEqual(['api', 'api-isolated', 'api-fixtures', 'ui', 'ui-isolated'])
   })
 
-  it('leaves the database alone: the inner loop expects it up, and never pulls the proxy', () => {
+  it('leaves the database alone: the inner loop expects it up', () => {
     expect(suites({ suites: ['driver'], files: [], kitOnly: false }).compose).toBe(false)
   })
 
@@ -531,21 +491,14 @@ describe('TEST_FILES_FROM: a full run over a list of test files', () => {
 })
 
 describe('the test ports are read, never assumed (#178)', () => {
-  it("a copy's moved ports win, and the proxy URL follows them into the plan", () => {
+  it("a copy's moved port wins", () => {
     const compose = [
       'services:',
       '  postgres-test:',
       '    ports:',
-      '      - "5633:5432"',
-      '  neon-proxy-test:',
-      '    ports:',
-      '      - "127.0.0.1:4633:4444"',
+      '      - "127.0.0.1:5633:5432"',
     ].join('\n')
-    const ports = testPorts(compose)
-    expect(ports).toEqual({ postgres: 5633, proxy: 4633 })
-    const p = planTests({}, { kitOnly: false, proxy: `http://localhost:${ports.proxy}` })
-    if ('error' in p) throw new Error(p.error)
-    expect(p.steps.at(-1)?.env.NEON_LOCAL_PROXY).toBe('http://localhost:4633')
+    expect(testPorts(compose)).toEqual({ postgres: 5633 })
   })
 
   it("falls back to the kit's ports when the file does not say, and reads a URL port", () => {
@@ -573,36 +526,5 @@ describe('the test ports are read, never assumed (#178)', () => {
     // Set: both readers follow it, so they still agree.
     expect(testPorts(compose, { TEST_DB_PORT: '5433' }).postgres).toBe(5433)
     expect(envTestDatabasePort(envTest, { TEST_DB_PORT: '5433' })).toBe(5433)
-  })
-})
-
-describe("a failed step under neon prints the proxy's own errors", () => {
-  // Shaped like the proxy's `docker logs` lines (trimmed), as the suite saw them.
-  const entry = (level: string, message: string) =>
-    JSON.stringify({ timestamp: '2026-12-02T13:33:51Z', level, message, spans: {} })
-  const ports =
-    'Control plane request failed: error connecting to server: Cannot assign requested address (os error 99)'
-  const clients = 'Control plane request failed: db error: FATAL: sorry, too many clients already'
-
-  it('counts the ERROR messages, most frequent first, and explains the ones the kit has met', () => {
-    const log = [
-      entry('INFO', 'forwarding error to user'),
-      entry('ERROR', ports),
-      'not json: caddy says hello',
-      entry('ERROR', clients),
-      entry('ERROR', ports),
-      entry('ERROR', ''),
-    ].join('\n')
-    const lines = explainProxyLog(log)
-    expect(lines[0]).toBe(`2 × ${ports}`)
-    expect(lines[1]).toMatch(/ran out of local ports.*tcp_tw_reuse/)
-    expect(lines[2]).toBe(`1 × ${clients}`)
-    expect(lines[3]).toMatch(/max_connections/)
-    expect(lines).toHaveLength(4)
-  })
-
-  it('says nothing when the proxy logged no error, and names an unknown one without a guess', () => {
-    expect(explainProxyLog(entry('INFO', 'ok'))).toEqual([])
-    expect(explainProxyLog(entry('ERROR', 'something new'))).toEqual(['1 × something new'])
   })
 })

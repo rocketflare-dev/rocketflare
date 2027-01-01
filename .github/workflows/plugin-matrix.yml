@@ -219,7 +219,7 @@ jobs:
       - id: db
         name: Start the test database
         working-directory: kit
-        run: docker compose -f apps/web/docker-compose.test.yml --profile neon up -d --wait
+        run: docker compose -f apps/web/docker-compose.test.yml up -d --wait
       # As an adopter does it: `plugin add` from the released tag, then the HOST generates the
       # migration (§16), one per plugin and named for it. Requirements come first (`installs` is
       # in install order); `--allow-dirty` after the first, because the previous install left files.

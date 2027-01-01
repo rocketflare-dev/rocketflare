@@ -5,28 +5,20 @@
  *
  * The TARGET is decided from the environment, never by probing a database:
  *
- * - **local** (the default): the compose Postgres on :5433 and the Neon proxy on :4433, started
- *   by the runner if they are not up. Every package's tests, the web suite under `postgres`, then
- *   the `driver` project again under `neon` through the proxy — the conformance pass that proves
- *   the driver seam (apps/web/src/db/CLAUDE.md).
- * - **remote**: `TEST_DATABASE_BRANCH` is set — a coding sandbox's throwaway Neon gate branch
- *   (`docs/CONCEPTS.md` §4), 443 only, no Docker. The whole web suite under `neon` straight to the
- *   branch; there is no TCP for `postgres`, so the conformance pass is skipped and says so.
+ * - **local** (the default): the Postgres `.env.test` names, which the runner starts with Docker when
+ *   nothing answers there (`../running-postgres.mjs`), and everything under `postgres`.
+ * - **remote**: `TEST_DATABASE_BRANCH` names a throwaway Neon gate branch, reached over 443 with no
+ *   Docker, and everything runs under `neon` straight to it: the one way the tests meet the driver
+ *   most apps deploy on. `pnpm test driver` there is the driver seam's conformance suite alone.
  *   packages/kit-testkit/src/internal/db-safety.ts still refuses unless the branch name and the endpoint id match.
- *
- * `GATE_SUITE_DRIVER=neon` runs the local suite under `neon` through the proxy (and the
- * conformance pass under `postgres`): the kit's full-neon backstop (kit.yml) and a way to chase a
- * suspected seam hole by hand.
  */
 
 import { parseYaml } from '../../repository/yaml-lite.mjs'
 import { globToRegExp } from '../gate-changed.mjs'
 import { envTestDatabaseUrl, expandVars } from '../test-db.mjs'
 
-/** The host ports the kit's `docker-compose.test.yml` publishes; a copy may move both. */
-export const DEFAULT_TEST_PORTS = Object.freeze({ postgres: 5433, proxy: 4433 })
-export const proxyUrl = port => `http://localhost:${port}`
-export const PROXY_URL = proxyUrl(DEFAULT_TEST_PORTS.proxy)
+/** The host port the kit's `docker-compose.test.yml` publishes; a copy may move it. */
+export const DEFAULT_TEST_PORTS = Object.freeze({ postgres: 5433 })
 export const COMPOSE_FILE = 'apps/web/docker-compose.test.yml'
 export const WEB_DIR = 'apps/web'
 
@@ -38,10 +30,10 @@ function publishedPort(service) {
 }
 
 /**
- * The host ports `docker-compose.test.yml` publishes for the test Postgres and the Neon proxy.
+ * The host port `docker-compose.test.yml` publishes for the test Postgres.
  * Read, never assumed: a copy that moved its test database off :5433 (so it never meets another
  * checkout's) found the KIT's server there and created its database in it (#178). A file that
- * does not say falls back to the kit's ports.
+ * does not say falls back to the kit's port.
  * @param {string} composeText
  */
 export function testPorts(composeText, env = process.env) {
@@ -52,10 +44,7 @@ export function testPorts(composeText, env = process.env) {
   } catch {
     services = {}
   }
-  return {
-    postgres: publishedPort(services['postgres-test']) ?? DEFAULT_TEST_PORTS.postgres,
-    proxy: publishedPort(services['neon-proxy-test']) ?? DEFAULT_TEST_PORTS.proxy,
-  }
+  return { postgres: publishedPort(services['postgres-test']) ?? DEFAULT_TEST_PORTS.postgres }
 }
 
 /** The port in `.env.test`'s `DATABASE_URL`, or null when there is none to read. */
@@ -70,61 +59,13 @@ export function envTestDatabasePort(envTestText, env = process.env) {
   }
 }
 
-/**
- * What the local Neon proxy said while a step ran, for the runner to print when a step under
- * `neon` fails. The proxy reports every backend problem to the driver as the same 500, "Control
- * plane request failed", so a broken proxy fails hundreds of tests with one identical trace that
- * names nothing; the cause is only in the proxy's own log. This reads that log (`docker logs`
- * output: one JSON object a line) and returns its ERROR messages, most frequent first, each with
- * what it means when it is one the kit has met.
- * @param {string} logText
- * @returns {string[]} lines to print; empty when the proxy logged no error
- */
-export function explainProxyLog(logText) {
-  const counts = new Map()
-  for (const line of String(logText).split('\n')) {
-    let entry
-    try {
-      entry = JSON.parse(line)
-    } catch {
-      continue
-    }
-    // An empty message is its tracer failing to export spans to a collector that is not there.
-    if (entry?.level !== 'ERROR' || !entry.message) continue
-    counts.set(entry.message, (counts.get(entry.message) ?? 0) + 1)
-  }
-  const out = []
-  for (const [message, n] of [...counts].sort((a, b) => b[1] - a[1]).slice(0, 3)) {
-    out.push(`${n} × ${message}`)
-    const known = PROXY_ERRORS.find(e => e.pattern.test(message))
-    if (known) out.push(`  → ${known.meaning}`)
-  }
-  return out
-}
-
-const PROXY_ERRORS = [
-  {
-    pattern: /Cannot assign requested address|os error 99/,
-    meaning:
-      'the proxy ran out of local ports: each HTTP query opens a fresh control-plane connection ' +
-      'to Postgres, which then waits 60 s in TIME_WAIT. Its compose service needs ' +
-      '`sysctls: net.ipv4.tcp_tw_reuse: 1`, and the container recreated (`docker compose up -d`).',
-  },
-  {
-    pattern: /too many clients/,
-    meaning:
-      'Postgres refused a connection at max_connections: something holds connections (forks × ' +
-      'pools, or a handle never closed). `select count(*), application_name from ' +
-      'pg_stat_activity group by 2` in the test Postgres names them.',
-  },
-]
-
 const DRIVERS = ['postgres', 'neon']
 
-/** The hint a refusal ends with: the two ways to give `pnpm test` a database. */
+/** The hint a refusal ends with: the ways to give `pnpm test` a database. */
 export const TARGET_HINT =
-  'Run it locally with Docker (the runner starts the test Postgres and the Neon proxy itself), or ' +
-  'against a Neon gate branch by setting DATABASE_URL, TEST_DATABASE_BRANCH=gate-<short>-<attempt> ' +
+  'Run it locally with Docker (the runner starts the test Postgres itself), against a Postgres 17 ' +
+  'with pgvector already running where apps/web/.env.test connects, or against a Neon gate branch ' +
+  'by setting DATABASE_URL, TEST_DATABASE_BRANCH=gate-<short>-<attempt> ' +
   'and TEST_DATABASE_ENDPOINT=<the ep-… id in the URL> (docs/CONCEPTS.md §4).'
 
 /**
@@ -147,19 +88,23 @@ export function resolveTarget(env) {
     }
     return { target: 'remote', suiteDriver: 'neon' }
   }
+  if (override === 'neon') {
+    return {
+      error:
+        'GATE_SUITE_DRIVER=neon needs a Neon database: the local test database is a plain Postgres, ' +
+        `with no Neon proxy in front of it. ${TARGET_HINT}`,
+    }
+  }
   if (env.TEST_DATABASE_EPHEMERAL === '1') {
     return {
       error: `TEST_DATABASE_EPHEMERAL=1 without TEST_DATABASE_BRANCH names no gate branch. ${TARGET_HINT}`,
     }
   }
-  return {
-    target: 'local',
-    suiteDriver: /** @type {'postgres' | 'neon'} */ (override || 'postgres'),
-  }
+  return { target: 'local', suiteDriver: 'postgres' }
 }
 
-/** The environment a web vitest run needs for one driver on one target. */
-function driverEnv(target, driver, proxy = PROXY_URL) {
+/** The environment a web vitest run needs on one target. */
+function suiteEnvOf(target) {
   if (target === 'remote') {
     // `.env.test`'s local URLs must not win: dotenv never overwrites a variable that is already
     // set, so the branch's DATABASE_URL stands, and the app-role URL is blanked (unset, the app
@@ -171,9 +116,7 @@ function driverEnv(target, driver, proxy = PROXY_URL) {
       APP_DATABASE_URL: '',
     }
   }
-  return driver === 'neon'
-    ? { NODE_ENV: 'test', DATABASE_DRIVER: 'neon', NEON_LOCAL_PROXY: proxy }
-    : { NODE_ENV: 'test', DATABASE_DRIVER: 'postgres' }
+  return { NODE_ENV: 'test', DATABASE_DRIVER: 'postgres' }
 }
 
 /**
@@ -286,9 +229,18 @@ const LANE_WEIGHTS = {
 }
 
 /**
+ * Lanes run only when their whole workers fill this much of the cores to share: what rounding down
+ * leaves idle is lost to every lane. At 8 cores the kit's four lanes got one worker each, 4 of 6,
+ * and took 206-213 s against 151-162 s in turn; an app's two get 3 and 2, 5 of 6, and took
+ * 114-119 s against 131-132 s.
+ */
+const LANE_FILL = 0.75
+
+/**
  * The vitest workers each lane of `steps` gets, or null when the steps run in turn: a small
  * machine, one lane, a remote target (its small compute), a worker count or an order someone chose
- * (`TEST_MAX_WORKERS`, `TEST_PARALLEL=off`). Together the lanes leave two cores free.
+ * (`TEST_MAX_WORKERS`, `TEST_PARALLEL=off`), or too few cores to share out
+ * (`LANE_FILL`). Together the lanes leave two cores free.
  * @param {{ target: string, steps: { projects?: string[] }[] }} plan
  * @param {{ cores: number, kitOnly: boolean, env?: Record<string, string | undefined> }} machine
  * @returns {Record<string, number> | null}
@@ -299,9 +251,10 @@ export function laneWorkers({ target, steps }, { cores, kitOnly, env = {} }) {
   if (env.TEST_MAX_WORKERS || env.TEST_PARALLEL === 'off') return null
   const weights = LANE_WEIGHTS[kitOnly ? 'kit' : 'app']
   const total = lanes.reduce((n, l) => n + weights[l], 0)
-  return Object.fromEntries(
-    lanes.map(l => [l, Math.min(10, Math.max(1, Math.floor(((cores - 2) * weights[l]) / total)))])
-  )
+  const free = cores - 2
+  const workers = lanes.map(l => Math.max(1, Math.floor((free * weights[l]) / total)))
+  if (workers.reduce((n, w) => n + w, 0) < LANE_FILL * free) return null
+  return Object.fromEntries(lanes.map((l, i) => [l, Math.min(10, workers[i])]))
 }
 
 /**
@@ -336,50 +289,17 @@ export function failureHint(step) {
 }
 
 /**
- * The second driver pass, or the warning that stands for it. The driver seam is harm only where
- * the app runs more than one driver (`driverSeam` in `../test-tiers.mjs`, which the runner passes
- * as `seam`; missing is `fail`): there a hole fails a deployment the tests passed, so the `driver`
- * project runs under the other driver too and its failure fails the run. An app on one driver
- * meets no hole the second driver has: the pass is skipped and a kit-check warning says so.
- * @returns {{ step?: object, note?: string }}
- */
-function secondDriverPass({ target, otherDriver, seam, proxy, files = [] }) {
-  if (seam?.severity === 'warn') {
-    return {
-      note:
-        `⚠ [kit-check] driver-seam: the driver project under ${otherDriver} skipped — this app ` +
-        `runs one driver (${seam.drivers.join(', ')}), in both wrangler tomls and in its tests, so no ` +
-        `hole only ${otherDriver} has can reach it. Name ${otherDriver} in a toml's ` +
-        'DATABASE_DRIVER and the pass runs, and fails the run when it fails.',
-    }
-  }
-  if (target !== 'local')
-    return { note: 'driver conformance under postgres: skipped — remote target, no TCP' }
-  return {
-    step: {
-      label: `web: driver conformance under ${otherDriver}`,
-      cwd: WEB_DIR,
-      command: vitest(['driver'], files),
-      projects: ['driver'],
-      env: driverEnv(target, otherDriver, proxy),
-    },
-  }
-}
-
-/**
  * @param {Record<string, string | undefined>} env
- * @param {{ kitOnly: boolean, webOnly?: boolean, fixture?: boolean, proxy?: string,
- *   seam?: { drivers: string[], severity: 'fail' | 'warn' } }} tree what the checkout carries
+ * @param {{ kitOnly: boolean, webOnly?: boolean, fixture?: boolean }} tree what the checkout carries
  *   (`apps/web/tests/kit-only/` exists); `webOnly` (`pnpm test web`) skips the other packages;
  *   `fixture` whether a kit package's tests run over the fixture app (`testTiers(root).fixture`:
- *   the package steps); `seam` whether the driver seam is harm here (`secondDriverPass`)
+ *   the package steps)
  */
 export function planTests(env, tree) {
   const resolved = resolveTarget(env)
   if ('error' in resolved) return resolved
   const { target, suiteDriver } = resolved
-  const otherDriver = suiteDriver === 'postgres' ? 'neon' : 'postgres'
-  const suiteEnv = driverEnv(target, suiteDriver, tree.proxy)
+  const suiteEnv = suiteEnvOf(target)
   // The kit's OWN tests exist only in the kit: the rename deletes the directory, so a copy's plan
   // never names the project and there is nothing to unwire.
   const projects = [
@@ -397,9 +317,7 @@ export function planTests(env, tree) {
   const banner =
     target === 'remote'
       ? `test target: remote Neon branch ${env.TEST_DATABASE_BRANCH} (no Docker; the whole suite under neon)`
-      : tree.seam?.severity === 'warn'
-        ? `test target: local compose (the suite under ${suiteDriver}; this app runs one driver, so no ${otherDriver} pass)`
-        : `test target: local compose (the suite under ${suiteDriver}, then the driver project under ${otherDriver})`
+      : `test target: local Postgres (the suite under ${suiteDriver})`
 
   const steps = [
     ...(tree.webOnly
@@ -429,25 +347,21 @@ export function planTests(env, tree) {
       )
     }
   }
-  const pass = secondDriverPass({ target, otherDriver, seam: tree.seam, proxy: tree.proxy })
-  if (pass.step) steps.push(pass.step)
-  if (pass.note) notes.push(pass.note)
   return { target, suiteDriver, compose: target === 'local', banner, steps, notes }
 }
 
 /**
  * `pnpm test <suite…> [file…]`, the inner loop: the named suites' projects in one vitest run under
  * the suite driver, narrowed to the files or filters given. No suite runs every web project. No
- * other package, no second driver pass and no compose management (the database is expected up:
+ * other package and no compose management (the database is expected up:
  * `pnpm test:db:up`, or any earlier `pnpm test`): that is the full run's job.
  * @param {Record<string, string | undefined>} env
  * A kit package whose tests run over the fixture app (`fixture`, its ids) runs in the package
  * projects: `api`, `ui` and `config` take their `pkg-` counterparts, and a file under such a
  * package goes to them alone (a file elsewhere to the web projects alone).
- * @param {{ suites: string[], files: string[], kitOnly: boolean, proxy?: string,
- *   fixture?: readonly string[] }} input
+ * @param {{ suites: string[], files: string[], kitOnly: boolean, fixture?: readonly string[] }} input
  */
-export function planSuites(env, { suites, files, kitOnly, proxy, fixture = [] }) {
+export function planSuites(env, { suites, files, kitOnly, fixture = [] }) {
   const resolved = resolveTarget(env)
   if ('error' in resolved) return resolved
   const { target, suiteDriver } = resolved
@@ -472,7 +386,7 @@ export function planSuites(env, { suites, files, kitOnly, proxy, fixture = [] })
       )
     : []
   const all = [...new Set([...named.flatMap(s => SUITES[s]), ...counterparts])]
-  const env2 = driverEnv(target, suiteDriver, proxy)
+  const env2 = suiteEnvOf(target)
   // The package projects run over their own config: a step of their own. Given files, each step
   // takes its own and a step with none is left out.
   const web = all.filter(p => !p.startsWith('pkg-'))
@@ -506,20 +420,16 @@ export function planSuites(env, { suites, files, kitOnly, proxy, fixture = [] })
 
 /**
  * `pnpm test --changed`: the same shape as `planTests`, over the files `selectTests` chose
- * (packages/kit-tools/src/gate/gate-changed.mjs). The database starts only when a chosen file needs it, and the
- * driver conformance pass runs only when a driver file was chosen — the seam is proven on every
- * full run, and a change that reaches it reaches the `driver` project's files.
+ * (packages/kit-tools/src/gate/gate-changed.mjs). The database starts only when a chosen file needs it.
  * @param {Record<string, string | undefined>} env
- * @param {{ projects: Record<string, string[]>, packages: string[], proxy?: string,
- *   seam?: { drivers: string[], severity: 'fail' | 'warn' } }} selection web files are
+ * @param {{ projects: Record<string, string[]>, packages: string[] }} selection web files are
  *   paths relative to apps/web; packages are repo-relative dirs
  */
 export function planSelectedTests(env, selection) {
   const resolved = resolveTarget(env)
   if ('error' in resolved) return resolved
   const { target, suiteDriver } = resolved
-  const otherDriver = suiteDriver === 'postgres' ? 'neon' : 'postgres'
-  const suiteEnv = driverEnv(target, suiteDriver, selection.proxy)
+  const suiteEnv = suiteEnvOf(target)
   const files = p => selection.projects[p] ?? []
   const steps = selection.packages.map(dir => ({
     label: `${dir} (reached by the change)`,
@@ -556,18 +466,6 @@ export function planSelectedTests(env, selection) {
       })
     }
   }
-  const notes = []
-  if (files('driver').length) {
-    const pass = secondDriverPass({
-      target,
-      otherDriver,
-      seam: selection.seam,
-      proxy: selection.proxy,
-      files: files('driver'),
-    })
-    if (pass.step) steps.push(pass.step)
-    if (pass.note) notes.push(pass.note)
-  }
   const total = Object.values(selection.projects).reduce((n, f) => n + f.length, 0)
   return {
     target,
@@ -575,7 +473,7 @@ export function planSelectedTests(env, selection) {
     compose: target === 'local' && DATABASE_PROJECTS.some(p => files(p).length > 0),
     banner: `test target: ${target}, --changed: ${total} web test file(s) and ${selection.packages.length} other package(s)`,
     steps,
-    notes,
+    notes: [],
   }
 }
 
@@ -600,11 +498,10 @@ export function parseTestList(text) {
  * that collects it, the database started only when one needs it. A line that matches no
  * collected file is an error naming it, so a list that went stale fails instead of shrinking.
  * @param {Record<string, string | undefined>} env
- * @param {{ all: { file: string, project: string }[], patterns: string[], root: string, proxy?: string,
- *   seam?: { drivers: string[], severity: 'fail' | 'warn' } }} input
+ * @param {{ all: { file: string, project: string }[], patterns: string[], root: string }} input
  *   `all`: every file the web projects collect, repo-relative (`vitest list`)
  */
-export function planListedTests(env, { all, patterns, root, proxy, seam }) {
+export function planListedTests(env, { all, patterns, root }) {
   if (patterns.length === 0) return { error: `${TEST_FILES_ENV} names no test file` }
   const compiled = patterns.map(p => [p, globToRegExp(p)])
   const used = new Set()
@@ -622,7 +519,7 @@ export function planListedTests(env, { all, patterns, root, proxy, seam }) {
       error: `${TEST_FILES_ENV}: no collected test file matches ${unmatched.join(', ')} (a stale line, or a package TEST_KIT_PACKAGES does not collect)`,
     }
   }
-  const selected = planSelectedTests(env, { projects, packages: [], proxy, seam })
+  const selected = planSelectedTests(env, { projects, packages: [] })
   if ('error' in selected) return selected
   const total = Object.values(projects).reduce((n, f) => n + f.length, 0)
   return {

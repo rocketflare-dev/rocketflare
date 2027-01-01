@@ -305,7 +305,7 @@ describe('pnpm test --changed: the plan', () => {
     expect(p.steps.map(s => s.label)).toEqual(['web: ui, 1 file(s) under postgres'])
   })
 
-  it('keeps api on the shared registry, and the driver files under both drivers', () => {
+  it('keeps api on the shared registry, and runs the driver files once', () => {
     const p = runs(
       planSelectedTests(
         {},
@@ -313,12 +313,7 @@ describe('pnpm test --changed: the plan', () => {
       )
     )
     expect(p.compose).toBe(true)
-    expect(p.steps.map(s => s.env.DATABASE_DRIVER ?? '-')).toEqual([
-      '-',
-      'postgres',
-      'postgres',
-      'neon',
-    ])
+    expect(p.steps.map(s => s.env.DATABASE_DRIVER ?? '-')).toEqual(['-', 'postgres', 'postgres'])
     expect(p.steps[1]?.command).toEqual(expect.arrayContaining(['--project', 'api']))
     expect(p.steps[1]?.command).not.toContain('api-isolated')
     expect(p.steps[0]?.command).toEqual(['pnpm', '--filter', './apps/cli', 'test'])

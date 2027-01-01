@@ -115,9 +115,8 @@ jobs:
   # main a minute earlier (a tag on the release commit), and gating it again here was the whole
   # suite twice for one commit.
   #
-  # Only a COMPLETED, SUCCESSFUL run of ci.yml counts, from a `push` or a `pull_request` on
-  # `github.sha` (a PR run reports its head sha, which is what GitHub's own required checks attach
-  # to). A run still in progress does not count: the deploy gates anyway rather than polling. That
+  # Only a COMPLETED, SUCCESSFUL run of ci.yml counts, from a `push` of `github.sha`: a pull
+  # request's run may have skipped tests (`pnpm gate --pull-request`). A run still in progress does not count: the deploy gates anyway rather than polling. That
   # costs a duplicate gate only on the first deploy of a fresh push, and has no wait to bound, no
   # cancelled or re-run in-flight run to reason about, and never delays a deploy past its own
   # gate's length. Any doubt — the API errors, the answer is not a number — prints `gated=false`,

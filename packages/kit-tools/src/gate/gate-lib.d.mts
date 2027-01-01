@@ -52,6 +52,8 @@ export function parseGateArgs(
       keepGoing: boolean
       /** null: the full gate; '': `--changed` against the default base; else the named ref. */
       changed: string | null
+      /** CI's run: fewer tests for a pull request of documents or a version alone. */
+      pullRequest: boolean
       /** The test step runs `pnpm test --failed`. */
       failed: boolean
       steps: string[]

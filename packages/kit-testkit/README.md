@@ -78,7 +78,8 @@ Never a kit-internal module. Use:
 
 ### Driver conformance
 
-`checks/driver/` runs the database suites under each driver the app uses.
+`checks/driver/` runs the database suites under the driver the environment selects: `postgres` in `pnpm test`,
+`neon` on a Neon branch.
 
 - **Each test states one equivalence and passes unchanged under both drivers.** Setup may choose what to dial;
   an expectation may not differ

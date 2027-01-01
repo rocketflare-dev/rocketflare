@@ -42,7 +42,7 @@ export const SETUP_ACTIONS = {
  * (missing → the step is skipped with that said).
  */
 export const STEP_OVERRIDES = {
-  'ci.yml#gate#Pre-pull the test database images': {
+  'ci.yml#gate#Pre-pull the test database image': {
     skip: 'the local runner starts the shared test servers before any job',
   },
   'ci.yml#gate#gitleaks': {
@@ -141,10 +141,9 @@ export const REWRITES = [
   },
   {
     id: 'test-servers',
-    why: 'the shared test servers are already up (the local runner starts them first)',
-    pattern:
-      /^(\s*)docker compose -f apps\/web\/docker-compose\.test\.yml --profile neon up -d --wait\s*$/gm,
-    replace: (_ctx, _match, indent) => `${indent}: # ci:local: the test servers are already up`,
+    why: 'the shared test server is already up (the local runner starts it first)',
+    pattern: /^(\s*)docker compose -f apps\/web\/docker-compose\.test\.yml up -d --wait\s*$/gm,
+    replace: (_ctx, _match, indent) => `${indent}: # ci:local: the test server is already up`,
   },
 ]
 
@@ -404,7 +403,9 @@ const GATE_ORDER = GATE_STEPS.map(s => s.id)
  * A step that runs the gate as its last command: `pnpm gate`, `TEST_KIT_PACKAGES=all pnpm gate`,
  * or the gate over some of its steps (`pnpm gate verify test`). Group 1 is the steps named, if any.
  */
-const GATE_RUN = new RegExp(`\\bpnpm gate((?:\\s+(?:${GATE_ORDER.join('|')}))*)\\s*$`)
+const GATE_RUN = new RegExp(
+  `\\bpnpm gate(?: --pull-request)?((?:\\s+(?:${GATE_ORDER.join('|')}))*)\\s*$`
+)
 
 /** Whether a planned step runs the gate. */
 export function runsGate(step) {

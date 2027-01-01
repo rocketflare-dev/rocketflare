@@ -32,22 +32,18 @@ it('parses the test compose file', () => {
   expect(Object.keys(doc.services ?? {})).toContain('postgres-test')
 })
 
-it("publishes the test ports the plan falls back to, and .env.test names the kit's", () => {
-  // A copy may move its ports; kit-tools' gate test holds only that its two files agree.
+it("publishes the test port the plan falls back to, and .env.test names the kit's", () => {
+  // A copy may move its port; kit-tools' gate test holds only that its two files agree.
   const compose = readFileSync(path.join(REPO_ROOT, 'apps/web/docker-compose.test.yml'), 'utf8')
   const envTest = readFileSync(path.join(REPO_ROOT, 'apps/web/.env.test'), 'utf8')
   expect(testPorts(compose)).toEqual(DEFAULT_TEST_PORTS)
   expect(envTestDatabasePort(envTest)).toBe(DEFAULT_TEST_PORTS.postgres)
 })
 
-it('lets both Neon proxies reuse TIME_WAIT ports for their control-plane connections', () => {
-  // Without it the whole suite under neon exhausts the proxy's ephemeral ports in about a minute
-  // and every query answers "Control plane request failed" (docker-compose.test.yml says why).
-  for (const [file, service] of [
-    ['docker-compose.test.yml', 'neon-proxy-test'],
-    ['docker-compose.dev.yml', 'neon-proxy-dev'],
-  ]) {
-    const doc = parseYaml(readFileSync(path.join(REPO_ROOT, 'apps/web', file), 'utf8'))
-    expect(doc.services?.[service]?.sysctls, file).toEqual({ 'net.ipv4.tcp_tw_reuse': '1' })
-  }
+it('lets the dev Neon proxy reuse TIME_WAIT ports for its control-plane connections', () => {
+  // Without it a busy app under neon exhausts the proxy's ephemeral ports in about a minute and
+  // every query answers "Control plane request failed" (docker-compose.dev.yml says why).
+  const file = path.join(REPO_ROOT, 'apps/web/docker-compose.dev.yml')
+  const proxy = parseYaml(readFileSync(file, 'utf8')).services?.['neon-proxy-dev']
+  expect(proxy?.sysctls).toEqual({ 'net.ipv4.tcp_tw_reuse': '1' })
 })

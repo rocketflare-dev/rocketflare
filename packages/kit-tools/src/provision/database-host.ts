@@ -7,6 +7,7 @@
  *
  * Pure: the reading and the connecting are `bin/provision.ts`'s.
  */
+import { EXTENSIONS, MIN_SERVER } from '../gate/running-postgres.mjs'
 import { ProvisionError } from './config'
 import type { DatabaseDriver } from './patch-toml'
 
@@ -112,10 +113,6 @@ export function sameDatabase(a: string, b: string): boolean {
   }
   return key(a) === key(b)
 }
-
-/** The oldest server the kit supports: the version it is developed and tested on. */
-const MIN_SERVER = 17
-const EXTENSIONS = ['vector', 'pg_trgm'] as const
 
 export interface DatabaseFacts {
   version: number

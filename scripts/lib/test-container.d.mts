@@ -16,8 +16,6 @@ export interface TestContainer {
 export function openTestContainer(options: {
   root: string
   postgres: string
-  proxy: string
-  proxyPort: number
   databaseUrl: string
   appDatabaseUrl?: string
   log?: (line: string) => void

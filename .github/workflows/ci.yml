@@ -5,10 +5,8 @@ name: CI
 # check of its own beyond gitleaks, so what passes here is exactly what passes on a laptop. Keep
 # it that way.
 #
-# `pnpm test` (the gate's `test` step) starts the test Postgres and the Neon proxy from
-# `apps/web/docker-compose.test.yml` itself, runs the suite under `postgres`, then the `driver`
-# project under `neon` — the conformance pass that proves the driver seam this app deploys on
-# (packages/kit-core/src/db/README.md). No `services:` block, no restart hack: the compose file is the one
+# `pnpm test` (the gate's `test` step) starts the test Postgres from
+# `apps/web/docker-compose.test.yml` itself. No `services:` block, no restart hack: the compose file is the one
 # definition of the test database.
 #
 # The same files are gated once. A passing run keeps a record named after the git tree it checked out (for a
@@ -46,11 +44,11 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0 # full history for the gitleaks scan
-      # The two test images, pulled in the background while pnpm installs (~15-20 s a run). Whatever
+      # The test Postgres image, pulled in the background while pnpm installs (~15-20 s a run). Whatever
       # has not arrived by the time `pnpm test` runs `docker compose up`, that pulls itself.
-      - name: Pre-pull the test database images
+      - name: Pre-pull the test database image
         run: |
-          nohup docker compose -f apps/web/docker-compose.test.yml --profile neon pull --quiet \
+          nohup docker compose -f apps/web/docker-compose.test.yml pull --quiet \
             > "$RUNNER_TEMP/pull.log" 2>&1 &
       # pnpm version comes from `packageManager` in the root package.json. Must precede setup-node
       # so `cache: pnpm` can find the store.
@@ -82,12 +80,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: node packages/kit-tools/bin/release-check.mjs --tree-gated "$RUNNER_TEMP/gated-tree.txt"
 
-      - if: steps.tree.outputs.gated != 'true'
-        run: pnpm gate
+      # A pull request of nothing but documents or a release's version runs only the tests that read
+      # them, and says so; the step's `tests` output is then unset.
+      - id: gate
+        if: steps.tree.outputs.gated != 'true'
+        run: pnpm gate --pull-request
 
       # Without the record main gates again, so failing to keep it fails nothing.
       - name: Record that these files passed
-        if: steps.tree.outputs.gated != 'true'
+        if: steps.gate.outputs.tests == 'all'
         continue-on-error: true
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

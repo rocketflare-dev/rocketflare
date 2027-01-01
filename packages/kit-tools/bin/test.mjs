@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
  * `pnpm test` — the one full test run, and the `test` step of `pnpm gate`. What it runs, and on
- * which target, is decided in `packages/kit-tools/src/gate/internal/test-plan.mjs`; this file prints the target, starts the
- * compose database when the target is local, and runs the steps. On a machine with cores to share
+ * which target, is decided in `packages/kit-tools/src/gate/internal/test-plan.mjs`; this file prints the target, uses the
+ * Postgres already running for a local one or starts the compose file's, and runs the steps. On a machine with cores to share
  * the steps run side by side, one lane a test database (`laneWorkers`); a failure starts no further
  * step, and the ones running finish. `TEST_PARALLEL=off` runs them in turn.
  *
@@ -22,6 +22,9 @@
  * reaches: vitest's import graph, plus the tests that read the repository through the
  * filesystem and may be about the change (`// @covers`, `readerRuns` in `src/gate/gate-changed.mjs`).
  *
+ * `--readers=<base>` (what `pnpm gate --pull-request` runs for documents and versions alone) is the
+ * same selection, with no change that widens it to every test: the gate has ruled those out.
+ *
  * `--failed` re-runs what the last full run left failing: each web step narrowed to its failed
  * files, a step that failed outside any file or never ran whole (`src/gate/test-record.mjs`).
  * A full run and a `--failed` run replace the record (`.test-results/last-failed.json`); the inner
@@ -40,14 +43,13 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { availableParallelism, tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { planChanged, selectTests } from '../src/gate/gate-changed.mjs'
+import { affectedPackages, planChanged, selectTests } from '../src/gate/gate-changed.mjs'
 import { changedFiles, fsHelpers, workspacePackages } from '../src/gate/gate-changed-git.mjs'
 import { hostGitDir } from '../src/gate/host-git.mjs'
 import { testsReaching } from '../src/gate/import-graph.mjs'
 import {
   COMPOSE_FILE,
   envTestDatabasePort,
-  explainProxyLog,
   failureHint,
   laneOf,
   laneWorkers,
@@ -57,7 +59,6 @@ import {
   planSelectedTests,
   planSuites,
   planTests,
-  proxyUrl,
   SUITES,
   TARGET_HINT,
   TEST_FILES_ENV,
@@ -66,6 +67,7 @@ import {
   vitestCommand,
   WEB_DIR,
 } from '../src/gate/internal/test-plan.mjs'
+import { isLocalUrl, runningPostgres } from '../src/gate/running-postgres.mjs'
 import { applyCheckoutDatabase, envTestDatabaseUrl, envTestValue } from '../src/gate/test-db.mjs'
 import { acquireTestLock, lockFile } from '../src/gate/test-lock.mjs'
 import {
@@ -79,7 +81,6 @@ import {
 } from '../src/gate/test-record.mjs'
 import {
   alwaysLines,
-  driverSeam,
   KIT_TESTS_ENV,
   kitChecksInputs,
   kitRequest,
@@ -94,10 +95,9 @@ const COMPOSE_TEXT = existsSync(path.join(ROOT, COMPOSE_FILE))
   : ''
 const ENV_TEST_FILE = path.join(ROOT, WEB_DIR, '.env.test')
 const ENV_TEST_TEXT = existsSync(ENV_TEST_FILE) ? readFileSync(ENV_TEST_FILE, 'utf8') : ''
-// The ports this checkout's compose file publishes: a copy may move them off the kit's :5433 /
-// :4433 so it never shares another checkout's servers (#178).
+// The port this checkout's compose file publishes: a copy may move it off the kit's :5433 so it
+// never shares another checkout's server (#178).
 const PORTS = testPorts(COMPOSE_TEXT)
-const PROXY = proxyUrl(PORTS.proxy)
 
 function run(command, { cwd = ROOT, env = {}, quiet = false } = {}) {
   const [bin, ...args] = command
@@ -139,34 +139,13 @@ function holderOf(port) {
 }
 
 /**
- * Another checkout's test containers already hold the ports (every copy of the kit publishes
- * :5433 and :4433 unless it moved them in its compose file): reuse them instead of failing
- * `compose up`. This checkout's own database there is created by the suite's global setup
- * (`ensureTestDatabase`), as it is in our own containers. Returns true when the shared servers are
- * in use.
+ * The URL the suite connects to when its database is on this machine, else null: a `DATABASE_URL`
+ * already exported wins over `.env.test`'s, as dotenv has it, and a remote one is the suite's to
+ * refuse (`checkTestDatabaseEnv`), never this file's to open.
  */
-function reuseSharedTestServers() {
-  const ours = new Set([...COMPOSE_TEXT.matchAll(/container_name:\s*(\S+)/g)].map(m => m[1]))
-  const pg = holderOf(PORTS.postgres)
-  const proxy = holderOf(PORTS.proxy)
-  if ((!pg || ours.has(pg)) && (!proxy || ours.has(proxy))) return false
-  if (!pg || !proxy) {
-    fail(
-      `:${PORTS.postgres} is held by ${pg ?? 'nothing'} and :${PORTS.proxy} by ${proxy ?? 'nothing'} — ` +
-        "another checkout's test containers are half up. `pnpm dev:db:status` lists them; start or " +
-        'stop that pair.'
-    )
-  }
-  const url = new URL(envTestDatabaseUrl(ENV_TEST_TEXT) ?? '')
-  const user = decodeURIComponent(url.username)
-  const psql = sql => ['docker', 'exec', pg, 'psql', '-U', user, '-d', 'postgres', '-tAc', sql]
-  if (capture(psql('select 1')) === null) {
-    fail(
-      `cannot reach Postgres in ${pg} as ${user} — is it another app's test server with other credentials?`
-    )
-  }
-  console.log(`· test servers: reusing ${pg} + ${proxy}`)
-  return true
+function localTestUrl() {
+  const url = process.env.DATABASE_URL || envTestDatabaseUrl(ENV_TEST_TEXT)
+  return url && isLocalUrl(url) ? url : null
 }
 
 /**
@@ -201,9 +180,17 @@ function vitestListOf(extra, config) {
   })
 }
 
-async function changedPlan(base) {
+async function changedPlan(base, { readers = false } = {}) {
   const { changed, existing } = changedFiles(ROOT, base)
-  const decided = planChanged({ changed, existing, packages: workspacePackages(ROOT) })
+  const packages = workspacePackages(ROOT)
+  const decided = readers
+    ? {
+        test: {
+          web: true,
+          packages: affectedPackages(changed, packages).filter(d => d !== WEB_DIR),
+        },
+      }
+    : planChanged({ changed, existing, packages })
   if ('full' in decided) {
     console.log(`· ${decided.full} — running every test`)
     return null
@@ -231,16 +218,8 @@ async function changedPlan(base) {
   return planSelectedTests(process.env, {
     projects,
     packages: decided.test.packages,
-    proxy: PROXY,
-    seam: SEAM,
   })
 }
-
-/**
- * Whether the driver seam is harm here (`driverSeam`): two drivers run the `driver` project under
- * both; one skips the second pass with a kit-check warning.
- */
-const SEAM = driverSeam(ROOT, process.env)
 
 // `--kit <id>[,<id>…]|all`: kit packages' own tests for this run (CONCEPTS §13.6). The same switch
 // as `TEST_KIT_PACKAGES`, which it sets, so the vitest configs and the record read one answer.
@@ -255,7 +234,7 @@ if (asked.kit) {
   process.env[KIT_TESTS_ENV] = before ? `${before},${asked.kit}` : asked.kit
 }
 const argv = taken.argv
-const changedArg = argv.find(a => a.startsWith('--changed='))
+const changedArg = argv.find(a => /^--(changed|readers)=/.test(a))
 const failedMode = argv.includes('--failed')
 const noWait = argv.includes('--no-wait')
 
@@ -276,7 +255,7 @@ const FIXTURE = FIXTURE_PACKAGES.length > 0
 // existing path is handed over absolute. Anything else is a vitest name filter, passed as given.
 const callerDir = process.env.INIT_CWD ?? process.cwd()
 const OWN_FLAGS = new Set(['--failed', '--no-wait'])
-const positional = argv.filter(a => !a.startsWith('--changed') && !OWN_FLAGS.has(a))
+const positional = argv.filter(a => !/^--(changed|readers)/.test(a) && !OWN_FLAGS.has(a))
 if (failedMode && (positional.length || changedArg)) {
   fail('--failed takes no suite, file or --changed: it re-runs what the last run recorded')
 }
@@ -314,8 +293,6 @@ async function listedPlan(file) {
     all: await vitestList([]),
     patterns,
     root: ROOT,
-    proxy: PROXY,
-    seam: SEAM,
   })
 }
 const listFile =
@@ -327,19 +304,21 @@ const files = positional
   .map(a => (existsSync(path.resolve(callerDir, a)) ? path.resolve(callerDir, a) : a))
 const plan =
   (failedMode && failedPlan()) ||
-  (changedArg && (await changedPlan(changedArg.slice('--changed='.length)))) ||
+  (changedArg &&
+    (await changedPlan(changedArg.slice(changedArg.indexOf('=') + 1), {
+      readers: changedArg.startsWith('--readers='),
+    }))) ||
   (listFile && (await listedPlan(listFile))) ||
   (positional.length === 1 && positional[0] === 'web'
-    ? planTests(process.env, { kitOnly, webOnly: true, proxy: PROXY, seam: SEAM })
+    ? planTests(process.env, { kitOnly, webOnly: true })
     : positional.length
       ? planSuites(process.env, {
           suites,
           files,
           kitOnly,
-          proxy: PROXY,
           fixture: FIXTURE_PACKAGES,
         })
-      : planTests(process.env, { kitOnly, fixture: FIXTURE, proxy: PROXY, seam: SEAM }))
+      : planTests(process.env, { kitOnly, fixture: FIXTURE }))
 if ('error' in plan) fail(plan.error)
 /** A full run (a listed one too) and a `--failed` run replace the record; the inner loop and `--changed` do not. */
 const recording =
@@ -375,9 +354,11 @@ const suiteRun =
   !changedArg &&
   positional.length > 0 &&
   !(positional.length === 1 && positional[0] === 'web')
+const TEST_URL = localTestUrl()
+const TEST_PORT = TEST_URL ? Number(new URL(TEST_URL).port || 5432) : PORTS.postgres
 if (plan.target === 'local' && (plan.compose || (suiteRun && files.length === 0))) {
   const lock = await acquireTestLock({
-    file: lockFile(PORTS.postgres),
+    file: lockFile(TEST_PORT),
     checkout: ROOT,
     command: `pnpm test ${argv.join(' ')}`.trim(),
     wait: !noWait,
@@ -385,7 +366,8 @@ if (plan.target === 'local' && (plan.compose || (suiteRun && files.length === 0)
   if ('error' in lock) fail(lock.error)
 }
 
-if (plan.compose) {
+/** Starts the compose file's Postgres. It is never torn down: the next run finds it running. */
+function startTestPostgres() {
   // The suite connects where `.env.test` says; the runner starts what the compose file says. When
   // they disagree, the database comes up on one port and every test waits on the other, failing
   // as "Database not ready after 15 attempts" with nothing naming the cause.
@@ -397,39 +379,27 @@ if (plan.compose) {
     )
   }
   if (run(['docker', 'info'], { quiet: true }) !== 0) {
-    fail(`Docker is not running, and a local target needs it. ${TARGET_HINT}`)
+    fail(`no test Postgres is running, and Docker is not there to start one. ${TARGET_HINT}`)
   }
-  // `--wait` blocks until both health checks pass; a no-op when they are already up. Never torn
-  // down: the next run reuses it, and `pnpm test:db:down` is there for whoever wants it gone.
-  const up = reuseSharedTestServers()
-    ? 0
-    : run(['docker', 'compose', '-f', COMPOSE_FILE, '--profile', 'neon', 'up', '-d', '--wait'], {
-        quiet: false,
-      })
-  if (up !== 0) {
-    fail(
-      'the test database did not start (docker compose up failed above). Another checkout holding ' +
-        `:${PORTS.postgres} or :${PORTS.proxy} is the usual cause: \`pnpm dev:db:status\` lists them.`
-    )
+  // `--wait` blocks until the health check passes.
+  if (run(['docker', 'compose', '-f', COMPOSE_FILE, 'up', '-d', '--wait']) !== 0) {
+    fail('the test database did not start (docker compose up failed above)')
   }
 }
 
-/**
- * A step under `neon` failed on a local target: print what the proxy logged meanwhile. Its every
- * backend failure reaches the tests as one 500, "Control plane request failed", which names no
- * cause; the proxy's own log does (`explainProxyLog`).
- */
-function explainProxy(sinceSeconds) {
-  const proxy = holderOf(PORTS.proxy)
-  if (!proxy) return
-  const result = spawnSync('docker', ['logs', '--since', String(sinceSeconds), proxy], {
-    encoding: 'utf8',
-    maxBuffer: 256 * 1024 * 1024,
-  })
-  const lines = explainProxyLog(`${result.stdout ?? ''}\n${result.stderr ?? ''}`)
-  if (!lines.length) return
-  console.error(`\n· the Neon proxy (${proxy}) logged, while that step ran:`)
-  for (const line of lines) console.error(`  ${line}`)
+if (plan.compose) {
+  const found = TEST_URL ? await runningPostgres(TEST_URL) : { absent: true }
+  if ('problem' in found) {
+    fail(
+      `${found.problem}. Stop it, and the runner starts the right one with Docker; or point ` +
+        `DATABASE_URL and APP_DATABASE_URL in ${WEB_DIR}/.env.test at another.`
+    )
+  }
+  if ('absent' in found) startTestPostgres()
+  else {
+    console.log(`· test server: ${found.server}, already running`)
+    if (found.note) console.log(`· ${found.note}`)
+  }
 }
 
 /**
@@ -441,14 +411,16 @@ let box = null
 if (recording && plan.compose && kitOnly && existsSync(BOX_MODULE)) {
   const { openTestContainer, REPORTS_DIR, wantsContainer } = await import(BOX_MODULE)
   if (wantsContainer()) {
-    const opened = openTestContainer({
-      root: ROOT,
-      postgres: holderOf(PORTS.postgres),
-      proxy: holderOf(PORTS.proxy),
-      proxyPort: PORTS.proxy,
-      databaseUrl: envTestDatabaseUrl(ENV_TEST_TEXT),
-      appDatabaseUrl: envTestValue(ENV_TEST_TEXT, 'APP_DATABASE_URL') ?? '',
-    })
+    // It shares the Postgres container's network, so a server outside Docker has none to share.
+    const postgres = holderOf(TEST_PORT)
+    const opened = postgres
+      ? openTestContainer({
+          root: ROOT,
+          postgres,
+          databaseUrl: envTestDatabaseUrl(ENV_TEST_TEXT),
+          appDatabaseUrl: envTestValue(ENV_TEST_TEXT, 'APP_DATABASE_URL') ?? '',
+        })
+      : { why: 'the test Postgres is in no container' }
     if ('why' in opened)
       console.log(`· test container: not used (${opened.why}); running on the Mac`)
     else {
@@ -508,7 +480,6 @@ async function takeStep(step, i) {
     return
   }
   console.log(`\n▶ ${step.label}`)
-  const started = Math.floor(Date.now() / 1000)
   const reportFile = path.join(resultsDir, `step-${i}.json`)
   const command =
     recording && step.projects
@@ -554,7 +525,6 @@ async function takeStep(step, i) {
   results[i] = { status: 'failed', files }
   const hint = failureHint(step)
   if (hint) console.error(`\n· ${hint}`)
-  if (plan.target === 'local' && step.env.DATABASE_DRIVER === 'neon') explainProxy(started)
   failedStep ??= step.label
   failedSteps.push(step.label)
 }

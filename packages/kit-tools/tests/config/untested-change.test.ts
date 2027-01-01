@@ -1,0 +1,217 @@
+/** Which pull requests CI gates without every test. A wrong yes lets a broken change look tested. */
+import { execFileSync } from 'node:child_process'
+import { mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { selectTests } from '../../src/gate/gate-changed.mjs'
+import {
+  isDocument,
+  isVersionBump,
+  namesDocument,
+  parseRawDiff,
+  pullRequestChange,
+} from '../../src/gate/untested-change.mjs'
+
+describe('a document', () => {
+  it.each([
+    'README.md',
+    'CHANGELOG.md',
+    'docs/a/b.md',
+    'decisions/x.md',
+    'docs/design/html/a.html',
+  ])('%s is one', file => expect(isDocument(file)).toBe(true))
+  it.each([
+    'CLAUDE.md',
+    'docs/CLAUDE.md',
+    'KIT.md',
+    '.claude/skills/x/SKILL.md',
+    'docs/.hidden/x.md',
+    'apps/web/src/prompts/system.md',
+    'packages/kit-ai/README.md',
+    'docs/build.mjs',
+    'docs/guide.config.json',
+    'site/index.html',
+    'LICENSE',
+  ])('%s is not', file => expect(isDocument(file)).toBe(false))
+})
+
+describe('a version bump', () => {
+  const pkg = (o: object) => JSON.stringify({ name: 'a', version: '1.0.0', ...o })
+  it('is the version and nothing beside it', () => {
+    expect(isVersionBump('package.json', pkg({}), pkg({ version: '1.1.0' }))).toBe(true)
+    expect(isVersionBump('apps/web/package.json', pkg({}), pkg({ version: '1.1.0' }))).toBe(true)
+    const dep = pkg({ version: '1.1.0', dependencies: { zod: '^4' } })
+    expect(isVersionBump('package.json', pkg({}), dep)).toBe(false)
+    expect(isVersionBump('package.json', pkg({}), pkg({}))).toBe(false)
+    expect(isVersionBump('package.json', pkg({}), pkg({ version: { a: 1 } }))).toBe(false)
+    expect(isVersionBump('package.json', pkg({}), 'not json')).toBe(false)
+    expect(isVersionBump('docs/package.json', pkg({}), pkg({ version: '1.1.0' }))).toBe(false)
+  })
+
+  it('is the kit and surface versions in the manifest, and no other key of theirs', () => {
+    const manifest = (version: string, repo = 'r') =>
+      JSON.stringify({ kit: { version, repo }, surfaces: [{ source: { version } }] })
+    const file = '.rocketflare.json'
+    expect(isVersionBump(file, manifest('1.0.0'), manifest('1.1.0'))).toBe(true)
+    expect(isVersionBump(file, manifest('1.0.0'), manifest('1.1.0', 'other'))).toBe(false)
+  })
+})
+
+describe('code that names a document', () => {
+  const at = 'apps/web/src/ui/help.ts'
+  const doc = 'docs/guide/start.md'
+  it.each([
+    ["import text from '../../../../docs/guide/start.md?raw'", 'an import'],
+    ["const all = import.meta.glob('../../../../docs/guide/*.md', { query: '?raw' })", 'a glob'],
+    ["const all = import.meta.glob('/docs/**/*.md')", 'a glob from the root'],
+    [
+      // biome-ignore lint/suspicious/noTemplateCurlyInString: the source under test
+      'const one = await import(`../../../../docs/guide/${slug}.md`)',
+      'a path with a part left open',
+    ],
+    ["const pages = { dir: 'docs/guide' }", 'its folder'],
+    ["import fs from 'node:fs'\nfs.readdirSync(path.join(root, 'docs', 'guide'))", 'joined parts'],
+    ["import fs from 'node:fs'\nfs.readFileSync(path.join(dir, 'start.md'))", 'its name'],
+  ])('%s', code => expect(namesDocument(at, code, doc)).toBe(true))
+
+  it.each([
+    ['// the words are in docs/guide/start.md\nexport const a = 1', 'a comment'],
+    ["const link = '/docs/guide'", 'a page address'],
+    ["import { x } from './docs'", 'a module of the same name'],
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: the source under test
+    ['const area = `${w * h}`', 'a multiplication'],
+  ])('not: %s', code => expect(namesDocument(at, code, doc)).toBe(false))
+})
+
+it('reads a raw diff whole or not at all', () => {
+  const line = ':100644 000000 aaa 000 D\0docs/a b.md\0'
+  expect(parseRawDiff(line)).toEqual([
+    { file: 'docs/a b.md', oldMode: '100644', newMode: '000000', status: 'D' },
+  ])
+  expect(parseRawDiff(line.slice(0, -4))).toBeNull()
+  expect(parseRawDiff(':100644 100644 a b R100\0a\0')).toBeNull()
+})
+
+describe('the pull request CI checked out', () => {
+  let root: string
+  const git = (...args: string[]) =>
+    execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], {
+      cwd: root,
+      encoding: 'utf8',
+    }).trim()
+  const write = (file: string, text: string) => {
+    mkdirSync(path.dirname(path.join(root, file)), { recursive: true })
+    writeFileSync(path.join(root, file), text)
+  }
+  const pkg = (version: string, rest = {}) => JSON.stringify({ name: 'app', version, ...rest })
+
+  beforeAll(() => {
+    root = mkdtempSync(path.join(tmpdir(), 'rf-untested-'))
+    git('init', '-q', '-b', 'main')
+    write('package.json', pkg('1.0.0'))
+    write('CHANGELOG.md', '# Changes\n')
+    write('docs/plan.md', '# Plan\n')
+    write('docs/shipped.md', '# Help\n')
+    write(
+      'apps/web/src/help.ts',
+      "import help from '../../../docs/shipped.md?raw'\nexport { help }\n"
+    )
+    write('apps/web/src/tool.ts', 'export const tool = 1\n'.repeat(20))
+    git('add', '-A')
+    git('commit', '-qm', 'base')
+    git('update-ref', 'refs/remotes/origin/main', 'HEAD')
+  })
+  afterAll(() => rmSync(root, { recursive: true, force: true }))
+  beforeEach(() => {
+    git('reset', '-q', '--hard')
+    git('clean', '-qfd')
+    git('checkout', '-q', '--detach', 'origin/main')
+  })
+
+  /** What GitHub checks out: the branch merged into its base. */
+  const pullRequest = (change: () => void, env: Record<string, string> = {}) => {
+    git('checkout', '-q', '--detach', 'origin/main')
+    change()
+    git('add', '-A')
+    git('commit', '-qm', 'change')
+    const branch = git('rev-parse', 'HEAD')
+    git('checkout', '-q', '--detach', 'origin/main')
+    git('merge', '-q', '--no-ff', '-m', 'merge', branch)
+    return pullRequestChange(root, {
+      GITHUB_EVENT_NAME: 'pull_request',
+      GITHUB_BASE_REF: 'main',
+      GITHUB_SHA: git('rev-parse', 'HEAD'),
+      ...env,
+    })
+  }
+  const edit = (file: string) => () => write(file, '# Edited\n')
+  const why = (text: string) => ({ why: expect.stringContaining(text) })
+
+  it('needs few tests for a document, a deleted one, and a release', () => {
+    const base = git('rev-parse', 'origin/main')
+    expect(pullRequest(edit('docs/plan.md'))).toEqual({ base, files: ['docs/plan.md'] })
+    expect(pullRequest(() => rmSync(path.join(root, 'docs/plan.md')))).toEqual({
+      base,
+      files: ['docs/plan.md'],
+    })
+    const release = () => {
+      write('package.json', pkg('1.1.0'))
+      write('CHANGELOG.md', '# Changes\n\n## 1.1.0\n')
+    }
+    expect(pullRequest(release)).toEqual({ base, files: ['CHANGELOG.md', 'package.json'] })
+  })
+
+  it('needs every test for anything beside them', () => {
+    const line = () => {
+      edit('docs/plan.md')()
+      write('apps/web/src/tool.ts', 'export const tool = 2\n')
+    }
+    expect(pullRequest(line)).toEqual(why('tool.ts is neither'))
+    const dependency = () => write('package.json', pkg('1.1.0', { dependencies: { zod: '4' } }))
+    expect(pullRequest(dependency)).toEqual(why('package.json is neither'))
+    const renamed = () =>
+      renameSync(path.join(root, 'apps/web/src/tool.ts'), path.join(root, 'docs/tool.md'))
+    expect(pullRequest(renamed)).toEqual(why('tool.ts is neither'))
+    expect(pullRequest(edit('docs/shipped.md'))).toEqual(why('help.ts names docs/shipped.md'))
+    const gone = () => rmSync(path.join(root, 'docs/shipped.md'))
+    expect(pullRequest(gone)).toEqual(why('help.ts names docs/shipped.md'))
+  })
+
+  it('needs every test when the diff is not certain', () => {
+    const doc = edit('docs/plan.md')
+    expect(pullRequest(doc, { GITHUB_EVENT_NAME: 'push' })).toEqual(why('no pull request'))
+    expect(pullRequest(doc, { GITHUB_BASE_REF: 'gone' })).toEqual(why('base branch'))
+    expect(pullRequest(doc, { GITHUB_BASE_REF: '' })).toEqual(why('base branch'))
+    expect(pullRequest(doc, { GITHUB_SHA: 'other' })).toEqual(why('not the pull request merged'))
+    pullRequest(doc)
+    write('docs/plan.md', 'uncommitted')
+    const env = {
+      GITHUB_EVENT_NAME: 'pull_request',
+      GITHUB_BASE_REF: 'main',
+      GITHUB_SHA: git('rev-parse', 'HEAD'),
+    }
+    expect(pullRequestChange(root, env)).toEqual(why('changes of its own'))
+    git('checkout', '-q', '--', 'docs/plan.md')
+    git('checkout', '-q', '--detach', 'HEAD^2')
+    expect(pullRequestChange(root, { ...env, GITHUB_SHA: git('rev-parse', 'HEAD') })).toEqual(
+      why('not the pull request merged')
+    )
+  })
+})
+
+it('runs the test that reads a deleted document', () => {
+  const reader = { file: 'apps/web/tests/config/plan.test.ts', project: 'config' }
+  const other = { file: 'apps/web/tests/api/a.test.ts', project: 'api' }
+  const sources = {
+    [reader.file]: '// @covers docs/plan.md\n',
+    [other.file]: "import { a } from '@/a'\n",
+  }
+  const picked = selectTests({
+    all: [reader, other],
+    related: [],
+    sources,
+    changed: ['docs/plan.md'],
+  })
+  expect(picked).toEqual({ config: [reader.file] })
+})

@@ -135,13 +135,13 @@ many organisations. Each checkout has its own development and test database.
 **Known gaps**
 - RLS does not stop SQL injection, and it adds a few milliseconds to a query: about 2 on Neon and 3 through Hyperdrive (`docs/RLS.md`)
 - No read replicas and no read cache: every query reaches Postgres
-- The driver guard catches only the divergences it knows: a new kind shows in production, or in a run of the whole
-  suite under `neon`
+- The gate runs under `postgres` only, and the driver guard catches only the divergences it knows: a new kind shows in
+  production, or in a run on a Neon branch
 - Work a streaming body defers after its handler returned is not waited for: write through `streamDatabase`
 - Concurrent `db:migrate` runs against one database are not serialised
 - Nothing drops the object of a supplement a release stops declaring, or of a removed unit
 - Provisioning creates databases on Neon only. On any other Postgres you create them (`--database url`), and only PlanetScale has been tried end to end
-- The remote test target is proven through the local proxy only, not a real Neon branch
+- No run of the remote test target on a real Neon branch is on record
 
 ## 5. Background work and realtime
 

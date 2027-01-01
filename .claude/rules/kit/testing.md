@@ -38,13 +38,15 @@ conformance suites: `packages/kit-testkit/README.md`.
   passes, then run the full gate before a push
 - Run web tests through `pnpm test`, not `vitest` directly: it adds the kit checks and the database
   URL. One heavy run at a time on a machine; a second one waits on a lock
-- On eight cores or more a full run's steps run side by side, each output printed when its step ends.
+- With the cores to share, a full run's steps run side by side, each output printed when its step ends.
   `TEST_PARALLEL=off` runs them in turn
 - Every checkout shares the server on :5433 and has its own database there, named from its path;
   `pnpm test:db:prune` drops those of removed checkouts
-- **No Docker**: `TEST_DATABASE_BRANCH=gate-<name>-<n>` with `TEST_DATABASE_ENDPOINT=<the URL's ep-… id>`
-  runs the suite on a throwaway Neon branch. Tests refuse any other remote database, because setup
-  truncates every table
+- **No Docker**: a Postgres 17 with pgvector already running at `.env.test`'s `DATABASE_URL` is used as it
+  is; its user must be able to create databases and roles. Or
+  `TEST_DATABASE_BRANCH=gate-<name>-<n>` with `TEST_DATABASE_ENDPOINT=<the URL's ep-… id>` runs the suite
+  on a throwaway Neon branch, under the `neon` driver. Tests refuse any other remote database, because
+  setup truncates every table
 
 ## Where a test lives
 
