@@ -17,7 +17,7 @@ A plugin can declare which of its files are content, such as a user guide, and C
 
 ## How to apply
 
-- Nothing by hand. An installed plugin takes part once its release declares `content`.
+- Run `pnpm plugin upgrade guide --apply` if the app has the `guide` plugin: 5.0.0 is the first release that declares `content`, and its own note has two more steps. <!-- applies: present packages/plugin-guide/plugin.json "id"; done: packages/plugin-guide/plugin.json "content" -->
 
 ## Conflicts to expect
 
