@@ -2061,7 +2061,7 @@
     "kit-tools": {
       "name": "@rocketflare/kit-tools",
       "version": "1.28.1",
-      "digest": "55827c5e5166658ffa1f8b160ace1c2209270959a51afeb394c4ef34076bffdd",
+      "digest": "2d397e7aba0664056a6f4eb06a68152efad898752cc29f4420fa797d359c5ead",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "oxc-parser": "0.160.0",
@@ -2220,7 +2220,7 @@
         "src/gate/internal/test-db-history.d.mts": "e0dd39153f1bdfeac522dd913b6f3c32516f99c96fef23b9ce6e8a8915aa7407",
         "src/gate/internal/test-db-history.mjs": "6d188bde93bf453986fd5daf6c01dfc75019a93654ffab32b17e10cf85549684",
         "src/gate/internal/test-plan.d.mts": "833d157573f060bfa78ba4d635bd2d2004e0f239f1f7c1f40388f16d939737ed",
-        "src/gate/internal/test-plan.mjs": "5a3ee29c279272c1a0560c9f5bc4b7fc83c10693459a456a96a617f2a16fb404",
+        "src/gate/internal/test-plan.mjs": "e9cf5e6599c3630750be875e8a9122380f75bc3770835910a5edc500aa47324c",
         "src/gate/test-db.d.mts": "74525e3a9556c2ec6bcbd0c89bf4ec784c70cef71a1662e526a01e4695e9eb94",
         "src/gate/test-db.mjs": "0fbaaf285b512a1ed6e6ae77355d15ad2ae64fffbf1927345b96ea3b6242a259",
         "src/gate/test-lock.d.mts": "351938fd38cb6552a1b5935485e9fbb827e82813837ff0310d355b5010c74553",
@@ -2454,7 +2454,7 @@
         "tests/config/fixtures/wrangler.toml": "7cac122b100ad7aa27b652e19082f5b49fcd5bc3eba8ada226df38d9a26bc683",
         "tests/config/gate-changed.test.ts": "66565f352d6b9a9a037df1e76e9d0b4f86dec0cb5179b37a19b2d14e369b75da",
         "tests/config/gate-record.test.ts": "aeba04c35fb4e405faf4508f9551ae1d755816921dadde3210dd08055473bab9",
-        "tests/config/gate.test.ts": "c52d7086513ea8774ad3694680cbc2ce7d17f66f7b19fb50f2da1cb01cd31f3d",
+        "tests/config/gate.test.ts": "8b09257dcd1ef0bc09773d073c1dc3ddd88b1c88f7e0c0bbd7fb9c127cc1cbc8",
         "tests/config/golden-formats.test.ts": "fb61324372b3135c0adbc3cfb81bd4c74745e8ecb9a2e9905052574fdd55a346",
         "tests/config/guidance-split-lib.test.ts": "4d4bfcd47f3e29c3e9f9efecf6b81996a388eb1a2aa782469991f084e8f06891",
         "tests/config/import-graph.test.ts": "c3f40e81e5d558f84655ea7576beeb039d8539299e76d2c3c1a3b23433e2a25a",

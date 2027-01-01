@@ -368,12 +368,19 @@ describe('pnpm test: the lanes', () => {
   })
 
   it('shares the cores out, two left free, no lane without a worker', () => {
-    for (const cores of [8, 10, 18, 64]) {
+    for (const cores of [9, 10, 16, 18, 64]) {
       const lanes = Object.values(laneWorkers(kit(), { cores, kitOnly: true }) ?? {})
       expect(lanes).toHaveLength(4)
       expect(Math.min(...lanes)).toBeGreaterThanOrEqual(1)
       expect(lanes.reduce((n, w) => n + w, 0)).toBeLessThanOrEqual(cores - 2)
     }
+  })
+
+  it('runs in turn where the lanes would leave many of the cores idle', () => {
+    const app = planTests({}, { kitOnly: false, fixture: false })
+    if ('error' in app) throw new Error(app.error)
+    expect(laneWorkers(kit(), { cores: 8, kitOnly: true })).toBeNull()
+    expect(laneWorkers(app, { cores: 8, kitOnly: false })).toEqual({ 'app-db': 3, app: 2 })
   })
 
   it('runs in turn on a small machine, a remote target, or when told to', () => {

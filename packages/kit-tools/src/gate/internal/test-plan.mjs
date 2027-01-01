@@ -228,9 +228,18 @@ const LANE_WEIGHTS = {
 }
 
 /**
+ * Lanes run only when their whole workers fill this much of the cores to share: what rounding down
+ * leaves idle is lost to every lane. At 8 cores the kit's four lanes got one worker each, 4 of 6,
+ * and took 206-213 s against 151-162 s in turn; an app's two get 3 and 2, 5 of 6, and took
+ * 114-119 s against 131-132 s.
+ */
+const LANE_FILL = 0.75
+
+/**
  * The vitest workers each lane of `steps` gets, or null when the steps run in turn: a small
  * machine, one lane, a remote target (its small compute), a worker count or an order someone chose
- * (`TEST_MAX_WORKERS`, `TEST_PARALLEL=off`). Together the lanes leave two cores free.
+ * (`TEST_MAX_WORKERS`, `TEST_PARALLEL=off`), or too few cores to share out
+ * (`LANE_FILL`). Together the lanes leave two cores free.
  * @param {{ target: string, steps: { projects?: string[] }[] }} plan
  * @param {{ cores: number, kitOnly: boolean, env?: Record<string, string | undefined> }} machine
  * @returns {Record<string, number> | null}
@@ -241,9 +250,10 @@ export function laneWorkers({ target, steps }, { cores, kitOnly, env = {} }) {
   if (env.TEST_MAX_WORKERS || env.TEST_PARALLEL === 'off') return null
   const weights = LANE_WEIGHTS[kitOnly ? 'kit' : 'app']
   const total = lanes.reduce((n, l) => n + weights[l], 0)
-  return Object.fromEntries(
-    lanes.map(l => [l, Math.min(10, Math.max(1, Math.floor(((cores - 2) * weights[l]) / total)))])
-  )
+  const free = cores - 2
+  const workers = lanes.map(l => Math.max(1, Math.floor((free * weights[l]) / total)))
+  if (workers.reduce((n, w) => n + w, 0) < LANE_FILL * free) return null
+  return Object.fromEntries(lanes.map((l, i) => [l, Math.min(10, workers[i])]))
 }
 
 /**
