@@ -80,12 +80,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: node packages/kit-tools/bin/release-check.mjs --tree-gated "$RUNNER_TEMP/gated-tree.txt"
 
-      - if: steps.tree.outputs.gated != 'true'
-        run: pnpm gate
+      # A pull request of nothing but documents or a release's version runs only the tests that read
+      # them, and says so; the step's `tests` output is then unset.
+      - id: gate
+        if: steps.tree.outputs.gated != 'true'
+        run: pnpm gate --pull-request
 
       # Without the record main gates again, so failing to keep it fails nothing.
       - name: Record that these files passed
-        if: steps.tree.outputs.gated != 'true'
+        if: steps.gate.outputs.tests == 'all'
         continue-on-error: true
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

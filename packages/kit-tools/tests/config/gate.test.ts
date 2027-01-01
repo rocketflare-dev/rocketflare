@@ -225,6 +225,7 @@ describe('pnpm gate', () => {
       keepGoing: false,
       changed: null,
       failed: false,
+      pullRequest: false,
       steps: ['verify', 'lint', 'typecheck', 'test', 'build'],
     })
     expect(parseGateArgs(['--failed', 'test', 'build'])).toMatchObject({
@@ -252,6 +253,9 @@ describe('pnpm gate', () => {
     })
     expect(parseGateArgs(['--failed', '--changed'])).toMatchObject({
       error: expect.stringMatching(/do not combine/),
+    })
+    expect(parseGateArgs(['--pull-request', '--changed'])).toMatchObject({
+      error: expect.stringMatching(/does not combine/),
     })
     expect(parseGateArgs(['--list', '--failed'])).toMatchObject({ error: expect.any(String) })
     expect(parseGateArgs(['--fast'])).toMatchObject({

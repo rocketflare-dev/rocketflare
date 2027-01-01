@@ -403,7 +403,9 @@ const GATE_ORDER = GATE_STEPS.map(s => s.id)
  * A step that runs the gate as its last command: `pnpm gate`, `TEST_KIT_PACKAGES=all pnpm gate`,
  * or the gate over some of its steps (`pnpm gate verify test`). Group 1 is the steps named, if any.
  */
-const GATE_RUN = new RegExp(`\\bpnpm gate((?:\\s+(?:${GATE_ORDER.join('|')}))*)\\s*$`)
+const GATE_RUN = new RegExp(
+  `\\bpnpm gate(?: --pull-request)?((?:\\s+(?:${GATE_ORDER.join('|')}))*)\\s*$`
+)
 
 /** Whether a planned step runs the gate. */
 export function runsGate(step) {

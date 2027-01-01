@@ -86,7 +86,7 @@ function commands(lines: string[]): string[] {
 describe('ci.yml', () => {
   it('has a gate job that runs pnpm gate, last — and is itself never skipped', () => {
     const gate = commands(job(CI, 'gate'))
-    expect(gate.at(-1)).toBe('pnpm gate')
+    expect(gate.at(-1)).toBe('pnpm gate --pull-request')
     expect(key(job(CI, 'gate'), 'name')).toBe('Gate')
     // No job-level condition and nothing to wait for: the one required check always runs, at once.
     expect(key(job(CI, 'gate'), 'if')).toBeUndefined()
@@ -96,7 +96,7 @@ describe('ci.yml', () => {
   it('adds nothing of substance to the gate but the secrets scan', () => {
     const substantive = commands(job(CI, 'gate')).filter(
       c =>
-        c !== 'pnpm gate' &&
+        c !== 'pnpm gate --pull-request' &&
         c !== 'pnpm install --frozen-lockfile' &&
         !c.startsWith('node packages/kit-tools/bin/release-check.mjs --tree-gated ') &&
         !c.startsWith('nohup docker compose -f apps/web/docker-compose.test.yml') &&
@@ -112,9 +112,9 @@ describe('ci.yml', () => {
     const unproven = "if: steps.tree.outputs.gated != 'true'"
     expect(text.match(/^\s+(?:- )?if:.*$/gm)?.map(l => l.trim().replace(/^- /, ''))).toEqual([
       unproven,
-      unproven,
+      "if: steps.gate.outputs.tests == 'all'",
     ])
-    expect(text).toContain(`- if: ${unproven.slice(4)}\n        run: pnpm gate`)
+    expect(text).toContain(`- id: gate\n        ${unproven}\n        run: pnpm gate --pull-request`)
     expect(text).toMatch(/permissions:\n\s+actions: read[^\n]*\n\s+contents: read\n\s+steps:/)
     expect(text).not.toMatch(/: write/)
     // One job: no second runner to queue for before the gate can start.
@@ -319,7 +319,7 @@ describe('successfulCiRuns', () => {
   const runsBody = (runs: object[]) =>
     JSON.stringify({ total_count: runs.length, workflow_runs: runs })
 
-  it('counts completed, successful push and pull_request runs on exactly that sha', () => {
+  it('counts completed, successful push runs on exactly that sha', () => {
     const body = runsBody([
       { event: 'push', conclusion: 'success', head_sha: SHA },
       { event: 'pull_request', conclusion: 'success', head_sha: SHA },
@@ -327,7 +327,7 @@ describe('successfulCiRuns', () => {
       { event: 'push', conclusion: null, head_sha: SHA },
       { event: 'push', conclusion: 'success', head_sha: PARENT },
     ])
-    expect(successfulCiRuns('acme/app', SHA, { exec: exec(body) })).toBe(2)
+    expect(successfulCiRuns('acme/app', SHA, { exec: exec(body) })).toBe(1)
   })
 
   it('asks for the ci.yml runs of that sha', () => {

@@ -34,11 +34,14 @@ export function resolveBase(root, ref) {
   }
 }
 
-/** Every path that differs from `base`, repo-relative and sorted; `existing` drops the deleted. */
+/**
+ * Every path that differs from `base`, repo-relative and sorted, a renamed file's old one too;
+ * `existing` drops the deleted.
+ */
 export function changedFiles(root, base) {
   const lists = [
-    ['diff', '--name-only', '-z', `${base}...HEAD`],
-    ['diff', '--name-only', '-z', '--cached'],
+    ['diff', '--name-only', '--no-renames', '-z', `${base}...HEAD`],
+    ['diff', '--name-only', '--no-renames', '-z', '--cached'],
     ['ls-files', '-z', '--others', '--modified', '--exclude-standard'],
   ].map(args => git(root, args) ?? '')
   const changed = [...new Set(lists.flatMap(l => l.split('\0')).filter(Boolean))].sort()

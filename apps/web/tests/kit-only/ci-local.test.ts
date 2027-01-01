@@ -231,7 +231,7 @@ describe('ci:local --failed', () => {
       expect(rewritten.map(s => s.run)).toEqual([
         String(gate[0].run)
           .trim()
-          .replace(/pnpm gate$/, 'pnpm gate --failed test build')
+          .replace(/pnpm gate(?: --pull-request)?$/, 'pnpm gate --failed test build')
           .replace(/pnpm gate verify test$/, 'pnpm gate --failed test'),
       ])
       // Every other step, the setup included, runs as written.
@@ -262,7 +262,12 @@ describe('ci:local --failed', () => {
   it('re-runs a job whose gate failed in its tests alone as setup + those tests; any other whole', () => {
     const record = {
       jobs: {
-        gate: { status: 'failed', failedStep: 'pnpm gate', gateFailed: ['test'], testRecord },
+        gate: {
+          status: 'failed',
+          failedStep: 'pnpm gate --pull-request',
+          gateFailed: ['test'],
+          testRecord,
+        },
         renamed: {
           status: 'failed',
           failedStep: 'pnpm gate',

@@ -22,6 +22,9 @@
  * reaches: vitest's import graph, plus the tests that read the repository through the
  * filesystem and may be about the change (`// @covers`, `readerRuns` in `src/gate/gate-changed.mjs`).
  *
+ * `--readers=<base>` (what `pnpm gate --pull-request` runs for documents and versions alone) is the
+ * same selection, with no change that widens it to every test: the gate has ruled those out.
+ *
  * `--failed` re-runs what the last full run left failing: each web step narrowed to its failed
  * files, a step that failed outside any file or never ran whole (`src/gate/test-record.mjs`).
  * A full run and a `--failed` run replace the record (`.test-results/last-failed.json`); the inner
@@ -40,7 +43,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { availableParallelism, tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { planChanged, selectTests } from '../src/gate/gate-changed.mjs'
+import { affectedPackages, planChanged, selectTests } from '../src/gate/gate-changed.mjs'
 import { changedFiles, fsHelpers, workspacePackages } from '../src/gate/gate-changed-git.mjs'
 import { hostGitDir } from '../src/gate/host-git.mjs'
 import { testsReaching } from '../src/gate/import-graph.mjs'
@@ -177,9 +180,17 @@ function vitestListOf(extra, config) {
   })
 }
 
-async function changedPlan(base) {
+async function changedPlan(base, { readers = false } = {}) {
   const { changed, existing } = changedFiles(ROOT, base)
-  const decided = planChanged({ changed, existing, packages: workspacePackages(ROOT) })
+  const packages = workspacePackages(ROOT)
+  const decided = readers
+    ? {
+        test: {
+          web: true,
+          packages: affectedPackages(changed, packages).filter(d => d !== WEB_DIR),
+        },
+      }
+    : planChanged({ changed, existing, packages })
   if ('full' in decided) {
     console.log(`· ${decided.full} — running every test`)
     return null
@@ -223,7 +234,7 @@ if (asked.kit) {
   process.env[KIT_TESTS_ENV] = before ? `${before},${asked.kit}` : asked.kit
 }
 const argv = taken.argv
-const changedArg = argv.find(a => a.startsWith('--changed='))
+const changedArg = argv.find(a => /^--(changed|readers)=/.test(a))
 const failedMode = argv.includes('--failed')
 const noWait = argv.includes('--no-wait')
 
@@ -244,7 +255,7 @@ const FIXTURE = FIXTURE_PACKAGES.length > 0
 // existing path is handed over absolute. Anything else is a vitest name filter, passed as given.
 const callerDir = process.env.INIT_CWD ?? process.cwd()
 const OWN_FLAGS = new Set(['--failed', '--no-wait'])
-const positional = argv.filter(a => !a.startsWith('--changed') && !OWN_FLAGS.has(a))
+const positional = argv.filter(a => !/^--(changed|readers)/.test(a) && !OWN_FLAGS.has(a))
 if (failedMode && (positional.length || changedArg)) {
   fail('--failed takes no suite, file or --changed: it re-runs what the last run recorded')
 }
@@ -293,7 +304,10 @@ const files = positional
   .map(a => (existsSync(path.resolve(callerDir, a)) ? path.resolve(callerDir, a) : a))
 const plan =
   (failedMode && failedPlan()) ||
-  (changedArg && (await changedPlan(changedArg.slice('--changed='.length)))) ||
+  (changedArg &&
+    (await changedPlan(changedArg.slice(changedArg.indexOf('=') + 1), {
+      readers: changedArg.startsWith('--readers='),
+    }))) ||
   (listFile && (await listedPlan(listFile))) ||
   (positional.length === 1 && positional[0] === 'web'
     ? planTests(process.env, { kitOnly, webOnly: true })

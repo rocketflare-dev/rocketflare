@@ -604,8 +604,8 @@ export function versionOnly(root, parent, { git = gitOut } = {}) {
 }
 
 /**
- * How many COMPLETED, SUCCESSFUL `ci.yml` runs from a `push` or a `pull_request` exist on exactly
- * `sha` — through `gh api`, as the `gated` job's shell did. Null on ANY doubt (the API errors, the
+ * How many COMPLETED, SUCCESSFUL `ci.yml` runs from a `push` exist on exactly `sha` (a pull request's
+ * may have skipped tests, `pnpm gate --pull-request`) — through `gh api`, as the `gated` job's shell did. Null on ANY doubt (the API errors, the
  * answer is not the expected shape), which `gatedDecision` reads as "no proof". `exec` is injected
  * for tests.
  */
@@ -622,10 +622,7 @@ export function successfulCiRuns(repo, sha, { exec = execFileSync } = {}) {
     const runs = JSON.parse(body)?.workflow_runs
     if (!Array.isArray(runs)) return null
     return runs.filter(
-      r =>
-        (r?.event === 'push' || r?.event === 'pull_request') &&
-        r?.conclusion === 'success' &&
-        r?.head_sha === sha
+      r => r?.event === 'push' && r?.conclusion === 'success' && r?.head_sha === sha
     ).length
   } catch {
     return null

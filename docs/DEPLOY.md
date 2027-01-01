@@ -364,7 +364,7 @@ split the step.
 
 | Event | Runs |
 |---|---|
-| pull request | `ci.yml`: the secrets scan, then `pnpm gate` |
+| pull request | `ci.yml`: the secrets scan, then `pnpm gate --pull-request`: the full gate, or fewer tests for documents and versions alone (below) |
 | push to `main` | the same, without `pnpm gate` when the same files already passed it |
 | tag `X.Y.Z` | `deploy.yml` → **staging** |
 | GitHub Release published | `deploy.yml` → **production**, from the release's tag. It does not run the gate again |
@@ -379,11 +379,15 @@ with the version that is still running**: remove a column one release after the 
 - **The same files are gated once.** Merging a pull request that was up to date with `main` changes no file, so `main`
   takes that run's verdict, in about a minute. If `main` had moved, or the record is over 7 days old, it runs the gate.
   Running the job again by hand always does
+- **A pull request of documents or a release's version skips most tests**: Markdown outside the code, the pages and
+  pictures in `docs/`, `version` in a `package.json`. Lint, typecheck, the build and the tests that read those files
+  still run, the log says what was skipped, and `main` then runs every test. Any other file in the change, or a
+  document the app's code names (it may ship), means the full gate
 - **Production does not check for one**: a dispatch to production, or a Release on a tag staging never ran, deploys
   untested code
 - **`[skip ci]` on a commit also stops its tag from deploying.** Start it by hand:
   `gh workflow run deploy.yml --ref X.Y.Z -f environment=staging`
-- **Keep `ci.yml` one job that runs `pnpm gate`**, so that green there means what green means on your machine
+- **Keep `ci.yml` one job that runs the gate**, so that green there means what green means on your machine
 - **Runners**: every job uses the repository variable `RF_RUNNER`, or `ubuntu-latest`. Set it only to a label some
   runner answers: any other queues forever
 - **Plugins need no CI of their own in the app**: their files are committed, so the gate covers them

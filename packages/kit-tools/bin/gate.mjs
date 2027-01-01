@@ -6,6 +6,9 @@
  *
  * `--changed` runs each step over what the branch changed (`lib/gate-changed.mjs` decides) — the
  * fast loop for local commits. A push still gets the full gate; CI never runs `--changed`.
+ * `--pull-request` is CI's: a pull request of nothing but documents or a release's version runs only
+ * the tests that read them (`../src/gate/untested-change.mjs`), and its step sets no `tests=all`
+ * output, without which ci.yml keeps no record for main to skip its gate by.
  * `--failed` runs every step, the test step as `pnpm test --failed`: after a failed gate, the
  * fixes, then this.
  *
@@ -14,7 +17,7 @@
  * gate that fails deletes the record.
  */
 import { spawnSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
+import { appendFileSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { changedLint, planChanged } from '../src/gate/gate-changed.mjs'
@@ -39,6 +42,7 @@ import {
   tiersLine,
 } from '../src/gate/test-tiers.mjs'
 import { readTypecheckScope, typecheckCommand } from '../src/gate/typecheck-scope.mjs'
+import { pullRequestChange } from '../src/gate/untested-change.mjs'
 import { isKitRepository } from '../src/repository/kit-repository.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..')
@@ -148,6 +152,38 @@ if (args.changed !== null) {
   }
 }
 
+/** `--pull-request` over documents or a version alone: the files, when the tests are narrowed. */
+let untested = null
+if (args.pullRequest && args.steps.includes('test') && !listed) {
+  const change = pullRequestChange(ROOT, process.env)
+  if ('why' in change) console.log(`· every test runs: ${change.why}`)
+  else {
+    untested = change.files
+    const shown = untested.slice(0, 10).join(', ')
+    const more = untested.length > 10 ? ` and ${untested.length - 10} more` : ''
+    const said =
+      'most tests skipped: this pull request changes only documents or versions ' +
+      `(${shown}${more}). The tests that read them run here, and every test runs on the merge.`
+    console.log(`· ${said}`)
+    if (process.env.GITHUB_STEP_SUMMARY) {
+      appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${said}\n`)
+    }
+    steps.test = {
+      display: 'pnpm test --readers (the tests that read the changed files)',
+      runs: [
+        {
+          cwd: '.',
+          command: [
+            process.execPath,
+            'packages/kit-tools/bin/test.mjs',
+            `--readers=${change.base}`,
+          ],
+        },
+      ],
+    }
+  }
+}
+
 /** The root `package.json` `lint` script: what the full gate's lint step runs. */
 function lintScript() {
   try {
@@ -217,7 +253,7 @@ function changedSteps(plan, base) {
 }
 
 // The full gate records its pass against the tree it started on (`../src/gate/gate-record.mjs`).
-const full = isFullGate(args, process.env)
+const full = !untested && isFullGate(args, process.env)
 const startTree = full ? workingTree(ROOT) : null
 
 const failed = []
@@ -260,10 +296,15 @@ if (failed.length) {
   process.exit(1)
 }
 if (full) recordPass()
+if (full && args.pullRequest && process.env.GITHUB_OUTPUT) {
+  appendFileSync(process.env.GITHUB_OUTPUT, 'tests=all\n')
+}
 console.log(
-  !partial
-    ? '✔ pnpm gate passed'
-    : `✔ pnpm gate ${args.failed ? '--failed' : listed ? 'over TEST_FILES_FROM' : '--changed'} passed — run the full \`pnpm gate\` before you push`
+  untested
+    ? '✔ pnpm gate passed, with only the tests that read this change'
+    : !partial
+      ? '✔ pnpm gate passed'
+      : `✔ pnpm gate ${args.failed ? '--failed' : listed ? 'over TEST_FILES_FROM' : '--changed'} passed — run the full \`pnpm gate\` before you push`
 )
 
 /** Record the full gate's pass, unless the tree it ran on can no longer be named as one. */
