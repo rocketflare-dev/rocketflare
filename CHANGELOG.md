@@ -7,6 +7,11 @@ copy of the kit forward without recreating anything its owner deleted.
 If you are running a copy: `pnpm kit:upgrade` tells you which of these you are missing. The 0.x
 notes are on the [`0.52` branch](https://github.com/rocketflare-dev/rocketflare/tree/0.52/docs/upgrades).
 
+## 1.28.1 — 2027-01-01
+
+The app's email can name a reply address with `EMAIL_REPLY_TO`, and the kit's code checks take less of an app's CI time.
+[Porting note](docs/upgrades/1.28.1.md).
+
 ## 1.28.0 — 2026-12-31
 
 An app's typecheck is much faster on a small CI runner and needs less memory, and `pnpm provision --database url` deploys an app on any Postgres 17 that Hyperdrive reaches, not only Neon.
