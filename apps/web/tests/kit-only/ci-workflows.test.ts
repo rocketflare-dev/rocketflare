@@ -21,7 +21,7 @@
  * scripts.
  */
 import { execFileSync, spawnSync } from 'node:child_process'
-import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -141,6 +141,25 @@ describe('ci.yml', () => {
 
   it('is callable from deploy.yml, with no inputs', () => {
     expect(CI).toMatch(/\n {2}workflow_call:\n(?! {4}inputs:)/)
+  })
+})
+
+describe('a pull request from a fork', () => {
+  it('runs on GitHub’s own machines, in every workflow one can start', () => {
+    const dir = path.join(REPO_ROOT, '.github/workflows')
+    const reached = readdirSync(dir).filter(f =>
+      /^ {2}(pull_request|workflow_call):/m.test(read(f))
+    )
+    expect(reached).toEqual(expect.arrayContaining(['ci.yml', 'evals.yml', 'kit.yml']))
+    for (const file of reached) {
+      const runners = read(file).match(/^ {4}runs-on: .*$/gm) ?? []
+      expect(runners.length, file).toBeGreaterThan(0)
+      for (const line of runners) {
+        expect(line, file).toMatch(
+          /\$\{\{ \(?github\.event\.pull_request\.head\.repo\.fork( \|\| [^&|]+\))? && 'ubuntu-latest' \|\| /
+        )
+      }
+    }
   })
 })
 
