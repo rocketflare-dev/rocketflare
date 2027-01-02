@@ -103,7 +103,8 @@ export const EXPRESSIONS = {
         ? 'there are no CI plugins to install'
         : `${copyJobPaths(ctx, 'plugins')?.reason ?? 'no plugin path changed'}; \`--plugins\` runs it anyway`,
   },
-  "vars.RF_RUNNER || 'ubuntu-latest'": { why: 'runs-on: this machine', value: () => 'local' },
+  "github.event.pull_request.head.repo.fork && 'ubuntu-latest' || vars.RF_RUNNER || 'ubuntu-latest'":
+    { why: 'runs-on: this machine', value: () => 'local' },
 }
 
 /**
@@ -142,7 +143,7 @@ export const REWRITES = [
   {
     id: 'test-servers',
     why: 'the shared test server is already up (the local runner starts it first)',
-    pattern: /^(\s*)docker compose -f apps\/web\/docker-compose\.test\.yml up -d --wait\s*$/gm,
+    pattern: /^(\s*)pnpm test:db:up\s*$/gm,
     replace: (_ctx, _match, indent) => `${indent}: # ci:local: the test server is already up`,
   },
 ]

@@ -58,6 +58,7 @@ interface Pair {
   plugin: string
   deps: string
   label: string
+  docker: boolean
 }
 
 const dirs: string[] = []
@@ -128,9 +129,23 @@ describe('plugin-ci resolve', () => {
     })
     expect(status).toBe(0)
     expect(pairs).toEqual([
-      { kit: '1.0.0', plugin: 'plugins/analytics', deps: '', label: 'analytics' },
-      { kit: '1.2.0', plugin: 'plugins/analytics', deps: '', label: 'analytics' },
+      { kit: '1.0.0', plugin: 'plugins/analytics', deps: '', label: 'analytics', docker: true },
+      { kit: '1.2.0', plugin: 'plugins/analytics', deps: '', label: 'analytics', docker: true },
     ])
+  })
+
+  it('sends only the kits that need Docker to a GitHub machine', () => {
+    const { pairs } = run([plugin('analytics', '>=1.9.0 <2')], {
+      subdirs: ['plugins/analytics'],
+      tags: ['1.9.0', '1.30.0', '1.31.0', '1.32.0'],
+    })
+    expect(pairs.map(p => [p.kit, p.docker])).toEqual([
+      ['1.9.0', true],
+      ['1.32.0', false],
+    ])
+    expect(WORKFLOW).toContain(
+      "(github.event.pull_request.head.repo.fork || matrix.docker) && 'ubuntu-latest' ||"
+    )
   })
 
   it('installs required plugins first, dependencies before dependants, each once', () => {
@@ -176,7 +191,13 @@ describe('plugin-ci resolve', () => {
     )
     expect(status).toBe(0)
     expect(pairs).toEqual([
-      { kit: 'feat/x', plugin: 'plugins/m365', deps: 'plugins/connectors', label: 'm365' },
+      {
+        kit: 'feat/x',
+        plugin: 'plugins/m365',
+        deps: 'plugins/connectors',
+        label: 'm365',
+        docker: false,
+      },
     ])
   })
 
@@ -271,8 +292,9 @@ describe('the gate step (the oldest kit in range may predate `pnpm gate`)', () =
     expect(gateStep()).toContain('git rm -r -q --ignore-unmatch apps/web/tests/kit-only')
   })
 
-  it("takes the database from the cloned kit's compose file, and audits the plugin either way", () => {
+  it("takes a running database or the cloned kit's compose file, and audits the plugin either way", () => {
     expect(WORKFLOW).not.toMatch(/^\s+services:/m)
+    expect(WORKFLOW).toContain('pnpm test:db:up')
     expect(WORKFLOW).toContain('docker compose -f apps/web/docker-compose.test.yml')
     expect(WORKFLOW).toContain('node "$KIT_PLUGIN" check')
   })

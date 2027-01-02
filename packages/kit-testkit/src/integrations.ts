@@ -6,7 +6,8 @@
  *   (a call to a host that is not in `hosts`, over http, on another port or with credentials in the
  *   URL fails the test at once, whatever the code under test caught) and **records each call with
  *   who it ran as**. `fetchAs(ranAs)` is the `fetch` a client built for that party uses; `client`
- *   is a database-free `IntegrationClient` over it, for a tool's or a `health`'s unit test.
+ *   is a database-free `IntegrationClient` over it, for a tool's or a `health`'s unit test. A call
+ *   ends when its caller gives up (its `signal`), however long the responder takes.
  * - **`connectAs(db, tenant, user, integration, creds)`**: connects without OAuth: the installation,
  *   the connection and its sealed credentials are written as the connect flow writes them, and the
  *   client it hands back is the REAL one (host pinning, refresh, the call counters) over the vendor.
@@ -79,6 +80,26 @@ export interface FakeVendor {
   reset(): void
 }
 
+/**
+ * `answer`, or a rejection as soon as `signal` ends, as a real `fetch` gives. Without it an answer
+ * nobody waits for any more still arrives, and the client writes its use of it down in the middle
+ * of a later test.
+ */
+async function unlessGivenUp<T>(answer: T | Promise<T>, signal: AbortSignal | null | undefined) {
+  if (!signal) return answer
+  let giveUp = () => {}
+  const givenUp = new Promise<never>((_, reject) => {
+    giveUp = () => reject(signal.reason)
+    if (signal.aborted) giveUp()
+    else signal.addEventListener('abort', giveUp, { once: true })
+  })
+  try {
+    return await Promise.race([givenUp, answer])
+  } finally {
+    signal.removeEventListener('abort', giveUp)
+  }
+}
+
 const ok = (value: unknown) =>
   value instanceof Response
     ? value
@@ -133,7 +154,9 @@ export function fakeVendor(options: {
         return new Response(JSON.stringify({ error: 'not found' }), { status: 404 })
       }
       const answer = routes[key]
-      return ok(typeof answer === 'function' ? await (answer as Responder)(call) : answer)
+      const signal = init?.signal ?? (input instanceof Request ? input.signal : null)
+      const answered = typeof answer === 'function' ? (answer as Responder)(call) : answer
+      return ok(await unlessGivenUp(answered, signal))
     }) as typeof fetch
 
   let restore: (() => void) | null = null

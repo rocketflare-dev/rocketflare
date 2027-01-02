@@ -11,6 +11,7 @@
  * `pnpm plugin check` runs at `plugin add|upgrade` and in plugin CI.
  */
 
+import { PARALLEL_CORES } from './internal/test-plan.mjs'
 import { KIT_TESTS_ENV, tiersLine } from './test-tiers.mjs'
 
 export const GATE_LIST_SCHEMA_VERSION = 1
@@ -121,6 +122,25 @@ export function gateSteps({ kitRepository = false } = {}) {
       ? { ...s, command: [...KIT_VERIFY_COMMAND], display: KIT_VERIFY_COMMAND.join(' ') }
       : s
   )
+}
+
+/**
+ * The two steps a whole gate runs at the same time, or null for every step in turn. `typecheck`
+ * leaves processors idle while packages wait for each other, and so do the tests. Neither needs what
+ * the other writes: the one file `typecheck` writes is committed (`worker-configuration.d.ts`), and
+ * a check that reads it beside an uncommitted change to a toml reads the version before. `build`
+ * stays last: it clears the folder a test may read.
+ *
+ * Only on a machine with cores to share (the number the tests' own lanes start at), and only with
+ * no terminal: there the second step's output would have to wait, which a person watching would
+ * take for a stop. `GATE_PARALLEL=off` runs them in turn.
+ * @param {{ steps: string[], whole: boolean, cores: number, terminal: boolean,
+ *   env?: Record<string, string | undefined> }} input `whole`: neither `--changed` nor `--failed`
+ * @returns {[string, string] | null} the one printed as it runs, then the one held
+ */
+export function stepsSideBySide({ steps, whole, cores, terminal, env = {} }) {
+  if (!whole || terminal || cores < PARALLEL_CORES || env.GATE_PARALLEL === 'off') return null
+  return steps.includes('typecheck') && steps.includes('test') ? ['typecheck', 'test'] : null
 }
 
 export const GATE_USAGE = `usage: pnpm gate [step…] [--skip <step>]… [--keep-going] [--changed[=<ref>] | --failed | --pull-request] | --list [--json]

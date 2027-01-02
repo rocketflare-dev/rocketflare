@@ -13,6 +13,9 @@
  * `--failed` runs every step, the test step as `pnpm test --failed`: after a failed gate, the
  * fixes, then this.
  *
+ * With no terminal and eight cores or more, a whole gate runs typecheck beside the tests
+ * (`stepsSideBySide`).
+ *
  * A full gate that passes records the tree it ran on (`../src/gate/gate-record.mjs`,
  * `.test-results/gate-passed.json`), so a runner about to gate the same tree can skip it; a full
  * gate that fails deletes the record.
@@ -21,11 +24,18 @@
  */
 import { spawn } from 'node:child_process'
 import { appendFileSync, readFileSync } from 'node:fs'
+import { availableParallelism, constants } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { changedLint, planChanged } from '../src/gate/gate-changed.mjs'
 import { changedFiles, resolveBase, workspacePackages } from '../src/gate/gate-changed-git.mjs'
-import { GATE_USAGE, gateList, gateSteps, parseGateArgs } from '../src/gate/gate-lib.mjs'
+import {
+  GATE_USAGE,
+  gateList,
+  gateSteps,
+  parseGateArgs,
+  stepsSideBySide,
+} from '../src/gate/gate-lib.mjs'
 import {
   buildGateRecord,
   clearGateRecord,
@@ -291,11 +301,43 @@ process.once('exit', code => gatePart.end(code === 0 ? 'passed' : 'failed'))
 const PACKAGE_STEPS = ['typecheck', 'build']
 
 /**
+ * Where a step's words and its commands' output go. The gate's own output, unless the step runs
+ * beside another: then what it says is held until `release`, so two steps' lines never mix.
+ */
+function stepOutput(held) {
+  let waiting = held ? [] : null
+  const write = chunk => {
+    if (waiting) waiting.push(chunk)
+    else process.stdout.write(chunk)
+  }
+  return {
+    held,
+    write,
+    say: text => write(`${text}\n`),
+    release() {
+      const chunks = waiting ?? []
+      waiting = null
+      for (const chunk of chunks) process.stdout.write(chunk)
+    },
+  }
+}
+
+/** How long what was told to stop has to do it: the test run removes its container on the way out. */
+const STOP_GRACE_MS = 15_000
+
+/** Signals a held command and all it started, whether or not the command itself still runs. */
+function signalGroup(child, signal) {
+  try {
+    process.kill(-child.pid, signal)
+  } catch {}
+}
+
+/**
  * One command of a step: its exit status. Its output goes straight to ours. Only where no terminal
  * is attached, and nothing it prints could look different, does a package step's stdout pass
- * through here to be read.
+ * through here to be read, and a held step's output to be kept.
  */
-function runCommand(run, id, stepKey) {
+function runCommand(run, id, stepKey, output, onStart) {
   const [bin, ...rest] = run.command
   const watcher =
     PACKAGE_STEPS.includes(id) && !run.packageDir && !process.stdout.isTTY
@@ -308,16 +350,22 @@ function runCommand(run, id, stepKey) {
     const child = spawn(bin, rest, {
       cwd: path.join(ROOT, run.cwd),
       env: { ...process.env, ...timings.envFor(stepKey) },
-      stdio: ['inherit', watcher ? 'pipe' : 'inherit', 'inherit'],
+      stdio: output.held
+        ? ['ignore', 'pipe', 'pipe']
+        : ['inherit', watcher ? 'pipe' : 'inherit', 'inherit'],
+      // A group of its own, so it can be stopped with everything it started.
+      detached: output.held,
     })
+    onStart?.(child)
     child.stdout?.on('data', chunk => {
-      process.stdout.write(chunk)
+      output.write(chunk)
       watcher?.data(chunk)
     })
+    child.stderr?.on('data', chunk => output.write(chunk))
     const finish = status => {
       part?.end(status === 0 ? 'passed' : 'failed')
-      if (!watcher) return resolve(status)
-      watcher.end()
+      watcher?.end()
+      if (!watcher && !output.held) return resolve(status)
       // The next command writes to the same place: ours first.
       process.stdout.write('', () => resolve(status))
     }
@@ -327,30 +375,39 @@ function runCommand(run, id, stepKey) {
 }
 
 const failed = []
-const stepTimes = []
-for (const id of args.steps) {
+/** Each step's time as the last line says it, in gate order. */
+const stepTimes = {}
+
+/** One step, from its heading to its result. `stopped()` tells one that was stopped from one that failed. */
+async function takeStep(id, { output = stepOutput(false), onStart, stopped = () => false } = {}) {
   const step = steps[id]
-  if (!step) continue
+  if (!step) return
   const part = timings.begin({ kind: 'step', name: id, parent: gatePart.key })
   if (failed.length && !args.keepGoing) {
     part.end('skipped')
-    continue
+    return
   }
-  console.log(`\n━━ gate: ${id} ━━ ${step.display}`)
+  output.say(`\n━━ gate: ${id} ━━ ${step.display}`)
   if (step.runs.length === 0) {
-    console.log('· nothing to do for this change')
-    stepTimes.push(`${id} skipped`)
+    output.say('· nothing to do for this change')
+    stepTimes[id] = `${id} skipped`
     part.end('skipped')
-    continue
+    return
   }
   const started = Date.now()
   let status = 0
   for (const run of step.runs) {
-    status = await runCommand(run, id, part.key)
-    if (status !== 0) break
+    status = await runCommand(run, id, part.key, output, onStart)
+    if (status !== 0 || stopped()) break
   }
   const seconds = Math.round((Date.now() - started) / 1000)
-  stepTimes.push(`${id} ${seconds}s${status === 0 ? '' : ' ✖'}`)
+  if (stopped()) {
+    output.say(`· ${id} stopped after ${seconds}s: another step failed`)
+    stepTimes[id] = `${id} stopped`
+    part.end('skipped')
+    return
+  }
+  stepTimes[id] = `${id} ${seconds}s${status === 0 ? '' : ' ✖'}`
   part.end(
     status === 0 ? 'passed' : 'failed',
     id === 'test' ? { ran: partial || untested ? 'some' : 'all' } : {}
@@ -358,7 +415,69 @@ for (const id of args.steps) {
   if (status !== 0) failed.push(id)
 }
 
-console.log(`\ngate: ${stepTimes.join(' · ')}`)
+/**
+ * Two steps side by side: the first is printed as it runs, the second from where the first ended.
+ * When the first fails, the second is stopped, unless every failure was asked for.
+ */
+async function takeTogether([first, second]) {
+  const output = stepOutput(true)
+  let child = null
+  let stopping = false
+  let ended = false
+  const stop = () => {
+    stopping = true
+    if (child && !ended) signalGroup(child, 'SIGTERM')
+  }
+  // The second has a process group of its own, which a signal to ours does not reach. What it said
+  // so far is all there is to go by in a run that was cancelled.
+  const end = signal => {
+    stop()
+    output.release()
+    process.exit(128 + constants.signals[signal])
+  }
+  const signals = ['SIGINT', 'SIGTERM', 'SIGHUP']
+  for (const signal of signals) process.once(signal, end)
+  process.once('exit', stop)
+  const beside = takeStep(second, {
+    output,
+    onStart: c => {
+      child = c
+    },
+    stopped: () => stopping,
+  }).finally(() => {
+    ended = true
+  })
+  await takeStep(first)
+  let kill
+  if (failed.includes(first) && !args.keepGoing && !ended) {
+    stop()
+    kill = setTimeout(() => signalGroup(child, 'SIGKILL'), STOP_GRACE_MS)
+  }
+  output.release()
+  await beside
+  clearTimeout(kill)
+  process.off('exit', stop)
+  for (const signal of signals) process.off(signal, end)
+}
+
+const sideBySide = stepsSideBySide({
+  steps: args.steps,
+  whole: args.changed === null && !args.failed,
+  cores: availableParallelism(),
+  terminal: Boolean(process.stdout.isTTY),
+  env: process.env,
+})
+if (sideBySide) {
+  console.log(
+    `\n· ${sideBySide.join(' and ')} run side by side; GATE_PARALLEL=off runs them in turn`
+  )
+}
+for (const id of args.steps) {
+  if (sideBySide?.[0] === id) await takeTogether(sideBySide)
+  else if (!sideBySide?.includes(id)) await takeStep(id)
+}
+
+console.log(`\ngate: ${args.steps.flatMap(id => stepTimes[id] ?? []).join(' · ')}`)
 if (args.steps.includes('test')) {
   const tiers = packageTests()
   console.log(`· ${tiersLine(tiers)}`)
@@ -368,7 +487,8 @@ if (args.steps.includes('test')) {
 }
 if (failed.length) {
   if (full) clearGateRecord(ROOT)
-  console.error(`✖ pnpm gate failed: ${failed.join(', ')}`)
+  // In gate order: of two side by side, either may fail first.
+  console.error(`✖ pnpm gate failed: ${args.steps.filter(id => failed.includes(id)).join(', ')}`)
   process.exit(1)
 }
 if (full) recordPass()

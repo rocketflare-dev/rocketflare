@@ -639,6 +639,8 @@ Repository → Settings → Environments → create `staging` and `production`. 
 
 Verify: both list three secrets. Add required reviewers to `production` if your plan has them.
 
+A private repository's CI gets two cores. For four: `docs/DEPLOY.md`, "Use four cores".
+
 ### 3.4 First deploy
 The Worker must exist before it can hold secrets. Actions → **Deploy** → Run workflow → environment `staging`.
 Verify: the run is green, and `pnpm web exec wrangler deployments list -c wrangler.staging.toml` shows it. The app
