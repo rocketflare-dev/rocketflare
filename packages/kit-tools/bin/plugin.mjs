@@ -2,7 +2,8 @@
 /**
  * Install, upgrade, remove and audit plugins (D31, `docs/CONCEPTS.md` §16).
  *
- *   node packages/kit-tools/bin/plugin.mjs add <id|repo|path>[@ref] [--subdir <dir>] [--apply] [--local]
+ *   node packages/kit-tools/bin/plugin.mjs add <id|repo|path>[@ref] [--subdir <dir>] [--apply] [--no-checks]
+ *   node packages/kit-tools/bin/plugin.mjs finish
  *   node packages/kit-tools/bin/plugin.mjs upgrade <id> [--to <ref>] [--from <ref>] [--apply]
  *   node packages/kit-tools/bin/plugin.mjs remove <id> [--apply] [--archive]
  *   node packages/kit-tools/bin/plugin.mjs list [--available] [--json] | check | export <id> <dir>
@@ -98,11 +99,14 @@ import { moduleImports, usesOfSources } from '../src/plugins/internal/surface.mj
 import { readUnits, unitFindings } from '../src/plugins/internal/units.mjs'
 import {
   applyPackagePlan,
+  awaitsFinish,
   copyPackageRelease,
   exitOf,
   exportCommand,
   exportPackage,
+  FINISH_COMMAND,
   fetchPackageRelease,
+  finishCommands,
   installedPackage,
   isPackageSource,
   isPackageSurface,
@@ -218,12 +222,20 @@ export const USAGE = `usage: node packages/kit-tools/bin/plugin.mjs <command> [o
                           and record the surface
     --no-fetch            use the cached mirror as-is (offline)
     --allow-dirty         install onto a tree with uncommitted changes
+    --no-checks           only copy: everything add refuses is still refused, then the files, barrel
+                          lines, dependencies and record are written, and nothing is installed,
+                          generated or audited. For several plugins: add each so, then run finish
 
                           A plugin is a PACKAGE (plugin.json beside package.json): fetched, checked
                           against its own release.json and installed at packages/plugin-<id>/, its
                           scaffold laid into the app in the app's names; every write is planned
                           first. \`add packages/plugin-<id>\` wires the app's own package (nothing to
                           fetch or verify)
+
+  finish                  after add --no-checks: pnpm install, then the files generated from the
+                          tree (test folders, toml declarations, unit doors, the plugin API doc,
+                          types), once for every installed plugin. It audits nothing: \`pnpm plugin
+                          check\` and \`pnpm gate\` do. Run again, it changes nothing
 
   upgrade <id>            port the plugin's own later releases in, exactly as \`pnpm kit:upgrade\`,
                           and move the host's dependencies to what the new release declares
@@ -253,7 +265,8 @@ export const USAGE = `usage: node packages/kit-tools/bin/plugin.mjs <command> [o
   check [<id>]            audit every installed plugin; one line per failure, exit 1 on any.
                           With an id: the findings and the exit code are that plugin's, its
                           collisions with others and the host's own; every plugin is still read,
-                          and the last line counts the other plugins with findings.
+                          but only this one is typechecked, and the last line counts the other
+                          plugins with findings.
                           add --apply and upgrade --apply run it last, over the whole tree
     --no-typecheck        skip each plugin package's own typecheck (its package.json \`typecheck\`
                           script), which check otherwise runs after comparing its imports by name
@@ -302,6 +315,7 @@ export function parseArgs(argv) {
     available: false,
     inPlace: false,
     check: false,
+    checks: true,
     typecheck: true,
   }
   const takesValue = {
@@ -330,6 +344,7 @@ export function parseArgs(argv) {
     else if (a === '--available') args.available = true
     else if (a === '--in-place') args.inPlace = true
     else if (a === '--check') args.check = true
+    else if (a === '--no-checks') args.checks = false
     else if (a === '--no-typecheck') args.typecheck = false
     else if (a.startsWith('-')) return { error: `unknown option '${a}'` }
     else if (!args.command) args.command = a
@@ -1006,7 +1021,9 @@ function cmdCheck(args, host) {
       })
       continue
     }
-    checkPackagePlugin(s, anchor, add, host, { typecheck: args.typecheck })
+    checkPackagePlugin(s, anchor, add, host, {
+      typecheck: args.typecheck && (!only || id === only),
+    })
   }
   // **Tool names (MCP).** One list goes to chat, agents and every MCP client, so a name is unique
   // across core and every plugin and is one every surface accepts. The tool builder keeps the first
@@ -1248,11 +1265,18 @@ function cmdCheck(args, host) {
   const failures = findings.filter(f => f.severity === 'fail' && inScope(f))
   const warnings = findings.filter(f => f.severity === 'warn' && inScope(f))
   const count = (n, what) => `${n} ${what}${n === 1 ? '' : 's'}`
+  // The named plugin's own typecheck ran; the others' are the full check's, and the gate's.
+  const notTypechecked =
+    only && args.typecheck ? host.plugins.map(p => p.id).filter(id => id !== only) : []
   const scopeLine = only
     ? `  (scoped to ${only}; every plugin was read for collisions. ${
         otherPlugins.length === 0
           ? 'No other plugin has findings'
           : `Not shown: ${count(elsewhere.filter(f => f.severity === 'fail').length, 'failure')} and ${count(elsewhere.filter(f => f.severity === 'warn').length, 'warning')} of ${count(otherPlugins.length, 'other unit')} (${otherPlugins.join(', ')}); \`pnpm plugin check\` shows them`
+      }${
+        notTypechecked.length === 0
+          ? ''
+          : `. Not typechecked: ${notTypechecked.join(', ')}; \`pnpm typecheck\` covers every plugin`
       })`
     : null
   // A note about another plugin (`<id>: …`) is that plugin's, like its findings.
@@ -1288,6 +1312,7 @@ function cmdCheck(args, host) {
             ? {
                 scope: {
                   plugin: only,
+                  notTypechecked,
                   otherFindings: {
                     failures: elsewhere.filter(f => f.severity === 'fail').length,
                     warnings: elsewhere.filter(f => f.severity === 'warn').length,
@@ -1372,8 +1397,15 @@ const packageFormatter = work => biomeFormatter(REPO_ROOT, path.join(work, 'stag
 /** The raw `.rocketflare.json` (never the sidecar-merged view): surfaces as written. */
 const rawKitManifest = host => JSON.parse(readFileSync(host.manifestPath, 'utf8'))
 
-/** `{ plan, work }` printed (or as JSON), and applied when `--apply`. The exit code. */
-function finishPackagePlan(args, host, plan, { work, source }) {
+const commandLines = commands =>
+  commands.map(c => [c.cmd === process.execPath ? 'node' : c.cmd, ...c.args].join(' '))
+
+/**
+ * `{ plan, work }` printed (or as JSON), and applied when `--apply`. The exit code. Under
+ * `--no-checks` only the plan's writes are made; `plugin finish` runs the commands for them all.
+ */
+function runPackagePlan(args, host, plan, { work, source }) {
+  const copyOnly = !args.checks
   if (args.json) {
     const { writes, diffs, ...rest } = plan
     out(
@@ -1383,15 +1415,14 @@ function finishPackagePlan(args, host, plan, { work, source }) {
           ...rest,
           writes: writes.map(w => ({ path: w.path, kind: w.kind, section: w.section })),
           diffs: diffs.map(d => d.path),
-          commands: plan.commands.map(c =>
-            [c.cmd === process.execPath ? 'node' : c.cmd, ...c.args].join(' ')
-          ),
+          commands:
+            copyOnly && plan.commands.length > 0 ? [FINISH_COMMAND] : commandLines(plan.commands),
         },
         null,
         2
       )
     )
-  } else out(...renderPackagePlan(plan, { label: host.label, source }))
+  } else out(...renderPackagePlan(plan, { label: host.label, source, copyOnly }))
   if (plan.status === 'refused') {
     if (work && plan.diffs.length > 0) writeDiffs(work, plan)
     return exitOf(plan)
@@ -1402,7 +1433,7 @@ function finishPackagePlan(args, host, plan, { work, source }) {
   }
   const { exitCode, deferred } = applyPackagePlan({
     root: REPO_ROOT,
-    plan,
+    plan: copyOnly ? { ...plan, commands: [] } : plan,
     run: runCommand,
     log: args.json ? () => {} : out,
     warn,
@@ -1410,9 +1441,49 @@ function finishPackagePlan(args, host, plan, { work, source }) {
     work,
   })
   if (exitCode !== 0) return exitCode
+  if (copyOnly) {
+    if (!args.json)
+      out(
+        '',
+        `${plan.id} is copied in, not installed. Add the other plugins the same way (with --allow-dirty), then run \`${FINISH_COMMAND}\` once.`
+      )
+    return 0
+  }
   // The check parses the sources too: it was named among what to run once the markers are gone.
   if (deferred.length > 0) return 0
   return auditAfterApply(args, plan.id)
+}
+
+/**
+ * `plugin finish`: what every `add --no-checks` left out, once over the whole tree. Stops at the
+ * first command that fails; each is safe to run again.
+ */
+function cmdFinish(args, host) {
+  if (args.positional.length > 0)
+    stop(2, 'error: finish takes no plugin: it finishes every one', '', USAGE)
+  const ids = host.plugins.filter(isPackageSurface).map(p => p.id)
+  if (ids.length === 0) {
+    out('No plugins installed: nothing to finish.')
+    return 0
+  }
+  const commands = finishCommands(REPO_ROOT, ids)
+  const lines = commandLines(commands)
+  for (const [i, c] of commands.entries()) {
+    out(`▸ ${lines[i]}`)
+    const r = runCommand(c.cmd, c.args)
+    if (r.status === 0) continue
+    warn(
+      `plugin finish: \`${lines[i]}\` failed (exit ${r.status}). Fix what it names, then run \`${FINISH_COMMAND}\` again.`
+    )
+    return 1
+  }
+  out(
+    '',
+    `✔ ${ids.length} plugin(s) installed: ${ids.join(', ')}`,
+    'Next: `pnpm db:generate --name <name>` for their tables (one migration holds them all), then',
+    '`pnpm plugin check --no-typecheck` and `pnpm gate`, which typechecks every plugin.'
+  )
+  return 0
 }
 
 /**
@@ -1588,7 +1659,7 @@ function cmdAddPackage(args, host, source) {
     installedIds: host.plugins.map(p => p.id),
     ownIds: host.plugins.filter(p => p.appOwned || appOwnedReason(host, p)).map(p => p.id),
   })
-  return finishPackagePlan(args, host, plan, {
+  return runPackagePlan(args, host, plan, {
     work,
     source: appOwned
       ? `${packageDirOf(id)} (the app's own)`
@@ -1659,7 +1730,7 @@ function cmdUpgradePackage(args, host, surface) {
     recordsFile: path.relative(REPO_ROOT, host.manifestPath),
     installedIds: host.plugins.map(p => p.id),
   })
-  return finishPackagePlan(args, host, plan, {
+  return runPackagePlan(args, host, plan, {
     work,
     source: `${repo}${target.ref ? `@${target.ref}` : ''}`,
   })
@@ -1683,7 +1754,7 @@ function cmdRemovePackage(args, host, surface) {
     sidecar: host.sidecarPath ? path.relative(REPO_ROOT, host.sidecarPath) : null,
     installedIds: host.plugins.map(p => p.id),
   })
-  return finishPackagePlan(args, host, plan, { work, source: null })
+  return runPackagePlan(args, host, plan, { work, source: null })
 }
 
 /**
@@ -1824,6 +1895,12 @@ function checkIntegrations({ surface, manifest }, report, add, notes) {
 /** `plugin check` for one installed plugin package: findings through `add`, as the tree checks report. */
 function checkPackagePlugin(s, anchor, add, host, { typecheck = true } = {}) {
   const id = s.id
+  if (awaitsFinish(REPO_ROOT, id))
+    add('fail', `${id}:unfinished`, {
+      file: `${packageDirOf(id)}/package.json`,
+      problem: 'is copied in but not installed: pnpm-lock.yaml does not hold it',
+      fix: `run \`${FINISH_COMMAND}\``,
+    })
   for (const f of packageFindings(REPO_ROOT, id, { appOwned: Boolean(s.appOwned) })) {
     add(f.severity, f.key, { file: f.file, problem: f.problem, fix: f.fix })
   }
@@ -1946,6 +2023,7 @@ const isPackageAt = source => isPackageSource(rel => source.has(rel))
 
 const COMMANDS = {
   add: cmdAdd,
+  finish: cmdFinish,
   upgrade: cmdUpgrade,
   remove: cmdRemove,
   list: cmdList,
@@ -1973,8 +2051,15 @@ function main(argv) {
     warn('error: --rehearse is an option of upgrade only (a rehearsal)', '', USAGE)
     return 2
   }
+  if (!args.checks && args.command !== 'add') {
+    warn('error: --no-checks is an option of add only', '', USAGE)
+    return 2
+  }
   // Two commands writing one checkout at once are refused; a plan writes nothing and takes none.
-  if (['add', 'upgrade', 'remove'].includes(args.command) && (args.apply || args.continue)) {
+  const writes =
+    args.command === 'finish' ||
+    (['add', 'upgrade', 'remove'].includes(args.command) && (args.apply || args.continue))
+  if (writes) {
     try {
       takeTreeLock(REPO_ROOT, `pnpm plugin ${argv.join(' ')}`, { say: line => warn(line) })
     } catch (err) {

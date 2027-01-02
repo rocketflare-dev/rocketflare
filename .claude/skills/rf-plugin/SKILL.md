@@ -69,6 +69,19 @@ wants, and every step from step 3 it will need. Also:
 On their yes, run the same command with `--apply`. A refusal writes nothing and names the way out; relay
 it. Then do step 3: the app does not run until the tables exist.
 
+**Several at once**: read every plan first, then copy them all and do the rest once. One that requires another comes
+after it.
+
+```bash
+pnpm plugin add <id> --apply --no-checks                  # the first, on a clean tree
+pnpm plugin add <id> --apply --no-checks --allow-dirty    # each of the others
+pnpm plugin finish                                        # install and generate, for all of them
+pnpm db:generate --name plugins-<names>                   # one migration for their tables: read the SQL
+pnpm plugin check --no-typecheck && pnpm gate             # the gate typechecks every plugin
+```
+
+`finish` stops at the first failure: fix what it names and run it again. Until it has run the app does not build.
+
 ## 3. The steps the plan printed
 
 Only those for what the plugin declares. **Person** means stop and ask.
@@ -89,7 +102,7 @@ Commit once, `Install plugin <id>@<version>`.
 ```bash
 pnpm plugin list
 pnpm plugin check          # the whole tree
-pnpm plugin check <id>     # one plugin's lines and exit code; its collisions with others still count
+pnpm plugin check <id>     # one plugin's lines and exit code; its collisions with others still count, and no other is typechecked
 ```
 
 Each `✖` line is `<file>:<line> <what is wrong> — <the exact change>`: do what it says. `warn:` and

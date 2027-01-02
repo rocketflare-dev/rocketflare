@@ -223,16 +223,26 @@ jobs:
       # As an adopter does it: `plugin add` from the released tag, then the HOST generates the
       # migration (§16), one per plugin and named for it. Requirements come first (`installs` is
       # in install order); `--allow-dirty` after the first, because the previous install left files.
+      #
+      # The full house proves the plugins together, not the install, so it copies them all
+      # (`--no-checks`), then installs, generates and migrates once. Its gate typechecks every plugin,
+      # so `plugin check` does not. A kit without the option installs them one by one, as above.
       - id: install
         name: Install the plugin(s) into the kit
         working-directory: kit
         env:
+          MATRIX_ID: ${{ matrix.id }}
           INSTALLS: ${{ matrix.installs }}
           REFS: ${{ matrix.refs }}
         run: |
           set -euo pipefail
           # db:generate runs `dotenv -e .dev.vars`; a throwaway local database URL, nothing secret.
           printf 'DATABASE_URL=postgresql://test:test@localhost:5433/rocketflare_test\n' > apps/web/.dev.vars
+          once=
+          if [ "$MATRIX_ID" = full-house ] &&
+            [[ "$(node packages/kit-tools/bin/plugin.mjs --help || true)" == *--no-checks* ]]; then
+            once=1
+          fi
           dirty=()
           for pair in $INSTALLS; do
             id="${pair%%=*}"
@@ -241,11 +251,16 @@ jobs:
             ref="$PLUGINS_REF"
             for r in $REFS; do if [ "${r%%=*}" = "$id" ]; then ref="${r#*=}"; fi; done
             echo "::group::plugin add $id ($PLUGINS_REPO@$ref, $subdir)"
-            pnpm plugin add "$PLUGINS_REPO@$ref" --subdir "$subdir" --apply "${dirty[@]}"
+            pnpm plugin add "$PLUGINS_REPO@$ref" --subdir "$subdir" --apply ${once:+--no-checks} "${dirty[@]}"
             dirty=(--allow-dirty)
-            pnpm db:generate --name "plugin-$id-matrix"
+            if [ -z "$once" ]; then pnpm db:generate --name "plugin-$id-matrix"; fi
             echo "::endgroup::"
           done
+          if [ -n "$once" ]; then
+            pnpm plugin finish
+            pnpm db:generate --name plugins-matrix
+            echo "check_args=--no-typecheck" >> "$GITHUB_OUTPUT"
+          fi
           # Staged, as an adopter commits an install: the source scanners read `git ls-files`.
           git add -A
       - id: migrate
@@ -259,9 +274,11 @@ jobs:
       - id: check
         name: pnpm plugin check
         working-directory: kit
+        env:
+          CHECK_ARGS: ${{ steps.install.outputs.check_args }}
         run: |
           set -uo pipefail
-          node packages/kit-tools/bin/plugin.mjs check --json > "$RUNNER_TEMP/check.json"
+          node packages/kit-tools/bin/plugin.mjs check --json $CHECK_ARGS > "$RUNNER_TEMP/check.json"
           status=$?
           cat "$RUNNER_TEMP/check.json"
           exit $status

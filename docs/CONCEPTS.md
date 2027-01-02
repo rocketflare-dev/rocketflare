@@ -409,6 +409,7 @@ MCP prompts, upload targets, events, agents, sign-in, inbound email, hooks, cron
 **Read**
 - Installing, upgrading, removing, checking, authoring, "The shape before the split": `/rf-plugin`
   (`.claude/skills/rf-plugin/`)
+- Adding several in one go (`plugin add --no-checks`, then `plugin finish`): `/rf-plugin`, step 2
 - The seam, boundaries and namespacing: `apps/web/src/plugins/KIT.md`
 - What each server slot must do, "Outside mounts": `.claude/rules/kit/plugin-server.md`. The UI slots, "User-menu
   links": `.claude/rules/kit/plugin-ui.md`. "Nav seams": `.claude/rules/kit/nav.md`
