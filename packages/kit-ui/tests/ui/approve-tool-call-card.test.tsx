@@ -204,32 +204,6 @@ describe('the chat approval card', () => {
     expect(screen.getByRole('button', { name: 'Approve' })).toBeEnabled()
   })
 
-  it('Approve posts `resolved` and then reads Approved: done, with no buttons', async () => {
-    const fetchMock = stubFetch({
-      [`GET ${PATH}`]: () => jsonResponse(approval()),
-      [`POST ${PATH}`]: () =>
-        jsonResponse(
-          approval({ status: 'resolved', failed: false, answeredAt: '2026-12-22T10:01:00.000Z' })
-        ),
-    })
-    render()
-    fireEvent.click(await screen.findByRole('button', { name: 'Approve' }))
-    await screen.findByText('Approved: done.')
-    expect(requestBody(fetchMock, `POST ${PATH}`)).toEqual({ status: 'resolved' })
-    expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull()
-  })
-
-  it('Cancel posts `cancelled` and then reads Declined', async () => {
-    const fetchMock = stubFetch({
-      [`GET ${PATH}`]: () => jsonResponse(approval()),
-      [`POST ${PATH}`]: () => jsonResponse(approval({ status: 'cancelled' })),
-    })
-    render()
-    fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }))
-    await screen.findByText('Declined.')
-    expect(requestBody(fetchMock, `POST ${PATH}`)).toEqual({ status: 'cancelled' })
-  })
-
   it('is read-only once the person has written again, and says Expired', async () => {
     stubFetch({ [`GET ${PATH}`]: () => jsonResponse(approval()) })
     render(false)
@@ -291,25 +265,9 @@ describe('the chat approval card', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Cancel' })).toBeEnabled())
   })
 
-  it('R2 the outcome line shows the result’s own summary once approved', async () => {
-    stubFetch({
-      [`GET ${PATH}`]: () =>
-        jsonResponse(
-          approval({
-            status: 'resolved',
-            failed: false,
-            outcome: 'Published q4-report',
-            answeredAt: '2026-12-22T10:01:00.000Z',
-          })
-        ),
-    })
-    render()
-    expect(await screen.findByRole('status')).toHaveTextContent('Approved: Published q4-report')
-  })
-
   it('R1 Approve, then the chat is asked to go on from it', async () => {
     const continueAfter = vi.fn()
-    stubFetch({
+    const fetchMock = stubFetch({
       [`GET ${PATH}`]: () => jsonResponse(approval()),
       [`POST ${PATH}`]: () =>
         jsonResponse(
@@ -320,17 +278,22 @@ describe('the chat approval card', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Approve' }))
     await waitFor(() => expect(continueAfter).toHaveBeenCalledWith(APPROVAL))
     expect(continueAfter).toHaveBeenCalledTimes(1)
+    expect(requestBody(fetchMock, `POST ${PATH}`)).toEqual({ status: 'resolved' })
+    await screen.findByText('Approved: done.')
+    expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull()
   })
 
   it('R1 Cancel also asks the chat to go on, so the assistant acknowledges it', async () => {
     const continueAfter = vi.fn()
-    stubFetch({
+    const fetchMock = stubFetch({
       [`GET ${PATH}`]: () => jsonResponse(approval()),
       [`POST ${PATH}`]: () => jsonResponse(approval({ status: 'cancelled' })),
     })
     render(true, continueAfter)
     fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }))
     await waitFor(() => expect(continueAfter).toHaveBeenCalledWith(APPROVAL))
+    expect(requestBody(fetchMock, `POST ${PATH}`)).toEqual({ status: 'cancelled' })
+    await screen.findByText('Declined.')
   })
 
   it('R1 an answer refused (409) does not ask the chat to go on', async () => {

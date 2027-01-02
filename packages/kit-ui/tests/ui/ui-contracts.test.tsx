@@ -11,12 +11,12 @@
  * - Realtime: a core event invalidates its roots; `access.changed` also invalidates every unit's
  *   `realtimeRoots`; an `entity.changed` nudge invalidates the root it names (each unit's own); an
  *   event type the kit does not know is dropped by the socket client, nothing invalidated.
- * - The agents list parses every agent the app's units declare, the fixture's included; an agent
- *   no unit declares fails the parse, and the query errors with the response-validation message.
- *   A run of the fixture's agent parses; an undeclared one's does not.
+ * - The agents list parses every agent the app's units declare, the fixture's included. A run of
+ *   the fixture's agent parses; an undeclared one's does not.
  * - The runs table's agent filter offers every agent key, in the app's order.
  * - Feature flags (`/admin`) and their overrides parse every flag the app has, the fixture's
- *   included; a flag no unit declares fails the parse.
+ *   included.
+ * An undeclared key failing either list's parse: `contracts-context.test.tsx`.
  */
 
 import { contracts } from '@kit-app/shared/contracts'
@@ -215,16 +215,6 @@ describe('the agents list and a run, parsed with the app’s agent keys', () => 
     ).toEqual(declared.map(a => a.key))
   })
 
-  it('an agent no unit declares fails the parse: the query errors, naming the field', async () => {
-    stubFetch({
-      '/api/agents': { items: [agent('pin.agent'), agent('nobody.agent')] },
-    })
-    renderWithProviders(<AgentsProbe />, { session: makeSession() })
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Response validation failed for /api/agents: items.1.key: Unknown agent'
-    )
-  })
-
   it('a unit agent’s run parses; an undeclared agent’s run does not', async () => {
     stubFetch({ [`/api/agents/runs/${RUN_ID}`]: runRow('pin.agent') })
     renderWithProviders(<RunProbe />, { session: makeSession() })
@@ -298,14 +288,6 @@ describe('feature flags, parsed with the app’s flag keys', () => {
         .getAllByRole('listitem')
         .map(li => li.textContent)
     ).toEqual(keys)
-  })
-
-  it('a flag no unit declares fails the parse', async () => {
-    stubFetch({ '/api/admin/feature-flags': { items: [flag('pin'), flag('nope')] } })
-    renderWithProviders(<FlagsProbe />, { session: admin() })
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Response validation failed for /api/admin/feature-flags: items.1.key'
-    )
   })
 
   it('a unit flag’s overrides parse; an undeclared key in them does not', async () => {

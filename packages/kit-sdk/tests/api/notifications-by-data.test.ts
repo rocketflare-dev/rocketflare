@@ -1,16 +1,12 @@
 /**
- * `markNotificationsReadByData` / `rewordNotificationsByData` (`@rocketflare/kit-sdk/events`):
- * a unit settles its own notifications once what they asked for is done, by a key in their `data`
- * (an approval request answered). Each touches only the type and the values named, in the one
- * tenant, and answers the count.
+ * `markNotificationsReadByData` (`@rocketflare/kit-sdk/events`): a unit settles its own
+ * notifications once what they asked for is done, by a key in their `data` (an approval request
+ * answered). It touches only the type and the values named, in the one tenant, and answers the
+ * count. `rewordNotificationsByData`: kit-core's `notifications.test.ts`.
  */
 
 import { notifications } from '@kit-app/db/schema'
-import {
-  markNotificationsReadByData,
-  notify,
-  rewordNotificationsByData,
-} from '@rocketflare/kit-sdk/events'
+import { markNotificationsReadByData, notify } from '@rocketflare/kit-sdk/events'
 import { createTestTenantWithUser } from '@rocketflare/kit-testkit/fixtures/auth'
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { eq } from 'drizzle-orm'
@@ -55,19 +51,5 @@ describe('settling notifications by a key in their data', () => {
     expect(read('fixture.other', 'r1')).toBeNull()
     expect((await rowsOf(b.userId))[0]?.readAt).toBeNull()
     expect(await markNotificationsReadByData(db, a.tenantId, TYPE, 'recordId', [])).toBe(0)
-  })
-
-  it('rewords only the type and values named, in the one tenant', async () => {
-    await ask(a, 'r3')
-    await ask(b, 'r3')
-
-    const words = { body: 'Answered', data: { recordId: 'r3', answered: true } }
-    expect(await rewordNotificationsByData(db, a.tenantId, TYPE, 'recordId', ['r3'], words)).toBe(1)
-
-    const reworded = (await rowsOf(a.userId)).find(
-      r => (r.data as { recordId?: string }).recordId === 'r3'
-    )
-    expect(reworded).toMatchObject({ body: 'Answered', data: { recordId: 'r3', answered: true } })
-    expect((await rowsOf(b.userId)).find(r => r.body === 'Answered')).toBeUndefined()
   })
 })
