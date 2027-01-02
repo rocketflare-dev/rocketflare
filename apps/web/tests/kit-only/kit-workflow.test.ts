@@ -101,7 +101,10 @@ describe('kit.yml', () => {
 
   it('plugins: installs the CI plugins (defaults + .github/ci-plugins.json), then the same gate', () => {
     const plugins = job('plugins')
-    expect(plugins).toContain("needs.copy-jobs.outputs.count != '0'")
+    // GitHub reads a missing count as 0, so the count alone would skip the job when copy-jobs breaks.
+    expect(plugins).toContain(
+      "(needs.copy-jobs.result != 'success' || needs.copy-jobs.outputs.count != '0' &&"
+    )
     // A job skipped by `if:` passes branch protection; a workflow `paths:` filter would not.
     expect(plugins).toContain("needs.copy-jobs.outputs.plugins != 'false'")
     expect(KIT).not.toMatch(/^ {4}paths(-ignore)?:/m)

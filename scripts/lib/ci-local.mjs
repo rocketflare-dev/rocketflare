@@ -95,7 +95,7 @@ export const EXPRESSIONS = {
   },
   "!cancelled() && needs.copy-jobs.outputs.renamed != 'false'": copyJobCondition('renamed'),
   "!cancelled() && needs.copy-jobs.outputs.exit != 'false'": copyJobCondition('exit'),
-  "!cancelled() && needs.copy-jobs.outputs.count != '0' && needs.copy-jobs.outputs.plugins != 'false'":
+  "!cancelled() && (needs.copy-jobs.result != 'success' || needs.copy-jobs.outputs.count != '0' && needs.copy-jobs.outputs.plugins != 'false')":
     {
       why:
         'the CI plugin count, read up front with `default-plugins.mjs --ci --tsv`, and whether the ' +
