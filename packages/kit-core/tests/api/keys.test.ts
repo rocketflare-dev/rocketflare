@@ -3,10 +3,11 @@
  */
 
 import { loadConfig } from '@kit-app/config'
-import { apiKeys } from '@kit-app/db/schema'
+import { activityEvents, apiKeys } from '@kit-app/db/schema'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import {
   bearerHeader,
+  createTestApiKey,
   createTestSession,
   createTestTenantWithUser,
   createTestUser,
@@ -25,6 +26,9 @@ const PREFIX = apiKeyPrefix(loadConfig(createTestEnv()))
 const KEY_HANDLE = PREFIX.length + API_KEY_HANDLE_CHARS
 
 const db = setupTestDatabase()
+
+/** Row-level security off, a mode an app may run: only the query's own tenant filter is left. */
+const queryFilterOnly = createTestEnv({ TENANT_SCOPE_MODE: 'off' })
 
 async function actor(role: 'owner' | 'admin' | 'member') {
   const { user, tenant } = await createTestTenantWithUser(db, role)
@@ -57,12 +61,21 @@ describe('/api/keys', () => {
     expect(item).toBeDefined()
     expect(item).not.toHaveProperty('key')
     expect(item).not.toHaveProperty('keyHash')
+    expect(JSON.stringify(list)).not.toContain(created.key)
     const [row] = await db.select().from(apiKeys).where(eq(apiKeys.id, created.id))
     expect(row?.keyHash).not.toBe(created.key)
+    const recorded = await db
+      .select()
+      .from(activityEvents)
+      .where(eq(activityEvents.tenantId, a.tenant.id))
+    expect(recorded).toMatchObject([
+      { type: 'api_key.created', userId: a.user.id, metadata: { name: 'CI', scopes: ['read'] } },
+    ])
+    expect(JSON.stringify(recorded)).not.toContain(created.key)
     expect((await request('/api/tenant', { headers: bearerHeader(created.key) })).status).toBe(200)
   })
 
-  it('member → 403 on list and create; unauthenticated → 401', async () => {
+  it('member → 403 on list, create and revoke; unauthenticated → 401', async () => {
     const m = await actor('member')
     expect((await request('/api/keys', { headers: m.cookie })).status).toBe(403)
     const res = await request(
@@ -72,18 +85,37 @@ describe('/api/keys', () => {
     )
     expect(res.status).toBe(403)
     expect(await json(res)).toMatchObject({ statusCode: 403, code: 'forbidden' })
+    const { row } = await createTestApiKey(db, m.tenant.id, m.user.id)
+    expect(
+      (await request(`/api/keys/${row.id}`, { method: 'DELETE', headers: m.cookie })).status
+    ).toBe(403)
     expect((await request('/api/keys')).status).toBe(401)
   })
 
-  it('DELETE soft-revokes: row stays, key stops working, 404 for another tenant', async () => {
+  it('DELETE soft-revokes, whoever made the key: row stays, key stops working, 404 for another tenant', async () => {
     const o = await actor('owner')
+    const admin = await createTestUser(db)
+    await linkUserToTenant(db, admin.id, o.tenant.id, 'admin')
+    const adminCookie = sessionCookieHeader(await createTestSession(db, admin.id, o.tenant.id))
     const created = await json<{ id: string; key: string }>(
-      await request('/api/keys', { method: 'POST', headers: o.cookie }, { json: { name: 'temp' } })
+      await request(
+        '/api/keys',
+        { method: 'POST', headers: adminCookie },
+        { json: { name: 'temp' } }
+      )
     )
     const other = await actor('owner')
-    expect(
-      (await request(`/api/keys/${created.id}`, { method: 'DELETE', headers: other.cookie })).status
-    ).toBe(404)
+    const theirs = await json<{ items: unknown[]; pagination: { total: number } }>(
+      await request('/api/keys', { headers: other.cookie }, { env: queryFilterOnly })
+    )
+    expect(theirs).toMatchObject({ items: [], pagination: { total: 0 } })
+    const refused = await request(
+      `/api/keys/${created.id}`,
+      { method: 'DELETE', headers: other.cookie },
+      { env: queryFilterOnly }
+    )
+    expect(refused.status).toBe(404)
+    expect((await request('/api/tenant', { headers: bearerHeader(created.key) })).status).toBe(200)
     expect(
       (await request(`/api/keys/${created.id}`, { method: 'DELETE', headers: o.cookie })).status
     ).toBe(204)
@@ -119,7 +151,6 @@ describe('/api/keys', () => {
     const o = await actor('owner')
     const member = await createTestUser(db)
     await linkUserToTenant(db, member.id, o.tenant.id, 'member')
-    const { createTestApiKey } = await import('@rocketflare/kit-testkit/fixtures/auth')
     const { key } = await createTestApiKey(db, o.tenant.id, member.id)
     expect(
       (

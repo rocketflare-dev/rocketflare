@@ -1,17 +1,15 @@
 /**
- * KV rate limiting + operation lock against the in-memory KV: the 11th request in a minute
- * is 429 with Retry-After; no binding → no limit; the lock refuses a concurrent second caller.
+ * KV rate limiting against the in-memory KV: the 11th request in a minute is 429 with
+ * Retry-After; no binding → no limit.
  */
 
 import {
   createTestEnv,
   MemoryKV,
-  testLocks,
 } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { uniqueId } from '@rocketflare/kit-testkit/fixtures/auth'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { describe, expect, it } from 'vitest'
-import { operationLock } from '../../src/http/middleware/rate-limit'
 
 describe('authRateLimit on /auth/magic-link/request', () => {
   it('allows 10 per minute per IP, then 429 rate_limited with Retry-After', async () => {
@@ -99,37 +97,5 @@ describe('authRateLimit on /auth/magic-link/request', () => {
         )
       ).status
     ).toBe(400)
-  })
-})
-
-describe('operationLock', () => {
-  it('runs fn, refuses a concurrent caller with 409, releases afterwards, and works without KV', async () => {
-    const kv = new MemoryKV()
-    let release: () => void = () => {}
-    const gate = new Promise<void>(resolve => {
-      release = resolve
-    })
-    const first = operationLock(testLocks(kv), 'tenant:x', async () => {
-      await gate
-      return 'first'
-    })
-    await new Promise(r => setTimeout(r, 5))
-    await expect(
-      operationLock(testLocks(kv), 'tenant:x', async () => 'second')
-    ).rejects.toMatchObject({
-      statusCode: 409,
-      code: 'operation_in_progress',
-    })
-    release()
-    expect(await first).toBe('first')
-    expect(await operationLock(testLocks(kv), 'tenant:x', async () => 'third')).toBe('third')
-    expect(await operationLock(null, 'tenant:x', async () => 'nokv')).toBe('nokv')
-    // a throwing fn still releases the lock
-    await expect(
-      operationLock(testLocks(kv), 'tenant:y', async () => {
-        throw new Error('boom')
-      })
-    ).rejects.toThrow('boom')
-    expect(await kv.get('op_lock:tenant:y')).toBeNull()
   })
 })

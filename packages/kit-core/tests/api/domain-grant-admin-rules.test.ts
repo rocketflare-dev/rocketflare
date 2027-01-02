@@ -1,13 +1,9 @@
 /**
  * The domain grant and domain settings rules, tested at the SERVICE layer
- * (`services/domain-grant-admin.ts`), independently of `routes/domain-grants.ts`, which an app may
- * rewrite:
+ * (`services/domain-grant-admin.ts`), for what a request cannot cause (who may, and in which
+ * organisation, is asked in `domain-grants.test.ts` and `domain-access.test.ts`):
  *
- * - every entry point asserts `manage Group` first: a powerless ability is refused with the
- *   route's 403 before anything is read, and so is a member granted `admin` of a unit — a grant
- *   raises only that unit's own subjects, never who may grant;
- * - the tenant predicate, for a person who is an admin of TWO tenants: the list, a grant, a
- *   removal and a settings change stay inside the auth context's tenant;
+ * - an unknown unit is a 404, once `manage Group` has passed;
  * - each change and its audit row commit together (an audit writer that fails rolls the change
  *   back), the activity row goes through the caller's `defer`, and the nudges reach exactly the
  *   people whose access moved; a switch that moved runs the unit's toggled hook in `defer`.
@@ -45,14 +41,13 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import {
   type DomainGrantAdminScope,
   type GovernanceAuditWriter,
-  listDomainGrantsAs,
   removeDomainGrantAs,
   setDomainGrantAs,
   updateDomainSettingsAs,
 } from '../../src/org/domain-grant-admin'
 import { listDomainSettings } from '../../src/org/internal/domain-settings'
 import type { MembershipRole } from '../../src/org/internal/tables/tenant-users'
-import { buildAbility, emptyAbility } from '../../src/permissions/internal/abilities'
+import { buildAbility } from '../../src/permissions/internal/abilities'
 import type { Realtime } from '../../src/realtime/internal/realtime'
 
 const A = 'grant-admin-fixture-a'
@@ -83,14 +78,12 @@ const db = setupTestDatabase()
 
 type Actor = DomainGrantAdminScope['auth']
 
-function actor(userId: string, role: MembershipRole, domainRoles = {}): Actor {
+function actor(userId: string, role: MembershipRole): Actor {
   return {
     user: { id: userId },
-    ability: buildAbility({ role, isGlobalAdmin: false, features: [], domainRoles }, kit.units),
+    ability: buildAbility({ role, isGlobalAdmin: false, features: [], domainRoles: {} }, kit.units),
   }
 }
-
-const powerless = (who: Actor): Actor => ({ ...who, ability: emptyAbility() })
 
 function collectingDefer() {
   const work: Array<() => Promise<unknown>> = []
@@ -138,14 +131,10 @@ function writeDeps(tenantId: string, auth: Actor, audit: GovernanceAuditWriter =
 const quiet = (tenantId: string, auth: Actor) => writeDeps(tenantId, auth).deps
 
 let tenantA: string
-let tenantB: string
 let adminId: string
 let adminA: Actor
 let memberId: string
-let memberA: Actor
-let unitAdminA: Actor
 let groupA: string
-let groupB: string
 
 async function makeGroup(tenantId: string, members: string[]) {
   const [type] = await db
@@ -179,63 +168,17 @@ async function auditOf(tenantId: string, type: string, groupId?: string) {
 
 beforeAll(async () => {
   tenantA = (await createTestTenant(db)).id
-  tenantB = (await createTestTenant(db)).id
-  const both = await createTestUser(db)
-  adminId = both.id
-  await linkUserToTenant(db, both.id, tenantA, 'admin')
-  await linkUserToTenant(db, both.id, tenantB, 'admin')
-  adminA = actor(both.id, 'admin')
+  const admin = await createTestUser(db)
+  adminId = admin.id
+  await linkUserToTenant(db, admin.id, tenantA, 'admin')
+  adminA = actor(admin.id, 'admin')
   const member = await createTestUser(db)
   memberId = member.id
   await linkUserToTenant(db, member.id, tenantA, 'member')
-  memberA = actor(member.id, 'member')
-  unitAdminA = actor(member.id, 'member', { [A]: 'admin' })
   groupA = await makeGroup(tenantA, [memberId])
-  groupB = await makeGroup(tenantB, [adminId])
 })
 
-describe('manage Group, per entry point', () => {
-  const calls: Array<[string, (auth: Actor) => Promise<unknown>]> = [
-    [
-      'listDomainGrantsAs',
-      auth => listDomainGrantsAs({ db, tenantId: tenantA, auth, units: kit.units }),
-    ],
-    [
-      'updateDomainSettingsAs',
-      // An unknown unit: the 403 must come before its 404.
-      auth => updateDomainSettingsAs(quiet(tenantA, auth), 'no-such-unit', { access: 'groups' }),
-    ],
-    [
-      'setDomainGrantAs',
-      auth =>
-        setDomainGrantAs(quiet(tenantA, auth), {
-          domain: 'no-such-unit',
-          groupId: groupA,
-          role: 'admin',
-        }),
-    ],
-    [
-      'removeDomainGrantAs',
-      auth => removeDomainGrantAs(quiet(tenantA, auth), { domain: A, groupId: groupA }),
-    ],
-  ]
-  for (const [name, call] of calls) {
-    it(`${name}: 403 for an ability that grants nothing, before anything else`, async () => {
-      await expect(call(powerless(adminA))).rejects.toMatchObject({
-        statusCode: 403,
-        code: 'forbidden',
-      })
-    })
-    it(`${name}: 403 for a member, and for a member granted admin of the unit`, async () => {
-      // The grant is real: the unit admin manages the unit's OWN subject…
-      expect(unitAdminA.ability.can('manage', A_SUBJECT as never)).toBe(true)
-      expect(memberA.ability.can('manage', A_SUBJECT as never)).toBe(false)
-      // …and still may not decide who holds grants.
-      await expect(call(memberA)).rejects.toMatchObject({ statusCode: 403 })
-      await expect(call(unitAdminA)).rejects.toMatchObject({ statusCode: 403 })
-    })
-  }
-
+describe('the unit check, behind manage Group', () => {
   it('a tenant admin passes the check and meets the unit check behind it', async () => {
     await expect(
       updateDomainSettingsAs(quiet(tenantA, adminA), 'no-such-unit', { access: 'groups' })
@@ -247,48 +190,6 @@ describe('manage Group, per entry point', () => {
         role: 'admin',
       })
     ).rejects.toMatchObject({ statusCode: 404, code: 'unknown_domain' })
-  })
-})
-
-describe('the tenant predicate, for an admin of two organisations', () => {
-  it('refuses a group of the other organisation (400 unknown_group) and stores nothing', async () => {
-    await expect(
-      setDomainGrantAs(quiet(tenantA, adminA), { domain: A, groupId: groupB, role: 'admin' })
-    ).rejects.toMatchObject({ statusCode: 400, code: 'unknown_group' })
-    expect(await grantsIn(tenantA, groupB)).toEqual([])
-    expect(await grantsIn(tenantB, groupB)).toEqual([])
-  })
-
-  it('lists, and removes, only the acting tenant’s grants', async () => {
-    await db
-      .insert(domainGrants)
-      .values({ tenantId: tenantB, domain: A, groupId: groupB, role: 'admin' })
-    const list = await listDomainGrantsAs({
-      db,
-      tenantId: tenantA,
-      auth: adminA,
-      units: kit.units,
-    })
-    expect(list.items.map(g => g.groupId)).not.toContain(groupB)
-    expect(list.units.map(u => u.id)).toContain(A)
-    expect(list.settings.find(s => s.domain === A)).toMatchObject({
-      access: 'tenant',
-      enabled: true,
-    })
-
-    await expect(
-      removeDomainGrantAs(quiet(tenantA, adminA), { domain: A, groupId: groupB })
-    ).rejects.toMatchObject({ statusCode: 404, code: 'domain_grant_not_found' })
-    expect(await grantsIn(tenantB, groupB)).toHaveLength(1)
-  })
-
-  it('changes the acting tenant’s settings only', async () => {
-    await updateDomainSettingsAs(quiet(tenantA, adminA), A, { access: 'groups' })
-    expect(await listDomainSettings(db, tenantA)).toContainEqual(
-      expect.objectContaining({ domain: A, access: 'groups' })
-    )
-    expect((await listDomainSettings(db, tenantB)).find(s => s.domain === A)).toBeUndefined()
-    await updateDomainSettingsAs(quiet(tenantA, adminA), A, { access: 'tenant' })
   })
 })
 

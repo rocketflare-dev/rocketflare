@@ -1,16 +1,13 @@
 /**
  * The org rules behind `routes/members.ts`, `invitations.ts`, `tenant.ts`, `tenants.ts`, `me.ts`
- * and `access-requests.ts`, tested at the SERVICE layer — independently of those routes, which an
- * app may rewrite:
+ * and `access-requests.ts`, tested at the SERVICE layer for what a request cannot cause. Who may
+ * do what, and in which organisation, is asked over HTTP (`members.test.ts`,
+ * `invitations.test.ts`, `tenants.test.ts`).
  *
- * - every entry point makes its own check from the `auth` it is handed (a CASL action, the
- *   tenant-admin or owner rule, a signed-in session) before any query, and a raw path id's shape
- *   only AFTER it, so a powerless caller is refused with the route's 403 before the 404;
- * - the tenant predicate, for a person who belongs to TWO tenants: every list, by-id read and
- *   write stays inside the auth context's tenant, and another tenant's id is the absent 404;
- * - owner-only actions (an owner promotion, a slug change, deleting the organisation), the last
- *   owner, the managed-slug refusal, the slug confirmation and the operation locks — held, and
- *   released on the error path;
+ * - each list asserts its read action, which every built-in role holds, from the `auth` it is
+ *   handed;
+ * - for a person who belongs to TWO tenants, a read or a write stays inside the auth context's;
+ * - the operation locks: held, released on the error path, and absent;
  * - an API key is confined to its own organisation and refused what is about the whole account;
  * - each activity row goes through the caller's `defer` (never inline) and each nudge through
  *   `realtime`.
@@ -20,8 +17,6 @@ import { loadConfig } from '@kit-app/config'
 import {
   accessRequests,
   activityEvents,
-  teamInvitations,
-  tenantSettings,
   tenants,
   tenantUsers,
   type User,
@@ -61,11 +56,9 @@ import {
   inviteMemberAs,
   listInvitationsAs,
   listMyPendingInvitations,
-  resendInvitationAs,
-  revokeInvitationAs,
 } from '../../src/org/invitation-admin'
 import { createInvitation } from '../../src/org/invitations'
-import { changeMemberRole, listMembers, removeMember } from '../../src/org/members'
+import { listMembers } from '../../src/org/members'
 import {
   createTenantAs,
   deleteCurrentTenant,
@@ -73,7 +66,6 @@ import {
   getCurrentTenantSettings,
   listMyTenants,
   updateCurrentTenant,
-  updateCurrentTenantSettings,
 } from '../../src/org/tenant-admin'
 import { buildAbility, emptyAbility } from '../../src/permissions/internal/abilities'
 import type { Realtime } from '../../src/realtime/internal/realtime'
@@ -176,19 +168,15 @@ let tenantB: Tenant
 /** Owner of A and admin of B: one person, two tenants. */
 let both: User
 let memberA: User
-/** A member of B only. */
-let outsider: User
 
 beforeAll(async () => {
   tenantA = await createTestTenant(db)
   tenantB = await createTestTenant(db)
   both = await createTestUser(db)
   memberA = await createTestUser(db)
-  outsider = await createTestUser(db)
   await linkUserToTenant(db, both.id, tenantA.id, 'owner')
   await linkUserToTenant(db, both.id, tenantB.id, 'admin')
   await linkUserToTenant(db, memberA.id, tenantA.id, 'member')
-  await linkUserToTenant(db, outsider.id, tenantB.id, 'member')
 })
 
 const ownerA = () => authFor(both, tenantA, 'owner')
@@ -209,112 +197,6 @@ describe('members', () => {
       message: 'You do not have permission to read TenantMember',
     })
   })
-
-  it('listMembers lists only the auth context tenant', async () => {
-    const { items, total } = await listMembers(
-      { db, tenantId: tenantB.id, auth: adminB() },
-      { page: 1, pageSize: 50 }
-    )
-    expect(items.map(m => m.userId).sort()).toEqual([both.id, outsider.id].sort())
-    expect(total).toBe(2)
-  })
-
-  it('changeMemberRole asserts manage TenantMember before the id shape', async () => {
-    await expect(
-      changeMemberRole(db, {
-        tenantId: tenantA.id,
-        targetUserId: 'not-a-uuid',
-        role: 'admin',
-        actor: asMemberA(),
-      })
-    ).rejects.toMatchObject({
-      statusCode: 403,
-      message: 'You do not have permission to manage TenantMember',
-    })
-    await expect(
-      changeMemberRole(db, {
-        tenantId: tenantA.id,
-        targetUserId: 'not-a-uuid',
-        role: 'admin',
-        actor: ownerA(),
-      })
-    ).rejects.toMatchObject({ statusCode: 404, message: 'Not found: userId' })
-  })
-
-  it('changeMemberRole cannot reach a member of another tenant', async () => {
-    await expect(
-      changeMemberRole(db, {
-        tenantId: tenantA.id,
-        targetUserId: outsider.id,
-        role: 'admin',
-        actor: ownerA(),
-      })
-    ).rejects.toMatchObject({ statusCode: 404, message: 'Member not found' })
-    const [row] = await db
-      .select()
-      .from(tenantUsers)
-      .where(and(eq(tenantUsers.tenantId, tenantB.id), eq(tenantUsers.userId, outsider.id)))
-    expect(row?.role).toBe('member')
-  })
-
-  it('only an owner assigns owner, and the last owner stays', async () => {
-    const t = await createTestTenant(db)
-    const owner = await createTestUser(db)
-    const admin = await createTestUser(db)
-    await linkUserToTenant(db, owner.id, t.id, 'owner')
-    await linkUserToTenant(db, admin.id, t.id, 'admin')
-    await expect(
-      changeMemberRole(db, {
-        tenantId: t.id,
-        targetUserId: admin.id,
-        role: 'owner',
-        actor: authFor(admin, t, 'admin'),
-      })
-    ).rejects.toMatchObject({ statusCode: 403 })
-    await expect(
-      changeMemberRole(db, {
-        tenantId: t.id,
-        targetUserId: owner.id,
-        role: 'admin',
-        actor: authFor(owner, t, 'owner'),
-      })
-    ).rejects.toMatchObject({ statusCode: 409, code: 'last_owner' })
-    await expect(
-      removeMember(db, {
-        tenantId: t.id,
-        targetUserId: owner.id,
-        actor: authFor(owner, t, 'owner'),
-        units: kit.units,
-      })
-    ).rejects.toMatchObject({ statusCode: 409, code: 'last_owner' })
-  })
-
-  it('removeMember asserts manage TenantMember before the id shape, inside its tenant', async () => {
-    await expect(
-      removeMember(db, {
-        tenantId: tenantA.id,
-        targetUserId: 'x',
-        actor: asMemberA(),
-        units: kit.units,
-      })
-    ).rejects.toMatchObject({ statusCode: 403 })
-    await expect(
-      removeMember(db, {
-        tenantId: tenantA.id,
-        targetUserId: 'x',
-        actor: ownerA(),
-        units: kit.units,
-      })
-    ).rejects.toMatchObject({ statusCode: 404, message: 'Not found: userId' })
-    await expect(
-      removeMember(db, {
-        tenantId: tenantA.id,
-        targetUserId: outsider.id,
-        actor: ownerA(),
-        units: kit.units,
-      })
-    ).rejects.toMatchObject({ statusCode: 404, message: 'Member not found' })
-  })
 })
 
 // ---- Invitations --------------------------------------------------------------------------
@@ -332,75 +214,16 @@ describe('invitations', () => {
   }
   const email = () => `invitee_${uniqueId()}@example.test`
 
-  async function inviteIn(tenant: Tenant, by: User) {
-    const { invitation } = await createInvitation(db, cfg, logger, jobs, {
-      tenantId: tenant.id,
-      email: email(),
-      role: 'member',
-      inviter: by,
-      actor: { isGlobalAdmin: false, tenantUser: { role: 'owner' } },
-    })
-    // Past the resend cooldown, so a resend can claim it.
-    await db
-      .update(teamInvitations)
-      .set({ lastSentAt: new Date(Date.now() - 3_600_000) })
-      .where(eq(teamInvitations.id, invitation.id))
-    return invitation
-  }
-
-  it('every tenant entry point asserts its action before anything else', async () => {
-    const none = powerless(ownerA())
-    const { deps } = writeDeps(tenantA.id, none)
+  it('listInvitationsAs asserts read Invitation first', async () => {
     await expect(
-      listInvitationsAs({ db, tenantId: tenantA.id, auth: none }, { page: 1, pageSize: 20 })
+      listInvitationsAs(
+        { db, tenantId: tenantA.id, auth: powerless(ownerA()) },
+        { page: 1, pageSize: 20 }
+      )
     ).rejects.toMatchObject({
       statusCode: 403,
       message: 'You do not have permission to read Invitation',
     })
-    const manage = { statusCode: 403, message: 'You do not have permission to manage Invitation' }
-    await expect(inviteMemberAs(deps, { email: email(), role: 'member' })).rejects.toMatchObject(
-      manage
-    )
-    await expect(bulkInviteAs(deps, { emails: [email()], role: 'member' })).rejects.toMatchObject(
-      manage
-    )
-    await expect(resendInvitationAs(deps, 'not-a-uuid')).rejects.toMatchObject(manage)
-    await expect(revokeInvitationAs(deps, 'not-a-uuid')).rejects.toMatchObject(manage)
-    expect(jobs.sent).toHaveLength(0)
-    // A member reads, never manages.
-    const member = writeDeps(tenantA.id, asMemberA()).deps
-    await expect(inviteMemberAs(member, { email: email(), role: 'member' })).rejects.toMatchObject(
-      manage
-    )
-  })
-
-  it('a raw id is checked after the permission', async () => {
-    const { deps } = writeDeps(tenantA.id, ownerA())
-    await expect(resendInvitationAs(deps, 'nope')).rejects.toMatchObject({
-      statusCode: 404,
-      message: 'Not found: id',
-    })
-    await expect(revokeInvitationAs(deps, 'nope')).rejects.toMatchObject({
-      statusCode: 404,
-      message: 'Not found: id',
-    })
-  })
-
-  it('lists, resends and revokes only inside the auth context tenant', async () => {
-    const inA = await inviteIn(tenantA, both)
-    const inB = await inviteIn(tenantB, both)
-    const { items } = await listInvitationsAs(
-      { db, tenantId: tenantA.id, auth: ownerA() },
-      { page: 1, pageSize: 100 }
-    )
-    expect(items.map(i => i.id)).toContain(inA.id)
-    expect(items.map(i => i.id)).not.toContain(inB.id)
-
-    const { deps } = writeDeps(tenantA.id, ownerA())
-    await expect(resendInvitationAs(deps, inB.id)).rejects.toMatchObject({ statusCode: 404 })
-    await expect(revokeInvitationAs(deps, inB.id)).rejects.toMatchObject({ statusCode: 404 })
-    const [row] = await db.select().from(teamInvitations).where(eq(teamInvitations.id, inB.id))
-    expect(row?.revokedAt).toBeNull()
   })
 
   it('invite: the email job, the nudge, then a deferred member.invited row', async () => {
@@ -437,33 +260,6 @@ describe('invitations', () => {
     const rows = await activityRows(tenantA.id, 'member.bulk_invited')
     expect(rows.length).toBe(before + 1)
     expect(rows.at(-1)?.metadata).toMatchObject({ invited: 1, total: 2, role: 'member' })
-  })
-
-  it('resend and revoke: deferred invitation.resent / invitation.revoked rows, revoke nudges', async () => {
-    const inv = await inviteIn(tenantA, both)
-    const resend = writeDeps(tenantA.id, ownerA())
-    await resendInvitationAs(resend.deps, inv.id)
-    expect(
-      (await activityRows(tenantA.id, 'invitation.resent')).filter(r => r.subjectId === inv.id)
-    ).toHaveLength(0)
-    await resend.activity.flush()
-    expect(
-      (await activityRows(tenantA.id, 'invitation.resent')).filter(r => r.subjectId === inv.id)
-    ).toHaveLength(1)
-
-    const revoke = writeDeps(tenantA.id, ownerA())
-    await revokeInvitationAs(revoke.deps, inv.id)
-    expect(revoke.activity.pending()).toBe(1)
-    await revoke.activity.flush()
-    expect(
-      (await activityRows(tenantA.id, 'invitation.revoked')).filter(r => r.subjectId === inv.id)
-    ).toHaveLength(1)
-    expect(await revoke.rt.events()).toEqual([
-      expect.objectContaining({
-        tenantId: tenantA.id,
-        event: expect.objectContaining({ type: 'invitation.changed', payload: { id: inv.id } }),
-      }),
-    ])
   })
 
   it('an admin cannot invite an owner', async () => {
@@ -524,35 +320,6 @@ describe('the current tenant', () => {
     ).toBe(tenantB.id)
   })
 
-  it('a rename is admin-level; a slug change owner-only; nothing written when refused', async () => {
-    const { deps, activity } = writeDeps(tenantA.id, asMemberA())
-    await expect(updateCurrentTenant(deps, { name: 'Nope' })).rejects.toMatchObject({
-      statusCode: 403,
-      message: 'Only admins can update the organisation',
-    })
-    const admin = writeDeps(tenantB.id, adminB())
-    await expect(
-      updateCurrentTenant(admin.deps, { slug: `slug-${uniqueId()}` })
-    ).rejects.toMatchObject({
-      statusCode: 403,
-      message: 'Only the organisation owner can do this',
-    })
-    expect(activity.pending() + admin.activity.pending()).toBe(0)
-    const [b] = await db.select().from(tenants).where(eq(tenants.id, tenantB.id))
-    expect(b?.slug).toBe(tenantB.slug)
-  })
-
-  it('a managed slug is 409 idp_managed, keeping the same slug is not', async () => {
-    const { deps } = writeDeps(tenantA.id, ownerA(), idpManaged)
-    await expect(updateCurrentTenant(deps, { slug: `other-${uniqueId()}` })).rejects.toMatchObject({
-      statusCode: 409,
-      code: 'idp_managed',
-    })
-    await expect(updateCurrentTenant(deps, { slug: tenantA.slug })).resolves.toMatchObject({
-      id: tenantA.id,
-    })
-  })
-
   it('a rename touches only this tenant, nudges, and defers tenant.updated', async () => {
     const { deps, activity, rt } = writeDeps(tenantB.id, adminB())
     const name = `Renamed ${uniqueId()}`
@@ -572,26 +339,6 @@ describe('the current tenant', () => {
         event: expect.objectContaining({ type: 'tenant.changed' }),
       }),
     ])
-  })
-
-  it('settings: admin-level, this tenant only, a deferred tenant.settings_updated row', async () => {
-    const member = writeDeps(tenantA.id, asMemberA())
-    await expect(
-      updateCurrentTenantSettings(member.deps, { timezone: 'Europe/London' })
-    ).rejects.toMatchObject({ statusCode: 403, message: 'Only admins can update settings' })
-
-    await getCurrentTenantSettings({ db, tenantId: tenantA.id, auth: ownerA() })
-    const { deps, activity } = writeDeps(tenantB.id, adminB())
-    await updateCurrentTenantSettings(deps, { timezone: 'Asia/Tokyo' })
-    const [a] = await db
-      .select()
-      .from(tenantSettings)
-      .where(eq(tenantSettings.tenantId, tenantA.id))
-    expect(a?.timezone).not.toBe('Asia/Tokyo')
-    expect(activity.pending()).toBe(1)
-    const before = (await activityRows(tenantB.id, 'tenant.settings_updated')).length
-    await activity.flush()
-    expect((await activityRows(tenantB.id, 'tenant.settings_updated')).length).toBe(before + 1)
   })
 
   describe('delete', () => {
@@ -618,31 +365,6 @@ describe('the current tenant', () => {
     })
     const exists = async (id: string) =>
       (await db.select().from(tenants).where(eq(tenants.id, id))).length === 1
-
-    it('is 404 tenancy_mode_single in single mode, before the owner check', async () => {
-      const { t, admin } = await victim()
-      await expect(
-        deleteCurrentTenant(deps(t, admin, { cfg: single }), t.slug)
-      ).rejects.toMatchObject({ statusCode: 404, code: 'tenancy_mode_single' })
-    })
-
-    it('is owner-only', async () => {
-      const { t, admin } = await victim()
-      await expect(deleteCurrentTenant(deps(t, admin), t.slug)).rejects.toMatchObject({
-        statusCode: 403,
-        message: 'Only the organisation owner can do this',
-      })
-      expect(await exists(t.id)).toBe(true)
-    })
-
-    it('needs the slug typed back', async () => {
-      const { t, owner } = await victim()
-      await expect(deleteCurrentTenant(deps(t, owner), 'wrong')).rejects.toMatchObject({
-        statusCode: 400,
-        code: 'confirmation_mismatch',
-      })
-      expect(await exists(t.id)).toBe(true)
-    })
 
     it('refuses while the lock is held, and leaves the tenant', async () => {
       const { t, owner } = await victim()

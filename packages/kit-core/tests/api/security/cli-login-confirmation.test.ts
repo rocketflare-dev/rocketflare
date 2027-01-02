@@ -118,13 +118,16 @@ describe('CLI sign-in confirmation', () => {
     )
     expect(unauthenticated.status).toBe(401)
     const { tenant, cookie } = await member()
-    const res = await request(
-      '/auth/cli/confirm',
-      { method: 'POST', headers: { ...cookie, Origin: APP } },
-      { env: env(), json: { redirectUri: 'https://other.example/callback' } }
-    )
-    expect(res.status).toBe(400)
-    expect(await json(res)).toMatchObject({ code: 'invalid_redirect_uri' })
+    // Signed out too: the address is refused before the session is looked at.
+    for (const session of [cookie, {}]) {
+      const res = await request(
+        '/auth/cli/confirm',
+        { method: 'POST', headers: { ...session, Origin: APP } },
+        { env: env(), json: { redirectUri: 'https://other.example/callback' } }
+      )
+      expect(res.status).toBe(400)
+      expect(await json(res)).toMatchObject({ code: 'invalid_redirect_uri' })
+    }
     expect(await keysOf(tenant.id)).toHaveLength(0)
   })
 

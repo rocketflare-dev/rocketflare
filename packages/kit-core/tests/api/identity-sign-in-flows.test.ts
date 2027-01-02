@@ -1,16 +1,17 @@
 /**
- * The identity layer's sign-in flows called directly, with no route in front of them: every
- * security check the `/auth/*` example routes used to hold now lives in `api/auth/`, so each is
- * proven here on its own — an app that rewrites a login route keeps them by calling these.
+ * The identity layer's sign-in flows called directly, with no route in front of them, for the cases
+ * their routes' own tests do not ask (`auth-magic-link.test.ts`, `auth-cli.test.ts`,
+ * `auth-session.test.ts`, `security/magic-link-verify-origin.test.ts`):
  *
- * - the Origin check (`assertSameOrigin`) and the return-path rule (`safeRedirectPath`);
+ * - what the Origin check (`assertSameOrigin`) lets through, and the return-path rule
+ *   (`safeRedirectPath`);
  * - the OAuth flow cookie: its attributes, single use, a mismatched or missing state, the provider
  *   it names, and the return path re-validated when read;
  * - account linking: an existing link wins, an unverified address never links or admits, a
  *   blocked person is refused, link mode needs the same signed-in person;
- * - the magic link: single use, expiry, the Origin check before the token is touched;
- * - the CLI's loopback-only `redirect_uri`, checked before the session is looked at;
- * - the session cookie's attributes, and select-tenant's membership check.
+ * - the magic link: expiry;
+ * - the CLI mints nothing without a session or an organisation;
+ * - the session cookie's attributes.
  */
 
 import { loadConfig } from '@kit-app/config'
@@ -20,7 +21,7 @@ import {
   createTestEnv,
   testHub,
 } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
-import { createTestTenant, createTestUser, uniqueId } from '@rocketflare/kit-testkit/fixtures/auth'
+import { createTestUser, uniqueId } from '@rocketflare/kit-testkit/fixtures/auth'
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -31,12 +32,7 @@ import {
   OAUTH_STATE_COOKIE_NAME,
   SESSION_COOKIE_NAME,
 } from '../../src/identity/sessions/cookies'
-import { selectSessionTenant } from '../../src/identity/sessions/session-actions'
-import {
-  cliLoginStart,
-  confirmCliLogin,
-  validateCliRedirectUri,
-} from '../../src/identity/sign-in/cli-login'
+import { confirmCliLogin } from '../../src/identity/sign-in/cli-login'
 import { safeRedirectPath } from '../../src/identity/sign-in/internal/login-redirects'
 import { establishSession } from '../../src/identity/sign-in/login'
 import { issueMagicLinkToken, MAGIC_LINK_TTL_MS } from '../../src/identity/sign-in/magic-link'
@@ -101,16 +97,6 @@ describe('assertSameOrigin', () => {
   ])('passes %s', (_, headers) => {
     expect(() => assertSameOrigin(cfg, `${APP}/x`, new Headers(headers))).not.toThrow()
   })
-
-  it.each([
-    ['a cross-site fetch', { 'Sec-Fetch-Site': 'cross-site' }],
-    ['a foreign Origin', { Origin: 'https://evil.example' }],
-    ['a foreign Referer with no Origin', { Referer: 'https://evil.example/page' }],
-  ])('refuses %s with 403 csrf_failed', (_, headers) => {
-    expect(() => assertSameOrigin(cfg, `${APP}/x`, new Headers(headers))).toThrow(
-      expect.objectContaining({ statusCode: 403, code: 'csrf_failed' })
-    )
-  })
 })
 
 describe('safeRedirectPath', () => {
@@ -149,32 +135,6 @@ describe('the session cookie', () => {
       .from(userSessions)
       .where(eq(userSessions.id, session.sessionId))
     expect(cookie?.options.expires).toEqual(row?.expiresAt)
-  })
-})
-
-describe('selectSessionTenant', () => {
-  it('refuses a tenant the person does not belong to, and leaves the session as it was', async () => {
-    const user = await createTestUser(db)
-    const other = await createTestTenant(db)
-    const { jar } = memoryJar()
-    const session = await establishSession(
-      { db, config: openCfg },
-      jar,
-      { ip: null, userAgent: null },
-      user
-    )
-    await expect(
-      selectSessionTenant(
-        db,
-        { session: { id: session.sessionId }, user: { id: user.id } },
-        other.id
-      )
-    ).rejects.toMatchObject({ statusCode: 403 })
-    const [row] = await db
-      .select({ selected: userSessions.selectedTenantId })
-      .from(userSessions)
-      .where(eq(userSessions.id, session.sessionId))
-    expect(row?.selected).toBeNull()
   })
 })
 
@@ -417,17 +377,6 @@ describe('verifyMagicLinkSignIn', () => {
     return { next, ...jar }
   }
 
-  it('signs in once: 303 to the return path, and the second use is invalid_token', async () => {
-    const user = await createTestUser(db)
-    const { token } = await issueMagicLinkToken(db, user.email, '/settings')
-    const first = await verify(token)
-    expect(first.next).toEqual({ location: '/settings', status: 303 })
-    expect(first.set.some(c => c.name === SESSION_COOKIE_NAME)).toBe(true)
-    const second = await verify(token)
-    expect(second.next.location).toBe('/login?error=invalid_token')
-    expect(second.set).toHaveLength(0)
-  })
-
   it('refuses an expired link', async () => {
     const user = await createTestUser(db)
     const { token } = await issueMagicLinkToken(db, user.email, null)
@@ -442,62 +391,9 @@ describe('verifyMagicLinkSignIn', () => {
       vi.useRealTimers()
     }
   })
-
-  it('refuses a cross-site post before the token is touched', async () => {
-    const user = await createTestUser(db)
-    const { token } = await issueMagicLinkToken(db, user.email, null)
-    await expect(
-      verify(token, new Headers({ Origin: 'https://evil.example' }))
-    ).rejects.toMatchObject({ code: 'csrf_failed' })
-    expect((await verify(token)).next.status).toBe(303)
-  })
-
-  it('never redirects off the origin, whatever the form or the stored path say', async () => {
-    const user = await createTestUser(db)
-    const { token } = await issueMagicLinkToken(db, user.email, null)
-    const res = await verify(token, sameOriginHeaders(), { redirectTo: 'https://evil.example' })
-    expect(res.next).toEqual({ location: '/', status: 303 })
-  })
 })
 
 describe('CLI login', () => {
-  it.each([
-    ['http://127.0.0.1:4000/callback', true],
-    ['http://localhost:4000/callback', true],
-    ['https://127.0.0.1:4000/callback', false],
-    ['http://evil.example/callback', false],
-    ['http://127.0.0.1:4000/other', false],
-    ['http://127.0.0.1:4000/callback?x=1', false],
-    ['http://user:pw@127.0.0.1:4000/callback', false],
-  ])('%s → allowed %s', (uri, ok) => {
-    expect(validateCliRedirectUri(uri) !== null).toBe(ok)
-  })
-
-  it('refuses a non-loopback redirect_uri before looking at the session', async () => {
-    const currentAuth = vi.fn(async () => null)
-    await expect(
-      cliLoginStart({ redirectUri: 'https://evil.example/callback' }, currentAuth)
-    ).rejects.toMatchObject({ statusCode: 400, code: 'invalid_redirect_uri' })
-    await expect(
-      confirmCliLogin(
-        { db, cfg: { APP_SLUG: 'rocketflare' }, defer: () => {} },
-        { redirectUri: 'https://evil.example/callback' },
-        currentAuth
-      )
-    ).rejects.toMatchObject({ statusCode: 400, code: 'invalid_redirect_uri' })
-    expect(currentAuth).not.toHaveBeenCalled()
-  })
-
-  it('sends a signed-out browser to the login page with a return URL back to /auth/cli', async () => {
-    const next = await cliLoginStart(
-      { redirectUri: 'http://127.0.0.1:4000/callback', state: 's1' },
-      async () => null
-    )
-    const target = new URL(next.location, APP)
-    expect(target.pathname).toBe('/login')
-    expect(target.searchParams.get('returnUrl')).toMatch(/^\/auth\/cli\?redirect_uri=/)
-  })
-
   it('mints nothing without a session or without an organisation', async () => {
     const input = { redirectUri: 'http://127.0.0.1:4000/callback' }
     await expect(

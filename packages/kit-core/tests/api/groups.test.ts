@@ -6,6 +6,7 @@
 
 import { groupMembers, groups, groupTypes, tenantUsers } from '@kit-app/db/schema'
 import { documentGroups, documents } from '@rocketflare/kit-ai/schema'
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import {
   createTestSession,
   createTestTenant,
@@ -20,6 +21,9 @@ import { and, eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
 
 const db = setupTestDatabase()
+
+/** Row-level security off, a mode an app may run: only the query's own tenant filter is left. */
+const queryFilterOnly = createTestEnv({ TENANT_SCOPE_MODE: 'off' })
 
 let tenantId: string
 let ownerCookie: Record<string, string>
@@ -99,6 +103,23 @@ describe('group types and groups', () => {
     )
     expect(res.status).toBe(403)
     expect(await json(res)).toMatchObject({ statusCode: 403 })
+
+    const { type, group } = await makeGroup()
+    const asMember = (method: string, path: string, body?: unknown) =>
+      request(path, { method, headers: memberCookie }, body === undefined ? {} : { json: body })
+    const byId = `/api/groups/${group.id}`
+    for (const [method, path, body] of [
+      ['PATCH', `/api/groups/types/${type.id}`, { name: 'Nope' }],
+      ['DELETE', `/api/groups/types/${type.id}`],
+      ['POST', '/api/groups', { groupTypeId: type.id, name: 'Nope' }],
+      ['GET', byId],
+      ['PATCH', byId, { name: 'Nope' }],
+      ['DELETE', byId],
+      ['POST', `${byId}/members`, { userIds: [memberUserId] }],
+      ['DELETE', `${byId}/members/${memberUserId}`],
+      ['PUT', `/api/members/${memberUserId}/groups`, { groupIds: [group.id] }],
+    ] as const)
+      expect((await asMember(method, path, body)).status, `${method} ${path}`).toBe(403)
   })
 
   it('GET /mine is every member, and lists only their own groups', async () => {
@@ -125,7 +146,10 @@ describe('tenant isolation', () => {
     const other = await createTestTenantWithUser(db, 'owner')
     const cookie = sessionCookieHeader(await createTestSession(db, other.user.id, other.tenant.id))
 
-    expect((await request(`/api/groups/${group.id}`, { headers: cookie })).status).toBe(404)
+    expect(
+      (await request(`/api/groups/${group.id}`, { headers: cookie }, { env: queryFilterOnly }))
+        .status
+    ).toBe(404)
     const lists = await json<{ items: unknown[] }>(
       await request('/api/groups', { headers: cookie })
     )
@@ -142,6 +166,84 @@ describe('tenant isolation', () => {
     )
     expect(res.status).toBe(400)
     expect(await json(res)).toMatchObject({ code: 'unknown_group' })
+  })
+
+  it('another tenant’s owner cannot change or delete our type and group, nor put people across', async () => {
+    const { type, group } = await makeGroup()
+    await request(
+      `/api/groups/${group.id}/members`,
+      { method: 'POST', headers: ownerCookie },
+      { json: { userIds: [memberUserId] } }
+    )
+    const other = await createTestTenantWithUser(db, 'owner')
+    const headers = sessionCookieHeader(await createTestSession(db, other.user.id, other.tenant.id))
+    const asOther = (method: string, path: string, body?: unknown) =>
+      request(path, { method, headers }, { env: queryFilterOnly, ...(body ? { json: body } : {}) })
+
+    const byId = `/api/groups/${group.id}`
+    for (const [method, path, body] of [
+      ['PATCH', `/api/groups/types/${type.id}`, { name: 'Taken' }],
+      ['DELETE', `/api/groups/types/${type.id}?force=1`],
+      ['POST', '/api/groups', { groupTypeId: type.id, name: 'Smuggled' }],
+      ['PATCH', byId, { name: 'Taken' }],
+      ['DELETE', `${byId}?force=1`],
+      ['POST', `${byId}/members`, { userIds: [other.user.id] }],
+      ['DELETE', `${byId}/members/${memberUserId}`],
+    ] as const)
+      expect((await asOther(method, path, body)).status, `${method} ${path}`).toBe(404)
+
+    // Our person in one of their groups, our group or our person on the People page: 400.
+    const theirType = await json<{ id: string }>(
+      await asOther('POST', '/api/groups/types', { name: 'Theirs' })
+    )
+    const theirs = await json<{ id: string }>(
+      await asOther('POST', '/api/groups', { groupTypeId: theirType.id, name: 'Theirs' })
+    )
+    for (const [method, path, body, code] of [
+      ['POST', `/api/groups/${theirs.id}/members`, { userIds: [memberUserId] }, 'not_a_member'],
+      ['PUT', `/api/members/${memberUserId}/groups`, { groupIds: [] }, 'not_a_member'],
+      ['PUT', `/api/members/${other.user.id}/groups`, { groupIds: [group.id] }, 'unknown_group'],
+    ] as const) {
+      const res = await asOther(method, path, body)
+      expect(res.status, `${method} ${path}`).toBe(400)
+      expect(await json(res)).toMatchObject({ code })
+    }
+
+    // Nothing of ours is listed there, whatever the filter.
+    const ids = async (path: string) =>
+      (await json<{ items: { id: string }[] }>(await asOther('GET', path))).items.map(i => i.id)
+    expect(await ids('/api/groups/types')).toEqual([theirType.id])
+    expect(await ids(`/api/groups?typeId=${type.id}`)).toEqual([])
+
+    // And nothing of ours moved.
+    const ours = await json<{ name: string; typeName: string; members: { userId: string }[] }>(
+      await request(byId, { headers: ownerCookie })
+    )
+    expect(ours).toMatchObject({ name: group.name, typeName: type.name })
+    expect(ours.members.map(m => m.userId)).toEqual([memberUserId])
+  })
+
+  it('GET /mine names only the groups of the organisation the session is in', async () => {
+    const { group } = await makeGroup()
+    const both = await createTestTenantWithUser(db, 'owner')
+    await linkUserToTenant(db, both.user.id, tenantId, 'member')
+    await request(
+      `/api/groups/${group.id}/members`,
+      { method: 'POST', headers: ownerCookie },
+      { json: { userIds: [both.user.id] } }
+    )
+    const mine = async (tid: string) =>
+      (
+        await json<{ items: { id: string }[] }>(
+          await request(
+            '/api/groups/mine',
+            { headers: sessionCookieHeader(await createTestSession(db, both.user.id, tid)) },
+            { env: queryFilterOnly }
+          )
+        )
+      ).items.map(g => g.id)
+    expect(await mine(tenantId)).toEqual([group.id])
+    expect(await mine(both.tenant.id)).toEqual([])
   })
 })
 
