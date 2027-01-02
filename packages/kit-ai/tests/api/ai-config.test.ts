@@ -6,7 +6,7 @@
  */
 
 import { loadConfig } from '@kit-app/config'
-import { aiConfigs } from '@kit-app/db/schema'
+import { activityEvents, aiConfigs } from '@kit-app/db/schema'
 import {
   aiConfigSchema,
   aiReadinessSchema,
@@ -30,6 +30,9 @@ import { describe, expect, it } from 'vitest'
 import { resolveDecisions } from '../../src/models/internal/resolve'
 
 const db = setupTestDatabase()
+
+/** Row-level security off, a mode an app may run: only the query's own tenant filter is left. */
+const queryFilterOnly = createTestEnv({ TENANT_SCOPE_MODE: 'off' })
 
 async function actor(role: 'owner' | 'admin' | 'member' = 'admin') {
   const { user, tenant } = await createTestTenantWithUser(db, role)
@@ -66,7 +69,9 @@ describe('POST /api/ai/config', () => {
       { json: anthropic('Main') }
     )
     expect(res.status).toBe(201)
-    const body = aiConfigSchema.parse(await json(res))
+    // As sent: parsing would drop a field the contract does not name, and hide a leak.
+    const sent = await json(res)
+    const body = aiConfigSchema.parse(sent)
     expect(body).toMatchObject({
       tenantId: a.tenant.id,
       scope: 'chat',
@@ -77,8 +82,8 @@ describe('POST /api/ai/config', () => {
       thinking: { enabled: false },
       serviceTier: null,
     })
-    expect(body).not.toHaveProperty('apiKey')
-    expect(body).not.toHaveProperty('apiKeyEnc')
+    expect(sent).not.toHaveProperty('apiKey')
+    expect(sent).not.toHaveProperty('apiKeyEnc')
     const [row] = await db.select().from(aiConfigs).where(eq(aiConfigs.id, body.id))
     expect(row?.apiKeyEnc).toBeTruthy()
     expect(row?.apiKeyEnc).not.toContain('sk-ant')
@@ -128,6 +133,38 @@ describe('POST /api/ai/config', () => {
     expect(await decrypt(rowA?.apiKeyEnc ?? '', process.env.OAUTH_ENCRYPTION_KEY as string)).toBe(
       'sk-ant-A-0123456789abcdef'
     )
+
+    expect(
+      (
+        await db
+          .select({ type: activityEvents.type, userId: activityEvents.userId })
+          .from(activityEvents)
+          .where(
+            and(eq(activityEvents.tenantId, a.tenant.id), eq(activityEvents.subjectId, first.id))
+          )
+          .orderBy(activityEvents.createdAt)
+      ).map(r => [r.type, r.userId])
+    ).toEqual([
+      ['ai_config.created', a.user.id],
+      ['ai_config.updated', a.user.id],
+    ])
+
+    // A new endpoint needs the key again: a stored key is never sent to another host.
+    const moved = await request(
+      '/api/ai/config',
+      { method: 'POST', headers: a.cookie },
+      {
+        json: {
+          label: 'A',
+          provider: 'anthropic',
+          model: 'claude-opus-4-1',
+          baseUrl: 'https://elsewhere.example',
+        },
+      }
+    )
+    expect(moved.status).toBe(400)
+    expect(await json(moved)).toMatchObject({ statusCode: 400, code: 'api_key_required' })
+    expect(await db.select().from(aiConfigs).where(eq(aiConfigs.id, first.id))).toEqual([rowA])
 
     // Make B the default → A loses it, exactly one default in the scope.
     const swap = aiConfigSchema.parse(
@@ -316,7 +353,7 @@ describe('GET /api/ai/config + DELETE', () => {
       { json: anthropic('Theirs') }
     )
     const list = await json<{ items: Array<Record<string, unknown>> }>(
-      await request('/api/ai/config', { headers: a.cookie })
+      await request('/api/ai/config', { headers: a.cookie }, { env: queryFilterOnly })
     )
     expect(list.items.map(i => i.label)).toEqual(['Mine'])
     for (const item of list.items) {
@@ -325,7 +362,13 @@ describe('GET /api/ai/config + DELETE', () => {
       expect(item.hasCredential).toBe(true)
     }
     expect(
-      (await request(`/api/ai/config/${mine.id}`, { method: 'DELETE', headers: b.cookie })).status
+      (
+        await request(
+          `/api/ai/config/${mine.id}`,
+          { method: 'DELETE', headers: b.cookie },
+          { env: queryFilterOnly }
+        )
+      ).status
     ).toBe(404)
     expect(
       (await request(`/api/ai/config/${mine.id}`, { method: 'DELETE', headers: a.cookie })).status

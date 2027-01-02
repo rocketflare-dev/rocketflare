@@ -150,16 +150,26 @@ describe('POST /api/ai/documents/ingest + /search', () => {
     )
     expect(only.hits.map(h => h.documentId)).toEqual([docs[0]?.id])
 
-    // Another tenant: nothing to find, and the documents are 404.
+    // Another tenant: nothing to find, and the documents are 404. Row-level security is
+    // off, a mode an app may run: only each query's own tenant filter is left.
     const b = await actor()
+    const filterOnly = fakeEmbeddingsEnv({ TENANT_SCOPE_MODE: 'off' })
     expect(
-      searchResponseSchema.parse(await json(await search(b.cookie, env, { query: 'volcano' }))).hits
+      searchResponseSchema.parse(
+        await json(await search(b.cookie, filterOnly, { query: 'volcano' }))
+      ).hits
     ).toEqual([])
     expect(
-      (await request(`/api/ai/documents/${docs[0]?.id}`, { headers: b.cookie }, { env })).status
+      (
+        await request(
+          `/api/ai/documents/${docs[0]?.id}`,
+          { headers: b.cookie },
+          { env: filterOnly }
+        )
+      ).status
     ).toBe(404)
     const bList = await json<{ items: unknown[] }>(
-      await request('/api/ai/documents', { headers: b.cookie }, { env })
+      await request('/api/ai/documents', { headers: b.cookie }, { env: filterOnly })
     )
     expect(bList.items).toEqual([])
   })

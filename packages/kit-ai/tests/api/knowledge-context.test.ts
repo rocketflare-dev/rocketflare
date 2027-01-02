@@ -10,7 +10,7 @@
 
 import { createApp } from '@kit-app/api/index'
 import { loadConfig } from '@kit-app/config'
-import { aiUsage } from '@kit-app/db/schema'
+import { activityEvents, aiUsage } from '@kit-app/db/schema'
 import { kit } from '@kit-app/kit'
 import { contracts } from '@kit-app/shared/contracts'
 import type { JobEnvelope } from '@kit-app/shared/jobs'
@@ -406,6 +406,18 @@ describe('POST /api/ai/documents/contextualize', () => {
       enqueued: 0,
       remaining: 0,
     })
+    // One row for the request that enqueued, none for the one that had nothing to do.
+    expect(
+      await db
+        .select({ userId: activityEvents.userId, metadata: activityEvents.metadata })
+        .from(activityEvents)
+        .where(
+          and(
+            eq(activityEvents.tenantId, a.tenantId),
+            eq(activityEvents.type, 'document.contextualize_requested')
+          )
+        )
+    ).toEqual([{ userId: a.userId, metadata: expect.objectContaining({ enqueued: 1 }) }])
   })
 
   it('the facets count visible documents with no context, 0 without the flag', async () => {

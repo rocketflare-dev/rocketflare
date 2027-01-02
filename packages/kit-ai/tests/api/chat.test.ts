@@ -13,7 +13,7 @@
  */
 
 import { decode as decodeProto } from '@ag-ui/proto'
-import { aiUsage } from '@kit-app/db/schema'
+import { activityEvents, aiUsage } from '@kit-app/db/schema'
 import { chatRunResultSchema, KIT_CUSTOM_EVENTS } from '@rocketflare/kit-contracts/ai/agui'
 import {
   conversationSchema,
@@ -65,6 +65,9 @@ overrideResolveChatForTests(async () => {
 })
 
 const db = setupTestDatabase()
+
+/** Row-level security off, a mode an app may run: only the query's own tenant filter is left. */
+const queryFilterOnly = createTestEnv({ TENANT_SCOPE_MODE: 'off' })
 
 function script(s: FakeScript) {
   state.error = null
@@ -122,6 +125,12 @@ describe('POST /api/chat/conversations', () => {
       model: 'fake-model',
       lastMessageAt: null,
     })
+    expect(
+      await db
+        .select({ type: activityEvents.type, userId: activityEvents.userId })
+        .from(activityEvents)
+        .where(and(eq(activityEvents.tenantId, a.tenant.id), eq(activityEvents.subjectId, conv.id)))
+    ).toEqual([{ type: 'conversation.created', userId: a.user.id }])
 
     state.client = null
     const res = await request(
@@ -410,6 +419,25 @@ describe('ownership, listing, deletion', () => {
     )
     expect(list.items.map(i => i.id)).not.toContain(conv.id)
     expect((await request(`/api/chat/conversations/${conv.id}`)).status).toBe(401)
+  })
+
+  it('a person in two organisations reads, continues and deletes each thread only in its own', async () => {
+    const a = await actor()
+    script([{ text: 'x' }])
+    const conv = await createConversation(a.cookie, 'Here')
+    const { tenant: elsewhere } = await createTestTenantWithUser(db)
+    await linkUserToTenant(db, a.user.id, elsewhere.id, 'member')
+    const headers = sessionCookieHeader(await createTestSession(db, a.user.id, elsewhere.id))
+    const env = queryFilterOnly
+    const path = `/api/chat/conversations/${conv.id}`
+    expect((await request(path, { headers }, { env })).status).toBe(404)
+    expect((await send(headers, conv.id, 'hi', env)).status).toBe(404)
+    expect((await request(path, { method: 'DELETE', headers }, { env })).status).toBe(404)
+    const list = await json<{ items: unknown[]; pagination: { total: number } }>(
+      await request('/api/chat/conversations', { headers }, { env })
+    )
+    expect(list).toMatchObject({ items: [], pagination: { total: 0 } })
+    expect((await request(path, { headers: a.cookie })).status).toBe(200)
   })
 
   it('lists mine, most recent first, paginated; delete cascades messages', async () => {
