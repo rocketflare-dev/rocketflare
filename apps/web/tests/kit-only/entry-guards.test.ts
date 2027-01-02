@@ -68,12 +68,10 @@ describe('each kit script started through a symlinked path does its work', () =>
     expect(r.status).toBe(status)
   })
 
-  it('scripts/kit-manifest.mjs --check, rekey-check.mjs and b1.mjs report (up to date or not)', () => {
+  it('scripts/kit-manifest.mjs --check reports (up to date or not)', () => {
     const manifest = runLinked('scripts/kit-manifest.mjs', ['--check'])
     expect(manifest.output).toMatch(/release\.json/)
     expect([0, 1]).toContain(manifest.status)
-    expect(runLinked('scripts/codemod/rekey-check.mjs', []).output).toMatch(/^rekey-check: /)
-    expect(runLinked('scripts/codemod/b1.mjs', []).output).toMatch(/The move, by package/)
   })
 
   it('the security audit’s guard hook still refuses while an audit is active', () => {

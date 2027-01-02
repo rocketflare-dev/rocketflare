@@ -9,12 +9,10 @@
  *                                               0.x paths (`./layout-0x-paths.json`) and the
  *                                               packages' `exports`
  *   node scripts/codemod/layout.mjs --sizes     modules per folder, with the folders over the limit
- *   node scripts/codemod/layout.mjs --graph     imports between the top-level folders of each package
- *                                               (before the move only: it reads the planner)
  *
- * Once a package has moved, its files are read from its folder and each is traced back
- * to its 0.x path through the rules (`layoutOrigin`), or to `LAYOUT[id].added` (`movedFiles`), so
- * a module moved later is one rule edit and `--write`, never a hand edit of the tree.
+ * The files are read from the packages' folders and each is traced back to its 0.x path through
+ * the rules (`layoutOrigin`), or to `LAYOUT[id].added` (`plannedFiles`), so a module moved later is
+ * one rule edit and `--write`, never a hand edit of the tree.
  *
  * Kit repository only (`kitOnly`).
  */
@@ -42,8 +40,7 @@ const W = 'apps/web/src'
  * The folder-prefix roots the map placed the packages by before the layout: a file's subpath
  * was its path under the longest `from` with `to` put in front (`apps/web/src/api/services/jobs.ts`
  * in kit-core was `./services/jobs`). Kept for one purpose: the "before" column of the reviewed
- * tree and the ledger re-key check (`./rekey-check.mjs`), which map today's keys back to the ones
- * the ledger carried before the layout. Nothing places a file by them.
+ * tree. Nothing places a file by them.
  */
 export const PREFIX_ROOTS = Object.freeze({
   'kit-contracts': [['packages/shared/src/', '']],
@@ -104,14 +101,8 @@ export const folderOf = dest => {
   return d === '.' ? '' : d
 }
 
-/** The top-level folder of a destination (`''` for a root file, its `internal/` and `tables/` included). */
-export const areaOf = dest => {
-  const top = dest.includes('/') ? dest.split('/')[0] : ''
-  return top === 'internal' || top === 'tables' ? '' : top
-}
-
 /**
- * Every placement: `files` is `[{ pkg, file, tier, lines }]` (the planner's list, tier `public`,
+ * Every placement: `files` is `[{ pkg, file, tier, lines }]` (`plannedFiles`, tier `public`,
  * `kit-internal` or `private`). Returns `{ placed: [{ …, dest, subpath, rule }], problems }`,
  * where a problem is a file no rule places, a destination two files share, or a rule that places
  * nothing. A module made after the move has no 0.x path (`file: null`) and is placed where it is
@@ -213,28 +204,6 @@ export function unexplainedSizes(placed, layout = LAYOUT) {
         out.push(`${pkg}/${folder}: 1 file`)
       }
     }
-  }
-  return out
-}
-
-/**
- * Imports between the top-level folders of one package, from the planner's file edges
- * (`{ from, to }` repo paths): `Map<pkg, Map<"a → b", count>>`, self-edges dropped.
- */
-export function areaGraph(placed, fileEdges) {
-  const where = new Map(placed.map(p => [p.file, p]))
-  const out = new Map()
-  for (const e of fileEdges) {
-    const a = where.get(e.from)
-    const b = where.get(e.to)
-    if (!a || !b || a.pkg !== b.pkg) continue
-    const x = areaOf(a.dest) || '(root)'
-    const y = areaOf(b.dest) || '(root)'
-    if (x === y) continue
-    if (!out.has(a.pkg)) out.set(a.pkg, new Map())
-    const m = out.get(a.pkg)
-    const k = `${x} → ${y}`
-    m.set(k, (m.get(k) ?? 0) + 1)
   }
   return out
 }
@@ -424,13 +393,13 @@ function packageModules(root, id) {
 }
 
 /**
- * Once a package has moved, the files are the packages' folders: each module with its tier read
+ * The layout's files, read from the packages' folders: each module with its tier read
  * from the map at its place, and its 0.x path traced back through the rules (`layoutOrigin`), or
  * `file: null` when `LAYOUT[id].added` lists it. A module the rules cannot trace, traces to two
  * 0.x paths, or that the map's tier would put elsewhere is a problem; so is an `added` entry with
  * no file.
  */
-function movedPlan(root, packages = LAYOUT_PACKAGES, layout = LAYOUT) {
+export function plannedFiles(root, { packages = LAYOUT_PACKAGES, layout = LAYOUT } = {}) {
   const files = []
   const problems = []
   // The 0.x paths that existed: history a later move never edits.
@@ -477,55 +446,7 @@ function movedPlan(root, packages = LAYOUT_PACKAGES, layout = LAYOUT) {
   return { files, problems }
 }
 
-/** After the move: the planner's file list, read from the packages' folders. */
-export const movedFiles = root =>
-  movedPlan(
-    root,
-    LAYOUT_PACKAGES.filter(id => isMoved(id, root))
-  ).files
-
-/** After the move: what the rules, the lists and the folders disagree on. */
-export const movedProblems = root =>
-  movedPlan(
-    root,
-    LAYOUT_PACKAGES.filter(id => isMoved(id, root))
-  ).problems
-
 // ---------------------------------------------------------------- the CLI
-
-const LAID = new Set(LAYOUT_PACKAGES)
-
-/**
- * The planner's file list for the twelve packages, with tiers (`./b1.mjs`'s placement step: the
- * boundary lint's classifier over the map's scope), and, with `edges`, its file-level imports.
- */
-export async function plannedFiles(root, { edges = false } = {}) {
-  const moved = LAYOUT_PACKAGES.filter(id => isMoved(id, root))
-  const done = movedPlan(root, moved)
-  if (moved.length === LAYOUT_PACKAGES.length) {
-    if (edges)
-      throw new Error('layout: --graph reads the planner, which needs the tree before the move')
-    return { files: done.files, fileEdges: [], problems: done.problems }
-  }
-  // Some packages still to move: theirs from the planner, the moved ones' from their folders.
-  const { planMove } = await import('./b1.mjs')
-  const plan = planMove(root, { placementOnly: !edges })
-  const files = plan.moves
-    // A companion (type tests, their tsconfigs) or a command moves beside `src/`, outside it.
-    .filter(m => LAID.has(m.pkg) && m.dest.startsWith(`packages/${m.pkg}/src/`))
-    .map(m => ({
-      pkg: m.pkg,
-      file: m.file,
-      tier: entryTier(m.pkg, m.file) ?? 'private',
-      lines: m.lines,
-    }))
-  const fileEdges = edges ? plan.fileEdges.filter(e => e.how !== 'vi.mock') : []
-  return {
-    files: [...done.files, ...files],
-    fileEdges,
-    problems: [...done.problems, ...plan.problems],
-  }
-}
 
 /**
  * What `--write` writes, as `{ outputs: [[file, text]], problems }` with each file relative to
@@ -534,7 +455,7 @@ export async function plannedFiles(root, { edges = false } = {}) {
  * problem the outputs are empty. `pnpm kit:regen` runs it first.
  */
 export async function layoutOutputs(root) {
-  const { files, problems: planProblems } = await plannedFiles(root)
+  const { files, problems: planProblems } = plannedFiles(root)
   const { placed, problems: placeProblems } = placeAll(files)
   const problems = [...planProblems.map(p => `${p.file}: ${p.error}`), ...placeProblems]
   if (problems.length > 0) return { outputs: [], problems }
@@ -555,13 +476,7 @@ const treeLabels = {
 
 async function main(argv) {
   const root = path.resolve(import.meta.dirname, '../..')
-  const {
-    files,
-    fileEdges,
-    problems: planProblems,
-  } = await plannedFiles(root, {
-    edges: argv.includes('--graph'),
-  })
+  const { files, problems: planProblems } = plannedFiles(root)
   const { placed, problems } = placeAll(files)
   const all = [...planProblems.map(p => `${p.file}: ${p.error}`), ...problems]
   if (argv.includes('--tree')) {
@@ -599,27 +514,6 @@ async function main(argv) {
         : '\nEvery folder is inside the limits or has a listed reason.'
     )
   }
-  if (argv.includes('--graph')) {
-    for (const [pkg, m] of areaGraph(placed, fileEdges)) {
-      console.log(`\n${pkg}: imports between its top-level folders`)
-      const areas = [...new Set([...m.keys()].flatMap(k => k.split(' → ')))].sort()
-      for (const a of areas) {
-        const out = [...m].filter(([k]) => k.startsWith(`${a} → `))
-        const inn = [...m].filter(([k]) => k.endsWith(` → ${a}`))
-        console.log(
-          `  ${a.padEnd(16)} imports ${String(out.length).padStart(2)} folders (${out.reduce((s, [, n]) => s + n, 0)}), imported by ${String(inn.length).padStart(2)} (${inn.reduce((s, [, n]) => s + n, 0)})`
-        )
-      }
-      const pairs = [...m].filter(([k]) => m.has(k.split(' → ').reverse().join(' → ')))
-      if (pairs.length > 0) {
-        console.log(
-          `  two-way: ${[...new Set(pairs.map(([k]) => k.split(' → ').sort().join(' ↔ ')))].join(', ')}`
-        )
-      }
-      if (argv.includes('--edges'))
-        for (const [k, n] of [...m].sort()) console.log(`    ${k} (${n})`)
-    }
-  }
   if (all.length > 0) {
     console.log(`\n${all.length} problem(s):\n  ${all.join('\n  ')}`)
     return 1
@@ -627,7 +521,6 @@ async function main(argv) {
   return 0
 }
 
-// Not a top-level await: `./b1.mjs` imports this module, so main() runs once it has evaluated.
 if (isEntry(import.meta.url)) {
   main(process.argv.slice(2)).then(code => process.exit(code))
 }
