@@ -13,10 +13,12 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { pluginIdProblem } from '../../src/plugins/internal/plugin-lib.mjs'
 import {
   applyPackagePlan,
+  awaitsFinish,
   exitOf,
   exportCommand,
   exportPackage,
   fetchPackageRelease,
+  finishCommands,
   installedPackage,
   isPackageSource,
   outsideKitEntries,
@@ -166,6 +168,119 @@ function unchanged(t: SealedTree, run: () => any) {
   expect(status(t)).toBe('')
   return result
 }
+
+describe('plugin add --no-checks, then plugin finish', () => {
+  /** `orders`, then `stock`, which requires it and declares toml material and a binding. */
+  let stock: PluginRepo
+  const STOCK_UI = 'apps/web/src/plugins/stock/ui.ts'
+  beforeAll(() => {
+    stock = pluginRepo()
+    made.push(stock.root)
+    const text = (rel: string) => (V100[rel] as string).replaceAll('orders', 'stock')
+    const files = Object.fromEntries(
+      Object.keys(V100)
+        .filter(rel => V100[rel] != null && !rel.startsWith('scaffold/'))
+        .map(rel => [rel, text(rel)])
+    )
+    const manifest = JSON.parse(files['plugin.json'] as string)
+    stock.publish('1.0.0', {
+      ...files,
+      'plugin.json': `${JSON.stringify({
+        ...manifest,
+        scaffold: { assembly: { ui: STOCK_UI } },
+        requires: { plugins: ['orders'] },
+        bindings: [{ type: 'kv_namespace', binding: 'STOCK_CACHE' }],
+        crons: ['0 3 * * *'],
+      })}\n`,
+      [`scaffold/${STOCK_UI}`]: "export const stockUi = { id: 'stock' }\n",
+    })
+  })
+  const planStock = (t: SealedTree) => {
+    const got = fetchPackageRelease({
+      root: t.root,
+      gitDir: stock.root,
+      ref: 'orders-v1.0.0',
+      subdir: SUBDIR,
+      id: 'stock',
+    })
+    if ('problems' in got) throw new Error(got.problems.join('\n'))
+    return planPackageAdd({
+      root: t.root,
+      release: readPackageRelease(got, { id: 'stock', version: '1.0.0' }),
+      names,
+      format: identityFormatter,
+      source: { repo: stock.root, subdir: SUBDIR, version: '1.0.0', commit: null },
+      today: TODAY,
+      installedIds: [ID],
+    })
+  }
+
+  /** The commands that exist in this kit, standing in for what they write: one file each, from the whole tree. */
+  const tools = ['test-tiers.mjs', 'provision.ts', 'unit-doors.mjs', 'plugin-api-doc.mjs']
+  function kitApp() {
+    const t = app()
+    for (const tool of tools) t.write(`packages/kit-tools/bin/${tool}`, '// a command\n')
+    t.write('package.json', `${JSON.stringify({ name: 'my-app', scripts: { types: 'x' } })}\n`)
+    t.write('pnpm-lock.yaml', "lockfileVersion: '9.0'\n\nimporters:\n")
+    commit(t, 'commands')
+    return t
+  }
+  const runner = (t: SealedTree, ran: string[]) => (cmd: string, args: string[]) => {
+    const line = [path.basename(cmd), ...args].join(' ')
+    ran.push(line)
+    const installed = JSON.parse(read(t, '.rocketflare.json')).surfaces.map((s: any) => s.id)
+    if (args[0] === 'install')
+      t.write(
+        'pnpm-lock.yaml',
+        `lockfileVersion: '9.0'\n\nimporters:\n${installed.map((id: string) => `\n  packages/plugin-${id}:\n`).join('')}`
+      )
+    else t.write(`generated/${args.at(-1)?.replaceAll('/', '-')}.txt`, `${installed.join()}\n`)
+    return { status: 0 }
+  }
+
+  it('writes the tree the ordinary adds write, each command once', () => {
+    const one = kitApp()
+    const ranOne: string[] = []
+    for (const plan of [() => planAdd(one), () => planStock(one)]) {
+      const r = applyPackagePlan({
+        root: one.root,
+        plan: plan(),
+        run: runner(one, ranOne),
+        allowDirty: true,
+      })
+      expect(r.exitCode).toBe(0)
+    }
+
+    const all = kitApp()
+    const ranAll: string[] = []
+    const run = runner(all, ranAll)
+    for (const plan of [() => planAdd(all), () => planStock(all)]) {
+      const p = plan()
+      expect(p.status).toBe('plan')
+      applyPackagePlan({ root: all.root, plan: { ...p, commands: [] }, run, allowDirty: true })
+    }
+    expect(ranAll).toEqual([])
+    expect([ID, 'stock'].map(id => awaitsFinish(all.root, id))).toEqual([true, true])
+    for (const c of finishCommands(all.root, [ID, 'stock'])) run(c.cmd, c.args)
+    expect([ID, 'stock'].map(id => awaitsFinish(all.root, id))).toEqual([false, false])
+
+    expect(snapshot(all.root)).toEqual(snapshot(one.root))
+    // Every command any plan names, once, in the order of the plan that names them all.
+    expect(new Set(ranAll)).toEqual(new Set(ranOne))
+    expect(ranAll).toEqual(ranOne.slice(-ranAll.length))
+  })
+
+  it('leaves out what no plugin declares', () => {
+    const t = kitApp()
+    applyPackagePlan({ root: t.root, plan: planAdd(t), run: runner(t, []) })
+    expect(finishCommands(t.root, [ID]).map(c => c.id)).toEqual([
+      'install',
+      'tiers',
+      'unit-doors',
+      'plugin-api-doc',
+    ])
+  })
+})
 
 describe('plugin add (a package)', () => {
   it('plans every write, then writes exactly those: package, scaffold, barrels, dependency, records', () => {

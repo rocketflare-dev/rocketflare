@@ -327,9 +327,8 @@ jobs:
       - name: The tests this job runs
         run: node scripts/copy-tests.mjs plugins > "$RUNNER_TEMP/copy-tests.txt"
       # `pnpm plugin add` never copies a migration — the HOST numbers the DDL in its own journal
-      # (§16) — so `db:generate` after each install and one `db:migrate:ci` at the end is the whole
-      # of it, exactly what a person does locally. Each `plugin add --apply` ends with
-      # `pnpm plugin check` over the tree it wrote.
+      # (§16) — so one `db:generate` for them all and one `db:migrate:ci` is the whole of it. Each
+      # plugin is only copied (`--no-checks`); `plugin finish` installs and generates once for all.
       - name: Install the CI plugins
         run: |
           set -euo pipefail
@@ -342,22 +341,17 @@ jobs:
             spec="$repo"
             if [ -n "$ref" ]; then spec="$repo@$ref"; fi
             echo "::group::plugin add $spec"
-            # `--allow-dirty` because the PREVIOUS plugin's `db:generate` left migration files in
-            # the tree; the checkout itself is pristine.
+            # `--allow-dirty` because the PREVIOUS plugin's files are in the tree; the checkout
+            # itself is pristine.
             if [ -n "$subdir" ]; then
-              pnpm plugin add "$spec" --subdir "$subdir" --apply --allow-dirty
+              pnpm plugin add "$spec" --subdir "$subdir" --apply --no-checks --allow-dirty
             else
-              pnpm plugin add "$spec" --apply --allow-dirty
+              pnpm plugin add "$spec" --apply --no-checks --allow-dirty
             fi
-            version=$(node --input-type=module -e "
-              import { readManifest } from './packages/kit-tools/src/repository/internal/manifest.mjs'
-              const { manifest } = readManifest()
-              const s = (manifest?.surfaces ?? []).find(s => s.id === '$id')
-              process.stdout.write(s?.source?.version ?? 'unpinned')
-            ")
-            pnpm db:generate --name "plugin-$id-$version"
             echo "::endgroup::"
           done < "$RUNNER_TEMP/ci-plugins.tsv"
+          pnpm plugin finish
+          pnpm db:generate --name ci-plugins
           # Staged, as an adopter commits an install: the source scanners read `git ls-files`.
           git add -A
       - name: Apply the generated migrations
@@ -366,5 +360,8 @@ jobs:
         run: |
           pnpm test:db:up
           pnpm db:migrate:ci
+      # What the gate does not hold. Its typecheck step compiles every plugin, so not here.
+      - name: pnpm plugin check
+        run: node packages/kit-tools/bin/plugin.mjs check --no-typecheck
       # The same gate a copy runs, over the listed tests.
       - run: TEST_FILES_FROM="$RUNNER_TEMP/copy-tests.txt" pnpm gate

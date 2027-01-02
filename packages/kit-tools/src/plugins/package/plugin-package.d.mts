@@ -177,8 +177,14 @@ export function planPackageRemove(input: {
 }): PackagePlan
 export function renderPackagePlan(
   plan: PackagePlan,
-  options?: { label?: string; source?: string | null }
+  options?: { label?: string; source?: string | null; copyOnly?: boolean }
 ): string[]
+/** The one command that ends a run of `plugin add --no-checks`. */
+export const FINISH_COMMAND: string
+/** The union of the installed plugins' plan commands, in a plan's order. */
+export function finishCommands(root: string, ids: readonly string[]): PackagePlan['commands']
+/** Whether plugin `id` is copied in but absent from `pnpm-lock.yaml`. */
+export function awaitsFinish(root: string, id: string): boolean
 export function applyPackagePlan(input: {
   root: string
   plan: PackagePlan

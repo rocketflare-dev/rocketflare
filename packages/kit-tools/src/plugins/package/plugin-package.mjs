@@ -164,6 +164,9 @@ export const PLUGIN_PACKAGE_EXPORTS = Object.freeze([
   './build',
 ])
 /** Inside a plugin's folder in its repository, the release notes: beside the package, never installed. */
+/** The one command that ends a run of `plugin add --no-checks`. */
+export const FINISH_COMMAND = 'pnpm plugin finish'
+
 const NOTES_DIR = 'docs/upgrades/'
 /**
  * Reserved beside the package for a later kit's release signatures: excused when unlisted, never
@@ -1020,6 +1023,31 @@ function commandsFor(root, pluginJson, { declarations }) {
   if (declarations && bindings && rootScripts(root).types)
     cmds.push({ id: 'types', cmd: 'pnpm', args: ['types'] })
   return cmds
+}
+
+/**
+ * What `plugin add --no-checks` left out, for every installed plugin package at once: the union of
+ * their plans' commands, in a plan's order. Each reads the whole tree, so one run of each does.
+ */
+export function finishCommands(root, ids) {
+  const manifests = ids.map(id =>
+    tryJson(path.join(root, packageDirOf(id), PACKAGE_PLUGIN_MANIFEST))
+  )
+  return commandsFor(
+    root,
+    { bindings: manifests.flatMap(m => m?.bindings ?? []) },
+    { declarations: manifests.some(declaresToml) }
+  )
+}
+
+/**
+ * Whether plugin `id`'s package is copied in but not installed: `pnpm-lock.yaml` has no importer
+ * for its folder, which `plugin add --no-checks` leaves until `plugin finish`. False with no lockfile.
+ */
+export function awaitsFinish(root, id) {
+  const lock = path.join(root, 'pnpm-lock.yaml')
+  if (!existsSync(lock)) return false
+  return !readFileSync(lock, 'utf8').includes(`\n  ${packageDirOf(id)}:\n`)
 }
 
 const rootScripts = root => tryJson(path.join(root, 'package.json'))?.scripts ?? {}
@@ -2035,8 +2063,14 @@ function packageScaffoldBorn(root, into, pluginJson, { names = null, format = nu
 
 // ------------------------------------------------------------------ text
 
-/** The plan as lines a person reads before `--apply`. */
-export function renderPackagePlan(plan, { label = 'this app', source = null } = {}) {
+/**
+ * The plan as lines a person reads before `--apply`. `copyOnly` is `--no-checks`: the commands wait
+ * for one `plugin finish`.
+ */
+export function renderPackagePlan(
+  plan,
+  { label = 'this app', source = null, copyOnly = false } = {}
+) {
   const verb = { add: 'Add', upgrade: 'Upgrade', remove: 'Remove', rewire: 'Rewire' }[plan.command]
   const lines = []
   const version =
@@ -2186,7 +2220,7 @@ export function renderPackagePlan(plan, { label = 'this app', source = null } = 
     section(
       plan.command === 'remove'
         ? 'Toml declarations left (a live resource may hold data: remove its blocks from BOTH tomls and the resource by hand)'
-        : 'Toml declarations, written to BOTH tomls by `pnpm provision declarations` after the files',
+        : `Toml declarations, written to BOTH tomls by ${copyOnly ? '`pnpm plugin finish`' : '`pnpm provision declarations` after the files'}`,
       plan.declarations
     )
   for (const n of plan.notes) lines.push('', `note: ${n}`)
@@ -2207,7 +2241,9 @@ export function renderPackagePlan(plan, { label = 'this app', source = null } = 
       }
     }
   }
-  if (plan.commands.length > 0)
+  if (plan.commands.length > 0 && copyOnly)
+    lines.push('', 'Copied only (--no-checks). Then, once for every plugin:', `  ${FINISH_COMMAND}`)
+  else if (plan.commands.length > 0)
     lines.push(
       '',
       'Then, in order:',

@@ -173,7 +173,8 @@ JSON's fields (added to, never renamed). `tests/config/golden-formats.test.ts` h
 
 `plugin add`, `upgrade` and `remove` share the upgrader's pieces (`src/plugins/package/plugin-package.mjs`): extend
 those, never copy them. Deletes are written first and records last. An add refuses a scaffold path the app
-already holds with other bytes. A plugin outside the kit's range is a warning; a kit name it uses that is gone
+already holds with other bytes. A plan's commands read the whole tree, never one plugin's part of it:
+`plugin finish` runs them once for every plugin `add --no-checks` copied. A plugin outside the kit's range is a warning; a kit name it uses that is gone
 fails.
 
 ### The tree lock
