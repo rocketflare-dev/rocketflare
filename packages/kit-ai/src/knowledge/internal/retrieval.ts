@@ -41,6 +41,7 @@ import { type KitDatabase, rows } from '@rocketflare/kit-core/db/client'
 import { started } from '@rocketflare/kit-core/db/internal/in-order'
 import { traceEmbed, traceStep } from '@rocketflare/kit-core/observability/internal/context'
 import { rerankOutcomeAttributes } from '@rocketflare/kit-core/observability/internal/genai-attributes'
+import { type Logger, loggerFor } from '@rocketflare/kit-core/observability/logger'
 import type { AccessScope } from '@rocketflare/kit-core/permissions/internal/access'
 import { and, eq, gte, inArray, isNull, lt, or, type SQL, sql } from 'drizzle-orm'
 import type { AiConfig } from '../../config'
@@ -160,6 +161,8 @@ export interface SearchChunksRequest extends Omit<SearchRequest, 'filters'> {
    * waits on the ledger. Absent = written alongside the passage lookup and awaited with it.
    */
   defer?: (write: () => Promise<unknown>) => void
+  /** The caller's logger (a request's, with its id); absent = one built from the config. */
+  logger?: Pick<Logger, 'warn'>
 }
 
 /** A hit, with where it came from. `platform` = a tenant-less platform document. */
@@ -524,7 +527,7 @@ async function runSearch(
       tenantVector = await embedQuery(embeddings, request.query, usage, access)
       // The pre-platform behaviour: an embedder that answers no vector is an empty search.
       if (!tenantVector && !searchPlatform) {
-        await writeUsage(db, request, usage)
+        await writeUsage(db, cfg, request, usage)
         return {
           hits: [],
           semantic,
@@ -626,7 +629,7 @@ async function runSearch(
       fused.map(f => f.item.id),
       searchPlatform ? platformSources : []
     ),
-    writeUsage(db, request, usage),
+    writeUsage(db, cfg, request, usage),
   ])
   return {
     semantic,
@@ -662,12 +665,14 @@ async function runSearch(
  */
 function writeUsage(
   db: AiSpendDatabase,
+  cfg: AiConfig,
   request: SearchChunksRequest,
   usage: KnowledgeUsageInput[]
 ): Promise<void> {
   if (usage.length === 0) return Promise.resolve()
-  if (!request.defer) return recordKnowledgeUsage(db, usage)
-  request.defer(() => recordKnowledgeUsage(db, usage))
+  const logger = request.logger ?? loggerFor(cfg, {})
+  if (!request.defer) return recordKnowledgeUsage(db, usage, logger)
+  request.defer(() => recordKnowledgeUsage(db, usage, logger))
   return Promise.resolve()
 }
 

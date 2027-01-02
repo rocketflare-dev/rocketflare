@@ -365,7 +365,7 @@ describe('searching platform documents', () => {
   }
 
   it('finds platform passages only when the source is named, beside the tenant’s own', async () => {
-    const { source, tenant, env, cfg } = await seeded()
+    const { source, tenant, user, env, cfg } = await seeded()
     const scope = fullAccessScope(tenant.id)
     const without = await searchChunks(db, cfg, testPlatform(env), scope, {
       query: 'invite teammate',
@@ -373,7 +373,7 @@ describe('searching platform documents', () => {
     })
     expect(without.map(h => h.title)).toEqual(['Our onboarding'])
 
-    const ctx = makeRequestCtx({ db, env, tenantId: tenant.id, role: 'member' })
+    const ctx = makeRequestCtx({ db, env, tenantId: tenant.id, userId: user.id, role: 'member' })
     const both = await searchKnowledge(ctx, { query: 'invite teammate', platformSources: [source] })
     expect(both.semantic).toBe('used')
     const platformHit = both.hits.find(h => h.platform)
@@ -432,8 +432,8 @@ describe('searching platform documents', () => {
     const [row] = await platformRows(source)
     expect(row?.embeddingModel).toBe('text-embedding-3-small')
 
-    const { tenant } = await createTestTenantWithUser(db, 'member')
-    const ctx = makeRequestCtx({ db, env, tenantId: tenant.id })
+    const { tenant, user } = await createTestTenantWithUser(db, 'member')
+    const ctx = makeRequestCtx({ db, env, tenantId: tenant.id, userId: user.id })
     const aiRuns = stubs(env).ai?.runs.length ?? 0
     openAiCalls.length = 0
     const result = await searchKnowledge(ctx, {

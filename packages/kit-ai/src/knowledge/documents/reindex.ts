@@ -206,6 +206,7 @@ export async function reembedBatch(
       await indexDocument(db, cfg, platform, tenantId, doc.id, {
         embeddings,
         markFailedOnError: false,
+        logger,
       })
       reembedded++
     } catch (err) {

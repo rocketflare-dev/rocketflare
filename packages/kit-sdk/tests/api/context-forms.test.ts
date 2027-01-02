@@ -11,6 +11,7 @@
 
 import * as schema from '@kit-app/db/schema'
 import type { CoreUnit } from '@rocketflare/kit-core/units/units'
+import { createTestTenantWithUser } from '@rocketflare/kit-testkit/fixtures/auth'
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { makeAgentToolContext, makeJobCtx, makeToolCtx } from '@rocketflare/kit-testkit/unit'
 import { describe, expect, it } from 'vitest'
@@ -61,7 +62,8 @@ describe('the agent lists, from ctx.units', () => {
 
 describe('toolCtx', () => {
   it('hands a tool the run’s platform, which searchKnowledge reads', async () => {
-    const tool = makeToolCtx({ db, tenantId: crypto.randomUUID() })
+    const { tenant, user } = await createTestTenantWithUser(db)
+    const tool = makeToolCtx({ db, tenantId: tenant.id, userId: user.id })
     expect(tool.platform.ai).toBeDefined()
     const result = await searchKnowledge(tool, { query: 'nothing indexed here' })
     expect(result.hits).toEqual([])

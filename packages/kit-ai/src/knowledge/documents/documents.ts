@@ -197,6 +197,7 @@ export async function ingestDocumentText(
     defer: Defer
     jobs: DocumentJobs
     tracer?: Tracer
+    logger?: Pick<Logger, 'warn'>
     /** The app's units (`unitsOf(c)`): what the index enqueues next (facts, a context). */
     units: readonly CoreUnit[]
     /** The app's contracts (`contractsOf(c)`): the flags that decide what is enqueued. */
@@ -221,7 +222,7 @@ export async function ingestDocumentText(
       visibility: access.visibility,
       groupIds: access.groupIds,
     },
-    { units, contracts, jobs, tracer }
+    { units, contracts, jobs, tracer, logger: deps.logger }
   )
   // A duplicate wrote nothing, so there is nothing to record: the document's own ingest was.
   if (!deduplicated) {
@@ -393,7 +394,7 @@ export async function listDocuments(
  * `SearchHit`, so they are stripped here.
  */
 export async function searchDocuments(
-  deps: Omit<DocumentAiDeps, 'tenantId'> & { defer: Defer },
+  deps: Omit<DocumentAiDeps, 'tenantId'> & { defer: Defer; logger?: Pick<Logger, 'warn'> },
   request: SearchRequest
 ): Promise<SearchResponse> {
   const { db, cfg, platform, auth, defer } = deps
@@ -405,6 +406,7 @@ export async function searchDocuments(
   const { hits, lexical } = await searchKnowledgeChunks(db, cfg, platform, accessScopeOf(auth), {
     ...request,
     defer,
+    logger: deps.logger,
   })
   const ids = [...new Set(hits.map(hit => hit.documentId))]
   return {
