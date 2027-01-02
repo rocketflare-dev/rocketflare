@@ -154,7 +154,7 @@ jobs:
       # `defaultPlugins` (what a fresh clone gets: empty) plus the canaries in .github/ci-plugins.json.
       - id: plugins
         name: How many plugins CI installs
-        run: node scripts/default-plugins.mjs --ci --github-output
+        run: exit 1
       - id: paths
         name: Which copy jobs the change reaches
         env:
