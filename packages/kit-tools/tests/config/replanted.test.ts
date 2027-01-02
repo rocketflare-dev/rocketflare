@@ -1,8 +1,7 @@
 /**
  * `.rocketflare.json` `replanted`: the record a replant from 0.x leaves, its one schema and reader
  * (`release-manifest.mjs`), and the role phase's reading of it (`legacyRoleFromManifest`). The key
- * is additive and optional, so the format stays 1 and every other reader passes over it. The
- * reading of this checkout's own record is kit-only: `apps/web/tests/kit-only/kit-tools/replanted.test.ts`.
+ * is additive and optional, so the format stays 1 and every other reader passes over it.
  */
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import os from 'node:os'

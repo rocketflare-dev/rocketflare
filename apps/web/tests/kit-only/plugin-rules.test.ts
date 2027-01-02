@@ -850,7 +850,7 @@ describe('the plugin barrels', () => {
  */
 describe('the closed sets a plugin opens', () => {
   it('widen for what is installed', () => {
-    // The kit's exact set is `tests/kit-only/kit-makeup.test.ts`: an app adds core job types of its
+    // The kit's exact set is `tests/kit-only/contract-builders.test.ts`: an app adds core job types of its
     // own. A plugin may only WIDEN the kit's set — the property the whole "variants are data" change
     // bought. Which types a particular plugin adds is that plugin's own test to make.
     expectTypeOf<CoreJobType>().toMatchTypeOf<JobType>()

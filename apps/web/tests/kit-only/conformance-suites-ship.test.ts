@@ -8,10 +8,12 @@ import { readKitLists } from '@rocketflare/kit-tools/repository/internal/kit-lis
 import { describe, expect, it } from 'vitest'
 
 const REPO = path.resolve(__dirname, '../../../..')
-/** The suites the driver checks (`checks/driver/`) run. */
+/** The driver checks (`checks/driver/`), the host they open the database with and the suites they run. */
 const SUITES = [
   path.join(REPO, 'packages/kit-testkit/src/conformance/index.ts'),
   path.join(REPO, 'packages/kit-testkit/src/conformance/database.ts'),
+  path.join(REPO, 'packages/kit-testkit/src/conformance/database-host.ts'),
+  path.join(REPO, 'packages/kit-testkit/checks/driver/driver.test.ts'),
 ]
 
 describe('the database conformance suites', () => {

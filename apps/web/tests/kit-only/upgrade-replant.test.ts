@@ -207,7 +207,8 @@ describe(`a ${BEFORE_REFUSAL} copy, whose own upgrader knows no replant`, () => 
     app = makeApp('before', BEFORE_REFUSAL, BEFORE_REFUSAL)
   })
 
-  it.each(HANDED_OVER_FLAGS.map(f => [label(f), f]))(
+  // The refuser reads only `--to` of what it is handed: every other flag is its own describe's.
+  it.each([[], ['--apply']].map(f => [label(f), f]))(
     'hands `--to 1.0.0 %s` to the refuser, which refuses it',
     (_name, flags) => {
       const r = upgrade(app, ['--to', REPLANT_RELEASE, ...flags])

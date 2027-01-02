@@ -1,8 +1,8 @@
 /**
- * The kit's own release manifest, `packages/kit-tools/release.json`, against this checkout: it is
- * what `pnpm kit:manifest` would write now, `kit:verify` finds the tree clean against it, and the
- * rename touches no file it covers, so a copy's first `kit:verify` is green (`kit.yml`'s renamed
- * job runs that end to end). Kit-only: it pins the kit's exact makeup and its maintainer tooling.
+ * The rename touches no file the kit's release manifest (`packages/kit-tools/release.json`) covers,
+ * so a copy's first `kit:verify` is green (`kit.yml`'s renamed job runs that end to end). That the
+ * manifest is this checkout's is the gate's `verify` step (`kit:verify --strict`). Kit-only: it pins
+ * the kit's exact makeup.
  */
 import { describe, expect, it } from 'vitest'
 import { readKitLists } from '../../../../packages/kit-tools/src/repository/internal/kit-lists.mjs'
@@ -19,25 +19,8 @@ import {
   RELEASE_MANIFEST,
   scaffoldFiles,
 } from '../../../../packages/kit-tools/src/upgrade/release-manifest.mjs'
-import { renderReport, verifyTree } from '../../../../packages/kit-tools/src/upgrade/verify-lib.mjs'
-import { releaseManifestState } from '../../../../scripts/kit-manifest.mjs'
-import { ADDED_PLUGINS } from './added-plugins'
 
 const REPO_ROOT = new URL('../../../..', import.meta.url).pathname
-
-describe('the release manifest of this checkout', () => {
-  it('is what pnpm kit:manifest writes now', () => {
-    expect(releaseManifestState(REPO_ROOT).fresh, `run pnpm kit:manifest`).toBe(true)
-  })
-
-  it('kit:verify finds the fifteen sealed packages (fourteen kit packages and the example plugin) clean against it', () => {
-    const report = verifyTree(REPO_ROOT)
-    expect(report.mode).toBe('kit')
-    expect(report.status, renderReport(report)).toBe('clean')
-    // Plus each plugin package kit.yml's plugins job installs, checked against its own release.
-    expect(report.checked?.packages).toBe(15 + ADDED_PLUGINS.size)
-  })
-})
 
 describe('the rename and the sealed packages', () => {
   const { packages } = listSealedFiles(REPO_ROOT)
