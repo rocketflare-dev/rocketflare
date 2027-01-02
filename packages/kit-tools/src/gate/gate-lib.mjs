@@ -130,8 +130,9 @@ export const GATE_USAGE = `usage: pnpm gate [step…] [--skip <step>]… [--keep
   pnpm gate --skip test     every step but that one (for iterating locally — CI never skips)
   pnpm gate --keep-going    run every step and report every failure
   pnpm gate --changed       only what the branch changed (since the merge base with origin/main,
-                            plus uncommitted files) — for local commits; the full gate runs
-                            before a push. --changed=<ref> names the base
+                            plus uncommitted files) — for local commits. Its last line says
+                            whether that is enough to push (only documents changed) or the
+                            full gate runs first. --changed=<ref> names the base
   pnpm gate --failed        every step, the test step only over what the last \`pnpm test\` left
                             failing (\`pnpm test --failed\`); the full gate runs before a push
   pnpm gate --pull-request  for CI: every step; on a pull request of nothing but documents or a

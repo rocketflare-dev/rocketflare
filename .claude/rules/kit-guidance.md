@@ -55,4 +55,4 @@ comment, nothing else. A new folder's guidance is a `KIT.md` and a copy of a stu
 - Before you cut a line, find where its fact survives, and add it there first when it does not
 - A file you move: search its old path in code, tests, skills and workflows
 - **No test asserts the wording of guidance**, only its paths, commands and flags
-- Then run `node .claude/skills/rf-agent-docs/check.mjs` and `pnpm test kit-only`
+- Then run `node .claude/skills/rf-context/check.mjs` and `pnpm test kit-only`

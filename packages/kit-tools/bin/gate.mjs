@@ -45,7 +45,7 @@ import {
 } from '../src/gate/test-tiers.mjs'
 import { openTimings, packageWatcher } from '../src/gate/timings.mjs'
 import { readTypecheckScope, typecheckCommand } from '../src/gate/typecheck-scope.mjs'
-import { pullRequestChange } from '../src/gate/untested-change.mjs'
+import { localChange, pullRequestChange } from '../src/gate/untested-change.mjs'
 import { isKitRepository } from '../src/repository/kit-repository.mjs'
 
 const startedAt = Date.now()
@@ -118,6 +118,8 @@ if (args.changed === null && args.steps.includes('typecheck')) {
   if (scope.why) steps.typecheck.display += `\n· ${scope.why}`
 }
 let partial = false
+/** `--changed` over nothing that could change a result: its pass is enough for a push. */
+let enoughToPush = false
 // `TEST_FILES_FROM` narrows the test step to a list (packages/kit-tools/bin/test.mjs): said, so a
 // narrowed gate never reads as the full one.
 const listed = !args.failed && args.changed === null ? process.env.TEST_FILES_FROM : undefined
@@ -146,11 +148,22 @@ if (args.changed !== null) {
   console.log(
     `gate --changed: ${changed.length} path(s) since ${base.base.slice(0, 10)} (${base.label})`
   )
-  if ('full' in plan) console.log(`· ${plan.full} — running the full gate`)
-  else if (changed.length === 0) {
+  if (changed.length === 0) {
     console.log('✔ nothing changed — nothing to gate')
     process.exit(0)
-  } else {
+  }
+  const local = localChange(ROOT, base.base)
+  if ('files' in local) {
+    enoughToPush = true
+    partial = true
+    console.log('· only documents, generated references or versions: no full gate is needed')
+    Object.assign(
+      steps,
+      changedSteps({ lint: existing, typecheck: [], build: [], test: {} }, base.base)
+    )
+    steps.test = readersStep(base.base)
+  } else if ('full' in plan) console.log(`· ${plan.full} — running the full gate`)
+  else {
     Object.assign(steps, changedSteps(plan, base.base))
     partial = true
   }
@@ -172,19 +185,20 @@ if (args.pullRequest && args.steps.includes('test') && !listed) {
     if (process.env.GITHUB_STEP_SUMMARY) {
       appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${said}\n`)
     }
-    steps.test = {
-      display: 'pnpm test --readers (the tests that read the changed files)',
-      runs: [
-        {
-          cwd: '.',
-          command: [
-            process.execPath,
-            'packages/kit-tools/bin/test.mjs',
-            `--readers=${change.base}`,
-          ],
-        },
-      ],
-    }
+    steps.test = readersStep(change.base)
+  }
+}
+
+/** The test step of a change that needs only the tests that read it. */
+function readersStep(base) {
+  return {
+    display: 'pnpm test --readers (the tests that read the changed files)',
+    runs: [
+      {
+        cwd: '.',
+        command: [process.execPath, 'packages/kit-tools/bin/test.mjs', `--readers=${base}`],
+      },
+    ],
   }
 }
 
@@ -360,7 +374,9 @@ console.log(
     ? '✔ pnpm gate passed, with only the tests that read this change'
     : !partial
       ? '✔ pnpm gate passed'
-      : `✔ pnpm gate ${args.failed ? '--failed' : listed ? 'over TEST_FILES_FROM' : '--changed'} passed — run the full \`pnpm gate\` before you push`
+      : enoughToPush && args.steps.includes('test')
+        ? '✔ pnpm gate --changed passed: only documents, generated references or versions changed, so you can push'
+        : `✔ pnpm gate ${args.failed ? '--failed' : listed ? 'over TEST_FILES_FROM' : '--changed'} passed — run the full \`pnpm gate\` before you push`
 )
 
 /** Record the full gate's pass, unless the tree it ran on can no longer be named as one. */

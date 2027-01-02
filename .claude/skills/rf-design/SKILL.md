@@ -143,8 +143,11 @@ page. Edit the markdown and re-run as they comment.
 ## 8. Sign-off, then the build
 
 Ask: "Is this the design you want built, with the fog as listed? Next comes building Stage 1." On yes, set
-`status` to `signed-off` and `signedOffAt` to today, run `pnpm design:docs`, and commit `docs/design/` (with
-`html/`) as "Design signed off".
+`status` to `signed-off` and `signedOffAt` to today, and run `pnpm design:docs`. For a new app, replace the kit's
+`README.md` with the app's own: the name and tagline, what it is for and who uses it (from `01-destination.md`), that
+it is not built yet, how to run it (`SETUP.md`), a link to `docs/design/`, and one line that names
+the kit it is built on, with its link (`kit.repo` in `.rocketflare.json`). Keep it to one screen: each build adds a line or two. Commit `docs/design/` (with `html/`) and `README.md` as "Design signed
+off".
 
 The build reads the stages from `04-stages.md` (`pnpm map start --stage <n>`), so GitHub issues are only for
 people who track the work there. Run `git remote get-url origin` first:

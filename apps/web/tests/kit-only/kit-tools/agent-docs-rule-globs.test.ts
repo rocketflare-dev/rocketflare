@@ -1,5 +1,5 @@
 /**
- * `/rf-agent-docs`' check and a rule glob that matches nothing. A kit rule names both plugin
+ * `/rf-context`' check and a rule glob that matches nothing. A kit rule names both plugin
  * layouts (a tree under `apps/web/src/plugins/<id>/`, a package `packages/plugin-<id>/`), and an
  * app whose plugins are all packages, or that has none, has no file under the tree form. The app
  * cannot edit kit rules, so in a copy such a glob is a warning; in the kit repository, and in the
@@ -10,7 +10,7 @@
  *
  * Kit-only: moved whole from kit-tools' package test
  * (`packages/kit-tools/tests/config/agent-docs-rule-globs.test.ts`): the check it runs is the
- * checkout's `.claude/skills/rf-agent-docs/check.mjs`, not a file of the package.
+ * checkout's `.claude/skills/rf-context/check.mjs`, not a file of the package.
  */
 import { execFileSync, spawnSync } from 'node:child_process'
 import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
@@ -23,7 +23,7 @@ vi.stubEnv('GIT_CONFIG_GLOBAL', '/dev/null')
 vi.stubEnv('XDG_CONFIG_HOME', '/dev/null')
 
 const REPO_ROOT = path.resolve(__dirname, '../../../../..')
-const CHECK = '.claude/skills/rf-agent-docs/check.mjs'
+const CHECK = '.claude/skills/rf-context/check.mjs'
 const GUIDANCE = {
   kit: ['.claude/rules/kit/**', '.claude/skills/rf-*/**'],
   app: ['.claude/rules/app/**'],

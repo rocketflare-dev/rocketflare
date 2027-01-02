@@ -200,7 +200,7 @@ suite on a throwaway Neon branch. Tests refuse any other remote database, becaus
 ```bash
 pnpm gate
 ```
-Verify: exits 0. Run it before every push: CI runs the same command after a secrets scan. `typecheck` regenerates `apps/web/worker-configuration.d.ts`; commit it if it changed.
+Verify: exits 0. Run it before a push (after a change to documents alone `pnpm gate --changed` is enough, and says so): CI runs the same command after a secrets scan. `typecheck` regenerates `apps/web/worker-configuration.d.ts`; commit it if it changed.
 
 Other commands, from the workspace root:
 

@@ -295,7 +295,7 @@ function scan() {
     const raw = readFileSync(path.join(REPO, doc), 'utf8')
     const text = raw.replace(/<!--[\s\S]*?-->/g, m => m.replace(/[^\n]/g, ' '))
     // A worked example of files a reader would create (`/rf-how-do-i`'s orders domain) marks
-    // itself, as `/rf-agent-docs`' check reads it: its paths are not checked, its commands are.
+    // itself, as `/rf-context`' check reads it: its paths are not checked, its commands are.
     const hypothetical = raw.includes('agent-docs-check: hypothetical')
     let fenced = false
     text.split('\n').forEach((line, i) => {

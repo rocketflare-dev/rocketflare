@@ -1,6 +1,6 @@
 /** Which pull requests CI gates without every test. A wrong yes lets a broken change look tested. */
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
@@ -8,6 +8,7 @@ import { selectTests } from '../../src/gate/gate-changed.mjs'
 import {
   isDocument,
   isVersionBump,
+  localChange,
   namesDocument,
   parseRawDiff,
   pluginContent,
@@ -21,6 +22,7 @@ describe('a document', () => {
     'docs/a/b.md',
     'decisions/x.md',
     'docs/design/html/a.html',
+    'docs/kit-sdk/llms.txt',
   ])('%s is one', file => expect(isDocument(file)).toBe(true))
   it.each([
     'CLAUDE.md',
@@ -183,6 +185,29 @@ describe('the pull request CI checked out', () => {
     expect(pullRequest(edit('docs/shipped.md'))).toEqual(why('help.ts names docs/shipped.md'))
     const gone = () => rmSync(path.join(root, 'docs/shipped.md'))
     expect(pullRequest(gone)).toEqual(why('help.ts names docs/shipped.md'))
+  })
+
+  it('says the same of a working tree: committed, changed and new files together', () => {
+    const base = git('rev-parse', 'origin/main')
+    const local = () => localChange(root, base)
+    expect(local()).toEqual(why('nothing changed'))
+    edit('docs/plan.md')()
+    git('commit', '-qam', 'a document')
+    edit('CHANGELOG.md')()
+    edit('docs/new page.md')()
+    expect(local()).toEqual({ base, files: ['CHANGELOG.md', 'docs/new page.md', 'docs/plan.md'] })
+
+    write('apps/web/src/new.ts', 'export const a = 1\n')
+    expect(local()).toEqual(why('new.ts is neither'))
+    rmSync(path.join(root, 'apps/web/src/new.ts'))
+    write('apps/web/src/tool.ts', 'export const tool = 2\n')
+    expect(local()).toEqual(why('tool.ts is neither'))
+    git('checkout', '-q', '--', 'apps/web/src/tool.ts')
+    symlinkSync('plan.md', path.join(root, 'docs/link.md'))
+    expect(local()).toEqual(why('docs/link.md is not a plain file'))
+    rmSync(path.join(root, 'docs/link.md'))
+    edit('docs/shipped.md')()
+    expect(local()).toEqual(why('help.ts names docs/shipped.md'))
   })
 
   it('needs few tests for content a plugin declares, whatever code names it, and every one for its code', () => {
