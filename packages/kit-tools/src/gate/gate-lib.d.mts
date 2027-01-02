@@ -43,6 +43,16 @@ export function gateList(
   kitChecks?: import('./test-tiers.mjs').KitChecksSummary
 }
 
+/** The two steps a whole gate runs at the same time, or null for every step in turn. */
+export function stepsSideBySide(input: {
+  steps: readonly string[]
+  /** Neither `--changed` nor `--failed`. */
+  whole: boolean
+  cores: number
+  terminal: boolean
+  env?: Record<string, string | undefined>
+}): [string, string] | null
+
 export function parseGateArgs(
   argv: string[]
 ):

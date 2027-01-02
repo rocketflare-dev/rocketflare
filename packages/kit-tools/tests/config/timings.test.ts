@@ -15,11 +15,12 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { availableParallelism, tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { stripVTControlCharacters } from 'node:util'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { PARALLEL_CORES } from '../../src/gate/internal/test-plan.mjs'
 import { RUN_REPORTS_ENV, readRunReports, runReport } from '../../src/gate/run-report.mjs'
 import {
   openTimings,
@@ -518,7 +519,7 @@ setTimeout(() => process.exit(failed ? 1 : 0), 30)
   })
 
   const gate = (args: string[], env: Record<string, string>, command = 'gate') => {
-    const { NODE_ENV: _, INIT_CWD: __, ...inherited } = process.env
+    const { NODE_ENV: _, INIT_CWD: __, GATE_PARALLEL: ___, ...inherited } = process.env
     return spawnSync(process.execPath, [`packages/kit-tools/bin/${command}.mjs`, ...args], {
       cwd: root,
       encoding: 'utf8',
@@ -566,6 +567,88 @@ setTimeout(() => process.exit(failed ? 1 : 0), 30)
       { name: 'a works', result: 'failed', message: 'Error: <redacted> refused' },
     ])
     expect(of(lines, 'suite').at(-1)).toMatchObject({ result: 'skipped', ran: 'none' })
+  })
+
+  // The steps run side by side from eight cores up: these hold on any machine, in turn or not.
+  const script = (name: string, body: string) => {
+    writeFileSync(path.join(root, `${name}.cjs`), body)
+    const pkg = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8'))
+    json('package.json', { ...pkg, scripts: { ...pkg.scripts, [name]: `node ${name}.cjs` } })
+  }
+  const SAYS = (word: string, ms: number, code = 0) =>
+    `console.log('${word} begins'); setTimeout(() => { console.log('${word} ends'); process.exit(${code}) }, ${ms})`
+
+  it('print one step after the other, whichever ends first', () => {
+    script('typecheck', SAYS('types', 1500))
+    script('test', SAYS('tests', 50))
+    const r = gate(STEPS, {})
+    expect(r.status, r.stderr).toBe(0)
+    const said = [...r.stdout.matchAll(/(types|tests) (?:begins|ends)$/gm)].map(m => m[0])
+    expect(said).toEqual(['types begins', 'types ends', 'tests begins', 'tests ends'])
+    expect(r.stdout).toMatch(/gate: lint .* · typecheck .* · test /)
+  })
+
+  it('stop the tests, and all they started, when typecheck fails', () => {
+    script('typecheck', SAYS('types', 500, 3))
+    script(
+      'test',
+      "require('node:child_process').spawn(process.execPath, ['-e', \"setTimeout(() => require('fs').writeFileSync('late', ''), 3000)\"]); setTimeout(() => {}, 60000)"
+    )
+    const started = Date.now()
+    const r = gate(STEPS, {})
+    expect(r.status).toBe(1)
+    expect(r.stderr).toContain('pnpm gate failed: typecheck')
+    expect(Date.now() - started).toBeLessThan(20_000)
+    expect(of(linesOf(local()), 'step')).toMatchObject([
+      { name: 'lint', result: 'passed' },
+      { name: 'typecheck', result: 'failed' },
+      { name: 'test', result: 'skipped' },
+    ])
+    spawnSync(process.execPath, ['-e', 'setTimeout(() => {}, 3500)'])
+    expect(existsSync(path.join(root, 'late'))).toBe(false)
+  })
+
+  it.runIf(availableParallelism() >= PARALLEL_CORES)(
+    'stop both, and say what the tests had said, when the gate is stopped',
+    async () => {
+      script('typecheck', SAYS('types', 20_000))
+      script(
+        'test',
+        "console.log('tests begin'); require('fs').writeFileSync('begun', ''); setTimeout(() => require('fs').writeFileSync('late', ''), 3000)"
+      )
+      const child = spawn(
+        process.execPath,
+        ['packages/kit-tools/bin/gate.mjs', 'typecheck', 'test'],
+        {
+          cwd: root,
+          detached: true,
+          stdio: ['ignore', 'pipe', 'ignore'],
+          env: { ...process.env, GATE_PARALLEL: '' },
+        }
+      )
+      let said = ''
+      child.stdout.on('data', chunk => {
+        said += chunk
+      })
+      const ended = new Promise(done => child.once('exit', done))
+      await vi.waitFor(() => expect(existsSync(path.join(root, 'begun'))).toBe(true), 15_000)
+      // As a runner that cancels a job does: the gate's own group, which the tests are not in.
+      process.kill(-(child.pid as number), 'SIGTERM')
+      expect(await ended).toBe(143)
+      await vi.waitFor(() => expect(said).toContain('tests begin'), 5_000)
+      await new Promise(done => setTimeout(done, 3500))
+      expect(existsSync(path.join(root, 'late'))).toBe(false)
+    },
+    40_000
+  )
+
+  it('run both to their end when every failure is asked for', () => {
+    script('typecheck', SAYS('types', 50, 3))
+    script('test', SAYS('tests', 500, 4))
+    const r = gate([...STEPS, '--keep-going'], {})
+    expect(r.status).toBe(1)
+    expect(r.stdout).toContain('tests ends')
+    expect(r.stderr).toContain('pnpm gate failed: typecheck, test')
   })
 
   it('give a narrowed run its files and tests too', () => {
