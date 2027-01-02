@@ -265,8 +265,10 @@ describe('POST /api/agents/runs/:id/interrupts/:interruptId', () => {
     const other = await memberOf(a.tenant.id)
     expect((await answer(other.cookie, env, run.id, ask.id)).status).toBe(404)
 
+    // Row-level security off, a mode an app may run: only the query's own tenant filter is left.
+    const filterOnly = createTestEnv({ TENANT_SCOPE_MODE: 'off' })
     const b = await actor('owner')
-    expect((await answer(b.cookie, env, run.id, ask.id)).status).toBe(404)
+    expect((await answer(b.cookie, filterOnly, run.id, ask.id)).status).toBe(404)
 
     // Another tenant's ask id against a run of ours is not this run's question.
     const elsewhere = await parked(env, b)

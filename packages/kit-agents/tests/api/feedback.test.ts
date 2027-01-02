@@ -42,6 +42,8 @@ import { describe, expect, it } from 'vitest'
 
 const db = setupTestDatabase()
 const cfg = loadConfig(createTestEnv())
+/** Row-level security off, a mode an app may run: only the query's own tenant filter is left. */
+const queryFilterOnly = createTestEnv({ TENANT_SCOPE_MODE: 'off' })
 
 type Role = 'owner' | 'admin' | 'member'
 
@@ -158,8 +160,8 @@ async function run(tenantId: string, requestedByUserId: string) {
   return row
 }
 
-const rate = (cookie: Record<string, string>, body: unknown) =>
-  request('/api/feedback', { method: 'POST', headers: cookie }, { json: body })
+const rate = (cookie: Record<string, string>, body: unknown, env = createTestEnv()) =>
+  request('/api/feedback', { method: 'POST', headers: cookie }, { json: body, env })
 
 describe('POST /api/feedback', () => {
   it('rates your own answer, replaces the vote, withdraws it, and reports it through /mine', async () => {
@@ -216,7 +218,7 @@ describe('POST /api/feedback', () => {
       { target: 'agent_run', targetId: foreignRun.id, rating: -1 },
       { target: 'message', targetId: '00000000-0000-4000-8000-00000000abcd', rating: 1 },
     ]) {
-      const res = await rate(a.cookie, body)
+      const res = await rate(a.cookie, body, queryFilterOnly)
       expect(res.status).toBe(404)
     }
     expect(
@@ -291,7 +293,9 @@ describe('GET /api/feedback', () => {
     await rate(b.cookie, { target: 'message', targetId: mineB.answerId, rating: -1 })
 
     const list = feedbackListResponseSchema.parse(
-      await json(await request('/api/feedback?rating=down', { headers: a.cookie }))
+      await json(
+        await request('/api/feedback?rating=down', { headers: a.cookie }, { env: queryFilterOnly })
+      )
     )
     expect(list.items.map(f => f.targetId)).toEqual([mineA.answerId])
     const up = feedbackListResponseSchema.parse(
@@ -346,9 +350,15 @@ describe('GET /api/evals/export', () => {
       source: { kind: 'agent_run', id: r.id },
     })
 
-    expect((await request(`/api/evals/export?runId=${r.id}`, { headers: b.cookie })).status).toBe(
-      404
-    )
+    const { answerId } = await thread(a.tenant.id, a.user.id)
+    for (const source of [`runId=${r.id}`, `messageId=${answerId}`]) {
+      const res = await request(
+        `/api/evals/export?${source}`,
+        { headers: b.cookie },
+        { env: queryFilterOnly }
+      )
+      expect(res.status, source).toBe(404)
+    }
     const member = await colleague(a.tenant.id, 'member')
     expect(
       (await request(`/api/evals/export?runId=${r.id}`, { headers: member.cookie })).status
