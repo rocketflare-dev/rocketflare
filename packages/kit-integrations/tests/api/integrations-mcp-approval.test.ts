@@ -7,7 +7,7 @@
  * - allow runs without asking (its egress accepted naming the server), ask asks a person each call,
  *   off is never offered, in chat and in agent runs alike;
  * - R7: the organisation's setting: off offers nothing, "every tool asks first" (`trusted_only`)
- *   turns allow into ask, and both are read again before each call;
+ *   turns allow into ask (both read again before each call: `integrations-mcp-tools.test.ts`);
  * - a write set to allow is the admin's call: the service records it, and audits it;
  * - the logo is fetched by the server through the URL guard, only a small raster image, and kept;
  * - R5: an app's role decides who sets the choices; another organisation reaches none of it.
@@ -256,21 +256,6 @@ describe('allow, ask and off', () => {
       },
     })
   })
-
-  it('a tool’s choice is read again before each call: built as allow, then set to ask or off, it never reaches the server', async () => {
-    const w = await world(db)
-    const { id, fake } = await addServer(w)
-    for (const next of ['ask', 'off'] as const) {
-      await updateMcpToolsAs(as(w, 'admin'), id, { tools: [{ name: 'search', approval: 'allow' }] })
-      const search = (await offered(w, 'member', fake)).get('acme_search') as Tool
-      await updateMcpToolsAs(as(w, 'admin'), id, { tools: [{ name: 'search', approval: next }] })
-      fake.calls.length = 0
-      expect(JSON.parse(await call(search, { q: 'x' }))).toMatchObject({
-        error: 'mcp_tool_unavailable',
-      })
-      expect(fake.calls).toHaveLength(0)
-    }
-  })
 })
 
 describe('R7 the organisation’s setting', () => {
@@ -304,19 +289,6 @@ describe('R7 the organisation’s setting', () => {
     await setting('off')
     expect((await offered(w, 'member', fake)).size).toBe(0)
     expect((await offered(w, null, fake)).size).toBe(0)
-  })
-
-  it('R7 every tool asks first is read again before each call: an allowed tool built before it was chosen never reaches the server', async () => {
-    const w = await world(db)
-    const { fake } = await addServer(w)
-    const search = (await offered(w, 'member', fake)).get('acme_search') as Tool
-    expect(callNeedsApproval(search, {})).toBe(false)
-    await updateMcpPolicyAs(as(w, 'admin'), { mcpServers: 'trusted_only' })
-    fake.calls.length = 0
-    expect(JSON.parse(await call(search, { q: 'x' }))).toMatchObject({
-      error: 'mcp_tool_unavailable',
-    })
-    expect(fake.calls).toHaveLength(0)
   })
 })
 

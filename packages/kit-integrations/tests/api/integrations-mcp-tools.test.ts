@@ -6,9 +6,9 @@
  *   as the server's, its schema checked and capped, `readsContent`, its result marked as data and
  *   capped; a clash or an unusable schema refused and said so in the admin's list;
  * - each tool's choice: `allow` runs without asking, its egress accepted naming the server; `ask`
- *   asks a person each call; `off` is not offered (the full matrix: `integrations-mcp-approval.test.ts`);
- * - R7: the organisation's policy (`off`, `trusted_only` = every tool asks first, `any`), read again
- *   before every call, and only this organisation's servers;
+ *   asks a person each call (every choice, under every policy: `integrations-mcp-approval.test.ts`);
+ * - R7: the organisation's policy and the tool's choice, read again before every call, and only
+ *   this organisation's servers;
  * - never through the app's own `/mcp` (the `remoteMcp` marker), and the trifecta still holds;
  * - R3: who acts (the requester's own connection, the organisation's, none) and the record of it,
  *   on the audit row and the span; R4: one `tool.called` row, written before the call;
@@ -287,12 +287,6 @@ describe('R1 a remote server’s tools that are not off become Tools with the ki
     expect(surfaceToolSet(tools, 'agents')).toHaveLength(3)
   })
 
-  it('R1 a tool an admin turned off is not offered', async () => {
-    const w = await world(db)
-    await addServer(w, { expose: [{ name: 'search' }] })
-    expect((await build(w, 'member')).names).toEqual(['acme_search'])
-  })
-
   it('R1 a clash in tool names is refused, never renamed, and the admin’s list says why', async () => {
     const w = await world(db)
     const schema = { type: 'object', properties: {} }
@@ -373,21 +367,6 @@ describe('R1 a remote server’s tools that are not off become Tools with the ki
 })
 
 describe('R7 the organisation’s policy decides, per request', () => {
-  it('R7 off hides every server, every-tool-asks-first offers both and asks, any offers each as chosen', async () => {
-    const w = await world(db)
-    await addServer(w, { slug: 'acme', expose: [{ name: 'search' }] })
-    await addServer(w, { slug: 'beta', approval: 'ask', expose: [{ name: 'search' }] })
-    const on = await build(w, 'member')
-    expect(on.names).toEqual(['acme_search', 'beta_search'])
-    expect(on.byName('acme_search').requiresApproval).toBeUndefined()
-    await updateMcpPolicyAs(as(w, 'admin'), { mcpServers: 'trusted_only' })
-    const asking = await build(w, 'member')
-    expect(asking.names).toEqual(['acme_search', 'beta_search'])
-    expect(asking.tools.every(t => t.requiresApproval === true)).toBe(true)
-    await updateMcpPolicyAs(as(w, 'admin'), { mcpServers: 'off' })
-    expect((await build(w, 'member')).names).toEqual([])
-  })
-
   it('R7 the policy and the tool’s choice are read again before each call: a tool built before a change never reaches the server', async () => {
     const w = await world(db)
     const { id, fake } = await addServer(w)
