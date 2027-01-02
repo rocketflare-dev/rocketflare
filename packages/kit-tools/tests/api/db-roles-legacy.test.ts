@@ -1,4 +1,5 @@
 // @vitest-isolate
+// @vitest-first
 // Wraps the script SQL module to record every statement, and points the neon driver's GLOBAL
 // `neonConfig` at a local relay: both need their own module registry.
 /**

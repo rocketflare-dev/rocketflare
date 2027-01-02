@@ -1,4 +1,5 @@
 // @vitest-isolate
+// @vitest-first
 /**
  * Signed-in visitors of a public site, through the real app: a fixture plugin that offers an external
  * role, serves a site whose pages differ for a visitor, and keeps copies of its own as a site with an

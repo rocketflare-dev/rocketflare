@@ -1,4 +1,5 @@
 // @vitest-isolate
+// @vitest-first
 /**
  * `ctx.asPerson()`: a unit's tool calls the service its route calls, as the person who asked.
  *

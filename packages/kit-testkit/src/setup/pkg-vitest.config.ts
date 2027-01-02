@@ -49,6 +49,7 @@ import {
   BASE_TEST_TIMEOUT_MS,
   latencyFactor,
 } from './latency.ts'
+import { SlowestFirst } from './slowest-first.ts'
 
 const TESTKIT = path.resolve(import.meta.dirname, '../..')
 const REPO = path.resolve(TESTKIT, '../..')
@@ -226,6 +227,7 @@ export default defineConfig({
     fsModuleCache: false,
     pool: 'forks',
     maxWorkers: MAX_WORKERS,
+    sequence: { sequencer: SlowestFirst },
     testTimeout: BASE_TEST_TIMEOUT_MS * LATENCY_FACTOR,
     hookTimeout: BASE_HOOK_TIMEOUT_MS * LATENCY_FACTOR,
     teardownTimeout: BASE_TEARDOWN_TIMEOUT_MS * LATENCY_FACTOR,

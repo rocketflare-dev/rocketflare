@@ -1,4 +1,5 @@
 // @covers packages/kit-integrations/src/** packages/kit-core/src/** packages/kit-contracts/src/** packages/kit-ai/src/** packages/kit-agents/src/** scripts/mcp-conformance*
+// @vitest-first
 /**
  * The remote MCP client (`packages/kit-integrations/src/client/`) passes the official MCP
  * conformance suite's client scenarios at every revision it speaks: 2026-07-28 first, and the 2025
