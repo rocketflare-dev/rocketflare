@@ -1952,6 +1952,7 @@ export const INTERNAL_ENTRIES = Object.freeze({
     // `pnpm db:generate` and `kit:upgrade`).
     'database/internal/statement-order',
     'plugins/internal/plugin-lib',
+    'plugins/internal/installed-rules',
     'plugins/internal/surface',
     // What a plugin may import from the kit, by name: `kit:upgrade` reads a release's ledger.
     'plugins/internal/kit-names',

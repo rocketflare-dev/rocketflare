@@ -41,6 +41,10 @@ import { runBiome as runBiomeIn } from '../src/gate/biome-run.mjs'
 import { pluginSourceDirs } from '../src/plugins/convert/places.mjs'
 import { integrationFindings, pluginModules } from '../src/plugins/integration-rules.mjs'
 import {
+  installedPluginFindings,
+  installRefusals,
+} from '../src/plugins/internal/installed-rules.mjs'
+import {
   deprecatedKitNames,
   deprecatedLine,
   LEDGER_DIR,
@@ -51,24 +55,16 @@ import {
 import {
   appOwnedTreeReason,
   awaitsReprovision,
-  BARRELS,
-  barrelLines,
   CATALOGUE_FILE,
-  CLAUDE_SETTINGS_FILE,
   catalogueDeprecations,
   catalogueEntries,
   catalogueJson,
   catalogueReads,
-  checkRequirements,
   currentPlugins,
   declaredToolEgress,
-  declaredTools,
   declaresToolBuilder,
   egressProblems,
-  eventClashes,
-  eventNameProblem,
   governanceProblems,
-  hasBarrelLine,
   isVendored,
   jobPayloadProblems,
   jsonKeyLine,
@@ -89,17 +85,13 @@ import {
   routeClaimProblems,
   splitRef,
   stringConstants,
-  tableClashes,
   toolEgressOutcome,
-  toolProblems,
-  undeclaredManifestEvents,
   uploadBodyProblems,
 } from '../src/plugins/internal/plugin-lib.mjs'
 import { moduleImports, usesOfSources } from '../src/plugins/internal/surface.mjs'
 import { readUnits, unitFindings } from '../src/plugins/internal/units.mjs'
 import {
   applyPackagePlan,
-  awaitsFinish,
   copyPackageRelease,
   exitOf,
   exportCommand,
@@ -112,8 +104,6 @@ import {
   isPackageSurface,
   outsideKitEntries,
   PACKAGE_PLUGIN_MANIFEST,
-  packageBarrelKinds,
-  packageBarrelView,
   packageDirOf,
   packageFindings,
   packageState,
@@ -420,9 +410,6 @@ function loadHost() {
 const wranglerTomls = () =>
   ['apps/web/wrangler.toml', 'apps/web/wrangler.staging.toml'].filter(f => existsSync(abs(f)))
 
-const readClaudeSettings = () =>
-  existsSync(abs(CLAUDE_SETTINGS_FILE)) ? readFileSync(abs(CLAUDE_SETTINGS_FILE), 'utf8') : null
-
 function requireClean(args) {
   if (args.allowDirty) return
   const dirty = dirtyTree(REPO_ROOT)
@@ -625,10 +612,7 @@ function auditAfterApply(args, id = null) {
   muted = Boolean(args.json)
   let code
   try {
-    code = cmdCheck(
-      { ...args, positional: scope ? [scope] : [], json: false, pendingMigrations: true },
-      host
-    )
+    code = cmdCheck({ ...args, positional: scope ? [scope] : [], json: false }, host)
   } finally {
     muted = false
   }
@@ -925,13 +909,6 @@ function cmdCheck(args, host) {
    * are not faults in the plugin at all.
    */
   const add = (severity, key, d) => {
-    // Right after `add|upgrade --apply` the host has not generated the migration yet — that is the
-    // plan's NEXT step (`pnpm db:generate`), not a fault in what was just written. So the audit an
-    // apply ends with says it as a note; `pnpm plugin check` on its own stays strict.
-    if (args.pendingMigrations && key.endsWith(':migration')) {
-      notes.push(`next: ${d.fix}`)
-      return
-    }
     findings.push({
       id: key,
       severity,
@@ -952,84 +929,25 @@ function cmdCheck(args, host) {
   // Things worth SAYING that are not faults — a state the kit itself is legitimately in, or a
   // silence somebody should know about. Printed either way; they never change the exit code.
   const notes = []
-  // Every plugin's parsed manifest, kept for the checks that are about the COMBINATION rather than
-  // about one plugin: two plugins cannot share a table name, and neither of them is wrong alone.
+  // What an app can break about its installed plugins: the rules the gate runs, over the same function.
+  for (const f of installedPluginFindings(REPO_ROOT)) add(f.severity, f.key, f)
+  // The plugins whose manifest reads, for the rules over the values and the combination.
   const anchors = []
-  // The host's Claude Code settings: one it cannot parse loses every hook, the plugins' included.
-  const settingsText = readClaudeSettings()
-  try {
-    if (settingsText !== null) JSON.parse(settingsText)
-  } catch (err) {
-    add('fail', 'claude-settings', {
-      file: CLAUDE_SETTINGS_FILE,
-      problem: `is not valid JSON (${err instanceof Error ? err.message : String(err)})`,
-      fix: 'fix the syntax — Claude Code ignores a settings file it cannot parse, hooks included',
-    })
-  }
   for (const s of host.plugins) {
-    const id = s.id
-    if (!existsSync(abs(s.anchor))) {
-      add('fail', `${id}:anchor`, {
-        file: s.anchor,
-        problem: `is missing, and the surface says '${id}' is installed`,
-        fix:
-          `reinstall it with \`pnpm plugin add ${s.source?.repo ?? '<repo>'} --apply\`, or drop ` +
-          `the '${id}' surface from ${path.basename(host.manifestPath)}`,
-      })
-      continue
-    }
-    // Two plugins are not held to a kit range, for the same reason in two shapes.
-    //
-    // A VENDORED plugin is version-locked to the kit it ships inside, so its range describes that
-    // kit rather than a claim about compatibility. Checking it makes the kit fail against itself
-    // for the whole of the release in which the range is raised.
-    //
-    // A plugin being AUTHORED — recorded in the sidecar, inside the kit itself — is in exactly the
-    // same position: the working tree it is written against is the release that has not been cut
-    // yet, so its floor is always one bump ahead of `package.json` until `pnpm kit:release` runs.
-    // That is the authoring loop working, not a fault, and failing it here would mean the gate
-    // could never be green on the branch that raises the floor. In an APP (where `isKit` is false)
-    // a `--local` plugin is still checked: there the range is a real claim about somebody's kit.
-    // Narrower than it looks: the range is still CHECKED, and a plugin whose range this kit
-    // already satisfies passes on its own merits. What is skipped is the failure an uncut release
-    // guarantees — and only in the kit, for a plugin recorded in the sidecar, which is exactly the
-    // authoring loop.
-    // Read ONCE, and before anything that reports against it: every diagnostic below wants a line
-    // number in this file, and a manifest that will not parse has to be a finding rather than a
-    // stack trace out of `cmdCheck` that says nothing about which plugin it came from.
-    const anchorSource = readFileSync(abs(s.anchor), 'utf8')
-    let anchor
+    if (!existsSync(abs(s.anchor))) continue
+    const source = readFileSync(abs(s.anchor), 'utf8')
+    let manifest
     try {
-      anchor = JSON.parse(anchorSource)
-    } catch (err) {
-      add('fail', `${id}:manifest-json`, {
-        file: s.anchor,
-        problem: `is not valid JSON (${err instanceof Error ? err.message : String(err)})`,
-        fix: 'fix the syntax — every other check on this plugin reads this file',
-      })
-      continue
+      manifest = JSON.parse(source)
+    } catch {
+      continue // said above
     }
-    anchors.push({ surface: s, source: anchorSource, manifest: anchor })
-
-    // A plugin package is held to the package rules, its release manifest and its barrel lines. A plugin
-    // copied into the tree (the shape before 1.0) is converted, not checked.
-    if (!isPackageSurface(s)) {
-      add('fail', `${id}:tree`, {
-        file: s.anchor,
-        problem: 'is a plugin copied into the app tree, the shape before 1.0',
-        fix: `convert it to a plugin package: \`pnpm plugin convert ${id}\` (a plan; --apply writes it)`,
-      })
-      continue
-    }
-    checkPackagePlugin(s, anchor, add, host, {
-      typecheck: args.typecheck && (!only || id === only),
+    anchors.push({ surface: s, source, manifest })
+    if (!isPackageSurface(s)) continue
+    checkPackagePlugin(s, manifest, add, host, {
+      typecheck: args.typecheck && (!only || s.id === only),
     })
   }
-  // **Tool names (MCP).** One list goes to chat, agents and every MCP client, so a name is unique
-  // across core and every plugin and is one every surface accepts. The tool builder keeps the first
-  // and drops the rest at runtime; this names them before that silently happens. Best effort: a
-  // name a static read cannot resolve is left to the runtime check.
-  const toolDeclarations = []
   const egressDeclarations = []
   const toolBuilders = []
   for (const { manifest } of anchors) {
@@ -1047,10 +965,6 @@ function cmdCheck(args, host) {
       : ''
     const constants = stringConstants([sharedText, ...sources.map(x => x.text)].join('\n'))
     for (const { file, text } of sources) {
-      const tools = declaredTools(text, constants)
-      const integration = /\/integrations\//.test(file) || /\bdefineIntegration\s*\(/.test(text)
-      if (tools.length > 0)
-        toolDeclarations.push({ pluginId: manifest.id, file, tools, integration })
       const egress = declaredToolEgress(text, constants)
       if (egress.length > 0)
         egressDeclarations.push({ pluginId: manifest.id, kind: 'plugin', file, tools: egress })
@@ -1070,14 +984,6 @@ function cmdCheck(args, host) {
         fix: p.fix,
       })
     }
-  }
-  for (const p of toolProblems(toolDeclarations)) {
-    add(p.severity, `${p.pluginId}:tool-${p.kind}:${p.tool}`, {
-      others: p.others,
-      file: p.file,
-      problem: p.problem,
-      fix: p.fix,
-    })
   }
   // **Egress, read as a VALUE.** Can each tool send this organisation's data outside it? A type
   // cannot say — `as Tool` casts are common, and a unit's tools exist only once `tools(ctx)` is
@@ -1119,39 +1025,11 @@ function cmdCheck(args, host) {
     // nobody asked, and what the screens have to show. Without the values only the source is read.
     for (const entry of anchors) checkIntegrations(entry, report, add, notes)
   }
-  // **Two plugins declaring one table name.** The prefix convention is what keeps them apart and
-  // nothing enforces it, because nothing derives a table name from an id — so the collision is the
-  // checkable half, and it is checked here, where every manifest is in hand. Nothing else sees it:
-  // TS2308 catches a duplicated EXPORT name, not a duplicated `pgTable('orders')`, and past that
-  // point drizzle-kit keeps one of the two (its next migration drops the other's table) and
-  // `plugin remove` drops the other's table too.
-  //
-  // That is the MANIFEST's list. The tables themselves are the `pgTable` calls, which the unit
-  // findings below compare across every plugin, domain and the kit: a clash found there already is
-  // not said twice.
-  const units = readUnits(REPO_ROOT, { manifest: host.manifest })
-  const unitResults = unitFindings(REPO_ROOT, { manifest: host.manifest, units })
-  const sourceClash = new Set(unitResults.filter(f => f.table).map(f => `${f.unit}\0${f.table}`))
-  for (const clash of tableClashes(anchors.map(a => a.manifest))) {
-    const entry = anchors.find(a => a.manifest.id === clash.id)
-    if (!entry || sourceClash.has(`${clash.id}\0${clash.table}`)) continue
-    const others = clash.others.map(o => `'${o}'`).join(', ')
-    add('fail', `${clash.id}:table:${clash.table}`, {
-      others: clash.others,
-      file: entry.surface.anchor,
-      line: jsonKeyLine(entry.source, 'schema.tables'),
-      problem: `declares the table ${clash.table}, which ${others} also declares`,
-      fix:
-        'rename one of them and release that plugin — every table starts with the first ' +
-        `hyphen-separated segment of its plugin's id ('${clash.id}' → ` +
-        `'${clash.id.split('-')[0]}_*'), and two plugins cannot share a host with one name ` +
-        "between them: a single DROP TABLE takes the other plugin's data",
-    })
-  }
   // **Units: plugins and the app's own domains together** (docs/CONCEPTS.md §17) — ids, edges,
   // table namespaces and the import walk, the same findings `packages/kit-testkit/checks/config/units.test.ts` fails on.
   // A `warn` (another unit's table used directly) never changes the exit code.
-  for (const f of unitResults) {
+  const units = readUnits(REPO_ROOT, { manifest: host.manifest })
+  for (const f of unitFindings(REPO_ROOT, { manifest: host.manifest, units })) {
     add(f.severity, `${f.unit}:unit-${f.kind}:${f.file}:${f.line ?? 0}`, {
       others: f.others,
       file: f.file,
@@ -1197,52 +1075,6 @@ function cmdCheck(args, host) {
       problem: p.problem,
       fix: p.fix,
     })
-  }
-  // **Events (D42).** A name two plugins declare needs every manifest in hand; the name rule and a
-  // name the manifest lists that the shared entry never declares are checked per plugin, below.
-  // The manifest is the only part `check` can read without evaluating TypeScript, so it must not
-  // drift from the code.
-  for (const clash of eventClashes(anchors.map(a => a.manifest))) {
-    const entry = anchors.find(a => a.manifest.id === clash.id)
-    if (!entry) continue
-    add('fail', `${clash.id}:event:${clash.event}`, {
-      others: clash.others,
-      file: entry.surface.anchor,
-      line: jsonKeyLine(entry.source, 'events'),
-      problem: `declares the event ${clash.event}, which ${clash.others.map(o => `'${o}'`).join(', ')} also declares`,
-      fix: `every event is '<plugin id>.<name>': rename it '${clash.id}.<name>' in "events" and in the shared entry`,
-    })
-  }
-  for (const { surface, source, manifest } of anchors) {
-    const events = Array.isArray(manifest.events) ? manifest.events : []
-    if (events.length === 0) continue
-    // The name rule: the runtime refuses a mis-prefixed name at load, and a `kit.` one would be
-    // delivered to every subscriber of the kit's own event of that name.
-    for (const name of events) {
-      const problem = eventNameProblem(manifest.id, name)
-      if (!problem) continue
-      add('fail', `${manifest.id}:event-name:${name}`, {
-        file: surface.anchor,
-        line: jsonKeyLine(source, 'events'),
-        problem: `declares the event ${problem}`,
-        fix: `name it '${manifest.id}.<name>' in "events" and in the shared entry — never 'kit.'`,
-      })
-    }
-    const sharedDir = pluginSourceDirs(manifest).contracts
-    const sharedSource = existsSync(abs(sharedDir))
-      ? walk(abs(sharedDir))
-          .filter(f => /\.ts$/.test(f))
-          .map(f => readFileSync(abs(`${sharedDir}/${f}`), 'utf8'))
-          .join('\n')
-      : ''
-    for (const name of undeclaredManifestEvents(events, sharedSource)) {
-      add('fail', `${manifest.id}:event-undeclared:${name}`, {
-        file: surface.anchor,
-        line: jsonKeyLine(source, 'events'),
-        problem: `lists the event ${name}, which ${sharedDir}/ never declares`,
-        fix: `add '${name}': <zod payload schema> to the shared entry's \`events\`, or drop it from "events"`,
-      })
-    }
   }
   // A prefix `add` has not provisioned yet is the plan's next step; one a removal dropped is not.
   for (const file of wranglerTomls()) {
@@ -1558,6 +1390,12 @@ function withActualUses(pj, dir, id) {
   return { pj: { ...pj, uses }, undeclared }
 }
 
+/** What `add` and `upgrade` say when the release cannot go into this app: nothing was written. */
+function refuseInstall(what, problems) {
+  warn(`error: ${what}:`, ...problems.map(p => `  ✖ ${p}`), '', 'Nothing written.')
+  return 6
+}
+
 /** `plugin add` for a source that is a plugin package. */
 function cmdAddPackage(args, host, source) {
   const pluginJson = JSON.parse(source.read(PACKAGE_PLUGIN_MANIFEST).toString('utf8'))
@@ -1621,24 +1459,11 @@ function cmdAddPackage(args, host, source) {
   if (!appOwned && got.release.manifest) sourceRecord.version = got.release.manifest.plugin.version
   // What it needs of this app, then its fit with this kit: both before a byte is written.
   const pj = got.release.pluginJson ?? pluginJson
-  const requirements = checkRequirements({
-    requires: pj.requires,
-    presentSurfaces: host.presentSurfaces,
-    installedPlugins: host.plugins.map(p => ({ id: p.id, version: p.source?.version ?? null })),
-  })
-  for (const p of pluginSecretProblems(pj, {
+  const requirements = installRefusals(REPO_ROOT, pj, {
     allowedSecretNames: readAllowedSecretNames(REPO_ROOT),
-  }))
-    requirements.push(`${p.field}: ${p.problem} — ${p.fix}`)
-  if (requirements.length > 0) {
-    warn(
-      `error: ${id} cannot be installed here:`,
-      ...requirements.map(p => `  ✖ ${p}`),
-      '',
-      'Nothing written.'
-    )
-    return 6
-  }
+    kitManifest: rawKitManifest(host),
+  })
+  if (requirements.length > 0) return refuseInstall(`${id} cannot be installed here`, requirements)
   const dir = got.release.dir
   const actual =
     appOwned || !got.release.manifest
@@ -1698,6 +1523,17 @@ function cmdUpgradePackage(args, host, surface) {
     return 0
   }
   const kitManifest = rawKitManifest(host)
+  if (target.release.manifest && target.release.pluginJson) {
+    const refusals = installRefusals(REPO_ROOT, target.release.pluginJson, {
+      allowedSecretNames: readAllowedSecretNames(REPO_ROOT),
+      kitManifest,
+    })
+    if (refusals.length > 0)
+      return refuseInstall(
+        `${id} ${target.release.manifest.plugin.version} does not fit this app`,
+        refusals
+      )
+  }
   // The release installed here, fetched again: the base an edited file is merged from (and the
   // one a patch maps across from).
   const base =
@@ -1895,12 +1731,6 @@ function checkIntegrations({ surface, manifest }, report, add, notes) {
 /** `plugin check` for one installed plugin package: findings through `add`, as the tree checks report. */
 function checkPackagePlugin(s, anchor, add, host, { typecheck = true } = {}) {
   const id = s.id
-  if (awaitsFinish(REPO_ROOT, id))
-    add('fail', `${id}:unfinished`, {
-      file: `${packageDirOf(id)}/package.json`,
-      problem: 'is copied in but not installed: pnpm-lock.yaml does not hold it',
-      fix: `run \`${FINISH_COMMAND}\``,
-    })
   for (const f of packageFindings(REPO_ROOT, id, { appOwned: Boolean(s.appOwned) })) {
     add(f.severity, f.key, { file: f.file, problem: f.problem, fix: f.fix })
   }
@@ -1924,21 +1754,10 @@ function checkPackagePlugin(s, anchor, add, host, { typecheck = true } = {}) {
   try {
     packageJson = JSON.parse(readFileSync(abs(`${packageDirOf(id)}/package.json`), 'utf8'))
   } catch {}
-  const view = packageBarrelView(anchor, packageJson)
-  for (const kind of packageBarrelKinds(view)) {
-    const text = readFileSync(abs(BARRELS[kind].file), 'utf8')
-    if (!hasBarrelLine(text, kind, id, view)) {
-      add('fail', `${id}:barrel:${kind}`, {
-        file: BARRELS[kind].file,
-        problem: `does not wire '${id}'`,
-        fix: `add: ${barrelLines(kind, id, view).join(' / ')}`,
-      })
-    }
-  }
   const range = kitRangeOf(anchor)
   if (
     range !== null &&
-    !isVendored(s.source, host.kitRepo) &&
+    !isVendored(s.source, host.kitRepo) && // version-locked to the kit it ships in
     !kitRangeAdmits(range, host.kitVersion)
   )
     add('warn', `${id}:kit-range`, {
@@ -1946,17 +1765,6 @@ function checkPackagePlugin(s, anchor, add, host, { typecheck = true } = {}) {
       problem: `declares "kit": "${range}", and this kit is ${host.kitVersion}`,
       fix: 'its typecheck (below) is the proof; a release of the plugin built for this kit widens the range',
     })
-  for (const problem of checkRequirements({
-    requires: anchor.requires,
-    presentSurfaces: host.presentSurfaces,
-    installedPlugins: host.plugins.map(p => ({ id: p.id, version: p.source?.version ?? null })),
-  })) {
-    add('fail', `${id}:requires`, {
-      file: s.anchor,
-      problem,
-      fix: 'install what it needs, or an earlier release of it',
-    })
-  }
   // What the package's code imports, declared or not, compared by name with this kit's public API
   // (the ledger, `packages/kit-tools/ledger/`); then its own typecheck, the proof that it builds against this kit.
   const actual = withActualUses(anchor, abs(packageDirOf(id)), id)

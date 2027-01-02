@@ -7,8 +7,8 @@
  * fixtures, and the closed sets at the type level are kit-only
  * (`apps/web/tests/kit-only/plugin-rules.test.ts`).
  *
- * A kit check (the always tier): harm, it fails in every app. With no plugins installed it is
- * vacuous. The plugins are read from the units the app composes (`testApp()`), never its barrels.
+ * A kit check (the always tier): harm, it fails in every app; what an app may have decided about a
+ * plugin (a page it does not mount) warns there. With no plugins installed it is vacuous. The plugins are read from the units the app composes (`testApp()`), never its barrels.
  */
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
@@ -21,10 +21,13 @@ import type { AppConfig } from '@rocketflare/kit-core/config/registry'
 import { outsideMountProblems } from '@rocketflare/kit-core/http/outside-mounts'
 import type { CoreUnit } from '@rocketflare/kit-core/units/units'
 import type { AnyServerPlugin, AnyUiPlugin } from '@rocketflare/kit-sdk/plugin-types'
+import { installedPluginFindings } from '@rocketflare/kit-tools/plugins/internal/installed-rules'
+import { routeClaimProblems } from '@rocketflare/kit-tools/plugins/internal/plugin-lib'
 import { importTarget, kitFile } from '@rocketflare/kit-tools/repository/kit-files'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { createTestEnv } from '../../src/fixtures/bindings'
 import { composes } from '../../src/fixtures/composition'
+import { kitChoice } from '../../src/fixtures/kit-checks'
 import {
   deepImportIssue,
   emailHandlerIssues,
@@ -129,22 +132,43 @@ describe('installed plugins', () => {
     }
   })
 
-  it('declares no API prefix or mount that collides with another plugin', () => {
-    // Deduped WITHIN a plugin first, because both repetitions are normal and neither is a
-    // collision: a prefix outside `/api` has to appear in `mounts` (the router) AND in
-    // `apiPrefixes` (the SPA catch-all, the parity test, `run_worker_first`), and one router may be
-    // mounted at two prefixes — the analytics plugin's `/cubejs-api` and `/mcp` are both
-    // (drizzle-cube's adapter registers absolute paths). What must never happen is TWO plugins
-    // claiming one prefix, because Hono matches in registration order and the loser is invisible.
-    const claimed = serverPlugins().flatMap(p => [
-      ...new Set([
-        ...(p.apiPrefixes ?? []),
-        ...(p.mounts ?? []).map(m => m[0]),
-        ...(p.publicMounts ?? []).map(m => m[0]),
-        ...(p.outsideMounts ?? []).map(m => m.path),
-      ]),
-    ])
-    expect(new Set(claimed).size, claimed.join(', ')).toBe(claimed.length)
+  it('is whole in this app: wired, installed, with what it requires and tool names of its own', () => {
+    const findings = installedPluginFindings(REPO_ROOT)
+    const line = (f: (typeof findings)[number]) =>
+      `${f.key}: ${f.file} ${f.problem}\n  fix: ${f.fix}`
+    for (const f of findings.filter(f => f.severity === 'warn'))
+      process.stderr.write(`⚠ [kit-check] plugins: ${line(f)}\n`)
+    const fails = findings.filter(f => f.severity === 'fail')
+    expect(kitChoice('plugins', fails.filter(f => f.choice).map(line))).toEqual([])
+    expect(fails.filter(f => !f.choice).map(line)).toEqual([])
+  })
+
+  it('claims only routes of its own, clear of the kit’s and of every other plugin’s', () => {
+    // The rule `pnpm plugin check` runs over the source, here over the values the app composes.
+    const anchors = installedPluginAnchors(REPO_ROOT)
+    const claims = serverPlugins().map(p => {
+      const at = { file: anchors.get(p.shared.id) ?? '', line: null }
+      return {
+        id: p.shared.id,
+        apiPrefixes: (p.apiPrefixes ?? []).map(path => ({ path, ...at })),
+        mounts: [
+          ...(p.mounts ?? []).map(m => ({ key: 'mounts' as const, prefix: m[0], ...at })),
+          ...(p.publicMounts ?? []).map(m => ({
+            key: 'publicMounts' as const,
+            prefix: m[0],
+            ...at,
+          })),
+          ...(p.outsideMounts ?? []).map(m => ({
+            key: 'outsideMounts' as const,
+            prefix: m.path,
+            ...at,
+          })),
+        ],
+      }
+    })
+    expect(
+      routeClaimProblems(claims).map(p => `${p.id}: ${p.file} ${p.problem}\n  fix: ${p.fix}`)
+    ).toEqual([])
   })
 
   it('declares each outside mount with a reason, clear of every other unit', () => {
