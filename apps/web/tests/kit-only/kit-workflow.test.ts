@@ -41,11 +41,15 @@ describe('kit.yml', () => {
       /node scripts\/kit-regen\.mjs --check\n\s+node scripts\/kit-ledger\.mjs --registries/
     )
     expect(checks).toContain('node packages/kit-tools/bin/plugin.mjs check')
-    expect(checks).toContain('node scripts/default-plugins.mjs --ci --github-output')
+    // A malformed entry fails a check the merge requires.
+    expect(checks).toMatch(/node scripts\/default-plugins\.mjs --ci\n/)
     // Which copy jobs the change reaches: each job's `if:` reads its own output
     // (scripts/lib/job-paths.mjs; tests/kit-only/job-paths.test.ts).
-    expect(checks).toContain('node scripts/job-paths.mjs --base "$BASE" --github-output')
-    expect(checks).toContain(`plugins: $\{{ steps.paths.outputs.plugins }}`)
+    const decides = job('copy-jobs')
+    expect(decides).toContain('node scripts/default-plugins.mjs --ci --github-output')
+    expect(decides).toContain('node scripts/job-paths.mjs --base "$BASE" --github-output')
+    expect(decides).not.toContain('pnpm install')
+    expect(decides).toContain(`plugins: $\{{ steps.paths.outputs.plugins }}`)
   })
 
   it('renamed: renames to a hyphenated slug, proves the kit-only files are gone, runs pnpm gate', () => {
@@ -97,9 +101,12 @@ describe('kit.yml', () => {
 
   it('plugins: installs the CI plugins (defaults + .github/ci-plugins.json), then the same gate', () => {
     const plugins = job('plugins')
-    expect(plugins).toContain("needs.kit-checks.outputs.count != '0'")
+    // GitHub reads a missing count as 0, so the count alone would skip the job when copy-jobs breaks.
+    expect(plugins).toContain(
+      "(needs.copy-jobs.result != 'success' || needs.copy-jobs.outputs.count != '0' &&"
+    )
     // A job skipped by `if:` passes branch protection; a workflow `paths:` filter would not.
-    expect(plugins).toContain("needs.kit-checks.outputs.plugins != 'false'")
+    expect(plugins).toContain("needs.copy-jobs.outputs.plugins != 'false'")
     expect(KIT).not.toMatch(/^ {4}paths(-ignore)?:/m)
     expect(plugins).toContain('node scripts/default-plugins.mjs --ci --tsv')
     expect(plugins).toMatch(/- run: TEST_FILES_FROM="\$RUNNER_TEMP\/copy-tests.txt" pnpm gate\s*$/)
