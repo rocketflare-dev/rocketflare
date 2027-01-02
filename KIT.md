@@ -101,7 +101,8 @@ through `c.get('config')` or `loadConfig(env)`, never `c.env`. `APP_ENV` is the 
 
 ## Non-Negotiables
 
-- **The gate**: `pnpm gate` passes before every push
+- **The gate**: `pnpm gate` passes before a push, unless `pnpm gate --changed` ends with "you can push" (only
+  documents changed)
 - **Tenant isolation**: every query filters by `tenantId` from the auth context; every tenant table calls
   `tenantIsolation()`; each domain's API tests show another organisation cannot read its rows
 - **A security check lives in the service**, never only in a route
@@ -124,5 +125,6 @@ role matrix or theme tokens; when none carries the change, edit the package file
 pauses the first edit to some kit files and refuses generated ones.
 
 This file, every `KIT.md`, `.claude/rules/kit/`, the `rf-*` skills and the kit's documents belong to the
-kit, and an upgrade replaces them. The app's conventions go in its own: `CLAUDE.md` (below the `@KIT.md`
-line), `.claude/rules/app/`, `docs/app/`. An app keeps its own `CHANGELOG.md` and writes no porting note.
+kit, and an upgrade replaces them. The app's facts go in its own: `CLAUDE.md` (below the `@KIT.md`
+line) for what every task needs, `apps/web/src/<domain>/CLAUDE.md` for a domain's, `.claude/rules/app/`,
+`docs/app/` (`.claude/rules/kit/code-quality.md`, "Where an app's facts go"). An app keeps its own `CHANGELOG.md` and writes no porting note.

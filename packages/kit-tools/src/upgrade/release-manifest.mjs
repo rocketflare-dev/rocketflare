@@ -112,12 +112,20 @@ export const MOVED_GENERATED_FILES = Object.freeze(['docs/plugin-surface.json'])
 /**
  * The files outside the sealed packages that are not scaffold, each because the copy owns it from
  * birth as a record, not as kit code: the copy's own manifest and lock, the dependency lockfile
- * pnpm writes, its `CHANGELOG.md` (the rename starts it empty: the app's own releases), the app's
+ * pnpm writes, its `CHANGELOG.md` (the rename starts it empty: the app's own releases), its
+ * `README.md` (the app describes itself: the first build writes it, `src/map/map-lib.mjs`), the app's
  * migration journal (a release never changes one: `db:generate` writes the app's next migration),
  * and the generated files and folders above.
  */
 export const SCAFFOLD_EXCLUDED = Object.freeze({
-  files: [KIT_MANIFEST, LEGACY_LOCK_FILE, 'pnpm-lock.yaml', 'CHANGELOG.md', ...GENERATED_FILES],
+  files: [
+    KIT_MANIFEST,
+    LEGACY_LOCK_FILE,
+    'pnpm-lock.yaml',
+    'CHANGELOG.md',
+    'README.md',
+    ...GENERATED_FILES,
+  ],
   prefixes: ['apps/web/migrations/', ...GENERATED_DIRS],
 })
 

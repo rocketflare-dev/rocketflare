@@ -77,7 +77,7 @@ describe('the same version cut again', () => {
   it('a mirror holding the old tag: refused as a moved tag, with git’s words, not "nothing to do"', () => {
     const { kit, copy } = scene()
     expect(upgrade(copy, ['--to', '1.0.0']).out).toContain('Already on 1.0.0')
-    recut(kit, '1.0.0', { 'README.md': '# Rocketflare\n\ncut again\n' })
+    recut(kit, '1.0.0', { 'apps/web/src/widget/index.ts': "export const widget = 'cut again'\n" })
     const r = upgrade(copy, ['--to', '1.0.0'])
     expect(r.exitCode, r.out).toBe(1)
     expect(r.out).not.toContain('Nothing to do')
@@ -91,7 +91,7 @@ describe('the same version cut again', () => {
     const { kit, copy } = scene()
     const first = copy.manifest().kit.commit as string
     const now = recut(kit, '1.0.0', {
-      'README.md': '# Rocketflare\n\ncut again\n',
+      'apps/web/src/widget/index.ts': "export const widget = 'cut again'\n",
       'docs/upgrades/1.0.0.md': `---\nversion: 1.0.0\nprevious: 0.52.4\ndate: 2026-12-05\nbreaking: false\nmigrations: []\nareas: []\ntouches_surfaces: []\nrequires_surfaces: []\nmanual: true\n---\n\n## What changed\n\nx\n\n## How to apply\n\n1. Run \`pnpm db:migrate\`.\n\n## Conflicts to expect\n\nNone.\n\n## Verify\n\n1. ok\n`,
     })
     const unasked = upgrade(copy, [])
@@ -106,20 +106,24 @@ describe('the same version cut again', () => {
       `Upgrade 1.0.0 (commit ${first.slice(0, 12)}) → 1.0.0 cut again (commit ${now.slice(0, 12)})`
     )
     expect(existsSync(path.join(copy.root, `.upgrade/1.0.0-${first.slice(0, 12)}/tree`))).toBe(true)
-    expect(r.plan.scaffold.replaced.map((f: { path: string }) => f.path)).toEqual(['README.md'])
+    expect(r.plan.scaffold.replaced.map((f: { path: string }) => f.path)).toEqual([
+      'apps/web/src/widget/index.ts',
+    ])
     // The release's own note is crossed: the version did not change, the release did.
     expect(r.plan.notes.map((n: { version: string }) => n.version)).toEqual(['1.0.0'])
     const applied = upgrade(copy, ['--to', '1.0.0', '--no-fetch', '--apply'])
     expect(applied.exitCode, applied.out).toBe(0)
     expect(copy.manifest().kit).toMatchObject({ version: '1.0.0', commit: now })
-    expect(copy.read('README.md')).toContain('cut again')
+    expect(copy.read('apps/web/src/widget/index.ts')).toContain('cut again')
     copy.commit('take 1.0.0 cut again')
     expect(upgrade(copy, ['--to', '1.0.0', '--no-fetch']).out).toContain('Already on 1.0.0')
   })
 
   it("run as the release's own upgrader (KIT_UPGRADE_ROOT): the same plan, for an app whose own predates it", () => {
     const { kit, copy } = scene()
-    const now = recut(kit, '1.0.0', { 'README.md': '# Rocketflare\n\ncut again\n' })
+    const now = recut(kit, '1.0.0', {
+      'apps/web/src/widget/index.ts': "export const widget = 'cut again'\n",
+    })
     const lines: string[] = []
     const r = runUpgrade({
       root: copy.root,
@@ -132,7 +136,7 @@ describe('the same version cut again', () => {
     })
     expect(r.exitCode, lines.join('\n')).toBe(0)
     expect(r.plan?.commit).toBe(now)
-    expect(r.plan?.scaffold.replaced.map(f => f.path)).toEqual(['README.md'])
+    expect(r.plan?.scaffold.replaced.map(f => f.path)).toEqual(['apps/web/src/widget/index.ts'])
   })
 
   it('a repository that no longer holds the commit the app took: refused, naming it', () => {

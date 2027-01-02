@@ -8,6 +8,10 @@ export const PHASES: readonly string[]
 export const TYPECHECK: readonly string[]
 export const UNIT_CHECK: readonly string[]
 
+/** The opening line of the kit's `README.md`, which a copy's keeps until the app writes its own. */
+export const KIT_README_LINE: string
+/** True in an app whose `README.md` is still the kit's. */
+export function readmeIsKits(root: string): boolean
 export class MapError extends Error {
   code: number
   constructor(message: string, code?: number)

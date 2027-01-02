@@ -224,7 +224,13 @@ describe('the scaffold files', () => {
 
 describe('the scaffold rule an upgrade decides by', () => {
   it('leaves out generated files and the changelog: a command or the app writes them', () => {
-    for (const rel of [...GENERATED_FILES, 'CHANGELOG.md', 'pnpm-lock.yaml', LEGACY_LOCK_FILE]) {
+    for (const rel of [
+      ...GENERATED_FILES,
+      'CHANGELOG.md',
+      'README.md',
+      'pnpm-lock.yaml',
+      LEGACY_LOCK_FILE,
+    ]) {
       expect(isScaffoldPath(rel), rel).toBe(false)
     }
     expect(isScaffoldPath('apps/web/migrations/0001_x.sql')).toBe(false)

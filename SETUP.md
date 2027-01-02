@@ -200,7 +200,7 @@ suite on a throwaway Neon branch. Tests refuse any other remote database, becaus
 ```bash
 pnpm gate
 ```
-Verify: exits 0. Run it before every push: CI runs the same command after a secrets scan. `typecheck` regenerates `apps/web/worker-configuration.d.ts`; commit it if it changed.
+Verify: exits 0. Run it before a push (after a change to documents alone `pnpm gate --changed` is enough, and says so): CI runs the same command after a secrets scan. `typecheck` regenerates `apps/web/worker-configuration.d.ts`; commit it if it changed.
 
 Other commands, from the workspace root:
 
@@ -638,6 +638,8 @@ Repository → Settings → Environments → create `staging` and `production`. 
 | `CLOUDFLARE_ACCOUNT_ID` | the account id: Workers & Pages → Overview |
 
 Verify: both list three secrets. Add required reviewers to `production` if your plan has them.
+
+A private repository's CI gets two cores. For four: `docs/DEPLOY.md`, "Use four cores".
 
 ### 3.4 First deploy
 The Worker must exist before it can hold secrets. Actions → **Deploy** → Run workflow → environment `staging`.
