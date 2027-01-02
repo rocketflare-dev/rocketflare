@@ -58,7 +58,8 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .nvmrc
-          cache: pnpm
+          # A machine of one's own may hold the packages already; fetching the cache there only costs time.
+          cache: ${{ runner.environment == 'github-hosted' && 'pnpm' || '' }}
       - run: pnpm install --frozen-lockfile
 
       # Repository hygiene, not an app check, so it is not a gate step: the full history of the

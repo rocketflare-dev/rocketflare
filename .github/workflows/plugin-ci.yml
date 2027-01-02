@@ -343,7 +343,8 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: kit/.nvmrc
-          cache: pnpm
+          # A machine of one's own may hold the packages already; fetching the cache there only costs time.
+          cache: ${{ runner.environment == 'github-hosted' && 'pnpm' || '' }}
           cache-dependency-path: kit/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
         working-directory: kit
