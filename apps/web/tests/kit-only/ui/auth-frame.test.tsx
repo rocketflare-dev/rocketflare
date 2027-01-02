@@ -48,6 +48,7 @@ function AppFrame({ children, width, split, footer }: AuthCardProps) {
 }
 
 const signedOut = null
+const OTHER_TENANT = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
 const noOrg = () => makeSession({ tenant: null, tenants: [] })
 
 /** Each public page, at its route, with the session it is reached with. */
@@ -99,7 +100,10 @@ const PAGES: Array<{
     route: '/select-tenant',
     path: '/select-tenant',
     element: <SelectTenant />,
-    session: makeSession({ tenant: null, tenants: [makeTenant(), makeTenant()] }),
+    session: makeSession({
+      tenant: null,
+      tenants: [makeTenant(), makeTenant({ id: OTHER_TENANT })],
+    }),
   },
   { name: 'Pending', route: '/pending', path: '/pending', element: <Pending />, session: noOrg() },
   {

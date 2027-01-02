@@ -123,7 +123,7 @@ describe('reranking', () => {
   it("reaches a plugin: searchKnowledge's hits carry rerankScore and the result says who ordered them", async () => {
     const e = env('railway')
     const w = await world(e)
-    const ctx = makeRequestCtx({ db, env: e, tenantId: w.tenantId })
+    const ctx = makeRequestCtx({ db, env: e, tenantId: w.tenantId, userId: w.userId })
     const ranked = await searchKnowledge(ctx, { query: QUERY, limit: 3 })
     expect(ranked.rerank).toMatchObject({ applied: true, model: RERANK_MODEL })
     expect(ranked.hits[0]?.title).toBe('railway')
@@ -135,7 +135,7 @@ describe('reranking', () => {
     const failing = env('fail')
     const w2 = await world(failing)
     const plain = await searchKnowledge(
-      makeRequestCtx({ db, env: failing, tenantId: w2.tenantId }),
+      makeRequestCtx({ db, env: failing, tenantId: w2.tenantId, userId: w2.userId }),
       {
         query: QUERY,
       }
@@ -402,20 +402,26 @@ describe('knowledge metering and the daily cap', () => {
         throw new Error('connection reset')
       },
     } as unknown as Database
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const warn = vi.fn()
     await expect(
-      recordKnowledgeUsage(broken, [
-        {
-          tenantId: '00000000-0000-0000-0000-000000000000',
-          feature: KNOWLEDGE_USAGE_FEATURES.embeddings,
-          provider: 'workers_ai',
-          model: '@cf/baai/bge-m3',
-          inputTokens: 10,
-        },
-      ])
+      recordKnowledgeUsage(
+        broken,
+        [
+          {
+            tenantId: '00000000-0000-0000-0000-000000000000',
+            feature: KNOWLEDGE_USAGE_FEATURES.embeddings,
+            provider: 'workers_ai',
+            model: '@cf/baai/bge-m3',
+            inputTokens: 10,
+          },
+        ],
+        { warn }
+      )
     ).resolves.toBeUndefined()
-    expect(warn).toHaveBeenCalled()
-    warn.mockRestore()
+    expect(warn).toHaveBeenCalledWith(
+      expect.objectContaining({ feature: KNOWLEDGE_USAGE_FEATURES.embeddings }),
+      'knowledge usage not recorded'
+    )
   })
 
   it('counts the three knowledge features over the UTC day; extraction stops at the cap', async () => {

@@ -33,6 +33,7 @@ import {
 } from '../../src/http/middleware/public-mounts'
 import { createRouter } from '../../src/http/router'
 import type { AppEnv } from '../../src/http/types'
+import { createLogger } from '../../src/observability/logger'
 import { EMPTY_PLATFORM } from '../../src/platform/types'
 
 /** Counts per middleware and path, so "ran once" is a number. */
@@ -84,6 +85,8 @@ function buildRouter(calls: Calls): Hono<AppEnv> {
   return r
 }
 
+const logger = createLogger({ level: 'silent' })
+
 /** An app shaped like `createApp`: envelope, outer middleware, the two mounts, the JSON 404. */
 function buildApp(loader?: RouterLoader) {
   const calls: Calls = new Map()
@@ -93,6 +96,7 @@ function buildApp(loader?: RouterLoader) {
   app.use('*', async (c, next) => {
     bump(calls, `outer-mw ${c.req.path}`)
     c.set('requestId', 'req-1')
+    c.set('logger', logger as never)
     await next()
   })
   for (const prefix of ['/api/eager', '/api/lazy']) {

@@ -56,6 +56,7 @@ import {
 } from '@rocketflare/kit-core/observability/internal/context'
 import type { Tracer } from '@rocketflare/kit-core/observability/internal/tracer'
 import { withAgentTrace } from '@rocketflare/kit-core/observability/internal/tracing'
+import { type Logger, loggerFor } from '@rocketflare/kit-core/observability/logger'
 import type { HostSlice } from '@rocketflare/kit-core/platform/host'
 import type { Platform } from '@rocketflare/kit-core/platform/types'
 import { files } from '@rocketflare/kit-core/schema'
@@ -152,6 +153,8 @@ interface IngestDeps {
    * tracer — so its embeddings batches nest under something. Absent and nothing active = untraced.
    */
   tracer?: Tracer
+  /** The caller's logger (a request's, with its id); absent = one built from the config. */
+  logger?: Pick<Logger, 'warn'>
 }
 
 /** Thrown by `ingestFile` for a binary upload on a platform with no `converter`. */
@@ -264,6 +267,7 @@ export async function indexDocument(
     chunks?: TextChunk[]
     embeddings?: ResolvedEmbeddings
     markFailedOnError?: boolean
+    logger?: Pick<Logger, 'warn'>
   } = {}
 ): Promise<DocumentRow> {
   const row = await db.query.documents.findFirst({
@@ -347,16 +351,20 @@ export async function indexDocument(
   } finally {
     // Never fails the index: `recordKnowledgeUsage` logs and swallows a ledger failure.
     if (embedder && embeddedTokens > 0) {
-      await recordKnowledgeUsage(db, [
-        {
-          tenantId,
-          userId: row.ownerUserId,
-          feature: KNOWLEDGE_USAGE_FEATURES.embeddings,
-          provider: embedder.provider,
-          model: embedder.model,
-          inputTokens: embeddedTokens,
-        },
-      ])
+      await recordKnowledgeUsage(
+        db,
+        [
+          {
+            tenantId,
+            userId: row.ownerUserId,
+            feature: KNOWLEDGE_USAGE_FEATURES.embeddings,
+            provider: embedder.provider,
+            model: embedder.model,
+            inputTokens: embeddedTokens,
+          },
+        ],
+        options.logger ?? loggerFor(cfg, {})
+      )
     }
   }
 }
@@ -469,9 +477,13 @@ async function indexOrEnqueue(
   }
   try {
     const document = await traceInlineIndex(deps.tracer, tenantId, row, pieces.length, () =>
-      indexDocument(db, cfg, platform, tenantId, row.id, { chunks: pieces, embeddings })
+      indexDocument(db, cfg, platform, tenantId, row.id, {
+        chunks: pieces,
+        embeddings,
+        logger: deps.logger,
+      })
     )
-    if (textChanged) await afterTextIndexed(db, cfg, deps.jobs, deps, document)
+    if (textChanged) await afterTextIndexed(db, cfg, deps.jobs, deps, document, deps.logger)
     return { document, mode: 'inline', deduplicated: false }
   } catch {
     const failed = await db.query.documents.findFirst({
@@ -493,7 +505,8 @@ export async function afterTextIndexed(
   cfg: AiConfig,
   jobs: ValidatedJobs | null | undefined,
   host: HostSlice<'features'>,
-  document: Pick<DocumentRow, 'id' | 'tenantId' | 'status' | 'contentHash'>
+  document: Pick<DocumentRow, 'id' | 'tenantId' | 'status' | 'contentHash'>,
+  logger?: Pick<Logger, 'warn'>
 ): Promise<void> {
   if (document.status !== 'indexed' || !document.tenantId) return
   const input = {
@@ -505,8 +518,8 @@ export async function afterTextIndexed(
     import('../facts/internal/enqueue'),
     import('./internal/contextualize'),
   ])
-  await enqueueKnowledgeExtraction(db, cfg, jobs, host, input)
-  await enqueueContextualize(db, cfg, jobs, host, input)
+  await enqueueKnowledgeExtraction(db, cfg, jobs, host, input, logger)
+  await enqueueContextualize(db, cfg, jobs, host, input, logger)
 }
 
 /**
@@ -1075,7 +1088,8 @@ export async function convertAndIndexDocument(
   platform: Pick<Platform, 'ai' | 'converter'>,
   storage: StorageService,
   tenantId: string,
-  documentId: string
+  documentId: string,
+  logger?: Pick<Logger, 'warn'>
 ): Promise<DocumentRow> {
   const row = await db.query.documents.findFirst({
     where: and(eq(documents.id, documentId), eq(documents.tenantId, tenantId)),
@@ -1114,5 +1128,5 @@ export async function convertAndIndexDocument(
     await markDocumentFailed(db, tenantId, documentId, err)
     throw err
   }
-  return indexDocument(db, cfg, platform, tenantId, documentId)
+  return indexDocument(db, cfg, platform, tenantId, documentId, { logger })
 }

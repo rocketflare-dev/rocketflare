@@ -28,7 +28,7 @@ import { setupTestDatabase, testDatabaseUrl } from '@rocketflare/kit-testkit/fix
 import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
 import { eq, sql } from 'drizzle-orm'
 import { Hono } from 'hono'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { type DatabaseInstrumentation, openDatabase } from '../../src/db/client'
 import { configMiddleware } from '../../src/http/middleware/config'
 import { databaseMiddleware } from '../../src/http/middleware/database'
@@ -186,6 +186,14 @@ function appWith(vendor: Vendor | null) {
 }
 
 describe('an app that ships its own telemetry', () => {
+  // The browser build writes its lines through `console`, beside the vendor's copy.
+  beforeEach(() => {
+    vi.spyOn(console, 'log').mockImplementation(() => {})
+  })
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
   it('a request: its SQL, its AI spans and its log lines arrive under the vendor’s request span', async () => {
     const vendor = fakeVendor()
     const env = createTestEnv({ LOG_LEVEL: 'info' })

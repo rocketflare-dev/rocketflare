@@ -1,6 +1,6 @@
 import { LogoMark } from '@rocketflare/kit-ui/components/shared'
 import { BrandFavicon } from '@rocketflare/kit-ui/components/shell/BrandFavicon'
-import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import { Route, Routes } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { brand } from '@/ui/brand'
@@ -110,7 +110,7 @@ describe('the tab icon follows the deployment', () => {
     stubFetch({ '/api/health': { ...HEALTH, faviconUrl: '/brand/missing.svg' } })
     const { queryClient } = renderWithProviders(<BrandFavicon />, { session: null })
     await waitFor(() => expect(queryClient.getQueryData(queryKeys.appInfo.all)).toBeDefined())
-    await new Promise(resolve => setTimeout(resolve, 0))
+    await act(() => new Promise<void>(resolve => setTimeout(resolve, 0)))
     expect(icons().map(link => link.getAttribute('href'))).toEqual(['/favicon.svg'])
   })
 

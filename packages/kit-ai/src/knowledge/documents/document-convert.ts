@@ -46,14 +46,23 @@ export async function handleDocumentConvert(
         spanName: 'invoke_workflow document.convert',
         metadata: { documentId },
       },
-      () => convertAndIndexDocument(ctx.db, ctx.config, ctx.platform, storage, tenantId, documentId)
+      () =>
+        convertAndIndexDocument(
+          ctx.db,
+          ctx.config,
+          ctx.platform,
+          storage,
+          tenantId,
+          documentId,
+          ctx.logger
+        )
     )
     ctx.logger.info(
       { tenantId, documentId, chunkCount: indexed.chunkCount, model: indexed.embeddingModel },
       'document.convert: indexed'
     )
     // Knowledge facts: a converted upload is always new text. Never throws.
-    await afterTextIndexed(ctx.db, ctx.config, ctx.platform.jobs, ctx, indexed)
+    await afterTextIndexed(ctx.db, ctx.config, ctx.platform.jobs, ctx, indexed, ctx.logger)
   } catch (err) {
     if (err instanceof ConversionFailedError) {
       ctx.logger.warn({ tenantId, documentId, reason: err.message }, 'document.convert: failed')

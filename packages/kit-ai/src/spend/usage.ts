@@ -27,6 +27,7 @@ import {
 } from '@rocketflare/kit-contracts/ai/usage'
 import { BadRequestError } from '@rocketflare/kit-core/http/errors'
 import type { AuthContext } from '@rocketflare/kit-core/http/types'
+import { createLogger, type Logger } from '@rocketflare/kit-core/observability/logger'
 import { assertCan } from '@rocketflare/kit-core/permissions/internal/assert-can'
 import { and, eq, gte, inArray, isNotNull, lt, or, type SQL, sql } from 'drizzle-orm'
 import type { AiConfig } from '../config'
@@ -274,11 +275,14 @@ export interface KnowledgeUsageInput {
  * Record knowledge-base calls (`knowledge.embeddings` / `knowledge.rerank` /
  * `knowledge.extraction`) — one `ai_usage` row each, input tokens only, priced from the shared
  * table. NEVER throws: an ingest or a search must not fail because the ledger could not be
- * written, so a failed insert is logged and swallowed. Rows with no tokens are skipped.
+ * written, so a failed insert is logged and swallowed. Rows with no tokens are skipped. Pass the
+ * caller's `logger` (a request's, a job's, or `loggerFor(cfg, {})`): without one the line is
+ * written at the default level, with no request id.
  */
 export async function recordKnowledgeUsage(
   db: AiSpendDatabase,
-  rows: readonly KnowledgeUsageInput[]
+  rows: readonly KnowledgeUsageInput[],
+  logger?: Pick<Logger, 'warn'>
 ): Promise<void> {
   for (const row of rows) {
     if (row.inputTokens <= 0) continue
@@ -292,13 +296,10 @@ export async function recordKnowledgeUsage(
         usage: { inputTokens: Math.round(row.inputTokens), outputTokens: 0 },
       })
     } catch (err) {
-      console.warn(
-        JSON.stringify({
-          msg: 'knowledge usage not recorded',
-          feature: row.feature,
-          tenantId: row.tenantId,
-          error: err instanceof Error ? err.message.slice(0, 200) : String(err).slice(0, 200),
-        })
+      const log = logger ?? createLogger({ level: 'info' })
+      log.warn(
+        { err, feature: row.feature, tenantId: row.tenantId },
+        'knowledge usage not recorded'
       )
     }
   }

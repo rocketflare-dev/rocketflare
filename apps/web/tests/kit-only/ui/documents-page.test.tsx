@@ -25,7 +25,7 @@ import {
 import { uploadCalls, uploadRoutes } from '@rocketflare/kit-testkit/fixtures/upload-routes'
 import { instanceOf } from '@rocketflare/kit-ui/components/permissions/AbilityContext'
 import { useToastStore } from '@rocketflare/kit-ui/components/shared'
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import DocumentsPage from '@/ui/pages/documents/DocumentsPage'
 import {
@@ -445,6 +445,7 @@ describe('Documents page', () => {
       step(0, 0, { facts: { state: 'read', count: 4, review: 1 } }),
     ]
     let asked = 0
+    const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
     vi.useFakeTimers({ shouldAdvanceTime: true })
     try {
       const at = () => steps[Math.min(asked, steps.length - 1)]
@@ -463,19 +464,19 @@ describe('Documents page', () => {
       expect(within(table).getByText('Indexing')).toBeInTheDocument()
       expect(working).toHaveTextContent('Indexing 3 documents·Reading facts from 12')
 
-      await vi.advanceTimersByTimeAsync(2100)
+      await pass(2100)
       expect(await within(table).findByText('Reading facts')).toBeInTheDocument()
       expect(within(table).queryByText('Indexing')).not.toBeInTheDocument()
       expect(working).toHaveTextContent('Reading facts from 1 document')
 
-      await vi.advanceTimersByTimeAsync(2100)
+      await pass(2100)
       expect(await within(table).findByText('1 to review')).toBeInTheDocument()
       expect(working).toBeEmptyDOMElement()
 
       // A last look or two, then nothing more.
-      await vi.advanceTimersByTimeAsync(10_000)
+      await pass(10_000)
       const settled = asked
-      await vi.advanceTimersByTimeAsync(60_000)
+      await pass(60_000)
       expect(asked).toBe(settled)
     } finally {
       vi.useRealTimers()

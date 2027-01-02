@@ -240,6 +240,7 @@ export async function ingestDocument(
       contracts: ctx.contracts,
       jobs: ctx.platform.jobs,
       storage: ctx.platform.storage,
+      logger: ctx.logger,
     }
   )
   return toResult(result)
@@ -294,7 +295,13 @@ export async function ingestDocumentFile(
         reviewerUserId: input.reviewerUserId ?? null,
         writtenAt: input.writtenAt,
       },
-      { units: ctx.units, contracts: ctx.contracts, jobs: ctx.platform.jobs, storage }
+      {
+        units: ctx.units,
+        contracts: ctx.contracts,
+        jobs: ctx.platform.jobs,
+        storage,
+        logger: ctx.logger,
+      }
     )
     return toResult(result)
   } catch (err) {
@@ -483,7 +490,7 @@ export async function searchKnowledge(
   ctx: Pick<PluginContext, 'db' | 'config' | 'actor'> & {
     scope: AccessScope
     platform: Pick<PluginPlatform, 'ai'>
-  },
+  } & Partial<Pick<PluginContext, 'logger'>>,
   input: SearchKnowledgeInput
 ): Promise<SearchKnowledgeResult> {
   for (const source of input.platformSources ?? []) sourceNamespace(source)
@@ -504,6 +511,7 @@ export async function searchKnowledge(
       platformSources: input.platformSources,
       ...(input.filters ? { filters: input.filters } : {}),
       signal: input.signal,
+      logger: ctx.logger,
     },
     { lexicalFallback: true }
   )

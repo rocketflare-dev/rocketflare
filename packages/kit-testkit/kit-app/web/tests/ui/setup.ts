@@ -29,10 +29,16 @@ beforeAll(preloadTestApp)
 // before a test file's `vi.mock` exists).
 afterEach(async () => {
   cleanup()
+  // Nothing is mounted from here on: a lazy page that finishes loading now updates nothing, and
+  // React would still warn that it was not in `act`.
+  const react = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
+  const acting = react.IS_REACT_ACT_ENVIRONMENT
+  react.IS_REACT_ACT_ENVIRONMENT = false
   await (await import('./helpers/renderWithProviders')).settleTestQueryClients()
   localStorage.clear()
   sessionStorage.clear()
   await (await import('../../../../src/fixtures/ui')).resetKitUiState()
+  react.IS_REACT_ACT_ENVIRONMENT = acting
 })
 
 // Vitest restores spies after every file even in a shared registry, but not `vi.stubGlobal` or `vi.stubEnv`. Undo

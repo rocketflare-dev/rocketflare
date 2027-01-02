@@ -6,14 +6,13 @@
  * the wiring loads may come back round to the unit lists while the entry is still evaluating.
  *
  * The entries are whatever the app has: every domain's `src/<id>/ui/index.ts` and every installed
- * plugin's `src/plugins/<id>/ui/index.ts`, found on disk, so a copy that deletes the examples (or
- * the vendored plugin) runs the same check over what it kept.
+ * plugin's `src/plugins/<id>/ui.ts` or `ui/index.ts`, found on disk.
  */
 import { describe, expect, it, vi } from 'vitest'
 
 const ENTRIES = {
-  ...import.meta.glob('../../src/*/ui/index.ts'),
-  ...import.meta.glob('../../src/plugins/*/ui/index.ts'),
+  ...import.meta.glob('../../../src/*/ui/index.ts'),
+  ...import.meta.glob(['../../../src/plugins/*/ui.ts', '../../../src/plugins/*/ui/index.ts']),
 }
 
 /** The unit a UI entry exports: the one value carrying its `shared` half. */
@@ -29,7 +28,9 @@ function unitOf(module: Record<string, unknown>): { shared: { id: string } } {
 describe('a unit’s UI entry imported first', () => {
   const cases = Object.entries(ENTRIES).map(([file, load]) => [file, load] as const)
 
-  it.skipIf(cases.length > 0)('(the app lists no unit with a UI)', () => {})
+  it('finds the entries', () => {
+    expect(cases.length).toBeGreaterThan(0)
+  })
 
   it.each(cases)('%s loads, and so do the lists that name it', async (_, load) => {
     vi.resetModules()
