@@ -97,12 +97,10 @@ const UI_SCAFFOLD = [
   'prompts-settings.test.tsx',
   'roles-added-role.test.tsx',
   'router-instance.test.tsx',
-  'run-agent-modal-callers.test.tsx',
   'run-agent-modal.test.tsx',
   'run-page.test.tsx',
   'search-page.test.tsx',
   'select-tenant.test.tsx',
-  'ui-entry-load-order.test.ts',
   'usage-settings.test.tsx',
 ]
 
@@ -282,6 +280,8 @@ export const MOVED_TESTS = Object.freeze([
   ]),
   // The UI tests (§1d).
   ...UI_SCAFFOLD.map(name => kitOnly(ui(name), `${KO}/ui/${name}`)),
+  kitOnly(ui('run-agent-modal-callers.test.tsx'), `${KO}/ui/run-agent-modal.test.tsx`),
+  kitOnly(ui('ui-entry-load-order.test.ts'), `${KO}/config/ui-entry-load-order.test.ts`),
   check(ui('contrast.test.ts'), [
     `${CHECKS}/config/contrast.test.ts`,
     'packages/kit-testkit/tests/config/theme-alias.test.ts',

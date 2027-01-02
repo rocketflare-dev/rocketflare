@@ -326,7 +326,6 @@
         "apps/web/tests/kit-only/ui/agents-page.test.tsx",
         "apps/web/tests/kit-only/ui/run-page.test.tsx",
         "apps/web/tests/kit-only/ui/run-agent-modal.test.tsx",
-        "apps/web/tests/kit-only/ui/run-agent-modal-callers.test.tsx",
         "apps/web/scripts/agent-replay.ts",
         "apps/web/tests/kit-only/config/agent-replay-script.test.ts",
         ".claude/skills/rf-agent-replay/**"
