@@ -13,6 +13,7 @@ import {
   readFileSync,
   realpathSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs'
 import { availableParallelism, tmpdir } from 'node:os'
@@ -478,6 +479,12 @@ describe('the real commands', () => {
 const fs = require('node:fs')
 const out = process.argv.find(a => a.startsWith('--outputFile.json='))
 const now = Date.now()
+// What vitest list is asked before a narrowed run: no test reads the change.
+const list = process.argv.includes('list') && process.argv.find(a => a.startsWith('--json='))
+if (list) {
+  fs.writeFileSync(list.slice(7), '[]')
+  process.exit(0)
+}
 if (process.env.RF_TIMINGS_FILE || process.env.RF_TIMINGS_PARENT) process.exit(7)
 if (process.env.STUB === 'no-report') process.exit(1)
 const failed = process.env.STUB === 'fail'
@@ -667,6 +674,11 @@ setTimeout(() => process.exit(failed ? 1 : 0), 30)
       spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], {
         cwd: root,
       })
+    // The rule reads code with the parser the package depends on.
+    symlinkSync(
+      path.join(KIT_TOOLS, 'node_modules'),
+      path.join(root, 'packages/kit-tools/node_modules')
+    )
     writeFileSync(path.join(root, '.gitignore'), 'node_modules\n.test-results\n')
     writeFileSync(path.join(root, 'README.md'), '# App\n')
     git('init', '-q')

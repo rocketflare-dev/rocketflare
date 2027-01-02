@@ -2061,7 +2061,7 @@
     "kit-tools": {
       "name": "@rocketflare/kit-tools",
       "version": "1.31.0",
-      "digest": "df21a0929afbfae10f243f423302f821beb4003a61f5bd63bd541c9cb8584d24",
+      "digest": "562b09ce27153cf07bcbae43b61ac394227cb6e5a3259735499c1b33a1c8187b",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "oxc-parser": "0.160.0",
@@ -2543,7 +2543,7 @@
         "tests/config/test-tiers.test.ts": "a50a9c2776198cc38f5e7808d08a7cc7fa82629b4af787abd247100a79f1a87e",
         "tests/config/theme-list.test.ts": "ce9ddc333e616494127eba0e76ca59e3c0235bd7fff0225a47758e95fc6a76a9",
         "tests/config/theme-tokens-by-name.test.ts": "d9fb8b4b681afc4957fe54bd49e6eb2bb1afd0dde263664a824fb1b88900d7c2",
-        "tests/config/timings.test.ts": "21f9eb4e47b68f4b32ebf67bed0281545426af8ce565503524bc104b04911737",
+        "tests/config/timings.test.ts": "ae2480ee162a6e224ef88642b26f32ebc0a099299ec6a7da86b9e68c330ef644",
         "tests/config/tree-lock.test.ts": "fcd616433f0b936be6a350d8e9dd7b41b11e628422f0733adf88f15bf8348b82",
         "tests/config/tunnel-dev.test.ts": "29e7df9329ead1891120330b1b73523c86ff9a03d975bda3038b29993bd7526f",
         "tests/config/typecheck-scope.test.ts": "5dbea130516ae63a87e0709ba84bc2019d10bb52822ab5a99a285f2f0a901fa7",
