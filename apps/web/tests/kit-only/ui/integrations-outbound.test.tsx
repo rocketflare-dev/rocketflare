@@ -6,7 +6,7 @@
  */
 
 import { roleThatCan, roleThatCannot } from '@rocketflare/kit-testkit/fixtures/roles'
-import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import SettingsLayout from '@/ui/pages/settings/SettingsLayout'
 import {
@@ -342,7 +342,7 @@ describe('Settings → an integration → Sends to', () => {
       session: sessionFor(role),
     })
     await screen.findAllByRole('tablist')
-    await new Promise(resolve => setTimeout(resolve, 50))
+    await act(() => new Promise<void>(resolve => setTimeout(resolve, 50)))
     expect(
       fetchMock.mock.calls.some(([url]) => String(url).includes('/integrations/outbound'))
     ).toBe(false)

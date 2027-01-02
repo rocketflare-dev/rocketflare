@@ -6,7 +6,7 @@ import {
   requestBody,
   stubFetch,
 } from '@rocketflare/kit-testkit/integration'
-import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import { Route, Routes, useLocation } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { OrgSwitcher } from '../../src/components/shell/OrgSwitcher'
@@ -43,7 +43,7 @@ describe('OrgSwitcher', () => {
     const fetched = stubFetch()
     renderWithProviders(<OrgSwitcher />)
     await waitFor(() => expect(fetched).toHaveBeenCalled())
-    await new Promise(resolve => setTimeout(resolve, 0))
+    await act(() => new Promise<void>(resolve => setTimeout(resolve, 0)))
     expect(screen.queryByText('No organisation')).not.toBeInTheDocument()
   })
 

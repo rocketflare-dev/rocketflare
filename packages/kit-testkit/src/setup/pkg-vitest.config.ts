@@ -154,6 +154,11 @@ const TEST_APP = `${HARNESS}/test-app.ts`
 const GLOBAL_SETUP = [TEST_APP, 'src/setup/setup.ts']
 const API_SETUP = 'src/setup/api-setup.ts'
 
+/** A test that writes to the console fails, in the kit's own checkout: an app has no such file. */
+const CONSOLE_GUARD = [path.join(REPO, 'apps/web/tests/kit-only/console-guard.ts')].filter(f =>
+  fs.existsSync(f)
+)
+
 const resolve = { alias }
 
 const apiProject = (name: 'pkg-api' | 'pkg-api-isolated' | 'pkg-api-fixtures') => ({
@@ -223,6 +228,7 @@ export default defineConfig({
   test: {
     globals: true,
     watch: false,
+    setupFiles: CONSOLE_GUARD,
     fsModuleCache: false,
     pool: 'forks',
     maxWorkers: MAX_WORKERS,

@@ -113,7 +113,7 @@ describe('useAuth', () => {
     })
     const GuardedApp = guardedApp()
     renderWithProviders(<GuardedApp />, { session: makeSession(), route: '/settings?tab=a' })
-    await api.get('/api/probe').catch(() => undefined)
+    await act(() => api.get('/api/probe').catch(() => undefined))
     await waitFor(() =>
       expect(screen.getByTestId('at').textContent).toBe('/login?returnUrl=%2Fsettings%3Ftab%3Da')
     )
@@ -190,7 +190,7 @@ describe('useAuth', () => {
     await waitFor(() => expect(screen.getByTestId('status')).toHaveTextContent('authenticated'))
     queryClient.setQueryData(['things'], { stale: true })
 
-    await api.get('/api/things', { showErrorToast: false }).catch(() => {})
+    await act(() => api.get('/api/things', { showErrorToast: false }).catch(() => undefined))
 
     await waitFor(() =>
       expect(screen.getByTestId('path')).toHaveTextContent(
@@ -203,8 +203,10 @@ describe('useAuth', () => {
   it('ignores a 401 when not signed in (no redirect loop on /login)', async () => {
     renderWithProviders(<Probe />, { session: null, route: '/login' })
     await waitFor(() => expect(screen.getByTestId('status')).toHaveTextContent('unauthenticated'))
-    await api.get('/auth/session', { showErrorToast: false }).catch(() => {})
-    await new Promise(r => setTimeout(r, 10))
+    await act(async () => {
+      await api.get('/auth/session', { showErrorToast: false }).catch(() => {})
+      await new Promise(r => setTimeout(r, 10))
+    })
     expect(screen.getByTestId('path')).toHaveTextContent('/login')
   })
 

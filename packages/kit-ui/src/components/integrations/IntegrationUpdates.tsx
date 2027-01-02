@@ -19,6 +19,7 @@ import { integrationWebhookAppPath } from '@rocketflare/kit-contracts/integratio
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { formatDateTime, timeAgo } from '../../display/format'
+import { useFlash } from '../../hooks/useFlash'
 import {
   useIntegrationDeliveries,
   useIntegrationDelivery,
@@ -36,7 +37,7 @@ const OVERLAP = '24 hours'
 
 /** A button that copies `value` and says so in place, for a moment. */
 function CopyButton({ value, label }: { value: string; label: string }) {
-  const [copied, setCopied] = useState(false)
+  const [copied, flashCopied] = useFlash<true>()
   return (
     <button
       type="button"
@@ -45,8 +46,7 @@ function CopyButton({ value, label }: { value: string; label: string }) {
       onClick={async () => {
         try {
           await navigator.clipboard.writeText(value)
-          setCopied(true)
-          setTimeout(() => setCopied(false), 2000)
+          flashCopied(true)
         } catch {
           // The text is selectable beside the button.
         }

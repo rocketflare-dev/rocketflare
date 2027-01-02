@@ -423,26 +423,25 @@ function SearchBox({ value, onChange }: { value: string; onChange: (q: string) =
     return () => window.removeEventListener('keydown', onKey)
   }, [])
   return (
-    <search>
-      <form
-        onSubmit={e => {
-          e.preventDefault()
-          // Leaving the box reports what it holds at once; Enter should not cost the place in it.
-          inputRef.current?.blur()
-          inputRef.current?.focus()
-        }}
-      >
-        <SearchInput
-          inputRef={inputRef}
-          value={value}
-          onChange={onChange}
-          debounceMs={TYPING_PAUSE_MS}
-          placeholder="Search or ask"
-          aria-label="Search everything"
-          className="[&_.input]:h-11 [&_input]:text-base"
-        />
-      </form>
-    </search>
+    <form
+      role="search"
+      onSubmit={e => {
+        e.preventDefault()
+        // Leaving the box reports what it holds at once; Enter should not cost the place in it.
+        inputRef.current?.blur()
+        inputRef.current?.focus()
+      }}
+    >
+      <SearchInput
+        inputRef={inputRef}
+        value={value}
+        onChange={onChange}
+        debounceMs={TYPING_PAUSE_MS}
+        placeholder="Search or ask"
+        aria-label="Search everything"
+        className="[&_.input]:h-11 [&_input]:text-base"
+      />
+    </form>
   )
 }
 

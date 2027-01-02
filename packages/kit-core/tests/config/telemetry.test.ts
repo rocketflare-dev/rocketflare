@@ -11,7 +11,7 @@
 
 import { loadConfig } from '@kit-app/config'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import { blankAsUnset, optionalBoolean } from '../../src/config/build'
 import type { RecordedSpan } from '../../src/observability/internal/recorder'
@@ -115,6 +115,16 @@ describe('the app span sink', () => {
 })
 
 describe('the app log transmit', () => {
+  // The browser build writes its lines through `console`.
+  const write = vi.fn()
+  beforeEach(() => {
+    write.mockReset()
+    vi.spyOn(console, 'log').mockImplementation(write)
+  })
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
   it('receives every line at or above its level, from the root logger and its children', () => {
     const sent: { level: string; messages: unknown[]; bindings: unknown[] }[] = []
     const telemetry: Telemetry = {
@@ -143,6 +153,7 @@ describe('the app log transmit', () => {
   it('without one, nothing is transmitted (createLogger as before)', () => {
     const logger = createLogger(loggerOptionsFor(cfg()))
     expect(() => logger.info('plain')).not.toThrow()
+    expect(write).toHaveBeenCalledOnce()
   })
 })
 

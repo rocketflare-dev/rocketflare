@@ -22,6 +22,8 @@ function appWith(
   config: Record<string, unknown> = {}
 ) {
   const hono = new Hono<AppEnv>()
+  // Hono's own error handler answers the same and writes the error to the console.
+  hono.onError((_err, c) => c.text('Internal Server Error', 500))
   hono.use('*', async (c, next) => {
     c.set('config', { APP_ENV: 'development', APP_URL: 'http://localhost', ...config } as never)
     await next()

@@ -406,7 +406,10 @@ describe('RunPage', () => {
     // replaces, not the glyph, or a screen reader reads nothing at all.
     expect(handle).toHaveTextContent('')
     expect(handle).toHaveAttribute('aria-label', 'Widen output')
-    fireEvent.click(handle)
+    // The click also lets the run's stream, which has nothing to send, give up.
+    await act(async () => {
+      fireEvent.click(handle)
+    })
     expect(document.querySelector('[data-layout]')).toHaveAttribute('data-layout', 'output-major')
     // And it now offers the other way round, which is the whole control.
     expect(screen.getByRole('button', { name: /Widen timeline/ })).toBeInTheDocument()
