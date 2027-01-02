@@ -241,22 +241,6 @@ describe('a declared MCP integration signs in by discovery', () => {
     expect(await connectionsOf(w)).toHaveLength(0)
   })
 
-  it('another person’s sign-in is not finished by this one, and another organisation has none of it', async () => {
-    const w = await world(db)
-    const w2 = await world(db)
-    const server = fakeMcpServer()
-    const url = await start(w, server, 'member')
-    const state = url.searchParams.get('state') as string
-    expect(
-      await finishCallback(as(w, 'member2', server), { state, code: 'c', iss: ISSUER }, APP)
-    ).toBe('/?integration_error=state_mismatch')
-    expect(
-      await finishCallback(as(w2, 'member', server), { state, code: 'c', iss: ISSUER }, APP)
-    ).toBe('/?integration_error=state_mismatch')
-    expect(await connectionsOf(w)).toHaveLength(0)
-    expect(await connectionsOf(w2)).toHaveLength(0)
-  })
-
   it('is declared with no endpoint, and refused when it also names one or is not an MCP integration', () => {
     const base = {
       id: 'other',

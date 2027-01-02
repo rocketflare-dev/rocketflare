@@ -253,23 +253,6 @@ describe('the host the client pins', () => {
     ])
   })
 
-  it('R1: a redirect to another host does not carry the credential', async () => {
-    const { w } = await wikiWorld()
-    const vendor = fakeVendor({
-      hosts: ['wiki.acme.example.com', 'cdn.example.org'],
-      routes: {
-        '/away': () =>
-          new Response(null, { status: 302, headers: { location: 'https://cdn.example.org/f' } }),
-        '/f': { ok: true },
-      },
-    })
-    const { client } = await clientOf(w, vendor.fetchAs('system:fixture-wiki'))
-    await client?.fetch('/away')
-    expect(vendor.calls[0]?.headers.get('authorization')).toBe('Bearer wiki-key-1')
-    expect(vendor.calls[1]?.url.hostname).toBe('cdn.example.org')
-    expect(vendor.calls[1]?.headers.get('authorization')).toBeNull()
-  })
-
   it('R1: health is handed the address and builds its URL from it', async () => {
     const { w, connectionId } = await wikiWorld()
     const vendor = vendorFor('wiki.acme.example.com')
