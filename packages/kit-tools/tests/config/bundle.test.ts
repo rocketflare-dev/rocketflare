@@ -398,10 +398,12 @@ describe('packages/kit-tools/bin/bundle.mjs', () => {
     const branch = await run(['fetch'], { ...PROD, BUNDLE_TAG: '' })
     expect(branch.code, branch.stderr).toBe(0)
     expect(outputs().source).toBe('build')
+    expect(branch.stdout).toMatch(/not a tag/)
     writeFileSync(outputFile, '')
     const plain = await run(['fetch'], { ...PROD, DEPLOYER_URL: undefined })
     expect(plain.code, plain.stderr).toBe(0)
     expect(outputs().source).toBe('build')
+    expect(plain.stdout).toMatch(/no DEPLOYER_URL/)
     expect(calls).toEqual([])
   })
 

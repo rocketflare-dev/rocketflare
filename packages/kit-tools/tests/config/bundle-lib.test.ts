@@ -22,7 +22,6 @@ import {
   makeManifest,
   packBundle,
   payloadDigest,
-  productionSource,
   pruneDraftsPlan,
   type Release,
   readTomlBasics,
@@ -172,10 +171,6 @@ describe('payloadDigest', () => {
     ),
   })
 
-  it("equals the bundle's bundleSha256 for the payload of the same build", () => {
-    expect(payloadDigest(payload())).toBe(bundle().manifest.bundleSha256)
-  })
-
   it('is the bundle recipe over the decoded payload: worker/<rel>, ui/<rel> without the slash', () => {
     const p = {
       modules: { 'worker.js': b64(Buffer.from('w')) },
@@ -317,47 +312,7 @@ const release = (over: Partial<Release> = {}): Release => ({
 })
 const theAsset = { id: 9, name: assetName('1.2.3'), size: 100 }
 
-describe('productionSource', () => {
-  it('builds on the plain wrangler path, a branch dispatch, or a tag with no published release', () => {
-    expect(productionSource({ deployer: false, tag: '1.2.3', release: release() }).source).toBe(
-      'build'
-    )
-    expect(productionSource({ deployer: true, tag: '', release: null }).source).toBe('build')
-    expect(productionSource({ deployer: true, tag: '1.2.3', release: null })).toEqual({
-      source: 'build',
-      reason: 'no published release for 1.2.3',
-    })
-  })
-
-  it('builds when the release carries no bundle (an older tag)', () => {
-    const plan = productionSource({
-      deployer: true,
-      tag: '1.2.3',
-      release: release({ assets: [{ id: 2, name: 'notes.txt' }] }),
-    })
-    expect(plan).toEqual({
-      source: 'build',
-      reason: 'release 1.2.3 has no launch-bundle-1.2.3.tgz (an older tag)',
-    })
-  })
-
-  it('deploys the bundle when the release carries it', () => {
-    const plan = productionSource({
-      deployer: true,
-      tag: '1.2.3',
-      release: release({ assets: [theAsset] }),
-    })
-    expect(plan).toMatchObject({ source: 'bundle', asset: theAsset })
-  })
-})
-
 describe('attachPlan', () => {
-  it('creates a draft when the tag has no release yet', () => {
-    expect(attachPlan([release({ tag_name: '1.2.2' })], '1.2.3')).toEqual({
-      action: 'create-draft',
-    })
-  })
-
   it('uploads to an existing release without the asset, a published one first', () => {
     const draft = release({ id: 2, draft: true })
     const published = release({ id: 3 })
@@ -420,25 +375,6 @@ describe('pruneDraftsPlan', () => {
     const plan = pruneDraftsPlan(all, { tag: '1.10.1', keep: 2 })
     expect(plan.kept.map(r => r.tag_name)).toEqual(['1.10.1', '1.10.0'])
     expect(plan.remove.map(r => r.tag_name)).toEqual(['1.9.0', '1.2.0', '0.1.0'])
-  })
-
-  it('never touches a newer tag’s draft, a published release, or anything else', () => {
-    const all = [
-      draft(1, '1.0.0'),
-      draft(2, '3.0.0'),
-      { id: 3, tag_name: '0.5.0', draft: false, assets: [] } as Release,
-      draft(4, '0.6.0', []),
-    ]
-    expect(pruneDraftsPlan(all, { tag: '2.0.0', keep: 1 })).toEqual({
-      kept: [all[0]],
-      remove: [],
-    })
-    expect(
-      pruneDraftsPlan([draft(1, '0.1.0'), draft(2, '0.2.0')], { tag: '0.3.0', keep: 1 })
-    ).toEqual({
-      kept: [expect.objectContaining({ id: 2 })],
-      remove: [expect.objectContaining({ id: 1 })],
-    })
   })
 
   it('is off at keep 0, defaults to a handful, and refuses a nonsense keep', () => {

@@ -86,6 +86,14 @@ describe("the scaffold the upgrade wrote, formatted by the release's Biome", () 
     expect(r.out).toContain(
       `Stopped: node packages/kit-tools/bin/upgrade.mjs --format-written ${HOME} failed`
     )
+    // The way to finish formats the written files alone: `biome check --write` with none named would
+    // format every file of the app.
+    expect(r.out).toMatch(
+      new RegExp(
+        `To finish, .*\\n  node \\S+ --format-written ${HOME.replaceAll('.', '\\.')}( && |$)`,
+        'm'
+      )
+    )
     expect(r.commands).toEqual(['pnpm install --no-frozen-lockfile'])
     // Written as the release has it, not formatted.
     expect(copy.read(HOME)).toBe("export const title = 'Acme Desk'\nexport const home = '/s'\n")

@@ -364,25 +364,7 @@ describe('translation and import order', () => {
   })
 })
 
-/**
- * A ledger-shaped object, so a fixture can drive the observed half without a temp repository.
- * `missingFrom` reads `members.values()` and `has(entry, name)` and nothing else.
- */
-const _fakeLedger = (rows: Array<[string, string]>) => {
-  const members = new Map(
-    rows.map(([entry, name]) => [`${entry} :: ${name}`, { entry, kind: 'function', name }])
-  )
-  return {
-    members,
-    size: members.size,
-    has: (entry: string, name: string) => members.has(`${entry} :: ${name}`),
-    get: (entry: string, name: string) => members.get(`${entry} :: ${name}`),
-  }
-}
-
 describe('requirements', () => {
-  const _base = { kitVersion: '0.5.0', presentSurfaces: ['feature-agents'], installedPlugins: [] }
-
   it('splits a requirement into an id and a floor', () => {
     expect(parsePluginRequirement('approvals')).toEqual({ id: 'approvals', minVersion: null })
     expect(parsePluginRequirement({ id: 'approvals', minVersion: '1.0.0' })).toEqual({

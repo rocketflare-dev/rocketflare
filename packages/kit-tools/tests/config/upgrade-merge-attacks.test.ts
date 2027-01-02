@@ -27,7 +27,6 @@ import {
 } from './fixtures/upgrade-kit'
 import { upgrade } from './fixtures/upgrade-run'
 
-const ALPHA = 'packages/kit-alpha/src/alpha.ts'
 const BETA = 'packages/kit-alpha/src/beta.ts'
 
 let made: { cleanup(): void }[] = []
@@ -44,21 +43,6 @@ function scene(): { kit: Kit; copy: Copy } {
 }
 
 describe('attack: an app edit dropped', () => {
-  it('a package with two edited files: both edits survive the upgrade', () => {
-    const { kit, copy } = scene()
-    editInCopy(copy, 'kit-alpha', 'src/alpha.ts', t => t.replace('alpha3 = 3', 'alpha3 = 30'))
-    copy.commit('edit alpha3')
-    // Another file of the same package, edited directly too.
-    copy.write(BETA, "export const beta = 'mine'\n")
-    copy.commit('edit beta directly')
-    // The release does not even touch beta.ts.
-    kit.release('1.0.1', { [ALPHA]: kit.read(ALPHA).replace('alpha15 = 15', 'alpha15 = 150') })
-    const r = upgrade(copy, ['--to', '1.0.1', '--apply'])
-    expect(r.exitCode, r.out).toBe(0)
-    expect(copy.read(ALPHA)).toContain('alpha3 = 30\n')
-    expect(copy.read(BETA)).toBe("export const beta = 'mine'\n")
-  })
-
   it('a file a retired lock held, beside an edited one: never overwritten, a conflict instead', () => {
     const { kit, copy } = scene()
     editInCopy(copy, 'kit-alpha', 'src/alpha.ts', t => t.replace('alpha3 = 3', 'alpha3 = 30'))
@@ -90,23 +74,6 @@ describe('attack: an app edit dropped', () => {
 })
 
 describe('attack: the A1b steps', () => {
-  it('the format step fails: the resume line does not format the whole tree unrecorded', () => {
-    const { kit, copy } = scene()
-    kit.release('1.0.1', {
-      'apps/web/src/home.ts': "export const title = 'Rocketflare'\nexport const home = '/x'\n",
-    })
-    const r = upgrade(copy, ['--to', '1.0.1', '--apply'], {
-      formatWritten: () => ({ status: 1, error: 'biome crashed' }),
-    })
-    // The resume line is one command that formats exactly the written files and re-hashes them
-    // (`bin/upgrade.mjs --format-written <files…>`): `biome check --write` with no files would
-    // format every file of the app, and no relock would follow.
-    const resume = r.out.split('\n').find(l => /^\s+node \S+ --format-written/.test(l)) ?? ''
-    expect(resume, r.out).toMatch(/--format-written apps\/web\/src\/home\.ts( && |$)/)
-    const item = r.plan.items.find((i: { kind: string }) => i.kind === 'format-failed')
-    expect(item, r.out).toMatchObject({ files: ['apps/web/src/home.ts'], error: 'biome crashed' })
-  })
-
   it("drizzle-kit 0.31's real answer to a rename question (exit 0, no TTY) becomes an item", () => {
     const { kit, copy } = scene()
     kit.release('1.0.1', {

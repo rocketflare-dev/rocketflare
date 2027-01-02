@@ -174,6 +174,8 @@ describe('the guard in a renamed copy', () => {
     const reason = first.hookSpecificOutput.permissionDecisionReason
     expect(reason).toContain('Before you make this edit')
     expect(reason).toContain('make it again; it will go through')
+    expect(reason).toContain('ServerPlugin.mounts')
+    expect(reason).toContain('https://example.test/kit/issues')
     expect(edit('PreToolUse', 'apps/web/src/api/index.ts')).toBeNull()
   })
 
@@ -207,6 +209,7 @@ describe('the guard in a renamed copy', () => {
     const first = hook({ hook_event_name: 'Stop', stop_hook_active: false })
     expect(first.decision).toBeUndefined()
     expect(first.systemMessage).toContain('palette-utility')
+    expect(first.systemMessage).toMatch(/⚠.*\n.*ui-allow/)
     expect(first.systemMessage).toContain('packages/kit-core/src/db/client.ts')
     expect(first.systemMessage).toContain('packages/kit-mcp/src/tools.ts')
     expect(hook({ hook_event_name: 'Stop', stop_hook_active: true })).toBeNull()

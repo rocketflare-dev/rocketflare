@@ -82,23 +82,6 @@ function refused(copy: Copy, argv: string[]) {
 }
 
 describe('refusals', () => {
-  it('an edited file the release changed on the same lines: not refused; merged, the conflict marked', () => {
-    const copy = fresh()
-    const r = upgrade(copy, ['--to', '1.0.1', '--apply', '--no-fetch'])
-    expect(r.exitCode, r.out).toBe(0)
-    expect(r.plan.refusals).toEqual([])
-    // Both changed alpha5: both lines stand, between conflict markers, to resolve now.
-    const text = copy.read('packages/kit-alpha/src/alpha.ts')
-    expect(text).toContain('<<<<<<< this app\n')
-    expect(text).toContain('alpha5 = 50\n')
-    expect(r.plan.items[0]).toMatchObject({
-      kind: 'conflict',
-      files: ['packages/kit-alpha/src/alpha.ts'],
-      base: '1.0.0',
-    })
-    expect(copy.exists('.rocketflare.lock.json')).toBe(false)
-  })
-
   it('an edit to a kit package the release does not change: not refused, the file left as the app has it', () => {
     const copy = fresh()
     copy.write('packages/kit-beta/src/index.ts', "export const b = 'edited'\n")

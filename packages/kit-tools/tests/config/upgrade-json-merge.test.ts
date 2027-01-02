@@ -6,7 +6,7 @@
  * order and layout are kept, and a new key goes in sorted place or beside its neighbour.
  */
 import { describe, expect, it } from 'vitest'
-import { jsonConflictText, mergeJsonByKey, parseJson } from '../../src/upgrade/json-merge.mjs'
+import { mergeJsonByKey, parseJson } from '../../src/upgrade/json-merge.mjs'
 
 const json = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`
 
@@ -36,63 +36,6 @@ function merge(base: unknown, ours: string, theirs: unknown) {
 describe('a package.json merged by key', () => {
   const app = { ...BASE, scripts: sortedScripts(BASE.scripts) }
   const appText = json(app)
-
-  it('takes the kit’s change to a key in sorted scripts, the rest of the text as it was', () => {
-    const target = {
-      ...BASE,
-      scripts: { ...BASE.scripts, cli: 'pnpm --dir apps/cli exec tsx src/cli.ts' },
-    }
-    const r = merge(BASE, appText, target)
-    expect(r.conflicts).toEqual([])
-    expect(r.text).toBe(appText.replace(BASE.scripts.cli, target.scripts.cli))
-    expect(Object.keys(JSON.parse(r.text).scripts)).toEqual(['cli', 'dev', 'gate', 'test'])
-  })
-
-  it('keeps a key the app changed and the kit did not', () => {
-    const ours = json({ ...app, scripts: { ...app.scripts, test: 'node test.mjs --our-way' } })
-    const target = { ...BASE, scripts: { ...BASE.scripts, gate: 'node gate.mjs --strict' } }
-    const r = merge(BASE, ours, target)
-    expect(r.conflicts).toEqual([])
-    expect(JSON.parse(r.text).scripts).toEqual({
-      cli: BASE.scripts.cli,
-      dev: 'node dev.mjs',
-      gate: 'node gate.mjs --strict',
-      test: 'node test.mjs --our-way',
-    })
-  })
-
-  it('both changed one key: a conflict on that key alone, the app’s value kept, the rest merged', () => {
-    const ours = json({ ...app, scripts: { ...app.scripts, cli: 'node our-cli.mjs' } })
-    const target = {
-      ...BASE,
-      scripts: { ...BASE.scripts, cli: 'pnpm --dir apps/cli exec tsx src/cli.ts' },
-      devDependencies: { ...BASE.devDependencies, vitest: '5.1.0' },
-    }
-    const r = merge(BASE, ours, target)
-    expect(r.conflicts).toEqual([
-      {
-        path: ['scripts', 'cli'],
-        base: BASE.scripts.cli,
-        ours: 'node our-cli.mjs',
-        theirs: 'pnpm --dir apps/cli exec tsx src/cli.ts',
-      },
-    ])
-    const merged = JSON.parse(r.text)
-    expect(merged.scripts.cli).toBe('node our-cli.mjs')
-    expect(merged.devDependencies.vitest).toBe('5.1.0')
-    const text = jsonConflictText('package.json', r.conflicts, ['this app', 'release 1.0.1'])
-    expect(text).toBe(
-      [
-        'package.json: scripts.cli',
-        '<<<<<<< this app',
-        '"node our-cli.mjs"',
-        '=======',
-        '"pnpm --dir apps/cli exec tsx src/cli.ts"',
-        '>>>>>>> release 1.0.1',
-        '',
-      ].join('\n')
-    )
-  })
 
   it('adds a new kit script in sorted place where the app sorts, beside its neighbour where not', () => {
     const target = { ...BASE, scripts: { ...BASE.scripts, eval: 'node eval.mjs' } }

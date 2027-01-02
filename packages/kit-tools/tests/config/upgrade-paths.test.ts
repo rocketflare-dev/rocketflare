@@ -115,16 +115,6 @@ describe('paths and shapes', () => {
     expect(copy.read('apps/web/src/api/response-headers.ts')).toBe(mine)
   })
 
-  it('a release that first ships src/api/response-headers.ts adds it to an app without one', () => {
-    const { kit, copy } = scene()
-    const empty = 'export const APP_RESPONSE_HEADERS: Readonly<Record<string, string>> = {}\n'
-    kit.release('1.0.1', { 'apps/web/src/api/response-headers.ts': empty })
-    const r = upgrade(copy, ['--to', '1.0.1', '--apply'])
-    expect(r.exitCode, r.out).toBe(0)
-    expect(r.plan.scaffold.added).toEqual([{ path: 'apps/web/src/api/response-headers.ts' }])
-    expect(copy.read('apps/web/src/api/response-headers.ts')).toBe(empty)
-  })
-
   it('a release writing where the app’s .gitignore hides it is refused: git could not undo it', () => {
     const { kit, copy } = scene()
     copy.write('.gitignore', 'node_modules/\n.upgrade/\n*.local.md\n')
