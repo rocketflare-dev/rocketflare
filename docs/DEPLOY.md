@@ -392,6 +392,10 @@ with the version that is still running**: remove a column one release after the 
   runner answers: any other queues forever. A pull request from a fork always runs on `ubuntu-latest`, so a stranger's
   code never reaches a runner of yours. A runner without Docker needs a Postgres 17 with pgvector where
   `apps/web/.env.test` connects
+- **Use four cores.** `ubuntu-latest` has them in a public repository and two in a private one. There, an owner of an
+  organisation on GitHub Team or Enterprise makes a four-core Linux runner in the organisation's Actions settings, lets
+  the repository use it, and sets `RF_RUNNER` to its name: `gh variable set RF_RUNNER --body <name>`. It costs twice as
+  much a minute. A personal account or the Free plan has no larger runner: leave `RF_RUNNER` unset
 - **Plugins need no CI of their own in the app**: their files are committed, so the gate covers them
 - **Never move a released tag**: the deployment history is the tags
 - From a laptop, `pnpm run deploy[:staging]` builds and deploys. `pnpm deploy`, without `run`, is pnpm's own command

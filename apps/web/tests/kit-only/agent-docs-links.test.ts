@@ -1,5 +1,5 @@
 /**
- * `/rf-agent-docs`'s link check (`.claude/skills/rf-agent-docs/check.mjs`) and the links a doc
+ * `/rf-context`'s link check (`.claude/skills/rf-context/check.mjs`) and the links a doc
  * writes as a TEMPLATE: `[label](url)` in a format description, `[x](<path>)` in a code span, a
  * fenced example of a doc's markdown. Those name no file and must not fail the check; a real
  * relative link that leads nowhere still does. Run against a throwaway git repository holding
@@ -16,14 +16,14 @@ vi.stubEnv('GIT_CONFIG_GLOBAL', '/dev/null')
 vi.stubEnv('XDG_CONFIG_HOME', '/dev/null')
 
 const REPO = path.resolve(__dirname, '../../../..')
-const CHECK = '.claude/skills/rf-agent-docs/check.mjs'
+const CHECK = '.claude/skills/rf-context/check.mjs'
 const sandboxes: string[] = []
 afterEach(() => {
   for (const dir of sandboxes.splice(0)) rmSync(dir, { recursive: true, force: true })
 })
 
 function run(claudeMd: string, extra: Record<string, string> = {}, quiet = true) {
-  const root = mkdtempSync(path.join(tmpdir(), 'rf-agent-docs-links-'))
+  const root = mkdtempSync(path.join(tmpdir(), 'rf-context-links-'))
   sandboxes.push(root)
   mkdirSync(path.join(root, path.dirname(CHECK)), { recursive: true })
   cpSync(path.join(REPO, CHECK), path.join(root, CHECK))
@@ -44,7 +44,7 @@ function check(claudeMd: string): string[] {
   return `${run(claudeMd).stdout}`.split('\n').filter(l => l.includes('link `'))
 }
 
-describe('rf-agent-docs link check', () => {
+describe('rf-context link check', () => {
   it('ignores placeholder targets, links in code spans and links in fenced examples', () => {
     const doc = [
       '# Project',
@@ -69,7 +69,7 @@ describe('rf-agent-docs link check', () => {
   })
 })
 
-describe('rf-agent-docs skill check', () => {
+describe('rf-context skill check', () => {
   it('warns about a plain file at the skills root, and never calls it a skill directory', () => {
     const r = run('# Project\n', { '.claude/skills/notes.md': '# Notes\n' }, false)
     expect(r.status, r.stdout).toBe(0)

@@ -33,7 +33,7 @@ const ALLOWED: Record<string, number> = {
   // The switch itself.
   'packages/kit-tools/src/repository/kit-repository.mjs': 1,
   // Its one-line copy: the script takes no dependencies (it runs in any checkout, a copy too).
-  '.claude/skills/rf-agent-docs/check.mjs': 1,
+  '.claude/skills/rf-context/check.mjs': 1,
   // Standalone hooks: `nudge-hooks.test.ts` runs each copied alone into a throwaway repository.
   'scripts/changelog-nudge.mjs': 1,
   'scripts/release-site-nudge.mjs': 1,

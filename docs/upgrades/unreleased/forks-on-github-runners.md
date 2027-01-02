@@ -12,6 +12,7 @@ manual: false
 A pull request from a fork runs on GitHub's own machines, whatever runner the repository variable `RF_RUNNER` names.
 
 - `ci.yml` and `evals.yml` choose the runner so. Nothing changes for an app that sets no `RF_RUNNER`
+- The default stays `ubuntu-latest`. `docs/DEPLOY.md`, "Use four cores", says how a private repository gets a larger one
 
 ## How to apply
 

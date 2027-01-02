@@ -69,7 +69,7 @@ The gate passes and the grep prints nothing. Never weaken or delete a test to pa
 brand or copy is a kit defect to report.
 
 In the root `CLAUDE.md`, under `## This app`, write two or three lines: what the app is, and the domains it
-starts with. Then, after reading `git diff --stat`:
+starts with. A domain's own rules go in its folder's `CLAUDE.md`, never here. Then, after reading `git diff --stat`:
 
 ```bash
 git add -A && git commit -m "Rename to <slug>"

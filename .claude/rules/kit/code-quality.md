@@ -10,7 +10,8 @@ paths:
 
 ## The gate
 
-`pnpm gate --changed` while you work, the full `pnpm gate` before a push. It is the judge: a gentler check
+`pnpm gate --changed` while you work, the full `pnpm gate` before a push, unless `--changed` ends with "you can
+push": it found only documents. The full gate is the judge: a gentler check
 (Biome without `--error-on-warnings`, one package's typecheck) passes what it fails. Commit
 `apps/web/worker-configuration.d.ts` if the typecheck changed it.
 
@@ -32,7 +33,7 @@ pragmatic fix and record the reason beside the code; never loosen the rule to ma
 ## Docs in sync (Non-Negotiable)
 
 A behaviour change updates its doc in the same PR. The table names the kit's files. **In an app**, write
-to the app's own instead: `docs/app/`, `.claude/rules/app/`, the directory's `CLAUDE.md`.
+to the app's own instead, as "Where an app's facts go" says.
 
 | You changed | Update |
 |---|---|
@@ -46,6 +47,20 @@ to the app's own instead: `docs/app/`, `.claude/rules/app/`, the directory's `CL
 | a rename target | `.claude/skills/rf-adapt/adapting.md` |
 
 Delete a superseded doc in the same PR.
+
+## Where an app's facts go
+
+One fact, one place: the narrowest file that loads when it is needed.
+
+| File | Read by | Holds |
+|---|---|---|
+| `README.md` | a person new to the app | what it is, who uses it, what works today, how to run and deploy it, links. About 80 lines at most: no domain's details, no rules for agents |
+| the root `CLAUDE.md`, under `## This app` | every agent session, so each line costs every task | two or three lines on the app, one line a domain with its folder, and only what holds everywhere. About 80 lines at most |
+| `apps/web/src/<domain>/CLAUDE.md` | an agent touching that domain | what the code does not show: its rules and why, its traps, the kit edits it rests on, the test that pins each. No file when there is nothing to say |
+| `.claude/rules/app/<topic>.md`, with `paths:` | an agent touching matching files | a convention that crosses domains |
+| `docs/app/<topic>.md` | whoever a pointer sends there | a procedure or a long explanation |
+
+When the root file outgrows its limit, move each domain's lines to that domain's `CLAUDE.md`.
 
 ## Secrets
 

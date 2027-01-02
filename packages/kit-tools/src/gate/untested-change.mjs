@@ -1,13 +1,13 @@
 /**
- * Which pull requests CI gates without the whole test suite: one whose every change is a document
- * nothing ships, content a plugin's manifest declares, or the version of a release. `pnpm gate --pull-request` then runs every other step, and the
+ * Which changes are gated without the whole test suite, by `pnpm gate --pull-request` in CI and by
+ * `pnpm gate --changed` before a push: one whose every change is a document nothing ships, content a plugin's manifest declares, or the version of a release. `pnpm gate --pull-request` then runs every other step, and the
  * tests that read the changed files (`selectTests` in `./gate-changed.mjs`).
  *
  * The list is closed: a path, a file mode or a diff it does not know means the full gate. The
  * merge to main gates in full whatever this says, since a run that skipped tests leaves no record.
  */
 import { spawnSync } from 'node:child_process'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, lstatSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import path from 'node:path'
 import { isPluginContent } from '../plugins/internal/plugin-lib.mjs'
@@ -22,6 +22,8 @@ const CODE_DIRS = /^(apps|packages|scripts)\//
 const AGENT_FILES = /(^|\/)(CLAUDE|KIT|AGENTS)\.md$/
 /** The pages and pictures a design writes beside its Markdown. */
 const DOCS_ASSET = /^docs\/.*\.(html|svg|png|jpe?g|gif|webp)$/
+/** The references `plugin-api-doc` writes from the kit's exports. A test holds them to their source. */
+const GENERATED_DOCS = /^docs\/kit-(sdk|testkit)\//
 const VERSION = /^\d+\.\d+\.\d+(-[\w.]+)?$/
 const PLAIN_FILE = '100644'
 const NO_FILE = '000000'
@@ -30,7 +32,7 @@ const NO_FILE = '000000'
 export function isDocument(file) {
   if (CODE_DIRS.test(file) || AGENT_FILES.test(file)) return false
   if (file.split('/').some(s => s.startsWith('.'))) return false
-  return file.endsWith('.md') || DOCS_ASSET.test(file)
+  return file.endsWith('.md') || DOCS_ASSET.test(file) || GENERATED_DOCS.test(file)
 }
 
 const PLUGIN_MANIFEST = /^packages\/plugin-[^/]+\/plugin\.json$/
@@ -86,9 +88,26 @@ export function isVersionBump(file, before, after) {
   }
 }
 
+/** A TOML line up to its comment: a `#` outside a string on that line. */
+const TOML_COMMENT = /^((?:[^#"'\n]|"(?:[^"\\\n]|\\.)*"|'[^'\n]*')*)#.*$/gm
+
+/** What a `package.json` says of its own package and its page on the web: nothing the app ships. */
+const ABOUT_PACKAGE = ['files', 'homepage', 'repository', 'bugs', 'description']
+
+function withoutAbout(text) {
+  try {
+    const json = JSON.parse(text)
+    for (const key of ABOUT_PACKAGE) delete json[key]
+    return JSON.stringify(json)
+  } catch {
+    return text
+  }
+}
+
 /** The code without its comments, which name documents all the time; whole when it does not parse. */
 function withoutComments(file, text) {
-  if (file.endsWith('.toml')) return text.replace(/^\s*#.*$/gm, '')
+  if (file.endsWith('.toml')) return text.replace(TOML_COMMENT, '$1')
+  if (path.posix.basename(file) === 'package.json') return withoutAbout(text)
   if (!/\.[cm]?[jt]sx?$/.test(file)) return text
   const { comments, errors } = require('oxc-parser').parseSync(file, text)
   if (errors.length) return text
@@ -140,7 +159,7 @@ const namesPlace = glob => /(^|\/)[\w.-]+\/|\*\.\w/.test(glob)
  */
 const SHIPPED = /^(apps|packages|scripts)\/.*\.([cm]?[jt]sx?|json|html|css|toml)$/
 const NOT_SHIPPED =
-  /^packages\/kit-(tools|testkit|evals)\/|^apps\/web\/src\/kit-checks\.ts$|(^|\/)(tests|migrations|ledger)\/|\.test\.tsx?$|\.d\.[cm]?ts$/
+  /^packages\/kit-(tools|testkit|evals)\/|^apps\/web\/src\/kit-checks\.ts$|^packages\/[^/]+\/release\.json$|(^|\/)(tests|migrations|ledger)\/|\.(test|cases)\.tsx?$|\.d\.[cm]?ts$/
 
 /**
  * Why a change needs the whole test suite, or null when its documents and versions need only the
@@ -154,7 +173,7 @@ const NOT_SHIPPED =
  * @returns {string | null}
  */
 export function needsEveryTest({ entries, before, after, files }) {
-  if (entries.length === 0) return 'the pull request changes nothing'
+  if (entries.length === 0) return 'nothing changed'
   const contentOf = pluginContent(files, after)
   const documents = []
   for (const { file, status, oldMode, newMode } of entries) {
@@ -199,10 +218,7 @@ export function parseRawDiff(raw) {
  */
 export function pullRequestChange(root, env) {
   if (env.GITHUB_EVENT_NAME !== 'pull_request') return { why: 'this is no pull request run' }
-  const git = (...args) => {
-    const r = spawnSync('git', args, { cwd: root, encoding: 'utf8', maxBuffer: 1 << 28 })
-    return r.status === 0 ? r.stdout : null
-  }
+  const git = gitIn(root)
   const [head, base, ...more] = (git('rev-list', '--parents', '-n', '1', 'HEAD') ?? '')
     .trim()
     .split(' ')
@@ -212,17 +228,60 @@ export function pullRequestChange(root, env) {
   if (!env.GITHUB_BASE_REF || git(...onBase) === null)
     return { why: 'the base branch is not in the checkout' }
   if (git('status', '--porcelain') !== '') return { why: 'the checkout has changes of its own' }
-  const raw = git('diff', '--raw', '-z', '--no-renames', '--no-abbrev', base, 'HEAD')
-  const entries = raw === null ? null : parseRawDiff(raw)
+  return documentsChange(root, git, base, ['HEAD'])
+}
+
+/**
+ * The same answer for a working tree against `base`: what is committed since, staged, changed or
+ * new. What `pnpm gate --changed` asks, so a push of documents needs no full gate.
+ * @param {string} root
+ * @param {string} base
+ * @returns {{ base: string, files: string[] } | { why: string }}
+ */
+export function localChange(root, base) {
+  const git = gitIn(root)
+  const added = git('ls-files', '-z', '--others', '--exclude-standard')
+  if (added === null) return { why: 'the diff cannot be read' }
+  return documentsChange(root, git, base, [], added.split('\0').filter(Boolean))
+}
+
+const gitIn =
+  root =>
+  (...args) => {
+    const r = spawnSync('git', args, { cwd: root, encoding: 'utf8', maxBuffer: 1 << 28 })
+    return r.status === 0 ? r.stdout : null
+  }
+
+/** An untracked path's git mode, as far as it matters here: a plain file, or something else. */
+function modeOf(abs) {
+  const st = lstatSync(abs)
+  return st.isFile() && !(st.mode & 0o111) ? PLAIN_FILE : 'other'
+}
+
+/** `to`: the commit to compare `base` with; none for the working tree, with its `added` files. */
+function documentsChange(root, git, base, to, added = []) {
+  const raw = git('diff', '--raw', '-z', '--no-renames', '--no-abbrev', base, ...to)
+  const tracked = raw === null ? null : parseRawDiff(raw)
   const listed = git('ls-files', '-z')
-  if (!entries || listed === null) return { why: 'the diff cannot be read' }
+  if (!tracked || listed === null) return { why: 'the diff cannot be read' }
+  const entries = [
+    ...tracked,
+    ...added.map(file => ({
+      file,
+      status: 'A',
+      oldMode: NO_FILE,
+      newMode: modeOf(path.join(root, file)),
+    })),
+  ]
   const ownTools = isKitRepository(root)
   const why = needsEveryTest({
     entries,
     before: f => git('show', `${base}:${f}`),
     after: f => (existsSync(path.join(root, f)) ? readFileSync(path.join(root, f), 'utf8') : null),
     // The kit's own `scripts/` are its release tools: no copy has them, and nothing is built from them.
-    files: listed.split('\0').filter(f => f && !(ownTools && f.startsWith('scripts/'))),
+    files: [...listed.split('\0'), ...added].filter(
+      f => f && !(ownTools && f.startsWith('scripts/'))
+    ),
   })
   return why ? { why } : { base, files: entries.map(e => e.file).sort() }
 }

@@ -24,3 +24,7 @@ export function pullRequestChange(
   root: string,
   env: Record<string, string | undefined>
 ): { base: string; files: string[] } | { why: string }
+export function localChange(
+  root: string,
+  base: string
+): { base: string; files: string[] } | { why: string }

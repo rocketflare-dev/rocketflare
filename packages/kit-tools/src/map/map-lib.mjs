@@ -13,7 +13,7 @@
  *   contracts  each feature's `packages/shared/src/<feature>/` exists, and `done contract` passed
  *              `pnpm gate typecheck`
  *   build      every ticket is done
- *   integrate  `done integrate` passed the unit check
+ *   integrate  `done integrate` passed the unit check; the app's README.md is its own
  *   verify     the last full gate passed on the current tree; every rule has a test or a reason;
  *              every sentence of `request.md` has a line in the sentence walk (`done walk`)
  *   report     `done report` gave the report; the build is then archived
@@ -68,6 +68,19 @@ export const UNIT_CHECK = Object.freeze([
   'config',
   'packages/kit-testkit/checks/config/units.test.ts',
 ])
+
+/**
+ * The opening line of the kit's `README.md`, which the rename leaves in a copy's: while it is there,
+ * the README describes the kit and not the app.
+ */
+export const KIT_README_LINE = 'The kit for agentic business applications'
+
+/** True in an app whose `README.md` is still the kit's. */
+export function readmeIsKits(root) {
+  const file = path.join(root, 'README.md')
+  if (!existsSync(file) || !readFileSync(file, 'utf8').includes(KIT_README_LINE)) return false
+  return !isKitRepository(root)
+}
 
 export class MapError extends Error {
   /** @param {string} message @param {number} [code] */
@@ -712,6 +725,8 @@ export function phaseUnmet(root, state, phase) {
       if (t.status !== 'done') out.push(`${t.id} (${t.kind}) is not done`)
   } else if (phase === 'integrate') {
     if (!state.steps.integrate) out.push('the unit check has not passed: pnpm map done integrate')
+    if (readmeIsKits(root))
+      out.push(`README.md is still the kit's ("${KIT_README_LINE}…"): write the app's own`)
   } else if (phase === 'verify') {
     const record = /** @type {any} */ (readGateRecord(root))
     const now = workingTree(root)
@@ -831,7 +846,15 @@ function render(root, state, unmet) {
     out.push(
       '',
       'Integrate: wire each new domain into the app’s lists (src/app.ts and its twins), then run the unit check (.claude/rules/kit/domains.md, "The check").',
-      'Then pnpm gate --changed (lint, typecheck and the tests the build reaches) until it passes, and pnpm map done integrate (it runs the unit check).'
+      'Then pnpm gate --changed (lint, typecheck and the tests the build reaches) until it passes, and pnpm map done integrate (it runs the unit check).',
+      ...(isKitRepository(root)
+        ? []
+        : [
+            '',
+            'Then write down what the next session needs, each fact in one place (.claude/rules/kit/code-quality.md, "Where an app’s facts go"):',
+            '- What this build decided that its code does not show goes in apps/web/src/<feature>/CLAUDE.md: the rules and why, the traps. The root CLAUDE.md gets one line for a new domain, and no more.',
+            '- README.md is for a person who has never seen the app, about 80 lines at most: what it is and who uses it, what works today, how to run and deploy it. Add what this build brought in a line or two; link to SETUP.md, docs/DEPLOY.md and docs/design/, never repeat them. The kit’s pitch, install steps and feature list go; one line names the kit it is built on, with its link (`kit.repo` in .rocketflare.json).',
+          ])
     )
   } else if (state.phase === 'verify') {
     out.push(
