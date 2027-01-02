@@ -389,7 +389,9 @@ with the version that is still running**: remove a column one release after the 
   `gh workflow run deploy.yml --ref X.Y.Z -f environment=staging`
 - **Keep `ci.yml` one job that runs the gate**, so that green there means what green means on your machine
 - **Runners**: every job uses the repository variable `RF_RUNNER`, or `ubuntu-latest`. Set it only to a label some
-  runner answers: any other queues forever
+  runner answers: any other queues forever. A pull request from a fork always runs on `ubuntu-latest`, so a stranger's
+  code never reaches a runner of yours. A runner without Docker needs a Postgres 17 with pgvector where
+  `apps/web/.env.test` connects
 - **Plugins need no CI of their own in the app**: their files are committed, so the gate covers them
 - **Never move a released tag**: the deployment history is the tags
 - From a laptop, `pnpm run deploy[:staging]` builds and deploys. `pnpm deploy`, without `run`, is pnpm's own command

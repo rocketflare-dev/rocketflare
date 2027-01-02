@@ -54,6 +54,22 @@ describe('fakeVendor', () => {
     expect(res.status).toBe(404)
     expect(vendor.calls[0]?.route).toBeNull()
   })
+
+  it('ends a call its caller gave up on, as a real fetch does', async () => {
+    const never = () => new Promise<never>(() => {})
+    const vendor = fakeVendor({
+      hosts: ['api.zed.example.com'],
+      routes: { '/slow': never, '/me': { id: 'u1' } },
+    })
+    const caller = new AbortController()
+    const init = { signal: caller.signal }
+    const slow = vendor.fetch('https://api.zed.example.com/slow', init)
+    expect((await vendor.fetch('https://api.zed.example.com/me', init)).status).toBe(200)
+    caller.abort(new Error('enough'))
+    await expect(slow).rejects.toThrow('enough')
+    await expect(vendor.fetch('https://api.zed.example.com/me', init)).rejects.toThrow('enough')
+    expect(vendor.calls).toHaveLength(3)
+  })
 })
 
 describe('connectAs', () => {

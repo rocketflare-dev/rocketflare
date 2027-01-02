@@ -71,7 +71,7 @@ jobs:
   # Which kit versions is this plugin proved against — its floor, and the kit's own ceiling?
   versions:
     name: Resolve kit versions
-    runs-on: ${{ vars.RF_RUNNER || 'ubuntu-latest' }}
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || vars.RF_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 10
     outputs:
       pairs: ${{ steps.resolve.outputs.pairs }}
@@ -221,6 +221,9 @@ jobs:
           }
 
           const ref = process.env.KIT_REF
+          // The releases that can use a Postgres already running. An older one needs Docker, and the
+          // gate job sends it to a GitHub machine. A branch is taken to be newer than every release.
+          const withoutDocker = admitted('>=1.31.0')
           const pairs = []
           for (const subdir of subdirs) {
             const dir = ['plugin', subdir].filter(Boolean).join('/')
@@ -248,7 +251,7 @@ jobs:
             // version, so there is nothing to match a floor against.
             if (ref) {
               console.log(`${label}: kit_ref '${ref}' (the kit range not consulted)`)
-              pairs.push({ kit: ref, plugin: subdir ?? '', deps: depSubdirs, label })
+              pairs.push({ kit: ref, plugin: subdir ?? '', deps: depSubdirs, label, docker: releasedTags.includes(ref) && !withoutDocker.includes(ref) })
               continue
             }
 
@@ -280,7 +283,7 @@ jobs:
             const top = inside.at(-1)
             const kits = floor === top ? [floor] : [floor, top]
             console.log(`${label}: kit releases ${floor} to ${top} -> ${kits.join(', ')}`)
-            for (const kit of kits) pairs.push({ kit, plugin: subdir ?? '', deps: depSubdirs, label })
+            for (const kit of kits) pairs.push({ kit, plugin: subdir ?? '', deps: depSubdirs, label, docker: !withoutDocker.includes(kit) })
           }
           appendFileSync(process.env.GITHUB_OUTPUT, `pairs=${JSON.stringify(pairs)}\n`)
           RESOLVE
@@ -289,7 +292,9 @@ jobs:
   gate:
     name: ${{ matrix.label }} on kit ${{ matrix.kit }}
     needs: versions
-    runs-on: ${{ vars.RF_RUNNER || 'ubuntu-latest' }}
+    # A kit before 1.31.0 starts its test database with Docker alone, which not every runner has, so it
+    # is proved on a GitHub machine, as a fork's code is.
+    runs-on: ${{ (github.event.pull_request.head.repo.fork || matrix.docker) && 'ubuntu-latest' || vars.RF_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 30
     strategy:
       fail-fast: false # which END broke — the floor or the ceiling — is the whole diagnosis
@@ -361,13 +366,19 @@ jobs:
             echo "::notice::kit $KIT_REF has no plugins test list: its whole gate runs"
           fi
 
-      # The test database from the CLONED kit's own compose file — every kit a plugin can name as
-      # its floor ships one (with `max_connections=300`) — so there is no `services:` block to keep
-      # in step with it and no restart hack. (An older kit's gate also uses a Neon proxy, which its
+      # The Postgres the machine already runs (a kit from 1.31.0 looks for one), or else the CLONED
+      # kit's own compose file — every kit a plugin can name as its floor ships one (with
+      # `max_connections=300`) — so there is no `services:` block to keep in step with it and no
+      # restart hack. (An older kit's gate also uses a Neon proxy, which its
       # own `pnpm gate` starts.)
       - name: Start the test database
         working-directory: kit
-        run: docker compose -f apps/web/docker-compose.test.yml up -d --wait
+        run: |
+          if [ -f packages/kit-tools/bin/test-db-up.mjs ]; then
+            pnpm test:db:up
+          else
+            docker compose -f apps/web/docker-compose.test.yml up -d --wait
+          fi
 
       # The host — never the plugin — numbers the DDL in its own journal (§16), which is why this is
       # `plugin add` then `db:generate` rather than anything the plugin ships. Installing from a

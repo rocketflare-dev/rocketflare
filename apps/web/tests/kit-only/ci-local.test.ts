@@ -94,7 +94,7 @@ describe('the committed workflows', () => {
     const all = scripts.map(s => `${s.script}\n${JSON.stringify(s.env)}`).join('\n')
     expect(all).not.toMatch(/localhost:5433\/rocketflare_test\b(?!_)/)
     expect(all).toContain('localhost:5433/rocketflare_test_deadbeef')
-    expect(all).not.toMatch(/docker compose .* up -d --wait/)
+    expect(all).not.toMatch(/pnpm test:db:up/)
   })
 })
 
