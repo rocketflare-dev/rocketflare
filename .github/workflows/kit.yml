@@ -121,7 +121,7 @@ jobs:
 
       # The same audit `plugin add|upgrade --apply` ends with, over the vendored reference plugin.
       - name: pnpm plugin check
-        run: node packages/kit-tools/bin/plugin.mjs check
+        run: node packages/kit-tools/bin/plugin.mjs check --no-typecheck
 
       # What does CI install? `defaultPlugins` (what a fresh clone gets — empty) plus the canaries
       # in .github/ci-plugins.json, each `{ id, repo, ref?, subdir? }`, read and validated by ONE
@@ -357,8 +357,6 @@ jobs:
         run: |
           docker compose -f apps/web/docker-compose.test.yml up -d --wait
           pnpm db:migrate:ci
-      # What the gate does not hold. Its typecheck step compiles every plugin, so not here.
-      - name: pnpm plugin check
-        run: node packages/kit-tools/bin/plugin.mjs check --no-typecheck
-      # The same gate a copy runs, over the listed tests.
+      # The same gate a copy runs, over the listed tests. It holds what the set of plugins can break;
+      # what only a plugin's author can, each plugin's own CI and the plugin matrix check.
       - run: TEST_FILES_FROM="$RUNNER_TEMP/copy-tests.txt" pnpm gate

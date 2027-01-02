@@ -227,6 +227,12 @@ export interface PackageFinding {
 }
 /** The subpaths (`./engine`) of its own package that plugin `id`'s own files import. */
 export function ownSubpathImports(root: string, id: string, packageName: unknown): Set<string>
+/** The roles a plugin offers that the app has yet to register, with the lines that do, or null. */
+export function rolesToRegister(
+  root: string,
+  pluginJson: { id: string; roles?: readonly unknown[] },
+  packageJson: { name?: string }
+): { offered: string[]; file: string; lines: string[] } | null
 export function packageFindings(
   root: string,
   id: string,

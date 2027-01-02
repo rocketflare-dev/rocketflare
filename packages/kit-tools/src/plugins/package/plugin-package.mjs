@@ -128,7 +128,6 @@ import {
   skillDirProblem,
   skillTarget,
   tupleEntries,
-  undeclaredManifestRoles,
   unregisteredRoles,
 } from '../internal/plugin-lib.mjs'
 import { importSpecifiers, usesOfSources } from '../internal/surface.mjs'
@@ -1421,25 +1420,11 @@ function appRolesSource(root) {
 }
 
 /** What `add` and `upgrade` print for the roles a plugin offers and the app has yet to register. */
-function rolesToRegister(root, pluginJson, packageJson) {
+export function rolesToRegister(root, pluginJson, packageJson) {
   const offered = unregisteredRoles(pluginJson.id, pluginJson.roles, appRolesSource(root))
   if (offered.length === 0) return null
   const lines = roleRegistrationLines(pluginJson.id, `${packageJson.name}/contracts`)
   return { offered, file: APP_ROLES_FILE, lines }
-}
-
-/** The text of the package's `./contracts` entry and what sits under `src/contracts/`. */
-function contractsSource(dir) {
-  const under = path.join(dir, 'src/contracts')
-  const files = existsSync(under)
-    ? readdirSync(under, { recursive: true })
-        .filter(f => /\.ts$/.test(String(f)))
-        .map(f => path.join(under, String(f)))
-    : []
-  return [path.join(dir, 'src/contracts.ts'), ...files]
-    .filter(f => existsSync(f))
-    .map(f => readFileSync(f, 'utf8'))
-    .join('\n')
 }
 
 /**
@@ -2605,25 +2590,6 @@ export function packageFindings(root, id, { appOwned = false } = {}) {
       `${into}/package.json`,
       'is not private',
       'set "private": true: a plugin package is never published to a registry'
-    )
-  const roles = Array.isArray(pluginJson.roles) ? pluginJson.roles : []
-  const undeclared = undeclaredManifestRoles(roles, contractsSource(path.join(root, into)))
-  if (undeclared.length > 0)
-    f(
-      'fail',
-      'role-undeclared',
-      `${into}/plugin.json`,
-      `lists the roles ${undeclared.join(', ')}, which its contracts never declare`,
-      'declare each in the shared entry\'s `roles`, or drop it from "roles"'
-    )
-  const missing = rolesToRegister(root, { id, roles }, packageJson)
-  if (missing)
-    f(
-      'warn',
-      'role-unregistered',
-      `${into}/plugin.json`,
-      `offers the roles ${missing.offered.join(', ')}, which ${missing.file} does not register, so nobody can hold one`,
-      `add to APP_ROLES there: ${missing.lines.join('  ')}`
     )
   let ownImports = null
   for (const [sub, target] of Object.entries(packageJson.exports ?? {})) {

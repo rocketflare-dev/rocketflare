@@ -10,6 +10,7 @@ import { readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { offeredRoleProblem } from '@rocketflare/kit-contracts/plugins/types'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { installedPluginFindings } from '../../src/plugins/internal/installed-rules.mjs'
 import { pluginIdProblem } from '../../src/plugins/internal/plugin-lib.mjs'
 import {
   applyPackagePlan,
@@ -416,7 +417,7 @@ describe('plugin add (a package)', () => {
     expect(apply(t, first).exitCode).toBe(0)
     expect(read(t, UNITS)).toBe(units)
     const roleFindings = () =>
-      packageFindings(t.root, ID).filter(f => f.key.includes(':package-role'))
+      installedPluginFindings(t.root).filter(f => f.key.includes(':package-role'))
     expect(roleFindings()).toMatchObject([
       { severity: 'warn', key: `${ID}:package-role-unregistered` },
     ])
@@ -430,12 +431,6 @@ describe('plugin add (a package)', () => {
     // Removing the plugin while they are registered says whose memberships to end first.
     commit(t, 'register')
     expect(planRemove(t, true).warnings.join('\n')).toContain('orders_buyer, orders_agent')
-
-    // A manifest that has drifted from its contracts fails.
-    writeFileSync(path.join(t.root, PKG, 'src/contracts.ts'), '// orders_buyer\nexport {}\n')
-    expect(roleFindings()).toMatchObject([
-      { severity: 'fail', key: `${ID}:package-role-undeclared` },
-    ])
   })
 
   it('refuses a plugin offering a role outside its own name, by the rule the contracts hold', () => {

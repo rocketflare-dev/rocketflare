@@ -3656,64 +3656,6 @@ export function addedByPlugins(surfaces = [], id) {
   return out
 }
 
-/** The rule `eventNameProblem` in `@rocketflare/shared/plugins` applies; kept in step by a test. */
-export const EVENT_NAME_RE = /^[a-z][a-z0-9-]*(\.[a-z0-9][a-z0-9_-]*)+$/
-
-/** `null` when `name` is an event `pluginId` may declare, else why not. Mirrors the shared rule. */
-export function eventNameProblem(pluginId, name) {
-  if (typeof name !== 'string' || name === '') return 'an empty event name'
-  if (name.startsWith('kit.')) return `'${name}', which is in the core kit. namespace`
-  if (!name.startsWith(`${pluginId}.`)) return `'${name}', which does not start with '${pluginId}.'`
-  if (!EVENT_NAME_RE.test(name)) {
-    return `'${name}', which is not lower-case dot-separated segments after '${pluginId}.'`
-  }
-  return null
-}
-
-/**
- * Events two installed plugins both declare — impossible while every name carries its plugin's id,
- * and checked anyway, because a manifest the name rule refused is still on disk: the second
- * declaration would be silently ignored by the host (the first wins), so its emits would validate
- * against the OTHER plugin's schema. One entry per plugin involved, like `tableClashes`.
- */
-export function eventClashes(manifests = []) {
-  const holders = new Map()
-  for (const m of manifests) {
-    if (!m?.id) continue
-    for (const name of Array.isArray(m.events) ? m.events : []) {
-      if (typeof name !== 'string' || name.trim() === '') continue
-      const ids = holders.get(name) ?? []
-      if (!ids.includes(m.id)) ids.push(m.id)
-      holders.set(name, ids)
-    }
-  }
-  const out = []
-  for (const [event, ids] of [...holders].sort(([a], [b]) => a.localeCompare(b))) {
-    if (ids.length < 2) continue
-    for (const id of [...ids].sort()) {
-      out.push({ event, id, others: ids.filter(other => other !== id).sort() })
-    }
-  }
-  return out
-}
-
-/**
- * The manifest's `events` that the plugin's shared entry never NAMES — read from comment-free
- * source, as a quoted literal. A manifest is what `check` can read without evaluating TypeScript;
- * this keeps it honest about the code. The other direction (an event the shared entry declares and
- * the manifest omits) is `packages/kit-testkit/checks/config/plugins.test.ts`'s, which evaluates the barrel.
- */
-export function undeclaredManifestEvents(events = [], sharedSource = '') {
-  const code = stripComments(sharedSource)
-  return events.filter(
-    name =>
-      typeof name === 'string' &&
-      !code.includes(`'${name}'`) &&
-      !code.includes(`"${name}"`) &&
-      !code.includes(`\`${name}\``)
-  )
-}
-
 // ---- Roles a plugin offers (plugin.json `roles`) ----
 
 /** Where an app declares its roles (`APP_ROLES`), and the name it gives them. */
@@ -3730,12 +3672,6 @@ export function offeredRoleProblem(pluginId, key) {
 }
 
 const namesRole = (code, key) => new RegExp(`(?<![\\w-])${key}(?![\\w-])`).test(code)
-
-/** The manifest's `roles` that the plugin's shared entry never names, comments aside. */
-export function undeclaredManifestRoles(roles = [], sharedSource = '') {
-  const code = stripComments(sharedSource)
-  return roles.filter(key => typeof key === 'string' && !namesRole(code, key))
-}
 
 /**
  * The roles plugin `id` offers that the app has not registered: `APP_ROLES`' file (`source`) spreads

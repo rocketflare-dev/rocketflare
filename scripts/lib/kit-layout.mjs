@@ -1707,6 +1707,9 @@ export const LAYOUT = Object.freeze({
       'plugins/integration-rules.mjs':
         'what `plugin check` holds a plugin that connects a service to',
       'plugins/integration-rules.d.mts': 'with its module',
+      'plugins/internal/installed-rules.mjs':
+        'what an app can break about its installed plugins (the `plugins` kit check and `plugin check` read it), and what `plugin add|upgrade` refuse before writing',
+      'plugins/internal/installed-rules.d.mts': 'with its module',
       'plugins/internal/kit-names.mjs':
         'what a plugin may import from the kit, by name: the public rows of the kit’s ledger, which `plugin check|add|upgrade` and `kit:upgrade` compare a plugin’s `uses` with',
       'plugins/internal/kit-names.d.mts': 'with its module',

@@ -291,7 +291,8 @@ export function parseFailures(log) {
 /**
  * How many value-check warnings `pnpm plugin check --json` raised for this plugin (a finding id
  * is `<plugin>:<check>…`), or every warning for the full house. `null` when there is no report —
- * a kit older than `check --json` — which the summary shows as `n/a`. This is where a contract's
+ * a kit older than `check --json`, or the full house on a kit whose gate holds the rules (each
+ * plugin's own job counts its warnings) — which the summary shows as `n/a`. This is where a contract's
  * readiness signal comes from: #197's `egress` check is a warning first, and its commit waits
  * for zero.
  */

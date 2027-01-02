@@ -225,8 +225,12 @@ jobs:
       # in install order); `--allow-dirty` after the first, because the previous install left files.
       #
       # The full house proves the plugins together, not the install, so it copies them all
-      # (`--no-checks`), then installs, generates and migrates once. Its gate typechecks every plugin,
-      # so `plugin check` does not. A kit without the option installs them one by one, as above.
+      # (`--no-checks`), then installs, generates and migrates once. A kit without the option installs
+      # them one by one, as above.
+      #
+      # `plugin check` after it: a kit whose gate holds the rules an app can break (it has
+      # `installed-rules.mjs`) needs it only for what a plugin's author can, one plugin at a time, so
+      # the full house skips it and the single jobs leave the typecheck to the gate.
       - id: install
         name: Install the plugin(s) into the kit
         working-directory: kit
@@ -259,7 +263,10 @@ jobs:
           if [ -n "$once" ]; then
             pnpm plugin finish
             pnpm db:generate --name plugins-matrix
+          fi
+          if [ -f packages/kit-tools/src/plugins/internal/installed-rules.mjs ]; then
             echo "check_args=--no-typecheck" >> "$GITHUB_OUTPUT"
+            if [ "$MATRIX_ID" = full-house ]; then echo "in_gate=true" >> "$GITHUB_OUTPUT"; fi
           fi
           # Staged, as an adopter commits an install: the source scanners read `git ls-files`.
           git add -A
@@ -270,9 +277,11 @@ jobs:
           DATABASE_URL: postgresql://test:test@localhost:5433/rocketflare_test
         run: pnpm db:migrate:ci
       # The value checks: failures fail the job; warnings are counted into the summary. A kit older
-      # than `check --json` leaves an unparseable file, which the summary shows as `n/a`.
+      # than `check --json` leaves an unparseable file, which the summary shows as `n/a`, as it does
+      # the full house whose gate holds the rules.
       - id: check
         name: pnpm plugin check
+        if: steps.install.outputs.in_gate != 'true'
         working-directory: kit
         env:
           CHECK_ARGS: ${{ steps.install.outputs.check_args }}

@@ -77,7 +77,7 @@ pnpm plugin add <id> --apply --no-checks                  # the first, on a clea
 pnpm plugin add <id> --apply --no-checks --allow-dirty    # each of the others
 pnpm plugin finish                                        # install and generate, for all of them
 pnpm db:generate --name plugins-<names>                   # one migration for their tables: read the SQL
-pnpm plugin check --no-typecheck && pnpm gate             # the gate typechecks every plugin
+pnpm gate                                                 # typechecks every plugin, and how they fit together
 ```
 
 `finish` stops at the first failure: fix what it names and run it again. Until it has run the app does not build.
@@ -106,7 +106,8 @@ pnpm plugin check <id>     # one plugin's lines and exit code; its collisions wi
 ```
 
 Each `✖` line is `<file>:<line> <what is wrong> — <the exact change>`: do what it says. `warn:` and
-`note:` lines do not change the exit code. Use `--json` when a script reads it.
+`note:` lines do not change the exit code. Use `--json` when a script reads it. `pnpm gate` runs the part of it an app
+can break; the rest is for the plugin's author.
 
 - **A published plugin's fault is fixed by its next release, never by editing its files here.** The app's
   own plugin is fixed in place.

@@ -834,15 +834,8 @@ export interface TableClash {
   /** The other plugins declaring the same name, sorted. */
   others: string[]
 }
-export const EVENT_NAME_RE: RegExp
-export function eventNameProblem(pluginId: string, name: unknown): string | null
-export function eventClashes(
-  manifests?: readonly ({ id?: string; events?: unknown } | null | undefined)[]
-): { event: string; id: string; others: string[] }[]
-export function undeclaredManifestEvents(events?: readonly unknown[], sharedSource?: string): string[]
 export const APP_ROLES_FILE: string
 export function offeredRoleProblem(pluginId: string, key: unknown): string | null
-export function undeclaredManifestRoles(roles?: readonly unknown[], sharedSource?: string): string[]
 export function unregisteredRoles(id: string, roles: unknown, source?: string): string[]
 export function roleRegistrationLines(id: string, specifier: string): string[]
 export function tableClashes(

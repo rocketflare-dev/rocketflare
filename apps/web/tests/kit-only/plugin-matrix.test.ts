@@ -5,7 +5,7 @@
  * the release half runs against a scripted `gh`.
  */
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -315,6 +315,20 @@ describe('the workflow', () => {
       )
       expect(WORKFLOW, id).toMatch(block)
     }
+  })
+
+  it('skips the plugin check only for the full house, and only on a kit whose gate holds the rules', () => {
+    const rules = 'packages/kit-tools/src/plugins/internal/installed-rules.mjs'
+    expect(existsSync(path.join(REPO_ROOT, rules))).toBe(true)
+    expect(WORKFLOW).toMatch(
+      new RegExp(
+        `if \\[ -f ${rules} \\]; then\\n[^\\n]*check_args=--no-typecheck[^\\n]*\\n` +
+          '\\s+if \\[ "\\$MATRIX_ID" = full-house \\]; then echo "in_gate=true"'
+      )
+    )
+    expect(WORKFLOW).toMatch(
+      /- id: check\n\s+name: .*\n\s+if: steps\.install\.outputs\.in_gate != 'true'\n/
+    )
   })
 
   it('runs on dispatch and as a reusable workflow, never on a push, one `matrix <id>` job each', () => {
