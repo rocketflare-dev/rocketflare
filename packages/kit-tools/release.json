@@ -2061,7 +2061,7 @@
     "kit-tools": {
       "name": "@rocketflare/kit-tools",
       "version": "1.31.0",
-      "digest": "0c0bc55f57d42da686ae28f37f2cb957ce54845270af7777310d65c651f0b680",
+      "digest": "a7af8e90768f7fee48a2a07302bbabeeffacd8661776be09891b711c9e4e20c5",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "oxc-parser": "0.160.0",
@@ -2100,7 +2100,7 @@
         "bin/dev-db.mjs": "4e26a60bbbd9c0c9819195c93244cb5499f23da6d4022a12b0bc27a3a92ccbd3",
         "bin/dev-server.mjs": "287a57a6443523ec5156dc8f527c9ca27b010478440adb3bc210640ce77d7e96",
         "bin/examples.mjs": "55d3e59e66eefd310ba8f0de9a832659b07ad81b35763f6698ba1e669e61b6b3",
-        "bin/gate.mjs": "688507c50b597ce0baab34abb51d62236ad9f8eca21568ef43eed32ae3625e0c",
+        "bin/gate.mjs": "5628ab0126e120c74c52b85e5e9826e8601e60d7690a86f7d29241bc9b1fa2f1",
         "bin/guard.mjs": "33e8e93471d5013d77ecd1752fe311975d75c63bb19515167ee4af5d6ce0b6c3",
         "bin/integration.mjs": "8a3cea698b73102019b882c77ea24c1342447da21322e26b7d55a0e5e6cbb4c4",
         "bin/kit-app-typecheck.mjs": "fcd6f1de98fc754fb7f6d202a9716d759f3c3270defe12f8cfd455c3e3a89ac3",
@@ -2543,7 +2543,7 @@
         "tests/config/test-tiers.test.ts": "a50a9c2776198cc38f5e7808d08a7cc7fa82629b4af787abd247100a79f1a87e",
         "tests/config/theme-list.test.ts": "ce9ddc333e616494127eba0e76ca59e3c0235bd7fff0225a47758e95fc6a76a9",
         "tests/config/theme-tokens-by-name.test.ts": "d9fb8b4b681afc4957fe54bd49e6eb2bb1afd0dde263664a824fb1b88900d7c2",
-        "tests/config/timings.test.ts": "311bfff0d0d5e0d3b82631904894594027d6ba5ec842c08c0817b573139b1d3b",
+        "tests/config/timings.test.ts": "e0b43e1b6db70e2626655d639be8b45ed8099a0b78358136a45936d1375cf449",
         "tests/config/tree-lock.test.ts": "fcd616433f0b936be6a350d8e9dd7b41b11e628422f0733adf88f15bf8348b82",
         "tests/config/tunnel-dev.test.ts": "29e7df9329ead1891120330b1b73523c86ff9a03d975bda3038b29993bd7526f",
         "tests/config/typecheck-scope.test.ts": "5dbea130516ae63a87e0709ba84bc2019d10bb52822ab5a99a285f2f0a901fa7",

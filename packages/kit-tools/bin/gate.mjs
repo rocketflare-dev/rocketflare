@@ -160,7 +160,10 @@ if (args.changed !== null) {
     console.log('· only documents, generated references or versions: no full gate is needed')
     Object.assign(
       steps,
-      changedSteps({ lint: existing, typecheck: [], build: [], test: {} }, base.base)
+      changedSteps(
+        { lint: existing, typecheck: [], build: [], test: { web: false, packages: [] } },
+        base.base
+      )
     )
     steps.test = readersStep(base.base)
   } else if ('full' in plan) console.log(`· ${plan.full} — running the full gate`)

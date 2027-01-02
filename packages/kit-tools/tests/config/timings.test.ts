@@ -579,6 +579,36 @@ setTimeout(() => process.exit(failed ? 1 : 0), 30)
     ])
   })
 
+  it('say that a change to documents alone can be pushed, and of any other that it cannot', () => {
+    const git = (...args: string[]) =>
+      spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], {
+        cwd: root,
+      })
+    writeFileSync(path.join(root, '.gitignore'), 'node_modules\n.test-results\n')
+    writeFileSync(path.join(root, 'README.md'), '# App\n')
+    git('init', '-q')
+    git('add', '-A')
+    git('commit', '-qm', 'base')
+    const changed = () => gate(['lint', 'test', '--changed=HEAD'], {})
+
+    writeFileSync(path.join(root, 'README.md'), '# The app\n')
+    const documents = changed()
+    expect(documents.status, documents.stdout + documents.stderr).toBe(0)
+    expect(documents.stdout).toContain('so you can push')
+
+    mkdirSync(path.join(root, 'apps/web/src'), { recursive: true })
+    writeFileSync(
+      path.join(root, 'apps/web/src/help.ts'),
+      "import h from '../../../README.md?raw'\n"
+    )
+    git('add', '-A')
+    git('commit', '-qm', 'the app ships it')
+    writeFileSync(path.join(root, 'README.md'), '# Ours\n')
+    const shipped = changed()
+    expect(shipped.stdout).toContain('help.ts names README.md')
+    expect(shipped.stdout).not.toContain('you can push')
+  })
+
   it('end with the same output and exit code when nothing can be written or read', () => {
     writeFileSync(path.join(root, '.test-results'), 'a file where the folder goes')
     const r = gate(['lint', 'typecheck'], { RF_TIMINGS_FILE: path.join(root, 'no/folder') })
