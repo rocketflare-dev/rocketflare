@@ -105,7 +105,7 @@ Cover the ones this slice touches, say what enforces each, and skip the rest.
   errors.
 - Nothing heavy at module scope of server code: `.claude/rules/kit/worker-startup.md`.
 - Expand and contract; never rename a column or an enum value.
-- `pnpm gate` passes before every push, and the app's own docs change with the behaviour.
+- `pnpm gate` passes before the push, and the app's own docs change with the behaviour.
 
 **A domain**
 

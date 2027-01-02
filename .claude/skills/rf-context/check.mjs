@@ -3,14 +3,15 @@
  * Mechanical checks over the files a coding agent loads: every CLAUDE.md / AGENTS.md and the
  * kit's `KIT.md` each one imports, every `.md` under `.claude/rules/` and `.claude/skills/*`
  * (SKILL.md and its supporting markdown), and the app's additions to a skill
- * (`docs/app/skills/<skill>.md`): each names a skill that exists and reads it, and fits the cap.
+ * (`docs/app/skills/<skill>.md`): each names a skill that exists and reads it, and fits the cap. In an
+ * app also the size of its `README.md` and of its own part of the root `CLAUDE.md`.
  *
  * It proves EXISTENCE, not correctness: a path, script or skill a doc names is still there, a
  * rule's globs still match something, a file is small enough to load whole, a skill's frontmatter
  * is one Claude Code accepts. Whether a line is true, needed or contradicted elsewhere is the
  * judgement half — SKILL.md beside this file. A pass is not more than that.
  *
- *   node .claude/skills/rf-agent-docs/check.mjs [--quiet]   # exit 1 on any ✖
+ *   node .claude/skills/rf-context/check.mjs [--quiet]   # exit 1 on any ✖
  *
  * Zero dependencies; reads `git ls-files`, so worktrees, node_modules and ignored files are out.
  */
@@ -25,6 +26,9 @@ const quiet = process.argv.includes('--quiet')
 const LIMITS = {
   memoryLines: 200, // "target under 200 lines per CLAUDE.md file"
   onDemandChars: 40_000, // nested / path-scoped files are capped per file on a 200K-context model
+  // An app's own two front pages (`.claude/rules/kit/code-quality.md`, "Where an app's facts go").
+  appLines: 80,
+  appChars: 8_000,
   skillBodyLines: 500, // "Keep the SKILL.md body under 500 lines"
   skillName: 64,
   skillDescription: 1024,
@@ -158,6 +162,36 @@ function checkSize() {
     if (atLaunch(f) && f !== 'AGENTS.md' && lines > LIMITS.memoryLines - 20 && lines <= LIMITS.memoryLines)
       warn(f, 0, `${lines} lines — within ${LIMITS.memoryLines - lines} of the ${LIMITS.memoryLines}-line target; adding a line means moving one`)
   }
+}
+
+// ── 2b. an app's front pages: short, and about the app ─────────────────────────────────────────
+/** The opening line of the kit's `README.md`, as `KIT_README_LINE` in packages/kit-tools/src/map/map-lib.mjs. */
+const KIT_README_LINE = 'The kit for agentic business applications'
+
+/** The app's domains: a folder of `apps/web/src/` with a `public.ts` or a `server/`. */
+const domains = () =>
+  [...dirSet]
+    .filter((d) => /^apps\/web\/src\/[^/]+$/.test(d))
+    .filter((d) => fileSet.has(`${d}/public.ts`) || dirSet.has(`${d}/server`))
+    .sort()
+
+function checkFrontPages() {
+  if (!manifest || isKitRepository(manifest)) return
+  const over = (text) => {
+    const lines = text.trim().split('\n').length
+    if (lines <= LIMITS.appLines && text.length <= LIMITS.appChars) return null
+    return `${lines} lines, ${text.length.toLocaleString()} chars — aim for ${LIMITS.appLines} lines and ${LIMITS.appChars.toLocaleString()} chars`
+  }
+  if (fileSet.has('README.md')) {
+    const text = read('README.md')
+    if (text.includes(KIT_README_LINE)) warn('README.md', 0, "still the kit's own text — write the app's: what it is, who uses it, what works, how to run it")
+    else if (over(text)) warn('README.md', 0, `${over(text)}; move detail to docs/app/ and link to it`)
+  }
+  if (!fileSet.has('CLAUDE.md')) return
+  const own = read('CLAUDE.md').replace(/^@KIT\.md\n/, '')
+  if (!over(own)) return
+  const without = domains().filter((d) => !fileSet.has(`${d}/CLAUDE.md`))
+  warn('CLAUDE.md', 0, `${over(own)}, loaded in every session; move each domain's facts to its own CLAUDE.md${without.length ? ` (none yet in ${without.join(', ')})` : ''}`)
 }
 
 // ── 3. rules: frontmatter Claude Code reads, globs that still match ────────────────────────────
@@ -443,6 +477,7 @@ function checkScript(f, at, own, flags, script, rest) {
 // ── run ────────────────────────────────────────────────────────────────────────────────────────
 checkLoading()
 checkSize()
+checkFrontPages()
 checkRules()
 const skillDirs = checkSkills()
 checkSkillExtensions()

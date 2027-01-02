@@ -29,6 +29,7 @@ import {
   check,
   done,
   KINDS,
+  KIT_README_LINE,
   MapError,
   next,
   phaseUnmet,
@@ -249,6 +250,20 @@ describe('the phases', () => {
     expect(calls).toEqual([UNIT_CHECK])
     next(root)
     expect(phase()).toBe('verify')
+  })
+
+  it('integrate: an app’s README that is still the kit’s holds the build; the kit’s own does not', () => {
+    const unmet = () => phaseUnmet(root, st(), 'integrate').filter(l => l.includes('README'))
+    startBuild(root, { destination: 'D' })
+    expect(unmet()).toEqual([])
+    write('README.md', `# Bookings\n\n**${KIT_README_LINE}: one app.**\n`)
+    expect(unmet()).toHaveLength(1)
+    write('.rocketflare.json', JSON.stringify({ app: null }))
+    expect(unmet()).toEqual([])
+    write('.rocketflare.json', JSON.stringify({ app: { slug: 'bookings' } }))
+    expect(unmet()).toHaveLength(1)
+    write('README.md', '# Bookings\n\nWho has which room.\n')
+    expect(unmet()).toEqual([])
   })
 
   it('verify: the gate on this tree, every rule covered, the sentence walk; report archives', () => {

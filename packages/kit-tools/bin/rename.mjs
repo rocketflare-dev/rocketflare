@@ -25,7 +25,7 @@
  * (the kit's own tests, workflows and maintainer scripts) — unwires their vitest project, and drops
  * every package.json script and `.claude/settings.json` hook that names one (`docs/CONCEPTS.md` §13).
  * `SECURITY.md` becomes the app's own (the kit's points reporters at the kit's advisories), and
- * `.rocketflare.json` gains `kitOnlyScripts`, the script names it removed (kit text still names them; `/rf-agent-docs`
+ * `.rocketflare.json` gains `kitOnlyScripts`, the script names it removed (kit text still names them; `/rf-context`
  * reads the list so a copy's docs check expects them to be missing).
  *
  * It also detaches the copy's version: the root `package.json` restarts at 0.1.0 and `CHANGELOG.md`
@@ -329,7 +329,7 @@ function main(argv) {
 
   const unwired = []
   // Recorded in `.rocketflare.json` (`kitOnlyScripts`): kit text that stays true of the kit still
-  // names them ("in the kit repository only"), and `/rf-agent-docs` reads the list so a copy's
+  // names them ("in the kit repository only"), and `/rf-context` reads the list so a copy's
   // docs check does not fail on a script the rename removed on purpose.
   const removedScripts = new Set()
   for (const rel of PACKAGE_JSONS) {

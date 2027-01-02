@@ -149,7 +149,18 @@ Then commit once per release, `Upgrade Rocketflare to <version>`, with `.rocketf
 Once that is committed and green, run `/rf-plugin upgrade <id>` per installed plugin (not `example-feature`,
 which moved with the kit), then `pnpm plugin check`, reading its `warn:` lines too.
 
-## 7. Hand back
+## 7. The app's context
+
+```bash
+node .claude/skills/rf-context/check.mjs
+```
+
+- A `✖` or a `!` about the app's own text that names something this release moved or removed: fix it now.
+- A `!` about the size of `README.md` or the root `CLAUDE.md`, or a README that is still the kit's: offer
+  `/rf-context`, in a commit of its own. It loads in every session, so it is worth the person's yes.
+- Otherwise say that the context is in order, and go on.
+
+## 8. Hand back
 
 End with `AskUserQuestion`: run it (`pnpm dev`), upgrade the plugins, the next release, review the diff
 together, or stop.

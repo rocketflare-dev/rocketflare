@@ -4,7 +4,7 @@
  * kit's stubs put it on line 1: kit-only, `tests/kit-only/guidance-stubs.test.ts`; an app's
  * `CLAUDE.md` is its own). Claude Code loads a nested `CLAUDE.md` and its imports on demand and cuts
  * each file at 40,000 characters (code.claude.com/docs/en/memory), so a kit file over that loses
- * its tail. True of the kit and of every copy, so it runs in `config`; `.claude/skills/rf-agent-docs/check.mjs`
+ * its tail. True of the kit and of every copy, so it runs in `config`; `.claude/skills/rf-context/check.mjs`
  * reports the same, with every other check, when asked. That the guard steers exactly the paths
  * `.rocketflare.json` `guidance` names is kit-tools' own test (`guard-guidance-paths.test.ts`).
  */

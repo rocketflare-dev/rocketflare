@@ -100,5 +100,7 @@ Walk the checklist `all` prints with them:
 2. Add the OAuth redirect URIs per environment, if they use Google or Microsoft.
 3. Commit both tomls.
 4. `pnpm cli login --server <APP_URL>`.
-5. Production, when not deployed yet: the release steps in `SETUP.md` §3.7, or `pnpm provision deploy
+5. CI on four cores, when the repository is private and its organisation is on GitHub Team or Enterprise: offer it, since
+   it costs more a minute. An owner makes the runner first, then set `RF_RUNNER` (`docs/DEPLOY.md`, "Use four cores").
+6. Production, when not deployed yet: the release steps in `SETUP.md` §3.7, or `pnpm provision deploy
    production`, `secrets production` and `email verify production`.

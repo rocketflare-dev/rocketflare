@@ -1,5 +1,5 @@
 /**
- * A freshly renamed copy passes `/rf-agent-docs`'s mechanical check.
+ * A freshly renamed copy passes `/rf-context`'s mechanical check.
  *
  * The rename deletes the kit-only files and every package.json script that runs one
  * (`kit:release`, `test:kit-only`), but kit text that stays true of the kit still names them —
@@ -31,7 +31,7 @@ let before: string[] = []
 
 /** The check's `✖ <file>:<line>  <message>` lines, without the closing summary line. */
 function failures(cwd: string): { lines: string[]; output: string } {
-  const r = spawnSync(process.execPath, ['.claude/skills/rf-agent-docs/check.mjs', '--quiet'], {
+  const r = spawnSync(process.execPath, ['.claude/skills/rf-context/check.mjs', '--quiet'], {
     cwd,
     encoding: 'utf8',
   })
@@ -72,7 +72,7 @@ afterAll(() => {
   if (tmp) rmSync(tmp, { recursive: true, force: true })
 })
 
-describe('a renamed copy and /rf-agent-docs', () => {
+describe('a renamed copy and /rf-context', () => {
   it('the rename records the kit-only scripts it removed', () => {
     expect(rename.status, String(rename.stderr)).toBe(0)
     const manifest = JSON.parse(readFileSync(path.join(copy, '.rocketflare.json'), 'utf8'))
