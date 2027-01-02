@@ -391,7 +391,13 @@ export function planSuites(env, { suites, files, kitOnly, fixture = [] }) {
   const named = suites.length
     ? suites
     : Object.keys(SUITES).filter(s => (s !== 'kit-only' || kitOnly) && s !== 'pkg')
-  const isFixtureFile = f => fixture.some(id => f.replaceAll('\\', '/').includes(`packages/${id}/`))
+  // The kit checks are in a package and run in the web projects (`VITEST_CONFIG`).
+  const isFixtureFile = f => {
+    const file = f.replaceAll('\\', '/')
+    return (
+      !file.includes('/kit-testkit/checks/') && fixture.some(id => file.includes(`packages/${id}/`))
+    )
+  }
   const pkgFiles = files.filter(isFixtureFile)
   const webFiles = files.filter(f => !isFixtureFile(f))
   const counterparts = fixture.length
@@ -424,7 +430,8 @@ export function planSuites(env, { suites, files, kitOnly, fixture = [] }) {
     steps: groups.map(([projects, own]) => ({
       label: `${isPkgStep(projects) ? 'packages over the fixture app' : 'web'}: ${projects.join(', ')} under ${suiteDriver}`,
       cwd: WEB_DIR,
-      command: vitest(projects, own),
+      // The package config lets a whole run find no test; a file someone named has to be one.
+      command: vitest(projects, own.length ? ['--passWithNoTests=false', ...own] : own),
       projects,
       env: env2,
     })),
