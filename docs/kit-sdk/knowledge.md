@@ -324,7 +324,7 @@ function.
 The kit's hybrid knowledge search, for a plugin.
 
 ```ts
-async function searchKnowledge( ctx: Pick<PluginContext, 'db' | 'config' | 'actor'> & { scope: AccessScope platform: Pick<PluginPlatform, 'ai'> }, input: SearchKnowledgeInput ): Promise<SearchKnowledgeResult>
+async function searchKnowledge( ctx: Pick<PluginContext, 'db' | 'config' | 'actor'> & { scope: AccessScope platform: Pick<PluginPlatform, 'ai'> } & Partial<Pick<PluginContext, 'logger'>>, input: SearchKnowledgeInput ): Promise<SearchKnowledgeResult>
 ```
 
 ## SearchKnowledgeContext

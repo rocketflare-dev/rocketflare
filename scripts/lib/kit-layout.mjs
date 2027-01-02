@@ -1985,6 +1985,8 @@ export const LAYOUT = Object.freeze({
         'the closed agent-key type the kit’s own type tests assert against, in three packages: kit-internal, where it was an app test helper',
       'file-roles.ts':
         'the one role-matrix swap a test file runs under (the package default and the per-file forms) and the kit’s default matrix, read from kit-core: private, reached through `fixtures/roles` and its setup file',
+      'setup/slowest-first.ts':
+        'the order of the test files: one marked `// @vitest-first` starts before the others; both vitest configs beside it use it',
       'setup/app-vitest.config.ts':
         'the vitest config `pnpm test` runs: the app’s own, with every kit check its projects leave out added to the project of its kind, so the always tier never rests on a line of the app’s config; private, named by path from kit-tools’ test plan',
       'setup/pkg-vitest.config.ts':
