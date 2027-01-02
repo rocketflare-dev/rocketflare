@@ -36,7 +36,8 @@ export async function handleDocumentIndex(
       spanName: 'invoke_workflow document.index',
       metadata: { documentId },
     },
-    () => indexDocument(ctx.db, ctx.config, ctx.platform, tenantId, documentId)
+    () =>
+      indexDocument(ctx.db, ctx.config, ctx.platform, tenantId, documentId, { logger: ctx.logger })
   )
   ctx.logger.info(
     { tenantId, documentId, chunkCount: indexed.chunkCount, model: indexed.embeddingModel },
@@ -45,6 +46,6 @@ export async function handleDocumentIndex(
   // Knowledge facts: the text is new (a large ingest, a retried failure) unless the producer
   // said it only re-embedded. Never throws; the index stands either way.
   if (!job.payload.skipExtraction) {
-    await afterTextIndexed(ctx.db, ctx.config, ctx.platform.jobs, ctx, indexed)
+    await afterTextIndexed(ctx.db, ctx.config, ctx.platform.jobs, ctx, indexed, ctx.logger)
   }
 }

@@ -7,10 +7,10 @@
  * the test database; the model is scripted (`scriptPlatformChat` through the real Workers AI
  * adapter, or `scriptChatClient` in place of the resolver).
  *
- * Pinned, per context: the answer parsed by the schema · a reply failing it twice throws
- * `StructuredOutputError`, each request still ledgered · one `ai_usage` row per request, the
- * unit's `domain`, the actor's person, `unit_call` · the unit's daily cap and the organisation's
- * agent cap refuse before any call (429 `ai_budget_exceeded`), a unit call's spend counting
+ * Pinned, the refusals and failures on a route alone: the answer parsed by the schema · a reply
+ * failing it twice throws `StructuredOutputError`, each request still ledgered · one `ai_usage` row
+ * per request, the unit's `domain`, the actor's person, `unit_call` · the unit's daily cap and the
+ * organisation's agent cap refuse before any call (429 `ai_budget_exceeded`), a unit call's spend counting
  * toward the latter · the span is a child of the active span, else a root of its own trace in the
  * tenant · `privacy: 'strict'` keeps the prompt and the answer out of the sinks and refuses
  * Workers AI · zero key is 503 `ai_not_configured` · a prompt that is not the unit's, a foreign
@@ -192,33 +192,6 @@ describe.each<Ctx>(['route', 'job', 'event'])('ctx.ai.structured on a %s', kind 
     })
   })
 
-  it('a reply failing the schema twice throws StructuredOutputError, each request ledgered', async () => {
-    const s = await setup()
-    scriptPlatformChat(s.env, [...answers('maybe'), ...answers('maybe')])
-    const err = await s.contexts[kind]()(call()).catch(e => e)
-    expect(err?.name).toBe('StructuredOutputError')
-    expect(await usageOf(s.tenant.id)).toHaveLength(2)
-  })
-
-  it('a provider failure throws the AiError a unit tells apart from a bad answer', async () => {
-    const s = await setup()
-    for (const [code, retry] of [
-      ['rate_limit', true],
-      ['unavailable', true],
-      ['auth', false],
-    ] as const) {
-      scriptChatClient(
-        () =>
-          new FakeChatClient([{ error: new FixtureAiError(code, 'anthropic_compatible', 'down') }])
-      )
-      const err = await s.contexts[kind]()(call()).catch(e => e)
-      expect(err).toBeInstanceOf(AiError)
-      expect((err as AiError).code satisfies AiErrorCode).toBe(code)
-      expect(isRetryableAiError(err)).toBe(retry)
-    }
-    expect(isRetryableAiError(new Error('not a provider'))).toBe(false)
-  })
-
   it("the unit's daily cap refuses before any call", async () => {
     const s = await setup()
     const calls = scriptPlatformChat(s.env, answers('ham'))
@@ -313,16 +286,51 @@ describe.each<Ctx>(['route', 'job', 'event'])('ctx.ai.structured on a %s', kind 
     expect(text).not.toContain('Classify the email')
     expect(s.spans.every(x => x.content === null)).toBe(true)
   })
+})
+
+// One function answers all three contexts, so a refusal that reads neither the actor nor the tracer is
+// asked of a route alone.
+describe('ctx.ai.structured: refusals and failures', () => {
+  it('a reply failing the schema twice throws StructuredOutputError, each request ledgered', async () => {
+    const s = await setup()
+    scriptPlatformChat(s.env, [...answers('maybe'), ...answers('maybe')])
+    const err = await s.contexts
+      .route()(call())
+      .catch(e => e)
+    expect(err?.name).toBe('StructuredOutputError')
+    expect(await usageOf(s.tenant.id)).toHaveLength(2)
+  })
+
+  it('a provider failure throws the AiError a unit tells apart from a bad answer', async () => {
+    const s = await setup()
+    for (const [code, retry] of [
+      ['rate_limit', true],
+      ['unavailable', true],
+      ['auth', false],
+    ] as const) {
+      scriptChatClient(
+        () =>
+          new FakeChatClient([{ error: new FixtureAiError(code, 'anthropic_compatible', 'down') }])
+      )
+      const err = await s.contexts
+        .route()(call())
+        .catch(e => e)
+      expect(err).toBeInstanceOf(AiError)
+      expect((err as AiError).code satisfies AiErrorCode).toBe(code)
+      expect(isRetryableAiError(err)).toBe(retry)
+    }
+    expect(isRetryableAiError(new Error('not a provider'))).toBe(false)
+  })
 
   it('requireConfigured refuses the platform model; a suspended organisation is refused', async () => {
     const s = await setup()
     const calls = scriptPlatformChat(s.env, answers('ham'))
-    await expect(s.contexts[kind]()(call({ requireConfigured: true }))).rejects.toMatchObject({
+    await expect(s.contexts.route()(call({ requireConfigured: true }))).rejects.toMatchObject({
       statusCode: 503,
       details: { reason: 'require_configured' },
     })
     await db.update(tenants).set({ status: 'suspended' }).where(eq(tenants.id, s.tenant.id))
-    await expect(s.contexts[kind]()(call())).rejects.toMatchObject({
+    await expect(s.contexts.route()(call())).rejects.toMatchObject({
       statusCode: 403,
       code: 'tenant_suspended',
     })
@@ -331,7 +339,7 @@ describe.each<Ctx>(['route', 'job', 'event'])('ctx.ai.structured on a %s', kind 
 
   it('no provider at all is the zero-key 503', async () => {
     const s = await setup({ AI: undefined })
-    await expect(s.contexts[kind]()(call())).rejects.toMatchObject({
+    await expect(s.contexts.route()(call())).rejects.toMatchObject({
       statusCode: 503,
       code: 'ai_not_configured',
     })
@@ -341,7 +349,7 @@ describe.each<Ctx>(['route', 'job', 'event'])('ctx.ai.structured on a %s', kind 
   it('refuses a prompt no unit owns, a foreign feature, and a unit turned off — before any call', async () => {
     const s = await setup()
     const calls = scriptPlatformChat(s.env, answers('ham'))
-    const structured = s.contexts[kind]()
+    const structured = s.contexts.route()
     await expect(structured(call({ promptKey: 'chat' }))).rejects.toThrow(/not registered/)
     await expect(structured(call({ feature: 'guide:ask' }))).rejects.toThrow(/must be/)
     await db.insert(domainSettings).values({ tenantId: s.tenant.id, domain: UNIT, enabled: false })

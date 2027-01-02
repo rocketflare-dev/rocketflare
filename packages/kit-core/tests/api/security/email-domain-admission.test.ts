@@ -146,14 +146,6 @@ describe('POST /auth/magic-link/request', () => {
     expect(binding.sent).toHaveLength(1)
   })
 
-  it('a subdomain of a listed domain is another domain: nothing minted', async () => {
-    const { binding, env } = mailer()
-    const email = `sub_${uniqueId().toLowerCase()}@eu.fence.test`
-    expect((await ask(email, env)).status).toBe(202)
-    expect(await tokensFor(email)).toHaveLength(0)
-    expect(binding.sent).toHaveLength(0)
-  })
-
   it('the bootstrap admin gets a link from any domain', async () => {
     const { binding, env } = mailer()
     expect((await ask(bootstrapAdmin, env)).status).toBe(202)

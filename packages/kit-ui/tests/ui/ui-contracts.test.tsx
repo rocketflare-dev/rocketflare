@@ -3,24 +3,27 @@
  * sets every unit opens — and what a parse failure does. Pinned on what the app hands the kit's UI,
  * so a reader that parsed with the kit's own members alone (no plugin, no domain) fails here.
  *
- * A fixture plugin is appended to the shared barrel (`vi.mock`, so this file runs in
- * `ui-isolated`): it declares an `access.changed` realtime root, an agent and a flag, which no
+ * A fixture unit joins the contracts the app hands the render (`kitUi`), so nothing is mocked: it
+ * declares an `access.changed` realtime root, an agent and a flag, which no
  * shipped unit does for the first. Every other key is read from the app's contracts at run time —
  * whatever plugins and domains the app has — so no example is named and a copy's own units count.
  *
  * - Realtime: a core event invalidates its roots; `access.changed` also invalidates every unit's
  *   `realtimeRoots`; an `entity.changed` nudge invalidates the root it names (each unit's own); an
  *   event type the kit does not know is dropped by the socket client, nothing invalidated.
- * - The agents list parses every agent the app's units declare, the fixture's included; an agent
- *   no unit declares fails the parse, and the query errors with the response-validation message.
- *   A run of the fixture's agent parses; an undeclared one's does not.
+ * - The agents list parses every agent the app's units declare, the fixture's included. A run of
+ *   the fixture's agent parses; an undeclared one's does not.
  * - The runs table's agent filter offers every agent key, in the app's order.
  * - Feature flags (`/admin`) and their overrides parse every flag the app has, the fixture's
- *   included; a flag no unit declares fails the parse.
+ *   included.
+ * An undeclared key failing either list's parse: `contracts-context.test.tsx`.
  */
 
-import { contracts } from '@kit-app/shared/contracts'
+import { APP_ROLES, CONTRACT_UNITS } from '@kit-app/shared/units'
+import { kitUi } from '@kit-app/ui/kit'
+import { buildKitContracts } from '@rocketflare/kit-contracts/registry/contracts'
 import type { FeatureName } from '@rocketflare/kit-contracts/registry/features'
+import type { ProviderOptions } from '@rocketflare/kit-testkit/fixtures/ui'
 import {
   IDS,
   makeSession,
@@ -30,35 +33,48 @@ import {
   stubFetch,
 } from '@rocketflare/kit-testkit/integration'
 import { act, cleanup, screen, waitFor, within } from '@testing-library/react'
+import type { ReactElement } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { RunsTable } from '../../src/components/agents/RunsTable'
 import { useToastStore } from '../../src/components/shared/Toast'
 import { WebSocketProvider } from '../../src/components/shell/WebSocketProvider'
 import { useAgentList, useAgentRun } from '../../src/hooks/useAgents'
 import { useFeatureFlags, useFlagOverrides } from '../../src/hooks/useFeatureFlags'
+import type { KitUi, UiContracts } from '../../src/kit-ui'
 import { websocketClient } from '../../src/streams/internal/websocketClient'
 import { useWebSocketStore } from '../../src/streams/internal/websocketStore'
 
-vi.mock('@kit-app/shared/plugins', async importOriginal => {
-  const actual = await importOriginal<{ sharedPlugins: readonly unknown[] }>()
-  const pin = {
-    id: 'pin',
-    label: 'Pin (tests)',
-    agentKeys: ['pin.agent'],
-    realtimeRoots: ['pin:things'],
-    features: {
-      pin: {
-        label: 'Pin',
-        description: 'A fixture flag.',
-        defaultState: 'off',
-        defaultRolloutUnit: 'tenant',
-        environmentGated: false,
-      },
+const pin = {
+  id: 'pin',
+  label: 'Pin (tests)',
+  agentKeys: ['pin.agent'],
+  realtimeRoots: ['pin:things'],
+  features: {
+    pin: {
+      label: 'Pin',
+      description: 'A fixture flag.',
+      defaultState: 'off',
+      defaultRolloutUnit: 'tenant',
+      environmentGated: false,
     },
-  }
-  const plugins = [...actual.sharedPlugins, pin]
-  return { ...actual, SHARED_PLUGINS: plugins, sharedPlugins: plugins }
-})
+  },
+} as const
+
+/** What the app composes, and the fixture: what the cases expect. */
+const contracts = buildKitContracts([...CONTRACT_UNITS, pin], APP_ROLES)
+
+/** The app's UI assembly, its own contracts' units and the fixture: what the UI parses with. */
+const withPin: KitUi = {
+  ...kitUi,
+  // Typed as the app's slice: the registry knows the app's units, not a fixture beside them.
+  contracts: buildKitContracts(
+    [...kitUi.contracts.units, pin],
+    APP_ROLES
+  ) as unknown as UiContracts,
+}
+
+const render = (ui: ReactElement, options: ProviderOptions) =>
+  renderWithProviders(ui, { ...options, kitUi: withPin })
 
 const now = '2025-06-01T00:00:00Z'
 const RUN_ID = '99999999-9999-4999-8999-999999999999'
@@ -102,7 +118,7 @@ describe('realtime nudges, parsed and mapped with the app’s contracts', () => 
   })
 
   async function connected() {
-    const { queryClient } = renderWithProviders(
+    const { queryClient } = render(
       <WebSocketProvider>
         <span />
       </WebSocketProvider>,
@@ -206,7 +222,7 @@ describe('the agents list and a run, parsed with the app’s agent keys', () => 
     )
     expect(declared.map(a => a.key)).toContain('pin.agent')
     stubFetch({ '/api/agents': { items: declared } })
-    renderWithProviders(<AgentsProbe />, { session: makeSession() })
+    render(<AgentsProbe />, { session: makeSession() })
     const list = await screen.findByRole('list')
     expect(
       within(list)
@@ -215,30 +231,20 @@ describe('the agents list and a run, parsed with the app’s agent keys', () => 
     ).toEqual(declared.map(a => a.key))
   })
 
-  it('an agent no unit declares fails the parse: the query errors, naming the field', async () => {
-    stubFetch({
-      '/api/agents': { items: [agent('pin.agent'), agent('nobody.agent')] },
-    })
-    renderWithProviders(<AgentsProbe />, { session: makeSession() })
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Response validation failed for /api/agents: items.1.key: Unknown agent'
-    )
-  })
-
   it('a unit agent’s run parses; an undeclared agent’s run does not', async () => {
     stubFetch({ [`/api/agents/runs/${RUN_ID}`]: runRow('pin.agent') })
-    renderWithProviders(<RunProbe />, { session: makeSession() })
+    render(<RunProbe />, { session: makeSession() })
     expect(await screen.findByText('run of pin.agent')).toBeInTheDocument()
     cleanup()
 
     stubFetch({ [`/api/agents/runs/${RUN_ID}`]: runRow('nobody.agent') })
-    renderWithProviders(<RunProbe />, { session: makeSession() })
+    render(<RunProbe />, { session: makeSession() })
     expect(await screen.findByRole('alert')).toHaveTextContent('agentKey: Unknown agent')
   })
 
   it('the runs table’s agent filter offers every agent, in the app’s order', async () => {
     stubFetch({ '/api/agents/runs': paged([]) })
-    renderWithProviders(<RunsTable titleOf={key => `title:${key}`} />, {
+    render(<RunsTable titleOf={key => `title:${key}`} />, {
       session: makeSession({ user: makeUser() }),
     })
     const select = await screen.findByLabelText('Agent')
@@ -291,21 +297,13 @@ describe('feature flags, parsed with the app’s flag keys', () => {
     const keys = [...contracts.features.FEATURE_KEYS]
     expect(keys).toContain('pin')
     stubFetch({ '/api/admin/feature-flags': { items: keys.map(flag) } })
-    renderWithProviders(<FlagsProbe />, { session: admin() })
+    render(<FlagsProbe />, { session: admin() })
     const list = await screen.findByRole('list')
     expect(
       within(list)
         .getAllByRole('listitem')
         .map(li => li.textContent)
     ).toEqual(keys)
-  })
-
-  it('a flag no unit declares fails the parse', async () => {
-    stubFetch({ '/api/admin/feature-flags': { items: [flag('pin'), flag('nope')] } })
-    renderWithProviders(<FlagsProbe />, { session: admin() })
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Response validation failed for /api/admin/feature-flags: items.1.key'
-    )
   })
 
   it('a unit flag’s overrides parse; an undeclared key in them does not', async () => {
@@ -317,12 +315,12 @@ describe('feature flags, parsed with the app’s flag keys', () => {
       updatedAt: now,
     })
     stubFetch({ '/api/admin/feature-flags/pin/overrides': { items: [override('pin')] } })
-    renderWithProviders(<OverridesProbe />, { session: admin() })
+    render(<OverridesProbe />, { session: admin() })
     expect(await screen.findByText('overrides of pin')).toBeInTheDocument()
     cleanup()
 
     stubFetch({ '/api/admin/feature-flags/pin/overrides': { items: [override('nope')] } })
-    renderWithProviders(<OverridesProbe />, { session: admin() })
+    render(<OverridesProbe />, { session: admin() })
     expect(await screen.findByRole('alert')).toHaveTextContent('items.0.flagKey')
   })
 })

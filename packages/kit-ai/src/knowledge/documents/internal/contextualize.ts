@@ -46,7 +46,7 @@ import {
 } from '@rocketflare/kit-core/observability/internal/context'
 import type { Tracer } from '@rocketflare/kit-core/observability/internal/tracer'
 import { withAgentTrace } from '@rocketflare/kit-core/observability/internal/tracing'
-import type { Logger } from '@rocketflare/kit-core/observability/logger'
+import { type Logger, loggerFor } from '@rocketflare/kit-core/observability/logger'
 import type { AccessScope } from '@rocketflare/kit-core/permissions/internal/access'
 import type { HostSlice } from '@rocketflare/kit-core/platform/host'
 import type { Platform } from '@rocketflare/kit-core/platform/types'
@@ -260,6 +260,7 @@ async function runContextualize(
     tenantName: tenant?.name ?? '',
   })
 
+  const logger = deps.logger ?? loggerFor(cfg, {})
   const out: ContextualizeReport = {
     ...report('contextualized'),
     pending: pending.length,
@@ -281,7 +282,7 @@ async function runContextualize(
       stable: `${instructions}\n\n<document title="${title.replace(/"/g, "'")}"${partial ? ' excerpt="true"' : ''}>\n${excerpt}\n</document>`,
     }
     const ask = (c: PendingChunk) =>
-      situate(db, chat, system, c, { tenantId, userId: doc.ownerUserId })
+      situate(db, chat, system, c, { tenantId, userId: doc.ownerUserId }, logger)
     const [first, ...rest] = window.items
     const answers = first
       ? [await ask(first), ...(await mapLimited(rest, CONTEXT_CONCURRENCY, ask))]
@@ -293,6 +294,7 @@ async function runContextualize(
       userId: doc.ownerUserId,
       model: chat.model,
       items: window.items.map((c, i) => ({ chunk: c, context: answers[i] ?? '' })),
+      logger,
     })
     out.written += written.written
     out.empty += written.empty
@@ -306,7 +308,8 @@ async function situate(
   chat: ResolvedChat,
   system: { stable: string },
   chunk: PendingChunk,
-  who: { tenantId: string; userId: string | null }
+  who: { tenantId: string; userId: string | null },
+  logger: Pick<Logger, 'warn'>
 ): Promise<string> {
   const parent = activeSpan()
   const client: ChatClient = parent
@@ -323,7 +326,7 @@ async function situate(
     ],
     maxTokens: Math.min(CONTEXT_MAX_TOKENS, chat.maxOutputTokens),
   })
-  await recordContextUsage(db, who, chat, result.usage)
+  await recordContextUsage(db, who, chat, result.usage, logger)
   const text = result.content.map(b => (b.type === 'text' ? b.text : '')).join(' ')
   return cleanContext(text)
 }
@@ -342,6 +345,7 @@ async function writeWindow(
     userId: string | null
     model: string
     items: { chunk: PendingChunk; context: string }[]
+    logger: Pick<Logger, 'warn'>
   }
 ): Promise<{ written: number; empty: number }> {
   const usable = input.items.filter(i => i.context !== '')
@@ -361,16 +365,20 @@ async function writeWindow(
     )
   } finally {
     if (embeddedTokens > 0) {
-      await recordKnowledgeUsage(db, [
-        {
-          tenantId: input.tenantId,
-          userId: input.userId,
-          feature: KNOWLEDGE_USAGE_FEATURES.embeddings,
-          provider: embeddings.provider,
-          model: embeddings.model,
-          inputTokens: embeddedTokens,
-        },
-      ])
+      await recordKnowledgeUsage(
+        db,
+        [
+          {
+            tenantId: input.tenantId,
+            userId: input.userId,
+            feature: KNOWLEDGE_USAGE_FEATURES.embeddings,
+            provider: embeddings.provider,
+            model: embeddings.model,
+            inputTokens: embeddedTokens,
+          },
+        ],
+        input.logger
+      )
     }
   }
   const written = await db.transaction(async tx => {
@@ -412,7 +420,8 @@ async function recordContextUsage(
   db: AiSpendDatabase,
   who: { tenantId: string; userId: string | null },
   chat: ResolvedChat,
-  usage: TokenUsage
+  usage: TokenUsage,
+  logger: Pick<Logger, 'warn'>
 ): Promise<void> {
   try {
     await recordUsage(db, {
@@ -424,13 +433,7 @@ async function recordContextUsage(
       usage,
     })
   } catch (err) {
-    console.warn(
-      JSON.stringify({
-        msg: 'knowledge context usage not recorded',
-        tenantId: who.tenantId,
-        error: err instanceof Error ? err.message.slice(0, 200) : String(err).slice(0, 200),
-      })
-    )
+    logger.warn({ err, tenantId: who.tenantId }, 'knowledge context usage not recorded')
   }
 }
 
@@ -444,21 +447,21 @@ export async function enqueueContextualize(
   cfg: AiConfig,
   jobs: ValidatedJobs | null | undefined,
   host: HostSlice<'features'>,
-  input: { tenantId: string; documentId: string; contentHash: string | null }
+  input: { tenantId: string; documentId: string; contentHash: string | null },
+  logger?: Pick<Logger, 'warn'>
 ): Promise<boolean> {
+  const warn = (fields: object, msg: string) =>
+    (logger ?? loggerFor(cfg, {})).warn(
+      { ...fields, tenantId: input.tenantId, documentId: input.documentId },
+      msg
+    )
   try {
     const features = await tenantFeatures(db, cfg, host, input.tenantId)
     if (!features.includes(KNOWLEDGE_CONTEXT_FEATURE)) {
       return false
     }
     if (!jobs) {
-      console.warn(
-        JSON.stringify({
-          msg: 'document.contextualize not enqueued: JOBS_QUEUE is not configured',
-          tenantId: input.tenantId,
-          documentId: input.documentId,
-        })
-      )
+      warn({}, 'document.contextualize not enqueued: JOBS_QUEUE is not configured')
       return false
     }
     await enqueueJob(jobs, {
@@ -471,14 +474,7 @@ export async function enqueueContextualize(
     })
     return true
   } catch (err) {
-    console.warn(
-      JSON.stringify({
-        msg: 'document.contextualize not enqueued',
-        tenantId: input.tenantId,
-        documentId: input.documentId,
-        error: err instanceof Error ? err.message.slice(0, 200) : String(err).slice(0, 200),
-      })
-    )
+    warn({ err }, 'document.contextualize not enqueued')
     return false
   }
 }

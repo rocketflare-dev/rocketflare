@@ -15,6 +15,7 @@ import {
   makeTenant,
   type RouteTable,
   renderWithProviders,
+  requestBody,
   stubFetch,
 } from '../../ui/helpers/renderWithProviders'
 
@@ -77,12 +78,7 @@ describe('Settings → Groups', () => {
     })
     fireEvent.click(screen.getAllByRole('button', { name: 'Add' })[0] as HTMLElement)
     await waitFor(() =>
-      expect(
-        fetchMock.mock.calls.some(
-          ([url, init]) =>
-            String(url).includes('/api/groups/types') && (init as RequestInit)?.method === 'POST'
-        )
-      ).toBe(true)
+      expect(requestBody(fetchMock, 'POST /api/groups/types')).toEqual({ name: 'Region' })
     )
   })
 
@@ -184,10 +180,6 @@ describe('GroupMembersModal', () => {
     expect(asked).toEqual([expect.stringContaining('kind=staff')])
     // Olive is already in, so she is offered only on the right; only Mia can be picked.
     await waitFor(() => expect(screen.getAllByRole('checkbox')).toHaveLength(1))
-    console.log(
-      'PARAS',
-      [...document.querySelectorAll('p')].map(e => JSON.stringify(e.textContent))
-    )
     expect(await screen.findByText('1 person not in this group')).toBeInTheDocument()
     expect(screen.getByText('Mia')).toBeInTheDocument()
 

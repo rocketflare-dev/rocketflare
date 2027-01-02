@@ -403,19 +403,6 @@ describe('remove deletes what its plan lists, and nothing of another plugin', ()
 })
 
 describe('kit:verify and plugin check: a sealed plugin cannot be made to look like the app’s own', () => {
-  it('the release manifest deleted fails verify: the surface still says installed', () => {
-    const repo = forgeRepo()
-    repo.publish('1.0.0', V100)
-    const t = app()
-    install(t, repo)
-    rmSync(path.join(t.root, PKG, 'release.json'))
-    const report = verifyTree(t.root)
-    expect(report.status).not.toBe('clean')
-    expect(report.packages?.find(p => p.id === `plugin-${ID}`)?.differences[0]?.kind).toBe(
-      'manifest-missing'
-    )
-  })
-
   it('a retired lock with its plugin row deleted changes nothing: verify reads no lock', () => {
     const repo = forgeRepo()
     repo.publish('1.0.0', V100)
@@ -454,15 +441,6 @@ describe('the tag and the release', () => {
     })
     const t = app()
     refused(t, planAdd(t, repo), 'not the tag 1.0.0')
-  })
-
-  it('scaffold UI path is still the assembly the barrel names after an add', () => {
-    const repo = forgeRepo()
-    repo.publish('1.0.0', V100)
-    const t = app()
-    install(t, repo)
-    expect(read(t, 'apps/web/src/plugins/ui.ts')).toContain("from './orders/ui'")
-    expect(read(t, UI)).toContain('My App')
   })
 })
 

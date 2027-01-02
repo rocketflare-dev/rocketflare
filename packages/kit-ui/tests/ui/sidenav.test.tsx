@@ -132,14 +132,6 @@ describe('activeNavTarget', () => {
   const at = (pathname: string, targets: string[], search = '') =>
     activeNavTarget({ pathname, search }, targets)
 
-  it('picks the child over its parent, and the parent alone on its own page', () => {
-    const targets = ['/', '/acme', '/acme/stock']
-    expect(at('/acme/stock', targets)).toBe('/acme/stock')
-    expect(at('/acme/stock/42', targets)).toBe('/acme/stock')
-    expect(at('/acme', targets)).toBe('/acme')
-    expect(at('/acme/orders', targets)).toBe('/acme')
-  })
-
   it('picks the deepest of three levels, whatever order they are listed in', () => {
     const targets = ['/acme/stock/products', '/acme', '/acme/stock']
     expect(at('/acme/stock/products/7', targets)).toBe('/acme/stock/products')

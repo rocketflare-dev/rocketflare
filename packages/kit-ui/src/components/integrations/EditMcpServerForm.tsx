@@ -107,109 +107,113 @@ export function EditMcpServerForm({
   }
 
   return (
-    <form
-      className="surface-panel space-y-5"
-      aria-labelledby={`${id}-title`}
-      noValidate
-      onSubmit={e => {
-        e.preventDefault()
-        submit()
-      }}
-    >
-      <div className="space-y-1">
-        <h2
-          id={`${id}-title`}
-          ref={heading}
-          tabIndex={-1}
-          className="text-base font-semibold leading-6"
-        >
-          Edit {server.title}
-        </h2>
-        <p className="text-sm text-secondary">
-          Agents keep calling its tools by the same names, like {server.slug}_search.
-        </p>
-      </div>
+    <>
+      <form
+        className="surface-panel space-y-5"
+        aria-labelledby={`${id}-title`}
+        noValidate
+        onSubmit={e => {
+          e.preventDefault()
+          submit()
+        }}
+      >
+        <div className="space-y-1">
+          <h2
+            id={`${id}-title`}
+            ref={heading}
+            tabIndex={-1}
+            className="text-base font-semibold leading-6"
+          >
+            Edit {server.title}
+          </h2>
+          <p className="text-sm text-secondary">
+            Agents keep calling its tools by the same names, like {server.slug}_search.
+          </p>
+        </div>
 
-      <div className="flex flex-col gap-1">
-        <label htmlFor={`${id}-name`} className="text-sm font-medium">
-          Name
-        </label>
-        <input
-          id={`${id}-name`}
-          className={`input input-bordered w-full max-w-xl ${titleProblem ? 'input-error' : ''}`}
-          autoComplete="off"
-          maxLength={120}
-          value={title}
-          aria-invalid={titleProblem ? true : undefined}
-          onChange={e => setTitle(e.target.value)}
-        />
-        <FieldError message={titleProblem} />
-      </div>
-
-      <div className="flex flex-col gap-1">
-        <label htmlFor={`${id}-address`} className="text-sm font-medium">
-          Address
-        </label>
-        <input
-          id={`${id}-address`}
-          className={`input input-bordered w-full max-w-xl ${addressProblem ? 'input-error' : ''}`}
-          type="url"
-          inputMode="url"
-          autoComplete="off"
-          spellCheck={false}
-          value={address}
-          aria-invalid={addressProblem ? true : undefined}
-          onChange={e => {
-            setAddress(e.target.value)
-            if (refusal?.field === 'address') setRefusal(null)
-          }}
-        />
-        <FieldError message={addressProblem} />
-      </div>
-
-      <fieldset className="space-y-2">
-        <legend className="text-sm font-medium">How it signs in</legend>
-        {MCP_AUTH_CHOICES.map(choice => (
-          <label key={choice.value} className="flex items-start gap-2 text-sm">
-            <input
-              type="radio"
-              name={`${id}-signin`}
-              className="radio radio-sm mt-0.5"
-              checked={signIn === choice.value}
-              onChange={() => setSignIn(choice.value)}
-            />
-            <span>
-              <span className="block font-medium">{choice.label}</span>
-              <span className="block text-muted">{choice.help}</span>
-            </span>
+        <div className="flex flex-col gap-1">
+          <label htmlFor={`${id}-name`} className="text-sm font-medium">
+            Name
           </label>
-        ))}
-      </fieldset>
+          <input
+            id={`${id}-name`}
+            className={`input input-bordered w-full max-w-xl ${titleProblem ? 'input-error' : ''}`}
+            autoComplete="off"
+            maxLength={120}
+            value={title}
+            aria-invalid={titleProblem ? true : undefined}
+            onChange={e => setTitle(e.target.value)}
+          />
+          <FieldError message={titleProblem} />
+        </div>
 
-      {refusal?.field === 'form' && (
-        <p role="alert" className="text-sm text-error">
-          {refusal.text}
-        </p>
-      )}
+        <div className="flex flex-col gap-1">
+          <label htmlFor={`${id}-address`} className="text-sm font-medium">
+            Address
+          </label>
+          <input
+            id={`${id}-address`}
+            className={`input input-bordered w-full max-w-xl ${addressProblem ? 'input-error' : ''}`}
+            type="url"
+            inputMode="url"
+            autoComplete="off"
+            spellCheck={false}
+            value={address}
+            aria-invalid={addressProblem ? true : undefined}
+            onChange={e => {
+              setAddress(e.target.value)
+              if (refusal?.field === 'address') setRefusal(null)
+            }}
+          />
+          <FieldError message={addressProblem} />
+        </div>
 
-      <div className="flex flex-wrap gap-2">
-        <button
-          type="submit"
-          className="btn btn-sm btn-primary pointer-coarse:min-h-11"
-          disabled={update.isPending}
-        >
-          {update.isPending ? 'Saving…' : 'Save'}
-        </button>
-        <button
-          type="button"
-          className="btn btn-sm btn-outline pointer-coarse:min-h-11"
-          onClick={onDone}
-          disabled={update.isPending}
-        >
-          Cancel
-        </button>
-      </div>
+        <fieldset className="space-y-2">
+          <legend className="text-sm font-medium">How it signs in</legend>
+          {MCP_AUTH_CHOICES.map(choice => (
+            <label key={choice.value} className="flex items-start gap-2 text-sm">
+              <input
+                type="radio"
+                name={`${id}-signin`}
+                className="radio radio-sm mt-0.5"
+                checked={signIn === choice.value}
+                onChange={() => setSignIn(choice.value)}
+              />
+              <span>
+                <span className="block font-medium">{choice.label}</span>
+                <span className="block text-muted">{choice.help}</span>
+              </span>
+            </label>
+          ))}
+        </fieldset>
 
+        {refusal?.field === 'form' && (
+          <p role="alert" className="text-sm text-error">
+            {refusal.text}
+          </p>
+        )}
+
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="submit"
+            className="btn btn-sm btn-primary pointer-coarse:min-h-11"
+            disabled={update.isPending}
+          >
+            {update.isPending ? 'Saving…' : 'Save'}
+          </button>
+          <button
+            type="button"
+            className="btn btn-sm btn-outline pointer-coarse:min-h-11"
+            onClick={onDone}
+            disabled={update.isPending}
+          >
+            Cancel
+          </button>
+        </div>
+      </form>
+
+      {/* Beside the form, not in it: a dialog holds a form of its own (its backdrop), whose submit
+          would reach this one and ask the question again. */}
       <ConfirmModal
         isOpen={confirming}
         title={`Change ${server.title}?`}
@@ -220,6 +224,6 @@ export function EditMcpServerForm({
         onCancel={() => setConfirming(false)}
         onConfirm={() => void save()}
       />
-    </form>
+    </>
   )
 }

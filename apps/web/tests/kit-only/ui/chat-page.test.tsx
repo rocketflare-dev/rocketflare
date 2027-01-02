@@ -7,7 +7,7 @@
 import { AguiEventType, KIT_CUSTOM_EVENTS } from '@rocketflare/kit-contracts/ai/agui'
 import type { Message } from '@rocketflare/kit-contracts/ai/chat'
 import { aguiRun, hangingSseResponse, sseResponse } from '@rocketflare/kit-testkit/fixtures/sse'
-import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import { Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import ChatPage from '@/ui/pages/chat/ChatPage'
@@ -75,7 +75,10 @@ async function typeAndSend(text: string) {
   const composer = await screen.findByLabelText('Message')
   await waitFor(() => expect(composer).not.toBeDisabled())
   fireEvent.change(composer, { target: { value: text } })
-  fireEvent.keyDown(composer, { key: 'Enter' })
+  // Sending goes on after the key press: the reply's first updates belong to it.
+  await act(async () => {
+    fireEvent.keyDown(composer, { key: 'Enter' })
+  })
 }
 
 describe('Chat page', () => {
@@ -99,7 +102,7 @@ describe('Chat page', () => {
     const composer = await screen.findByLabelText('Message')
     expect(composer).toHaveValue('when is it due')
     expect(composer).toHaveFocus()
-    await new Promise(resolve => setTimeout(resolve, 50))
+    await act(() => new Promise<void>(resolve => setTimeout(resolve, 50)))
     expect(posts()).toEqual([])
     fireEvent.change(composer, { target: { value: 'when is it due?' } })
     fireEvent.keyDown(composer, { key: 'Enter' })
@@ -150,6 +153,12 @@ describe('Chat page', () => {
     expect(requestBody(fetchMock, `POST /api/chat/conversations/${CONV}/messages`)).toEqual({
       content: 'Hi there',
     })
+    // The person's own votes on the answers, asked for once the answer has its id.
+    await waitFor(() =>
+      expect(fetchMock.mock.calls.map(([url]) => url)).toContain(
+        `/api/feedback/mine?target=message&targetIds=${ASSISTANT_ID}`
+      )
+    )
     // Composer cleared and ready again
     expect(screen.getByLabelText('Message')).toHaveValue('')
     await waitFor(() => expect(screen.getByRole('button', { name: /Send/ })).toBeDisabled())

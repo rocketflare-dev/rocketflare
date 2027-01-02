@@ -87,13 +87,6 @@ describe('streamRunAgui (the transport)', () => {
     expect(result.terminal).toBe(false)
   })
 
-  it('sends the cursor as ?afterSeq= rather than relying on Last-Event-ID', async () => {
-    const fetchMock = vi.fn(async (_input: RequestInfo | URL) => sseBody(''))
-    vi.stubGlobal('fetch', fetchMock)
-    await streamRunAgui({ runId: RUN_ID, afterSeq: 12, onEvent: () => {} })
-    expect(String(fetchMock.mock.calls[0]?.[0])).toContain('afterSeq=12')
-  })
-
   it('reports a terminal event, and a run that just closed is NOT one', async () => {
     vi.stubGlobal(
       'fetch',
@@ -218,6 +211,7 @@ describe('useRunStream', () => {
       'TEXT_MESSAGE_END',
       'RUN_FINISHED',
     ])
+    expect(fetchMock.mock.calls[0]?.[0]).toBe(`/api/agents/runs/${RUN_ID}/agui`)
     // It resumed from the snapshot's cursor rather than replaying the run.
     const streamCall = fetchMock.mock.calls.find(c => String(c[0]).includes('/agui/stream'))
     expect(String(streamCall?.[0])).toContain('afterSeq=4')

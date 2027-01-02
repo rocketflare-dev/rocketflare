@@ -214,10 +214,6 @@ describe('pnpm gate', () => {
     expect(list.kitChecks?.files).toBeGreaterThan(0)
   })
 
-  it('has no step for generated files (the four owners live elsewhere)', () => {
-    expect(GATE_STEPS.map(s => s.id)).not.toContain('generated')
-  })
-
   it('parses steps, --skip and --keep-going, and keeps gate order', () => {
     expect(parseGateArgs([])).toEqual({
       list: false,

@@ -115,6 +115,8 @@ const MAX_WORKERS =
  * which vitest ignores).
  */
 const KIT_ONLY_DIR = path.resolve(import.meta.dirname, './tests/kit-only')
+/** A test that writes to the console fails, in the kit: the first setup file of every project. */
+const CONSOLE_GUARD = [path.join(KIT_ONLY_DIR, 'console-guard.ts')].filter(f => fs.existsSync(f))
 /** The kit's database-backed own tests: the `kit-only-api` project, while the folder exists. */
 const KIT_ONLY_API_DIR = path.join(KIT_ONLY_DIR, 'api')
 
@@ -215,6 +217,7 @@ export default defineConfig({
   test: {
     globals: true,
     watch: false,
+    setupFiles: CONSOLE_GUARD,
     // Vitest 5 keeps transforms in `node_modules/.vitest-cache` keyed by file and content, but
     // replays the URL the first writer used. `vitest list --changed` (`pnpm test|gate --changed`)
     // writes setup and test files under their absolute path; a later run asks for the root-relative

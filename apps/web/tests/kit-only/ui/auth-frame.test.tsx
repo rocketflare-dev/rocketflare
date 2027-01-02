@@ -48,6 +48,7 @@ function AppFrame({ children, width, split, footer }: AuthCardProps) {
 }
 
 const signedOut = null
+const OTHER_TENANT = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
 const noOrg = () => makeSession({ tenant: null, tenants: [] })
 
 /** Each public page, at its route, with the session it is reached with. */
@@ -99,7 +100,10 @@ const PAGES: Array<{
     route: '/select-tenant',
     path: '/select-tenant',
     element: <SelectTenant />,
-    session: makeSession({ tenant: null, tenants: [makeTenant(), makeTenant()] }),
+    session: makeSession({
+      tenant: null,
+      tenants: [makeTenant(), makeTenant({ id: OTHER_TENANT })],
+    }),
   },
   { name: 'Pending', route: '/pending', path: '/pending', element: <Pending />, session: noOrg() },
   {
@@ -170,13 +174,18 @@ describe('brand.AuthFrame', () => {
 })
 
 describe('the kit frame, unchanged without one', () => {
-  it.each(PAGES)('$name renders in the kit frame with the name alone in its header', async page => {
-    renderPage(page, BASE)
-    await waitFor(() => expect(screen.getAllByText('Harbour Ops').length).toBeGreaterThan(0))
-    expect(screen.queryByTestId('app-frame')).toBeNull()
-    expect(screen.getByRole('button', { name: THEME_TOGGLE })).toBeInTheDocument()
-    expect(screen.queryByTestId('auth-header-tagline')).toBeNull()
-  })
+  // The frame has two layouts, split for sign-in and a card for the rest: one page for each. That
+  // every page is drawn by the frame is held above.
+  it.each(PAGES.filter(page => ['Login', 'Pending'].includes(page.name)))(
+    '$name renders in the kit frame with the name alone in its header',
+    async page => {
+      renderPage(page, BASE)
+      await waitFor(() => expect(screen.getAllByText('Harbour Ops').length).toBeGreaterThan(0))
+      expect(screen.queryByTestId('app-frame')).toBeNull()
+      expect(screen.getByRole('button', { name: THEME_TOGGLE })).toBeInTheDocument()
+      expect(screen.queryByTestId('auth-header-tagline')).toBeNull()
+    }
+  )
 
   it('authHeaderTagline puts the tagline beside the name', async () => {
     renderPage(PAGES[7] as (typeof PAGES)[number], { ...BASE, authHeaderTagline: true })

@@ -50,6 +50,7 @@ describe('GET /ws identity', () => {
     const other = await createTestTenant(db)
     const env = createTestEnv()
     const forwarded = forwardedTo(env)
+    const forgedSession = crypto.randomUUID()
 
     const res = await request(
       `/ws?tenantId=${tenant.id}`,
@@ -59,7 +60,7 @@ describe('GET /ws identity', () => {
           ...UPGRADE,
           [HUB_HEADERS.tenantId]: other.id,
           [HUB_HEADERS.userId]: crypto.randomUUID(),
-          [HUB_HEADERS.sessionId]: crypto.randomUUID(),
+          [HUB_HEADERS.sessionId]: forgedSession,
         },
       },
       { env }
@@ -69,9 +70,11 @@ describe('GET /ws identity', () => {
     expect(forwarded).toHaveLength(1)
     const [{ idName, request: req }] = forwarded
     expect(idName).toBe(tenant.id)
+    expect(req.headers.get('Upgrade')).toBe('websocket')
     expect(req.headers.get(HUB_HEADERS.tenantId)).toBe(tenant.id)
     expect(req.headers.get(HUB_HEADERS.userId)).toBe(user.id)
     expect(req.headers.get(HUB_HEADERS.sessionId)).toMatch(/^[0-9a-f-]{36}$/)
+    expect(req.headers.get(HUB_HEADERS.sessionId)).not.toBe(forgedSession)
     expect(req.headers.get('Cookie')).toBeNull()
   })
 

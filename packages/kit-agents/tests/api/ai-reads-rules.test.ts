@@ -5,15 +5,13 @@
  *
  * - every entry point asserts its own CASL action FIRST: a refused caller gets the route's 403
  *   before the database is touched (the handle here throws on any use);
- * - who passes: usage (`manage AiConfig`), traces (`read Trace`), the export and the feedback queue
- *   (`read Feedback`) are admin-level, never a member's; a vote is every member's;
- * - the usage range is checked after the ability, before the query;
- * - the tenant is the auth context's: another tenant's trace, answer and vote are invisible;
- * - the rater is derived from `auth`: a member cannot rate another member's run, an admin can.
+ * - a vote is withdrawn in the auth context's tenant alone, for a person who belongs to two.
+ *
+ * Who passes, the usage range and another tenant's rows are asked over HTTP: kit-ai's
+ * `ai-routes-guards.test.ts`, `feedback.test.ts` and `traces.test.ts`.
  */
 
 import { loadConfig } from '@kit-app/config'
-import { agentRuns, aiFeedback } from '@kit-app/db/schema'
 import { kit } from '@kit-app/kit'
 import { conversations, messages } from '@rocketflare/kit-ai/schema'
 import { usageSummaryAs } from '@rocketflare/kit-ai/spend/usage'
@@ -28,7 +26,6 @@ import {
   linkUserToTenant,
 } from '@rocketflare/kit-testkit/fixtures/auth'
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
-import { eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { exportEvalCaseAs } from '../../src/evals/evals'
 import {
@@ -65,10 +62,7 @@ let tenantA: string
 let tenantB: string
 let adminA: Actor
 let memberA: Actor
-let otherMemberA: Actor
-let adminB: Actor
 let answerA: string
-let runA: string
 
 async function person(tenantId: string, role: MembershipRole): Promise<Actor> {
   const user = await createTestUser(db)
@@ -81,8 +75,6 @@ beforeAll(async () => {
   tenantB = (await createTestTenant(db)).id
   adminA = await person(tenantA, 'admin')
   memberA = await person(tenantA, 'member')
-  otherMemberA = await person(tenantA, 'member')
-  adminB = await person(tenantB, 'admin')
 
   const [conversation] = await db
     .insert(conversations)
@@ -110,19 +102,6 @@ beforeAll(async () => {
     })
     .returning()
   answerA = answer?.id ?? ''
-
-  const [run] = await db
-    .insert(agentRuns)
-    .values({
-      tenantId: tenantA,
-      // An opaque key: the run is a feedback target, never executed.
-      agentKey: 'rules-probe' as never,
-      status: 'succeeded',
-      input: {},
-      requestedByUserId: otherMemberA.user.id,
-    })
-    .returning()
-  runA = run?.id ?? ''
 })
 
 describe('every entry point asserts its action before it reads', () => {
@@ -149,65 +128,7 @@ describe('every entry point asserts its action before it reads', () => {
   })
 })
 
-describe('who passes', () => {
-  it('refuses a member the admin-level reads, before reading', async () => {
-    const deps = { db: untouchable, cfg, tenantId: tenantA, auth: memberA }
-    for (const call of [
-      () => usageSummaryAs(deps, {}),
-      () => listTracesAs(deps, { page: 1, pageSize: 20 }),
-      () => getTraceAs(deps, 'x'),
-      () => exportEvalCaseAs(deps, { messageId: answerA }),
-      () => listFeedbackAs(deps, { page: 1, pageSize: 20 }),
-    ]) {
-      await expect(call()).rejects.toMatchObject({ statusCode: 403 })
-    }
-  })
-
-  it('checks the usage range after the ability, before any query', async () => {
-    const range = { from: new Date('2026-02-01'), to: new Date('2026-01-01') }
-    await expect(
-      usageSummaryAs({ db: untouchable, tenantId: tenantA, auth: adminA }, range)
-    ).rejects.toMatchObject({ statusCode: 400, code: 'invalid_range' })
-    await expect(
-      usageSummaryAs({ db: untouchable, tenantId: tenantA, auth: memberA }, range)
-    ).rejects.toMatchObject({ statusCode: 403 })
-  })
-})
-
 describe('the tenant is the auth context', () => {
-  it("answers another tenant's message, run and vote as absent", async () => {
-    const inB = { db, cfg, tenantId: tenantB, auth: adminB }
-    await expect(exportEvalCaseAs(inB, { messageId: answerA })).rejects.toMatchObject({
-      statusCode: 404,
-    })
-    await expect(exportEvalCaseAs(inB, { runId: runA })).rejects.toMatchObject({ statusCode: 404 })
-    await expect(getTraceAs(inB, runA)).rejects.toMatchObject({ code: 'trace_not_found' })
-
-    const vote = await recordFeedbackAs(
-      { db, tenantId: tenantA, auth: memberA, tracer: noopTracer },
-      { target: 'message', targetId: answerA, rating: 1 }
-    )
-    expect(vote.userId).toBe(memberA.user.id)
-    const queueB = await listFeedbackAs(inB, { page: 1, pageSize: 100 })
-    expect(queueB.items.map(f => f.id)).not.toContain(vote.id)
-    const queueA = await listFeedbackAs(
-      { db, tenantId: tenantA, auth: adminA },
-      { page: 1, pageSize: 100 }
-    )
-    expect(queueA.items.map(f => f.id)).toContain(vote.id)
-    // Withdrawing in B, or as someone else in A, leaves A's vote alone.
-    await withdrawFeedbackAs({ db, tenantId: tenantB, auth: adminB }, 'message', answerA)
-    await withdrawFeedbackAs({ db, tenantId: tenantA, auth: adminA }, 'message', answerA)
-    expect(
-      await myFeedbackAs({ db, tenantId: tenantA, auth: memberA }, 'message', [answerA])
-    ).toHaveLength(1)
-    await withdrawFeedbackAs({ db, tenantId: tenantA, auth: memberA }, 'message', answerA)
-    expect(
-      await myFeedbackAs({ db, tenantId: tenantA, auth: memberA }, 'message', [answerA])
-    ).toHaveLength(0)
-    expect(await db.select().from(aiFeedback).where(eq(aiFeedback.id, vote.id))).toHaveLength(0)
-  })
-
   it('withdraws only in the auth context tenant, for a person who belongs to two', async () => {
     // The member of A joins B too: the same user id, so only the tenant tells the votes apart.
     await linkUserToTenant(db, memberA.user.id, tenantB, 'member')
@@ -226,26 +147,5 @@ describe('the tenant is the auth context', () => {
       await myFeedbackAs({ db, tenantId: tenantB, auth: memberA }, 'message', [answerA])
     ).toHaveLength(0)
     await withdrawFeedbackAs(inA, 'message', answerA)
-  })
-
-  it('lets a member rate only what they can read; an admin any run in the tenant', async () => {
-    const rate = (who: Actor) =>
-      recordFeedbackAs(
-        { db, tenantId: tenantA, auth: who, tracer: noopTracer },
-        { target: 'agent_run', targetId: runA, rating: -1 }
-      )
-    await expect(rate(memberA)).rejects.toMatchObject({
-      statusCode: 404,
-      code: 'agent_run_not_found',
-    })
-    // The member's own thread is theirs; another member's answer is a 404 for an admin too.
-    await expect(
-      recordFeedbackAs(
-        { db, tenantId: tenantA, auth: otherMemberA, tracer: noopTracer },
-        { target: 'message', targetId: answerA, rating: 1 }
-      )
-    ).rejects.toMatchObject({ statusCode: 404 })
-    expect((await rate(otherMemberA)).userId).toBe(otherMemberA.user.id)
-    expect((await rate(adminA)).userId).toBe(adminA.user.id)
   })
 })

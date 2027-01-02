@@ -1,8 +1,9 @@
 /**
  * A command parses with the contracts its CONTEXT carries, not with any it could import: handed
  * contracts that hold one more unit than the app (built here, nothing mocked), `features list`,
- * `agents list`, `agents run`, `agents runs list` and `agents inspect` accept that unit's keys; the
- * same answers through a context carrying the app's own contracts are refused (exit 1).
+ * `agents list`, `agents run`, `agents runs list` and `agents inspect` accept that unit's keys.
+ * `agents runs list` through a context carrying the app's own contracts is refused (exit 1); the
+ * other commands' refusals are in `contracts-paths.test.ts`.
  */
 import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -138,21 +139,14 @@ describe('createContext', () => {
 })
 
 describe('a command parses with the contracts on its context', () => {
-  it('the wider contracts hold the extra unit; the app’s do not', () => {
-    expect(wider.agents.AGENT_KEYS).toContain(KEY)
-    expect(wider.features.FEATURE_KEYS).toContain(FLAG)
-    expect(contracts.agents.AGENT_KEYS).not.toContain(KEY)
-    expect(contracts.features.FEATURE_KEYS).not.toContain(FLAG)
-  })
-
   it.each(commands)('%s accepts the extra unit’s key from the context', async (_, command) => {
     const { ctx, input } = await setup(server().fetch, wider)
     await expect(command(ctx, input)).resolves.toBeUndefined()
   })
 
-  it.each(commands)('%s refuses it under the app’s contracts: exit 1', async (_, command) => {
-    const { ctx, input } = await setup(server().fetch, contracts)
-    const error = await captureError(command(ctx, input))
+  it('agents runs list refuses it under the app’s contracts: exit 1', async () => {
+    const { ctx } = await setup(server().fetch, contracts)
+    const error = await captureError(runAgentRunsList(ctx))
     expect(error.code).toBe('invalid_response')
     expect(exitCodeFor(error)).toBe(EXIT_ERROR)
   })

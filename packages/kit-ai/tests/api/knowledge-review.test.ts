@@ -8,6 +8,7 @@
  * after it commits; a refused one sends nothing.
  */
 
+import { activityEvents } from '@kit-app/db/schema'
 import { contracts } from '@kit-app/shared/contracts'
 import type {
   EntityActionResponse,
@@ -483,6 +484,12 @@ describe('POST /api/knowledge/facts/:id/review', () => {
     })
     const res = await post(`/api/knowledge/facts/${f.id}/review`, admin, { action: 'reject' })
     expect(res.status).toBe(200)
+    expect(
+      await db
+        .select({ type: activityEvents.type, userId: activityEvents.userId })
+        .from(activityEvents)
+        .where(and(eq(activityEvents.tenantId, tenantId), eq(activityEvents.subjectId, f.id)))
+    ).toEqual([{ type: 'knowledge.fact.reviewed', userId: admin.userId }])
   })
 
   it('is a 409 fact_not_reviewable on a rejected fact', async () => {
@@ -510,6 +517,16 @@ describe('POST /api/knowledge/facts/:id/review', () => {
     expect(
       (await post('/api/knowledge/facts/nope/review', admin, { action: 'reject' })).status
     ).toBe(404)
+    for (const [act, body] of [
+      ['merge', { into: { kind: 'staging', id: e.id } }],
+      ['promote', { id: 'row-1' }],
+      ['keep-separate', {}],
+    ] as const) {
+      const malformed = await post(`/api/knowledge/entities/nope/${act}`, admin, body)
+      expect(malformed.status, act).toBe(404)
+      // The id's own 404: it is refused before anything is looked up.
+      expect(await json(malformed), act).toMatchObject({ error: 'Not found: id' })
+    }
   })
 })
 

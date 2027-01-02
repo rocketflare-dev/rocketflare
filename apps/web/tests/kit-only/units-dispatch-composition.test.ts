@@ -2,7 +2,8 @@
  * The kit's job and cron composition, pinned across the move of dispatch onto `kit.units`: which
  * handler runs for each job type, and which tasks run for each cron expression, in which order.
  * The fixture was generated from the code BEFORE the move (the consumer's merged handler table and
- * `SCHEDULED_TASKS`), so a difference here is a behaviour change, never a refactor. Kit-only: it
+ * `SCHEDULED_TASKS`; kit-core's upload prune has since joined its unit's other tasks), so a
+ * difference here is a behaviour change, never a refactor. Kit-only: it
  * pins the kit's exact makeup (the example plugin and domains included), which an app changes, and
  * reads it without the plugins kit.yml's CI job adds (`./added-plugins.ts`).
  */
@@ -43,21 +44,8 @@ describe('the kit composition across units dispatch', () => {
     expect(composedNow().jobs).toEqual(before.jobs)
   })
 
-  it('runs the same tasks for every cron expression', () => {
-    const now = composedNow().crons
-    expect(Object.keys(now).sort()).toEqual(Object.keys(before.crons).sort())
-    for (const [cron, tasks] of Object.entries(before.crons)) {
-      expect([...(now[cron] ?? [])].sort(), cron).toEqual([...tasks].sort())
-    }
-  })
-
-  it('runs them in the same order but one: the upload prune runs with the rest of kit-core', () => {
-    // The kit's tasks now run unit by unit (core, ai, agents, mcp): kit-core's upload prune moves
-    // from after the MCP prune to after the events prune. Each task is independent and try/caught
-    // on its own, and every plugin's and domain's task still runs after all of the kit's.
-    const nightly = [...(before.crons['0 4 * * *'] ?? [])]
-    nightly.splice(nightly.indexOf('prunePendingUploads'), 1)
-    nightly.splice(nightly.indexOf('pruneEvents') + 1, 0, 'prunePendingUploads')
-    expect(composedNow().crons).toEqual({ ...before.crons, '0 4 * * *': nightly })
+  it('runs the same tasks in the same order for every cron expression', () => {
+    // Unit by unit (core, ai, agents, mcp), then every plugin's and domain's.
+    expect(composedNow().crons).toEqual(before.crons)
   })
 })

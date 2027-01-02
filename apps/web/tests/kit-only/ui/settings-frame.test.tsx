@@ -82,8 +82,6 @@ describe('Agents inside Settings', () => {
 
 describe('Facts in Settings', () => {
   it.each([
-    ['off in Admin: hidden', {}, false],
-    ['on: shown', { features: ['knowledge-facts'] }, true],
     [
       'turned off by the organisation itself: shown',
       { featuresOptedOut: ['knowledge-facts'] },

@@ -118,6 +118,32 @@ describe('nativeSignInApps', () => {
 })
 
 describe('redirectMatches', () => {
+  const APP_LINK = 'https://app.acme.test/auth/done'
+  const SCHEME = 'acme-fixture://auth'
+  const LOOPBACK = 'http://127.0.0.1/callback'
+
+  it.each([
+    [APP_LINK, 'a trailing slash', `${APP_LINK}/`],
+    [APP_LINK, 'a prefix', APP_LINK.slice(0, -1)],
+    [APP_LINK, 'another case', APP_LINK.replace('acme', 'ACME')],
+    [APP_LINK, 'a path in another case', APP_LINK.replace('done', 'Done')],
+    [APP_LINK, 'a user before the host', APP_LINK.replace('https://', 'https://app.acme.test@')],
+    [APP_LINK, 'a look-alike host', 'https://app.acme.test.evil.test/auth/done'],
+    [APP_LINK, 'a port', APP_LINK.replace('.test/', '.test:8443/')],
+    [APP_LINK, 'the default port', APP_LINK.replace('.test/', '.test:443/')],
+    [APP_LINK, 'a query', `${APP_LINK}?next=1`],
+    [APP_LINK, 'a fragment', `${APP_LINK}#x`],
+    [APP_LINK, 'http', APP_LINK.replace('https', 'http')],
+    [APP_LINK, 'a dot segment', APP_LINK.replace('/auth', '/x/../auth')],
+    [SCHEME, 'a longer scheme name', `${SCHEME}x`],
+    [SCHEME, 'a scheme with a slash', `${SCHEME}/`],
+    [LOOPBACK, 'a loopback on localhost', 'http://localhost:9000/callback'],
+    [LOOPBACK, 'a loopback path', 'http://127.0.0.1:9000/callback/x'],
+    [LOOPBACK, 'a loopback port out of range', 'http://127.0.0.1:70000/callback'],
+  ])('%s does not match %s: %s', (declared, _what, requested) => {
+    expect(redirectMatches(declared, requested)).toBe(false)
+  })
+
   it('varies the port of a loopback redirect and nothing else', () => {
     const loopback = 'http://[::1]/callback'
     expect(redirectMatches(loopback, 'http://[::1]:4000/callback')).toBe(true)

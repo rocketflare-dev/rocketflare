@@ -1,9 +1,9 @@
 /**
  * The exact folder layout of the twelve kit packages (`scripts/codemod/layout.mjs`), held to its
- * rules over this checkout: every file the planner assigns to the twelve is placed exactly once and no two share a destination; the tier
+ * rules over this checkout: every file of the twelve is placed exactly once and no two share a destination; the tier
  * decides `internal/`; the standard root files carry their names; no folder is outside the size
  * limits without a listed reason; and the 0.x paths (`scripts/codemod/layout-0x-paths.json`) are
- * the generator's output. Since the move the files are the packages' folders (`movedFiles`),
+ * the generator's output. The files are the packages' folders (`plannedFiles`),
  * each traced back to its 0.x path through the rules (`layoutOrigin`) or listed as added after
  * the move, so a later move is a rule edit plus `layout.mjs --write`, held by the same checks.
  */
@@ -29,7 +29,6 @@ import {
   STANDARD_ROOT_FILES,
   unexplainedSizes,
 } from '../../../../scripts/codemod/layout.mjs'
-import { compareLedgers } from '../../../../scripts/codemod/rekey-check.mjs'
 import {
   entryTier,
   INTERNAL_ENTRIES,
@@ -45,15 +44,15 @@ let files: PlannedFile[]
 let placed: PlacedFile[]
 let problems: string[]
 
-beforeAll(async () => {
-  const planned = await plannedFiles(REPO_ROOT)
+beforeAll(() => {
+  const planned = plannedFiles(REPO_ROOT)
   expect(planned.problems).toEqual([])
   files = planned.files
   ;({ placed, problems } = placeAll(files))
 })
 
 describe('the layout over this checkout', () => {
-  it('places every file the planner assigns to the twelve packages exactly once, each rule placing some', () => {
+  it('places every file of the twelve packages exactly once, each rule placing some', () => {
     expect(problems).toEqual([])
     expect(new Set(files.map(f => f.pkg))).toEqual(new Set(LAYOUT_PACKAGES))
     expect(placed.map(p => p.file).sort()).toEqual(files.map(f => f.file).sort())
@@ -297,43 +296,5 @@ describe('layoutDestination', () => {
     expect(layoutSubpath('org/members.ts')).toBe('./org/members')
     expect(layoutSubpath('identity/providers/index.ts')).toBe('./identity/providers')
     expect(layoutSubpath('index.ts')).toBe('.')
-  })
-})
-
-describe('the ledger re-key check', () => {
-  const row = (hash: string) => ({ kind: 'const', tier: 'public', hash, refs: [] })
-  const map = new Map([
-    ['kit-x/./old/a', 'kit-x/./new/a'],
-    ['kit-x/./old/b', 'kit-x/./new/b'],
-  ])
-  it('maps every old row to one new row with the same value', () => {
-    const r = compareLedgers(
-      { 'kit-x/./old/a#f': row('1'), 'kit-x/./same#g': row('2') },
-      { 'kit-x/./new/a#f': row('1'), 'kit-x/./same#g': row('2') },
-      map
-    )
-    expect(r).toMatchObject({
-      oldRows: 2,
-      mapped: 2,
-      renamed: 1,
-      changed: [],
-      dropped: [],
-      added: [],
-    })
-  })
-  it('names a changed hash, a dropped, an added and a merged row', () => {
-    const r = compareLedgers(
-      {
-        'kit-x/./old/a#f': row('1'),
-        'kit-x/./old/b#f': row('2'),
-        'kit-x/./new/a#f': row('3'),
-      },
-      { 'kit-x/./new/a#f': row('9'), 'kit-x/./extra#h': row('4') },
-      map
-    )
-    expect(r.changed).toEqual(['kit-x/./old/a#f → kit-x/./new/a#f'])
-    expect(r.dropped).toEqual(['kit-x/./old/b#f → kit-x/./new/b#f'])
-    expect(r.merged).toEqual(['kit-x/./old/a#f and kit-x/./new/a#f → kit-x/./new/a#f'])
-    expect(r.added).toEqual(['kit-x/./extra#h'])
   })
 })

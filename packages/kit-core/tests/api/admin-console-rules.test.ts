@@ -5,8 +5,8 @@
  *
  * - every entry point asserts the global-admin flag itself, FIRST — before the tenancy mode, the
  *   feature key or a raw id's shape;
- * - `requireMultiTenant` where one organisation makes the question meaningless, and not where it
- *   does not (the tenant detail);
+ * - what single mode still answers (the tenant list and detail, a rejection); what it refuses is
+ *   in `tenancy-single.test.ts`, `admin.test.ts` and `feature-flags.test.ts`;
  * - the registry check on a feature key, the self-block refusal, the single-mode rollout refusal;
  * - deleting an organisation: the slug typed back, the lock (held, and released on the error
  *   path), the log line;
@@ -234,63 +234,6 @@ describe('the global-admin flag is asserted by every entry point, first', () => 
 })
 
 describe('the tenancy mode', () => {
-  const tenancySingle = { statusCode: 404, code: 'tenancy_mode_single' }
-  it('refuses what only makes sense with several organisations', async () => {
-    const rt = collectingRealtime().realtime
-    await expect(
-      setTenantExternalOrgAs({ db, cfg: single, auth: admin }, tenant.id, null)
-    ).rejects.toMatchObject(tenancySingle)
-    await expect(
-      deleteTenantAsAdmin(
-        {
-          db,
-          cfg: single,
-          logger,
-          auth: admin,
-          jobs: null,
-          locks: testLocks(new MemoryKV()),
-          realtime: rt,
-        },
-        tenant.id,
-        tenant.slug
-      )
-    ).rejects.toMatchObject(tenancySingle)
-    await expect(
-      decideAccessRequestAs(
-        {
-          db,
-          cfg: single,
-          logger,
-          jobs: new RecordingJobsQueue(),
-          auth: admin,
-          units: kit.units,
-          contracts: kit.contracts,
-        },
-        crypto.randomUUID(),
-        { decision: 'approve', approve: { mode: 'new_org', name: 'x' } } as never
-      )
-    ).rejects.toMatchObject(tenancySingle)
-    await expect(
-      listFlagOverridesAs({ db, cfg: single, auth: admin, contracts }, FLAG)
-    ).rejects.toMatchObject(tenancySingle)
-    await expect(
-      setTenantOverrideAs(
-        { db, cfg: single, auth: admin, realtime: rt, contracts },
-        FLAG,
-        tenant.id,
-        true
-      )
-    ).rejects.toMatchObject(tenancySingle)
-    await expect(
-      clearTenantOverrideAs(
-        { db, cfg: single, auth: admin, realtime: rt, contracts },
-        FLAG,
-        tenant.id
-      )
-    ).rejects.toMatchObject(tenancySingle)
-    expect(await db.select().from(tenants).where(eq(tenants.id, tenant.id))).toHaveLength(1)
-  })
-
   it('still answers the tenant list, the tenant detail and a rejection in single mode', async () => {
     // The list holds the one organisation; the admin console's Organisation page opens it from there.
     const list = await listAdminTenantsAs(

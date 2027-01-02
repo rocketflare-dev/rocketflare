@@ -893,6 +893,10 @@ describe('Settings → Integrations', () => {
     for (const title of ['Calendar', 'Microsoft 365', 'Ledger', 'Notes']) {
       expect(within(group).getByRole('tab', { name: new RegExp(`^${title}`) })).toBeInTheDocument()
     }
+    // One that needs attention is marked; a working one, and one nobody connected, are not.
+    expect(screen.getByRole('tab', { name: /Microsoft 365.*needs attention/ })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Calendar' })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Ledger' })).toBeInTheDocument()
     // The one overview item is gone: nothing is called "Integrations" but the group's heading.
     expect(screen.queryByRole('tab', { name: 'Integrations' })).toBeNull()
     fireEvent.click(within(group).getByRole('tab', { name: /Microsoft 365/ }))
@@ -900,19 +904,6 @@ describe('Settings → Integrations', () => {
     expect(within(card).getByRole('heading', { name: 'Microsoft 365' })).toBeInTheDocument()
     expect(screen.queryByRole('listitem', { name: 'Calendar' })).toBeNull()
     expect(screen.queryByRole('listitem', { name: 'Ledger' })).toBeNull()
-  })
-
-  it('R2: an integration that needs attention is marked in the sidebar', async ({ skip }) => {
-    const role = manager()
-    if (!role) return skip('no role of this app manages integrations')
-    stub()
-    renderWithProviders(<SettingsLayout />, { session: sessionFor(role) })
-    expect(
-      await screen.findByRole('tab', { name: /Microsoft 365.*needs attention/ })
-    ).toBeInTheDocument()
-    // A working one, and one nobody connected, carry no mark.
-    expect(screen.getByRole('tab', { name: 'Calendar' })).toBeInTheDocument()
-    expect(screen.getByRole('tab', { name: 'Ledger' })).toBeInTheDocument()
   })
 
   it('R6: a plugin that declares an integration and a settings tab shows once', async ({
@@ -1246,12 +1237,6 @@ describe('Settings → Integrations', () => {
     )
   })
 
-  it('R2: every code the sign-in redirect can carry has a sentence in plain words', () => {
-    for (const code of CALLBACK_ERROR_CODES) {
-      expect(CALLBACK_ERROR_WORDS[code]?.text, code).toBeTruthy()
-    }
-  })
-
   it('R5: each integration item shows for whoever the matrix lets manage it, and for nobody else', async ({
     skip,
   }) => {
@@ -1339,6 +1324,9 @@ describe('Settings → Integrations', () => {
       const text = problemSentence('Xero', state)
       expect(text, state).toMatch(/Xero/)
       expect(text, state).not.toMatch(/oauth|token|scope|webhook|endpoint|mcp|tenant|payload/i)
+    }
+    for (const code of CALLBACK_ERROR_CODES) {
+      expect(CALLBACK_ERROR_WORDS[code]?.text, code).toBeTruthy()
     }
     for (const [code, words] of Object.entries(CALLBACK_ERROR_WORDS)) {
       expect(words.text, code).not.toMatch(/oauth|token|scope|webhook|endpoint|mcp|tenant|payload/i)

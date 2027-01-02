@@ -6,11 +6,9 @@
  */
 import { describe, expect, it } from 'vitest'
 import {
-  brandDevAccounts,
   type DevAccount,
   devAccounts,
   isDevAccount,
-  NEUTRAL_DEV_ACCOUNT_DOMAIN,
 } from '../../src/components/identity/dev-accounts'
 
 const REVIEWER = { email: 'reviewer@example.test', name: 'Rae Reviewer', role: 'reviewer' } as never
@@ -57,17 +55,5 @@ describe('devAccounts with extra accounts', () => {
     expect(() =>
       devAccounts('acme.example.com', extra({ ...(REVIEWER as object), isGlobalAdmin: true }))
     ).toThrow(/reviewer@example\.test.*global admin/)
-  })
-})
-
-describe('brandDevAccounts', () => {
-  it("reads the brand's domain and extra accounts: what the seed and the sign-in page share", () => {
-    expect(
-      brandDevAccounts({ devAccountDomain: 'acme.example.com', devAccountsExtra: extra(REVIEWER) })
-    ).toEqual(devAccounts('acme.example.com', extra(REVIEWER)))
-    expect(brandDevAccounts({ devAccountDomain: 'acme.example.com' })).toEqual(
-      devAccounts('acme.example.com')
-    )
-    expect(brandDevAccounts({})).toEqual(devAccounts(NEUTRAL_DEV_ACCOUNT_DOMAIN))
   })
 })

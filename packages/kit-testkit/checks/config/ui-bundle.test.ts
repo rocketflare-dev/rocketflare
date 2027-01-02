@@ -22,8 +22,7 @@ import { kitChoice } from '../../src/fixtures/kit-checks'
  * render its own excerpt as markdown is exactly the mistake.
  *
  * Chunk discipline only WARNS in an app (a slower first visit, not a broken app), as the bundle
- * check does (a kit check, the always tier: `kitChoice`); the kit fails on it, here and in
- * `tests/kit-only/ui-bundle-discipline.test.ts`.
+ * check does (a kit check, the always tier: `kitChoice`); the kit fails on it.
  */
 function eagerMarkdownImports(): string[] {
   const dir = path.resolve(__dirname, '../../../..', kitDir('kit-ui/components/shared'))

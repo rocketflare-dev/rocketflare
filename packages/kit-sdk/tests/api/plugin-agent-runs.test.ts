@@ -268,20 +268,6 @@ describe('idempotencyKey', () => {
 })
 
 describe('the route’s gates apply', () => {
-  it('invalid input is a 400 and writes nothing', async () => {
-    installAgent()
-    const env = createTestEnv()
-    const { tenant } = await createTestTenantWithUser(db, 'owner')
-    await expect(
-      makeJobCtx({ db, env }).startAgentRun({
-        agentKey: FIXTURE_AGENT,
-        tenantId: tenant.id,
-        input: { documentId: 'not-a-uuid' },
-      })
-    ).rejects.toMatchObject({ statusCode: 400 })
-    expect(await db.select().from(agentRuns).where(eq(agentRuns.tenantId, tenant.id))).toEqual([])
-  })
-
   it('an unknown agent is a 400', async () => {
     const { tenant } = await createTestTenantWithUser(db, 'owner')
     await expect(

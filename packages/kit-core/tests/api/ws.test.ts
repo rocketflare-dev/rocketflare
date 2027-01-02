@@ -1,10 +1,8 @@
 /**
  * `GET /ws` upgrade auth: 426 without `Upgrade: websocket`, 401 without a cookie, 403 for
- * a tenant the user is not a member of, and the happy path forwards the upgrade to the per-tenant
- * DO stub with the identity headers (the stub's `fetch` answers 501, which passes straight through).
+ * a tenant the user is not a member of. What an accepted upgrade forwards: `ws-identity.test.ts`.
  */
 
-import { HUB_HEADERS } from '@rocketflare/kit-platform-cloudflare/internal/hub-headers'
 import {
   createTestEnv,
   stubs,
@@ -77,27 +75,6 @@ describe('GET /ws', () => {
     expect(res.status).toBe(403)
     expect(await json(res)).toMatchObject({ statusCode: 403, code: 'forbidden' })
     expect(forwarded).toHaveLength(0)
-  })
-
-  it('forwards the upgrade to idFromName(tenantId) with the identity headers', async () => {
-    const { user, tenant, cookie } = await memberWithCookie()
-    const env = createTestEnv()
-    const forwarded = spyHub(env)
-    const res = await request(
-      `/ws?tenantId=${tenant.id}`,
-      { headers: { ...cookie, ...UPGRADE } },
-      { env }
-    )
-    // The bindings stub answers 501 — reaching it IS the assertion; a real DO answers 101.
-    expect(res.status).toBe(501)
-    expect(forwarded).toHaveLength(1)
-    const [{ idName, request: req }] = forwarded
-    expect(idName).toBe(tenant.id)
-    expect(req.headers.get('Upgrade')).toBe('websocket')
-    expect(req.headers.get(HUB_HEADERS.tenantId)).toBe(tenant.id)
-    expect(req.headers.get(HUB_HEADERS.userId)).toBe(user.id)
-    expect(req.headers.get(HUB_HEADERS.sessionId)).toMatch(/^[0-9a-f-]{36}$/)
-    expect(req.headers.get('Cookie')).toBeNull()
   })
 
   it('falls back to the session tenant when ?tenantId is omitted', async () => {

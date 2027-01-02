@@ -169,11 +169,6 @@ describe('representative changes select the jobs they can reach', () => {
 })
 
 describe('exit drops lint, typecheck and build because renamed runs them', () => {
-  it("exit's gate runs verify and test only, and renamed's the whole gate", () => {
-    const text = readFileSync(path.join(REPO_ROOT, '.github/workflows/kit.yml'), 'utf8')
-    expect(text).toMatch(/- run: TEST_KIT_PACKAGES=all pnpm gate verify test\n/)
-  })
-
   it('no change that reaches a copy runs exit without renamed', () => {
     // A kitOnly path is gone from the copy, so its lint, typecheck and build cannot differ.
     const kitOnly = KIT_ONLY.map(g => g.replace(/\*\*$/, ''))

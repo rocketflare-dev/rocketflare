@@ -128,7 +128,9 @@ describe('/api/traces', () => {
     })
     expect(detail.trace.traceUrl).toBeNull()
 
-    const cross = await request(`/api/traces/${theirs}`, { headers: a.cookie })
+    // Row-level security off, a mode an app may run: only the query's own tenant filter is left.
+    const env = createTestEnv({ TENANT_SCOPE_MODE: 'off' })
+    const cross = await request(`/api/traces/${theirs}`, { headers: a.cookie }, { env })
     expect(cross.status).toBe(404)
     expect((await json<{ code: string }>(cross)).code).toBe('trace_not_found')
   })

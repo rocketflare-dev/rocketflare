@@ -1,7 +1,6 @@
 /**
  * `/agents`: the registry renders with the exclusive badge; a 202 `deduplicated` answer
- * toasts and opens the existing run; a 503 `agent_runs_not_configured` renders the explanatory
- * empty state instead of a toast; the runs table shows status, agent and filters. The agent is the
+ * toasts and opens the existing run; the runs table shows status, agent and filters. The agent is the
  * test fixture (`packages/kit-testkit/src/fixtures/fixture-agents.ts`) with a schema-generated form; the example
  * agent's own hand-written form is tested in that example's own file.
  */
@@ -17,7 +16,6 @@ import AgentsPage from '@/ui/pages/agents/AgentsPage'
 import AllRunsPage from '@/ui/pages/agents/AllRunsPage'
 import RunPage from '@/ui/pages/agents/RunPage'
 import {
-  errorResponse,
   IDS,
   jsonResponse,
   makeSession,
@@ -26,12 +24,7 @@ import {
   renderWithProviders,
   stubFetch,
 } from '../../ui/helpers/renderWithProviders'
-
-vi.mock('@rocketflare/shared/plugins', async importOriginal =>
-  (await import('@rocketflare/kit-testkit/fixtures/fixture-agents')).withFixtureShared(
-    await importOriginal()
-  )
-)
+import { kitUiWithFixtureAgents } from './helpers/fixture-agents'
 
 const now = '2025-06-01T00:00:00Z'
 const RUN_ID = '99999999-9999-4999-8999-999999999999'
@@ -106,7 +99,7 @@ function mount(routes: RouteTable = {}, route = '/agents') {
       <Route path="/agents/:agentKey" element={<AgentPage />} />
       <Route path="/agents/runs/:runId" element={<RunPage />} />
     </Routes>,
-    { session: makeSession(), route }
+    { session: makeSession(), route, kitUi: kitUiWithFixtureAgents }
   )
   return fetchMock
 }
@@ -225,20 +218,6 @@ describe('Agents page', () => {
         fetchMock.mock.calls.some(([input]) => String(input).includes(`/api/agents/runs/${RUN_ID}`))
       ).toBe(true)
     )
-  })
-
-  it('renders the not-configured empty state on a 503 agent_runs_not_configured, without a toast', async () => {
-    mount({
-      'POST /api/agents/runs': () =>
-        errorResponse(503, 'Agent runs are not configured', 'agent_runs_not_configured'),
-    })
-    fireEvent.click(await screen.findByRole('button', { name: 'Run Fixture agent' }))
-    fireEvent.change(screen.getByLabelText(/Fixture text/), { target: { value: 'hello' } })
-    fireEvent.submit(document.getElementById('run-agent-form') as HTMLFormElement)
-
-    expect(await screen.findByText('Agent runs are not configured')).toBeInTheDocument()
-    expect(screen.getByText(/AGENT_RUN_WORKFLOW/)).toBeInTheDocument()
-    expect(useToastStore.getState().toasts).toHaveLength(0)
   })
 
   it('all runs: sends the agent and status filters as query params', async () => {

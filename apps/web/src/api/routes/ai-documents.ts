@@ -53,7 +53,7 @@ export const aiDocumentsRouter = createRouter()
 // ---- POST /api/ai/documents/ingest ----------------------------------------------------------------
 
 aiDocumentsRouter.post('/ingest', validate('json', ingestTextRequestSchema), async c => {
-  const { db, tenantId, cfg, auth, defer, tracer } = withAuthAndDb(c)
+  const { db, tenantId, cfg, auth, defer, tracer, logger } = withAuthAndDb(c)
   const body = await ingestDocumentText(
     {
       db,
@@ -65,6 +65,7 @@ aiDocumentsRouter.post('/ingest', validate('json', ingestTextRequestSchema), asy
       defer,
       jobs: platformOf(c).jobs,
       tracer,
+      logger,
     },
     c.req.valid('json')
   )
@@ -85,9 +86,12 @@ aiDocumentsRouter.get('/', validate('query', documentListQuerySchema), async c =
 // ---- POST /api/ai/documents/search ----------------------------------------------------------------
 
 aiDocumentsRouter.post('/search', validate('json', searchRequestSchema), async c => {
-  const { db, cfg, auth, defer } = withAuthAndDb(c)
+  const { db, cfg, auth, defer, logger } = withAuthAndDb(c)
   return c.json(
-    await searchDocuments({ db, cfg, platform: platformOf(c), auth, defer }, c.req.valid('json'))
+    await searchDocuments(
+      { db, cfg, platform: platformOf(c), auth, defer, logger },
+      c.req.valid('json')
+    )
   )
 })
 

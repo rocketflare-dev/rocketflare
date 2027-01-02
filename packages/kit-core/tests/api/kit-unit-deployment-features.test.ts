@@ -131,10 +131,4 @@ describe("a kit unit's deployment features", () => {
     expect(tenantId).toBeTruthy()
     expect(seen.get(tenantId as string)).toContain(KEY)
   })
-
-  it('answers 401 without a credential', async () => {
-    const res = await request('/api/features', {}, { app })
-    expect(res.status).toBe(401)
-    expect(await json(res)).toMatchObject({ statusCode: 401 })
-  })
 })

@@ -83,6 +83,8 @@ withServerPlugins([
 
 const db = setupTestDatabase()
 const env = createTestEnv()
+/** Row-level security off, a mode an app may run: only the query's own tenant filter is left. */
+const queryFilterOnly = createTestEnv({ TENANT_SCOPE_MODE: 'off' })
 const cfg = loadConfig(env)
 
 /**
@@ -407,13 +409,28 @@ describe('/api/domain-grants', () => {
       request(
         `/api/domain-grants/${domain}/${gid}`,
         { method: 'PUT', headers },
-        { env, json: { role } }
+        { env: queryFilterOnly, json: { role } }
       )
 
-    expect((await request('/api/domain-grants', { headers: member.cookie }, { env })).status).toBe(
-      403
-    )
-    expect((await put(A, groupId, 'admin', member.cookie)).status).toBe(403)
+    // A member is refused on every route, and so is one their group's grant makes the unit's admin.
+    const refusedOnEvery = async () => {
+      const unit = `/api/domain-grants/${A}`
+      const headers = member.cookie
+      for (const [method, path, body] of [
+        ['GET', '/api/domain-grants'],
+        ['PATCH', unit, { access: 'groups' }],
+        ['PUT', `${unit}/${groupId}`, { role: 'admin' }],
+        ['DELETE', `${unit}/${groupId}`],
+      ] as const) {
+        const res = await request(path, { method, headers }, { env, ...(body && { json: body }) })
+        expect(res.status, `${method} ${path}`).toBe(403)
+      }
+    }
+    await refusedOnEvery()
+    await grant(o.tenantId, A, groupId, 'admin')
+    expect(await probeAs('/a/ctx', member.cookie)).toMatchObject({ isUnitAdmin: true })
+    await refusedOnEvery()
+
     const unknown = await put('no-such-unit', groupId, 'admin')
     expect(unknown.status).toBe(404)
     expect(await json(unknown)).toMatchObject({ code: 'unknown_domain' })
@@ -430,13 +447,13 @@ describe('/api/domain-grants', () => {
     await grant(a.tenantId, A, aGroup, 'admin')
     const bOwner = await b.person('owner')
     const list = await json<{ items: unknown[] }>(
-      await request('/api/domain-grants', { headers: bOwner.cookie }, { env })
+      await request('/api/domain-grants', { headers: bOwner.cookie }, { env: queryFilterOnly })
     )
     expect(list.items).toEqual([])
     const removed = await request(
       `/api/domain-grants/${A}/${aGroup}`,
       { method: 'DELETE', headers: bOwner.cookie },
-      { env }
+      { env: queryFilterOnly }
     )
     expect(removed.status).toBe(404)
   })

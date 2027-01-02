@@ -11,6 +11,7 @@ import path from 'node:path'
 import { runReport } from '@rocketflare/kit-tools/gate/run-report'
 import { loadConfigFromFile } from 'vite'
 import { collectAlwaysTier, type ProjectsConfig } from './isolation.ts'
+import { SlowestFirst } from './slowest-first.ts'
 
 const webRoot = process.cwd()
 const APP_CONFIG = path.join(webRoot, 'vitest.config.ts')
@@ -21,6 +22,10 @@ const config = {
   ...loaded.config,
   root: loaded.config.root ?? webRoot,
   plugins: [...(loaded.config.plugins ?? []), runReport()],
+  test: {
+    ...loaded.config.test,
+    sequence: { sequencer: SlowestFirst, ...loaded.config.test?.sequence },
+  },
 }
 const { added } = collectAlwaysTier(config as ProjectsConfig, webRoot)
 

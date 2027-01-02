@@ -8,7 +8,7 @@
  */
 
 import { loadConfig } from '@kit-app/config'
-import { mcpGrants, tenantUsers, users } from '@kit-app/db/schema'
+import { activityEvents, mcpGrants, tenantUsers, users } from '@kit-app/db/schema'
 import { kit } from '@kit-app/kit'
 import { setUserBlocked } from '@rocketflare/kit-core/admin/internal/admin'
 import type { TestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
@@ -40,6 +40,8 @@ import { describe, expect, it } from 'vitest'
 
 const db = setupTestDatabase()
 const env = mcpTestEnv()
+/** Row-level security off, a mode an app may run: only the query's own tenant filter is left. */
+const queryFilterOnly = mcpTestEnv({ TENANT_SCOPE_MODE: 'off' })
 const cfg = loadConfig(env)
 const ORIGIN = new URL(cfg.APP_URL).origin
 const LIST = { jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} }
@@ -301,6 +303,28 @@ describe('connections, as admins and people see them', () => {
       (await request('/api/mcp/connections', { headers: sessionCookieHeader(userCookie) }, { env }))
         .status
     ).toBe(403)
+
+    // Another organisation's owner neither lists it nor ends it.
+    const elsewhere = await org()
+    const stranger = sessionCookieHeader(
+      await createTestSession(db, elsewhere.owner.id, elsewhere.tenant.id)
+    )
+    const theirs = await request(
+      '/api/mcp/connections',
+      { headers: stranger },
+      { env: queryFilterOnly }
+    )
+    expect(await theirs.json()).toMatchObject({ items: [] })
+    const refused = await request(
+      `/api/mcp/connections/${items[0]?.id}`,
+      { method: 'DELETE', headers: stranger },
+      { env: queryFilterOnly }
+    )
+    expect(refused.status).toBe(404)
+    expect(
+      (await mcpPost(env, '/mcp', LIST, { Authorization: `Bearer ${c.accessToken}` })).status
+    ).toBe(200)
+
     const del = await request(
       `/api/mcp/connections/${items[0]?.id}`,
       { method: 'DELETE', headers: sessionCookieHeader(ownerCookie) },
@@ -310,6 +334,18 @@ describe('connections, as admins and people see them', () => {
     expect(
       (await mcpPost(env, '/mcp', LIST, { Authorization: `Bearer ${c.accessToken}` })).status
     ).toBe(401)
+    expect(
+      await db
+        .select({ type: activityEvents.type, userId: activityEvents.userId })
+        .from(activityEvents)
+        .where(
+          and(
+            eq(activityEvents.tenantId, tenant.id),
+            eq(activityEvents.subjectId, items[0]?.id ?? ''),
+            eq(activityEvents.type, 'mcp.client_revoked')
+          )
+        )
+    ).toEqual([{ type: 'mcp.client_revoked', userId: owner.id }])
   })
 
   it('revoke-all ends every live connection in the organisation and no other', async () => {
@@ -329,7 +365,7 @@ describe('connections, as admins and people see them', () => {
         method: 'POST',
         headers: sessionCookieHeader(await createTestSession(db, a.owner.id, a.tenant.id)),
       },
-      { env }
+      { env: queryFilterOnly }
     )
     expect(await res.json()).toEqual({ revoked: 1 })
     expect(

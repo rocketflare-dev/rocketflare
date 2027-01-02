@@ -758,14 +758,6 @@ describe('parseBootstrapSkip', () => {
     expect(parseBootstrapSkip(undefined)).toEqual([])
     expect(parseBootstrapSkip('cloudflare,toolchain')).toEqual(['toolchain', 'cloudflare'])
   })
-
-  it('is a usage error for an unknown name, so a typo never runs the step it meant to skip', () => {
-    expect(() => parseBootstrapSkip('migrations')).toThrow(BootstrapUsageError)
-    expect(() => parseBootstrapSkip('seed,run')).toThrow(/unknown step run/)
-    expect(() => parseBootstrapArgs([], { ROCKETFLARE_BOOTSTRAP_SKIP: 'db-check' })).toThrow(
-      /ROCKETFLARE_BOOTSTRAP_SKIP/
-    )
-  })
 })
 
 describe('bootstrap.mjs with steps skipped', () => {

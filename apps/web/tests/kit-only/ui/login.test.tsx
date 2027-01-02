@@ -185,6 +185,7 @@ describe('Login', () => {
     expect(await screen.findByText('Too many requests')).toBeInTheDocument()
     expect(screen.queryByText('Check your email')).toBeNull()
     expect(screen.getByRole('button', { name: 'Continue with Google' })).toBeEnabled()
+    expect(useToastStore.getState().toasts).toEqual([])
   })
 
   it('dev quick login refused for another reason stays on the page with its buttons enabled', async () => {
@@ -200,21 +201,6 @@ describe('Login', () => {
     expect(hardNavigate).not.toHaveBeenCalled()
   })
 
-  it('a refused magic link raises no toast', async () => {
-    render('/login', ALL_METHODS, {
-      'POST /auth/magic-link/request': () =>
-        new Response(JSON.stringify({ error: 'Too many requests', statusCode: 429 }), {
-          status: 429,
-          headers: { 'Content-Type': 'application/json' },
-        }),
-    })
-    const input = await screen.findByLabelText('Email address')
-    fireEvent.change(input, { target: { value: 'someone@example.test' } })
-    fireEvent.submit(input.closest('form') as HTMLFormElement)
-    await screen.findByText('Too many requests')
-    expect(useToastStore.getState().toasts).toEqual([])
-  })
-
   it('?as= does nothing for a reader already signed in', async () => {
     const fetchMock = stubFetch({
       '/auth/methods': ALL_METHODS,
@@ -227,7 +213,7 @@ describe('Login', () => {
       </Routes>,
       { route: '/login?as=owner%40example.test', session: makeSession() }
     )
-    expect(await screen.findByTestId('path')).toHaveTextContent('/')
+    expect(await screen.findByTestId('path')).toHaveTextContent(/^\/$/)
     await waitFor(() =>
       expect(fetchMock.mock.calls.some(([u]) => String(u).endsWith('/auth/methods'))).toBe(true)
     )
@@ -296,7 +282,7 @@ describe('Login', () => {
       </Routes>,
       { route: '/login?returnUrl=https%3A%2F%2Fevil.example', session: makeSession() }
     )
-    await waitFor(() => expect(screen.getByTestId('path')).toHaveTextContent('/'))
+    await waitFor(() => expect(screen.getByTestId('path')).toHaveTextContent(/^\/$/))
   })
 
   describe('AUTH_OIDC_ONLY', () => {

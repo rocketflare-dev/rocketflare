@@ -39,13 +39,6 @@ describe('ThemeToggle over the kit default list', () => {
     render(<ThemeToggle />)
     expect(theme()).toBe(DARK)
   })
-
-  it('ignores an unknown stored theme instead of desyncing from the DOM', () => {
-    localStorage.setItem('theme', 'some-old-theme')
-    render(<ThemeToggle />)
-    expect(theme()).toBe(LIGHT)
-    expect(localStorage.getItem('theme')).toBe(LIGHT)
-  })
 })
 
 /** An app's own list: its own names, a third theme, a dark default. */

@@ -5,28 +5,36 @@
  * (`packages/kit-testkit/src/conformance/index.ts`) run over an app's database under `postgres` and
  * under `neon`, and each of their tests states one equivalence that passes UNCHANGED under both.
  * The easy wrong fix for a test that fails under one driver is to skip it there, or to branch its
- * expectation on the driver: both turn a seam bug into a green gate. So, over the two suite files:
+ * expectation on the driver: both turn a seam bug into a green gate. So, over the two suite files,
+ * every file of the driver checks that run them (`checks/driver/`, the always tier) and the host
+ * those checks open the app's database with (`database-host.ts`):
  *
  * 1. no `.skip`, `.skipIf`, `.runIf`, `.todo` or `.only` on `describe` / `it` / `test`, except the
  *    one skipped test `notComposed` registers in the marker in place of a case whose unit the app
  *    does not compose: it depends on the app's units, never on the driver, so both passes see the
  *    same;
  * 2. no conditional on the driver (`if`, `?:`, `&&`, `||`, `??`, `switch` naming `driver`,
- *    `DATABASE_DRIVER` or `databaseDriver(…)`) INSIDE a test.
+ *    `DATABASE_DRIVER` or `databaseDriver(…)`) INSIDE a test. Setup may still pick what to dial
+ *    per driver (the host points the proxy at the dead port), because that is no expectation.
  *
- * The driver checks that run them (`checks/driver/`, the always tier) are held to the same rule by
- * the kit's `apps/web/tests/kit-only/driver-conformance.test.ts`. That the suites ship to every copy
- * (no `kitOnly` glob reaches them) is the kit's list, so `apps/web/tests/kit-only/conformance-suites-ship.test.ts`.
+ * That they ship to every copy (no `kitOnly` glob reaches them) is the kit's list, so
+ * `apps/web/tests/kit-only/conformance-suites-ship.test.ts`.
  */
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import ts from 'typescript6'
 import { describe, expect, it } from 'vitest'
 
-/** The suites the driver checks (`checks/driver/`) run. */
+const DRIVER_CHECKS = path.resolve(__dirname, '../../checks/driver')
+
+/** The suites, the host they run over and the driver checks that run them. */
 const SUITES = [
   path.resolve(__dirname, '../../src/conformance/index.ts'),
   path.resolve(__dirname, '../../src/conformance/database.ts'),
+  path.resolve(__dirname, '../../src/conformance/database-host.ts'),
+  ...readdirSync(DRIVER_CHECKS, { recursive: true, encoding: 'utf8' })
+    .filter(f => /\.tsx?$/.test(f))
+    .map(f => path.join(DRIVER_CHECKS, f)),
 ]
 const RUNNERS = new Set(['describe', 'it', 'test'])
 const MODIFIERS = new Set(['skip', 'skipIf', 'runIf', 'todo', 'only'])
@@ -114,6 +122,7 @@ function findConformanceViolations(file: string, text: string): string[] {
 
 describe('the database conformance suites', () => {
   it('skip nothing and expect the same under both drivers', () => {
+    expect(SUITES.length).toBeGreaterThan(5)
     const violations = SUITES.flatMap(f => findConformanceViolations(f, readFileSync(f, 'utf8')))
     expect(violations).toEqual([])
   })

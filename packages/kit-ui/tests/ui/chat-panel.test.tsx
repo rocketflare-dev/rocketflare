@@ -25,6 +25,7 @@ beforeAll(async () => {
 })
 
 const CONV = '12121212-1212-4121-8121-121212121212'
+const USER = '56565656-5656-4565-8565-565656565656'
 const REPLY = '78787878-7878-4787-8787-787878787878'
 const APPROVAL = '34343434-3434-4343-8343-343434343434'
 const KIND = 'deck-fixture.deck'
@@ -47,8 +48,13 @@ const conversation = {
   updatedAt: at,
   lastMessageAt: null,
 }
+/** What the second turn of a thread is called: a real thread never repeats an id. */
+const SECOND = {
+  userMessageId: '57575757-5757-4575-8575-575757575757',
+  assistantMessageId: '79797979-7979-4797-8797-797979797979',
+}
 const message = (role: 'user' | 'assistant', content: string, extra: object = {}) => ({
-  id: role === 'user' ? '56565656-5656-4565-8565-565656565656' : REPLY,
+  id: role === 'user' ? USER : REPLY,
   conversationId: CONV,
   role,
   content,
@@ -80,7 +86,7 @@ function server(
   reply: () => Response,
   { open = {}, routes = {} }: { open?: object | (() => Response); routes?: object } = {}
 ) {
-  const messages: object[] = []
+  const messages: ReturnType<typeof message>[] = []
   const calls: string[] = []
   const bodies: Record<string, unknown> = {}
   const post = (path: string, answer: () => unknown) => ({
@@ -101,7 +107,8 @@ function server(
     ...post('/api/chat/conversations', () => conversation),
     ...post(`${PAGE}/messages`, () => {
       const { content } = bodies[`${PAGE}/messages`] as { content: string }
-      messages.push(message('user', content))
+      const second = messages.some(m => m.id === USER) && { id: SECOND.userMessageId }
+      messages.push(message('user', content, second || {}))
       return reply()
     }),
     ...post(`${THREAD}/stop`, () => ({ ended: true })),
@@ -189,12 +196,18 @@ async function write(text: string) {
   const box = await screen.findByRole('textbox', { name: 'Message' })
   await waitFor(() => expect(box).not.toBeDisabled())
   fireEvent.change(box, { target: { value: text } })
-  fireEvent.keyDown(box, { key: 'Enter' })
+  // Sending goes on after the key press: the reply's first updates belong to it.
+  await act(async () => {
+    fireEvent.keyDown(box, { key: 'Enter' })
+  })
   return box
 }
 
 beforeEach(() => closeChatPanel(KIND))
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+})
 
 describe('a chat about what the page shows', () => {
   it('opens a thread about it with the first message, sending ids, the hint and their words', async () => {
@@ -366,6 +379,7 @@ describe('a chat about what the page shows', () => {
 
   it('offers to go on when a reply took all the steps it may', async () => {
     const s = server(() => {
+      if (s.messages.length > 1) return sseResponse(run(SECOND))
       s.messages.push(message('assistant', 'Half way.', { stopReason: 'max_turns' }))
       return sseResponse(ended('max_turns'))
     })
@@ -504,6 +518,7 @@ describe('what the page holds is let go', () => {
   })
 
   it('not before a call approved before a reload has said how it went', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
     const { s, held } = approvable(undefined, { open: { conversation } })
     held.ask = { ...ask, status: 'resolved', answeredAt: new Date().toISOString() }
     s.messages.push(message('user', 'Publish'), askedMessage())
@@ -512,7 +527,9 @@ describe('what the page holds is let go', () => {
     mount({ ...props, onToolFinished: event => tools.push(event) })
     await waitFor(() => expect(states).toEqual(['waiting', 'running']))
     held.ask = { ...held.ask, failed: false, outcome: 'Published.' }
-    await waitFor(() => expect(states.at(-1)).toBe('idle'), { timeout: 4_000 })
+    // The panel asks again every 2 s.
+    await act(() => vi.advanceTimersByTimeAsync(2_000))
+    await waitFor(() => expect(states.at(-1)).toBe('idle'))
     // The page hears of the change it made.
     expect(tools).toMatchObject([{ name: 'deck_publish', summary: 'Published.', changed: true }])
   })
@@ -537,6 +554,7 @@ describe('what the page holds is let go', () => {
     await waitFor(() => expect(states).toEqual(['waiting']))
     fireEvent.click(screen.getByRole('button', { name: 'New chat' }))
     await waitFor(() => expect(states).toEqual(['waiting', 'idle']))
+    s.messages.length = 0
     await write('Go')
     await waitFor(() => expect(states.at(-1)).toBe('waiting'))
     fireEvent.click(screen.getByRole('button', { name: 'New chat' }))

@@ -74,7 +74,8 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .nvmrc
-          cache: pnpm
+          # A machine of one's own may hold the packages already; fetching the cache there only costs time.
+          cache: ${{ runner.environment == 'github-hosted' && 'pnpm' || '' }}
       # kit-regen.mjs parses the declared plugin entries with oxc-parser and the ledger with tsc.
       - run: pnpm install --frozen-lockfile
 
@@ -187,7 +188,8 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .nvmrc
-          cache: pnpm
+          # A machine of one's own may hold the packages already; fetching the cache there only costs time.
+          cache: ${{ runner.environment == 'github-hosted' && 'pnpm' || '' }}
       - run: pnpm install --frozen-lockfile
       # The rename rewrites the workspace package names, so the lockfile has to change here.
       - name: Rename the checkout to my-app
@@ -290,7 +292,8 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .nvmrc
-          cache: pnpm
+          # A machine of one's own may hold the packages already; fetching the cache there only costs time.
+          cache: ${{ runner.environment == 'github-hosted' && 'pnpm' || '' }}
       - run: pnpm install --frozen-lockfile
       - name: Rename the checkout to my-app, then edit a kit package
         run: | # jactionlint ignore=unlocked-install
@@ -337,7 +340,8 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .nvmrc
-          cache: pnpm
+          # A machine of one's own may hold the packages already; fetching the cache there only costs time.
+          cache: ${{ runner.environment == 'github-hosted' && 'pnpm' || '' }}
       - run: pnpm install --frozen-lockfile
       # The tests the plugins can reach (scripts/lib/copy-tests.mjs): their own, the app's, and
       # the guards that scan this tree. ci.yml's gate runs the rest, which no plugin changes.

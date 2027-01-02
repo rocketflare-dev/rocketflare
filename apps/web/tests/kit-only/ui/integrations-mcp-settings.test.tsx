@@ -641,6 +641,11 @@ describe('Settings → AI tool connections', () => {
         'Changing the address signs everyone out of Acme tracker. They connect again, and you choose its tools again.'
       )
     ).toBeInTheDocument()
+    // A click beside the question closes it too, and does not ask again.
+    fireEvent.click(dialog.querySelector('.modal-backdrop button') as HTMLElement)
+    expect(screen.queryByRole('dialog')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    dialog = await screen.findByRole('dialog')
     fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
     expect(requestBody(fetchMock, `PATCH /api/integrations/mcp/servers/${ID(1)}`)).toBeUndefined()
 

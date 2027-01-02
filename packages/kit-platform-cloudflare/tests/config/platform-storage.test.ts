@@ -16,7 +16,7 @@
  *   `application/octet-stream`;
  *
  * The guard that the neutral files name no R2 type reads across the kit's tree:
- * `apps/web/tests/kit-only/platform/platform-storage-neutral.test.ts`.
+ * `apps/web/tests/kit-only/platform/platform-neutral.test.ts`.
  */
 
 import { loadConfig } from '@kit-app/config'

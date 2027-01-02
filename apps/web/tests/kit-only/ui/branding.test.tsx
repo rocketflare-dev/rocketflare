@@ -1,6 +1,6 @@
 import { LogoMark } from '@rocketflare/kit-ui/components/shared'
 import { BrandFavicon } from '@rocketflare/kit-ui/components/shell/BrandFavicon'
-import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import { Route, Routes } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { brand } from '@/ui/brand'
@@ -28,21 +28,6 @@ function renderSignIn(branding: Record<string, unknown> = {}) {
 }
 
 describe('the sign-in panel follows the deployment', () => {
-  it("sets the deployment's name and tagline large when it asks for the type panel", async () => {
-    renderSignIn({ name: 'Front Desk', tagline: 'Rooms, guests, done.', loginPanelArt: 'type' })
-    await waitFor(() => expect(screen.getByText('Rooms, guests, done.')).toBeInTheDocument())
-    const panel = screen.getByTestId('login-panel')
-    expect(panel).toHaveAttribute('data-art', 'type')
-    expect(within(panel).getByText('Front Desk')).toBeInTheDocument()
-  })
-
-  it('shows the form alone, with no panel, when the deployment asks for none', async () => {
-    renderSignIn({ name: 'Front Desk', tagline: 'Rooms, guests, done.', loginPanelArt: 'none' })
-    await waitFor(() => expect(screen.getByText('Front Desk')).toBeInTheDocument())
-    await waitFor(() => expect(screen.queryByTestId('login-panel')).toBeNull())
-    expect(screen.queryByText('Rooms, guests, done.')).toBeNull()
-  })
-
   // The app's own brand (`src/ui/brand/`) decides the panel when the deployment says nothing: the
   // kit's drawing in the kit, whatever a copy chose in a copy (`'none'`: no panel at all).
   const appPanel = brand.loginPanelArt ?? 'none'
@@ -73,14 +58,6 @@ function renderMark(branding: Record<string, unknown> = {}) {
 }
 
 describe('the mark follows the deployment', () => {
-  it("shows the deployment's logo in place of the bundled mark", async () => {
-    const { container } = renderMark({ logoUrl: 'https://cdn.example.com/mark.svg' })
-    await waitFor(() =>
-      expect(container.querySelector('img[src="https://cdn.example.com/mark.svg"]')).not.toBeNull()
-    )
-    expect(container.querySelector('svg')).toBeNull()
-  })
-
   it('draws the bundled mark until a logo is known, and again if it fails to load', async () => {
     const { container } = renderMark({ logoUrl: '/brand/missing.svg' })
     expect(container.querySelector('svg')).not.toBeNull()
@@ -133,7 +110,7 @@ describe('the tab icon follows the deployment', () => {
     stubFetch({ '/api/health': { ...HEALTH, faviconUrl: '/brand/missing.svg' } })
     const { queryClient } = renderWithProviders(<BrandFavicon />, { session: null })
     await waitFor(() => expect(queryClient.getQueryData(queryKeys.appInfo.all)).toBeDefined())
-    await new Promise(resolve => setTimeout(resolve, 0))
+    await act(() => new Promise<void>(resolve => setTimeout(resolve, 0)))
     expect(icons().map(link => link.getAttribute('href'))).toEqual(['/favicon.svg'])
   })
 

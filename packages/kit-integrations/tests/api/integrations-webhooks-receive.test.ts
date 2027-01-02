@@ -13,6 +13,7 @@
  * App mode reads the operator's secret from the app's config, which the test app does not declare
  * for a fixture integration, so its deliveries are driven through the service with that key added
  * to the config (`appDeliver`); over HTTP an app-mode integration with no secret configured is a miss.
+ * App mode over HTTP, with its secret: `integrations-webhooks-per-app.test.ts`.
  */
 import {
   integrationConnections,
@@ -479,16 +480,6 @@ describe('receiving webhooks', () => {
       )
       expect(await inboxOf(endpoint.tenantId)).toHaveLength(1)
     })
-
-    it("app mode verifies with the operator's secret before reading any organisation", async () => {
-      const tenant = await createTestTenant(db)
-      await install(tenant.id, 'zoomy', 'acct-verify')
-      const { error } = await outcome(() =>
-        appDeliver({ account_id: 'acct-verify' }, { secret: newStandardWebhookSecret() })
-      )
-      expect(error?.toJSON()).toEqual(webhookMiss().toJSON())
-      expect(await inboxOf(tenant.id)).toHaveLength(0)
-    })
   })
 
   describe('5. the organisation', () => {
@@ -578,15 +569,6 @@ describe('receiving webhooks', () => {
       )
       const hex = Array.from(digest, b => b.toString(16).padStart(2, '0')).join('')
       expect(ids).toEqual(['graph-77', `sha256:${hex}`].sort())
-    })
-
-    it('app mode deduplicates per integration', async () => {
-      const tenant = await createTestTenant(db)
-      await install(tenant.id, 'zoomy', 'acct-dedupe')
-      const first = await appDeliver({ account_id: 'acct-dedupe' }, { deliveryId: 'zm-1' })
-      const second = await appDeliver({ account_id: 'acct-dedupe' }, { deliveryId: 'zm-1' })
-      expect([first, second].map(a => (a as { status: number }).status)).toEqual([202, 200])
-      expect(await inboxOf(tenant.id)).toHaveLength(1)
     })
 
     it('deletes the row again when the job cannot be enqueued, so the retry starts afresh', async () => {

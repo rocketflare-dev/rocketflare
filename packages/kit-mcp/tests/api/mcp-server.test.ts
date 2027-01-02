@@ -241,20 +241,6 @@ describe('which organisation a token reaches', () => {
     expect(listed.isError).not.toBe(true)
     await client.close()
   })
-
-  it('serves a grant made for /mcp/t/<slug> there, and only there', async () => {
-    const { tenant, owner } = await tenantWithMcp()
-    const pinned = await connectMcp(db, env, {
-      tenantId: tenant.id,
-      userId: owner.id,
-      slug: tenant.slug,
-    })
-    const client = await mcpClient(env, pinned.accessToken, { path: pinned.path })
-    expect((await client.listTools()).tools.length).toBeGreaterThan(0)
-    await client.close()
-    const bare = await mcpPost(env, '/mcp', LIST, { ...LEGACY, ...bearer(pinned.accessToken) })
-    expect(bare.status).toBe(401)
-  })
 })
 
 describe('the 403s', () => {

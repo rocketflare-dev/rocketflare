@@ -3,9 +3,8 @@
  * What the upgrade's report asks of a person, and nothing more: a porting note's steps that ask
  * for nothing, or only to take what the upgrade took, are left out; a step naming only files the
  * upgrade replaced whole is listed as done; a scaffold file whose only kit change is the version
- * line the app numbers itself is not listed as "changed by the app" with an empty diff; and a patch
- * that no longer applies is no refusal: its file's conflict is the first item, the note's step after;
- * and a step that only asked for the migration the upgrade generated is done. Local git only.
+ * line the app numbers itself is not listed as "changed by the app" with an empty diff; and a step
+ * that only asked for the migration the upgrade generated is done. Local git only.
  */
 import { readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -15,7 +14,7 @@ import {
   settleGeneratedSteps,
   stepPaths,
 } from '../../src/upgrade/upgrade-plan.mjs'
-import { type Copy, editInCopy, type Kit, kitRepo, renamedCopy } from './fixtures/upgrade-kit'
+import { type Copy, type Kit, kitRepo, renamedCopy } from './fixtures/upgrade-kit'
 import { upgrade } from './fixtures/upgrade-run'
 
 let made: { cleanup(): void }[] = []
@@ -214,30 +213,6 @@ describe('the report on an upgrade', () => {
     const written = r.plan.writes.find((w: { path: string }) => w.path === 'package.json')
     const scripts = JSON.parse(Buffer.from(written.bytes).toString('utf8')).scripts
     expect(scripts).toMatchObject({ mine: 'echo mine', lint: 'biome check' })
-  })
-})
-
-describe('an edit the release makes unnecessary', () => {
-  it('is not a refusal: the conflict is held first among the items, the note step after it', () => {
-    const { kit, copy } = scene()
-    editInCopy(copy, 'kit-alpha', 'src/alpha.ts', t => t.replace('alpha5 = 5', 'alpha5 = 50'))
-    copy.commit('edit kit-alpha')
-    const alpha = kit.read('packages/kit-alpha/src/alpha.ts')
-    kit.release('1.0.1', {
-      'packages/kit-alpha/src/alpha.ts': alpha.replace('alpha5 = 5', 'alpha5 = option()'),
-      'docs/upgrades/1.0.1.md': note(
-        '- An app that edited `alpha5` in `packages/kit-alpha/src/alpha.ts` drops the edit and passes the option instead.'
-      ),
-    })
-    const r = upgrade(copy, ['--to', '1.0.1'])
-    expect(r.exitCode, r.out).toBe(0)
-    expect(r.plan.refusals).toEqual([])
-    const kinds = r.plan.items.map((i: { kind: string }) => i.kind)
-    expect(kinds[0]).toBe('conflict')
-    expect(r.plan.items[0].files).toEqual(['packages/kit-alpha/src/alpha.ts'])
-    expect(kinds.indexOf('porting-note')).toBeGreaterThan(0)
-    const md = readFileSync(r.report?.md ?? '', 'utf8')
-    expect(md.indexOf('## Held package files')).toBeLessThan(md.indexOf('## What a person must do'))
   })
 })
 

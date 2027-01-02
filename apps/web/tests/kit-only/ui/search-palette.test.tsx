@@ -306,11 +306,11 @@ describe('the search box', () => {
       expect(options()[0]).toBe('Raise a ticket')
       expect(options()).toHaveLength(3)
       expect(problem).toHaveBeenCalledWith(expect.stringContaining('other:thing'))
-      problem.mockRestore()
       cleanup()
       mount({ ui, session: { ...makeSession(), domains: [] } })
       type(await open(), 'raise')
       expect(options()).toHaveLength(2)
+      problem.mockRestore()
     })
   })
 

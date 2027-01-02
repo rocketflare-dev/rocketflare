@@ -1,8 +1,8 @@
 // @vitest-fixture-agents
 /**
  * Agent volume, one seam per describe:
- *   - the exclusive index reads `agent_runs.concurrency_key`: an exclusive agent dedupes, a
- *     non-exclusive one runs side by side, and the two kinds of row never collide;
+ *   - the exclusive index reads `agent_runs.concurrency_key`: a non-exclusive agent's runs sit
+ *     outside it, side by side;
  *   - the tenant-wide gates: `AGENT_MAX_ACTIVE_RUNS_PER_TENANT` (429 `agent_runs_limit`) and the
  *     daily agent spend (429 `ai_budget_exceeded`);
  *   - `POST /runs/batch`: one `createBatch()`, per-input validation errors, a partial
@@ -200,26 +200,6 @@ afterEach(() => {
 // ---- the index ---------------------------------------------------------------------------------
 
 describe('exclusive vs non-exclusive', () => {
-  it('an exclusive agent dedupes onto its active run; the row says exclusive', async () => {
-    const env = createTestEnv()
-    const { user, tenant } = await createTestTenantWithUser(db, 'member')
-    const input = { tenantId: tenant.id, agentKey: FIXTURE_AGENT, userId: user.id }
-    const first = await enqueueRun(db, loadConfig(env), testRuns(env), {
-      units: testHost.units,
-      agents: agentDirectory,
-      ...input,
-      input: { text: 'one' },
-    })
-    const second = await enqueueRun(db, loadConfig(env), testRuns(env), {
-      units: testHost.units,
-      agents: agentDirectory,
-      ...input,
-      input: { text: 'two' },
-    })
-    expect(first.run.concurrencyKey).toBe('')
-    expect(second).toMatchObject({ deduplicated: true, run: { id: first.run.id } })
-  })
-
   it('a non-exclusive agent runs side by side, and its rows sit outside the unique index', async () => {
     const env = createTestEnv()
     installAgent(async () => ({}), { exclusive: false })

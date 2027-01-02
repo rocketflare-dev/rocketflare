@@ -1,7 +1,7 @@
 /**
- * `useNavigationEntries` / `navigationEntries`: every destination the reader may open, filtered by
- * the same guards that hide it in the nav, the settings page and Home. Driven by the REAL
- * `useNavGuard` and the real permission matrix, so a role's list is what that role would see.
+ * `navigationEntries`: every destination the reader may open, filtered by the same guards that hide
+ * it in the nav, the settings page and Home: what a unit adds, its place and its guards. What each
+ * role sees through the hook and the real guards is `assembly-nav.test.tsx`.
  */
 import { BeakerIcon } from '@heroicons/react/24/outline'
 import type { AnyUiPlugin } from '@rocketflare/kit-sdk/plugin-types'
@@ -11,12 +11,9 @@ import {
   type NavigationEntry,
   type NavigationUnit,
   navigationEntries as navigationEntriesOf,
-  useNavigationEntries,
 } from '@rocketflare/kit-ui/hooks/useNavigationEntries'
-import { screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { kitUi } from '@/ui/kit'
-import { makeSession, makeTenant, renderWithProviders } from '../../ui/helpers/renderWithProviders'
 
 /** The pure list over the app's assembly (its nav, quick links and settings). */
 const navigationEntries = (units: readonly NavigationUnit[], checks: NavigationChecks) =>
@@ -126,38 +123,5 @@ describe('navigationEntries', () => {
     const entries = navigationEntries([labUi], checks('owner'))
     expect(entries.filter(e => e.to === '/settings')).toHaveLength(1)
     expect(byId(entries).get('nav:/settings')?.group).toBe('Organisation')
-  })
-})
-
-function Probe() {
-  const entries = useNavigationEntries()
-  return <output data-testid="entries">{entries.map(e => e.id).join(' ')}</output>
-}
-
-describe('useNavigationEntries', () => {
-  it('gives an owner the settings tabs and a member neither them nor Settings', async () => {
-    renderWithProviders(<Probe />, { session: makeSession() })
-    const owner = (await screen.findByTestId('entries')).textContent ?? ''
-    expect(owner.split(' ')).toEqual(
-      expect.arrayContaining([
-        'nav:/',
-        'nav:/settings',
-        'settings:people',
-        'settings:usage',
-        'link:/profile',
-      ])
-    )
-  })
-
-  it('a member sees the pages they may open and no settings', async () => {
-    renderWithProviders(<Probe />, {
-      session: makeSession({ tenant: makeTenant({ role: 'member' }) }),
-    })
-    const ids = ((await screen.findByTestId('entries')).textContent ?? '').split(' ')
-    // Pages every app keeps: chat and documents are removable surfaces (.rocketflare.json).
-    expect(ids).toEqual(expect.arrayContaining(['nav:/', 'link:/profile']))
-    expect(ids.some(id => id.startsWith('settings:'))).toBe(false)
-    expect(ids).not.toContain('nav:/settings')
-    expect(ids).not.toContain('nav:/admin')
   })
 })

@@ -55,7 +55,7 @@ import { enqueueJob, type ValidatedJobs } from '@rocketflare/kit-core/jobs/inter
 import { activeSpan, traceStep } from '@rocketflare/kit-core/observability/internal/context'
 import type { Tracer } from '@rocketflare/kit-core/observability/internal/tracer'
 import { withAgentTrace } from '@rocketflare/kit-core/observability/internal/tracing'
-import type { Logger } from '@rocketflare/kit-core/observability/logger'
+import { type Logger, loggerFor } from '@rocketflare/kit-core/observability/logger'
 import type { AccessScope } from '@rocketflare/kit-core/permissions/internal/access'
 import type { HostSlice } from '@rocketflare/kit-core/platform/host'
 import type { Platform } from '@rocketflare/kit-core/platform/types'
@@ -869,12 +869,13 @@ async function runExtraction(
   const visibility =
     doc.visibility === 'tenant' && doc.domain === CORE_UNIT_ID ? 'tenant' : 'groups'
 
+  const logger = deps.logger ?? loggerFor(cfg, {})
   const resolveCtx: ResolveContext = {
     db,
     tenantId,
     documentVisibility: visibility,
     reviewerUserId,
-    embedName: await nameEmbedder(db, cfg, platform, tenantId, doc.ownerUserId),
+    embedName: await nameEmbedder(db, cfg, platform, tenantId, doc.ownerUserId, logger),
   }
   const judge =
     deps.judge ??
@@ -950,7 +951,7 @@ async function runExtraction(
             ...(chat.provider === 'workers_ai' && { reasoning: 'light' as const }),
             onUsage: usage => {
               report.usage = addUsage(report.usage, usage)
-              void recordExtractionUsage(db, tenantId, doc.ownerUserId, chat, usage)
+              void recordExtractionUsage(db, tenantId, doc.ownerUserId, chat, usage, logger)
             },
           })
           return result.facts
@@ -1519,7 +1520,8 @@ async function recordExtractionUsage(
   tenantId: string,
   userId: string | null,
   chat: ResolvedChat,
-  usage: TokenUsage
+  usage: TokenUsage,
+  logger: Pick<Logger, 'warn'>
 ): Promise<void> {
   try {
     await recordUsage(db, {
@@ -1531,13 +1533,7 @@ async function recordExtractionUsage(
       usage,
     })
   } catch (err) {
-    console.warn(
-      JSON.stringify({
-        msg: 'knowledge extraction usage not recorded',
-        tenantId,
-        error: err instanceof Error ? err.message.slice(0, 200) : String(err).slice(0, 200),
-      })
-    )
+    logger.warn({ err, tenantId }, 'knowledge extraction usage not recorded')
   }
 }
 
@@ -1547,7 +1543,8 @@ async function nameEmbedder(
   cfg: AiConfig,
   platform: Pick<Platform, 'ai'>,
   tenantId: string,
-  userId: string | null
+  userId: string | null,
+  logger: Pick<Logger, 'warn'>
 ): Promise<ResolveContext['embedName']> {
   let embeddings: Awaited<ReturnType<typeof resolveEmbeddings>>
   try {
@@ -1558,16 +1555,20 @@ async function nameEmbedder(
   }
   return async name => {
     const counted = await embedCounted(embeddings.client, [name])
-    await recordKnowledgeUsage(db, [
-      {
-        tenantId,
-        userId,
-        feature: KNOWLEDGE_USAGE_FEATURES.embeddings,
-        provider: embeddings.provider,
-        model: embeddings.model,
-        inputTokens: counted.inputTokens,
-      },
-    ])
+    await recordKnowledgeUsage(
+      db,
+      [
+        {
+          tenantId,
+          userId,
+          feature: KNOWLEDGE_USAGE_FEATURES.embeddings,
+          provider: embeddings.provider,
+          model: embeddings.model,
+          inputTokens: counted.inputTokens,
+        },
+      ],
+      logger
+    )
     const vector = counted.vectors[0]
     return vector ? { vector, model: embeddings.model } : null
   }

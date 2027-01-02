@@ -364,7 +364,7 @@
     "kit-sdk/./knowledge#listKnowledgeDocuments": { "kind": "function", "tier": "public", "hash": "f2274f249922", "refs": ["AccessScope","KnowledgeDocumentSummary","ListKnowledgeDocumentsInput","PluginContext"] },
     "kit-sdk/./knowledge#prunePlatformDocuments": { "kind": "function", "tier": "public", "hash": "b353b32a4c73", "refs": ["CronCtx","JobCtx"] },
     "kit-sdk/./knowledge#readKnowledgeDocumentText": { "kind": "function", "tier": "public", "hash": "1a3dca224b73", "refs": ["AccessScope","PluginContext"] },
-    "kit-sdk/./knowledge#searchKnowledge": { "kind": "function", "tier": "public", "hash": "97cc70cbc272", "refs": ["AccessScope","PluginContext","PluginPlatform","SearchKnowledgeInput","SearchKnowledgeResult"] },
+    "kit-sdk/./knowledge#searchKnowledge": { "kind": "function", "tier": "public", "hash": "358e00816758", "refs": ["AccessScope","PluginContext","PluginPlatform","SearchKnowledgeInput","SearchKnowledgeResult"] },
     "kit-sdk/./observability#AgentTraceContext": { "kind": "interface", "tier": "public", "hash": "3a7a25d4335d", "refs": ["TraceParams","Tracer"] },
     "kit-sdk/./observability#SpanKind": { "kind": "type", "tier": "public", "hash": "95d088fc5edd", "refs": [] },
     "kit-sdk/./observability#SpanParams": { "kind": "interface", "tier": "public", "hash": "0c5a272d696f", "refs": ["SpanAttributes","SpanKind"] },

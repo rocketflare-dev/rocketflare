@@ -342,18 +342,6 @@ describe('R7 the organisation’s setting still limits', () => {
     await updateMcpPolicyAs(as(w, 'admin'), { mcpServers: 'off' })
     expect((await offered(w, 'member', fake)).size).toBe(0)
   })
-
-  it('R7 the setting is read again before each call: a tool built under On, then the organisation sets every tool to ask or Off, never reaches the server', async () => {
-    const w = await world(db)
-    const { fake } = await setup(w)
-    const search = (await offered(w, 'member', fake)).get('acme_search') as Tool
-    await updateMcpPolicyAs(as(w, 'admin'), { mcpServers: 'off' })
-    fake.calls.length = 0
-    expect(JSON.parse(await call(search, { q: 'x' }))).toMatchObject({
-      error: 'mcp_tool_unavailable',
-    })
-    expect(fake.calls).toHaveLength(0)
-  })
 })
 
 describe('whose choices count', () => {

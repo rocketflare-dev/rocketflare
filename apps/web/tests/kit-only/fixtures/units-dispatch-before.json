@@ -21,14 +21,14 @@
       "pruneExpired",
       "pruneAiSpans",
       "pruneEvents",
+      "prunePendingUploads",
       "pruneEmailOutbox",
       "resealDepartureKeys",
       "pruneAgentTurns",
       "pruneAuditEvents",
       "rotateIntegrationSecrets",
       "pruneIntegrationData",
-      "pruneMcp",
-      "prunePendingUploads"
+      "pruneMcp"
     ],
     "16 * * * *": ["sweepLostRuns", "sendReminders", "integrationsHealth"]
   }

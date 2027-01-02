@@ -1,14 +1,10 @@
 /**
- * The group administration rules, tested at the SERVICE layer (`services/group-admin.ts`),
- * independently of `routes/groups.ts`, which an app may rewrite:
+ * The group administration rules no request can show, at the SERVICE layer
+ * (`org/group-admin.ts`). Who may call each route, the tenant predicate of each and the group
+ * `409 group_in_use` are `groups.test.ts`'s; here:
  *
- * - every entry point asserts its own CASL action — `manage Group` (admin+), `read Group` for the
- *   caller's own groups — and a powerless ability is refused with the route's 403 before a raw id
- *   is even looked at;
- * - the tenant predicate, for a person who is an admin of TWO tenants: every list, by-id read and
- *   write stays inside the auth context's tenant, and another tenant's id is the absent 404;
- * - deleting a group or a type that still grants access is 409 `group_in_use` with the counts,
- *   and forcing narrows the content (it keeps `visibility: 'groups'`), never opens it;
+ * - `read Group` for the caller's own groups, which every built-in role holds;
+ * - a type's `409 group_in_use` with the counts summed over its groups;
  * - each write records its activity row through the caller's `defer`, never inline, and nudges
  *   `entity.changed` tenant-wide plus `access.changed` to exactly the people whose access moved.
  */
@@ -40,7 +36,6 @@ import {
   type GroupAdminScope,
   getGroupAs,
   listGroupsAs,
-  listGroupTypesAs,
   listMyGroups,
   removeGroupMemberAs,
   setMemberGroupsAs,
@@ -109,11 +104,9 @@ let tenantA: string
 let tenantB: string
 let admin: string
 let adminA: Actor
-let adminB: Actor
+
 let memberA: Actor
 let memberAId: string
-/** A member of tenant B only. */
-let outsiderId: string
 
 async function makeType(tenantId: string, name = `Type ${crypto.randomUUID().slice(0, 8)}`) {
   const [row] = await db.insert(groupTypes).values({ tenantId, name }).returning()
@@ -154,51 +147,20 @@ beforeAll(async () => {
   await linkUserToTenant(db, both.id, tenantA, 'admin')
   await linkUserToTenant(db, both.id, tenantB, 'admin')
   adminA = actor(both.id, 'admin')
-  adminB = actor(both.id, 'admin')
+
   const member = await createTestUser(db)
   memberAId = member.id
   await linkUserToTenant(db, member.id, tenantA, 'member')
   memberA = actor(member.id, 'member')
-  const outsider = await createTestUser(db)
-  outsiderId = outsider.id
-  await linkUserToTenant(db, outsider.id, tenantB, 'member')
 })
 
 describe('the CASL action, per entry point', () => {
   const id = 'not-a-uuid'
-  const calls: Array<[string, (auth: Actor) => Promise<unknown>]> = [
-    ['listMyGroups', auth => listMyGroups({ db, tenantId: tenantA, auth })],
-    ['listGroupTypesAs', auth => listGroupTypesAs({ db, tenantId: tenantA, auth })],
-    ['createGroupTypeAs', auth => createGroupTypeAs(quiet(tenantA, auth), { name: 'Refused' })],
-    ['updateGroupTypeAs', auth => updateGroupTypeAs(quiet(tenantA, auth), id, { name: 'X' })],
-    ['deleteGroupTypeAs', auth => deleteGroupTypeAs(quiet(tenantA, auth), id)],
-    ['listGroupsAs', auth => listGroupsAs({ db, tenantId: tenantA, auth })],
-    ['getGroupAs', auth => getGroupAs({ db, tenantId: tenantA, auth }, id)],
-    [
-      'createGroupAs',
-      auth =>
-        createGroupAs(quiet(tenantA, auth), { groupTypeId: crypto.randomUUID(), name: 'Refused' }),
-    ],
-    ['updateGroupAs', auth => updateGroupAs(quiet(tenantA, auth), id, { name: 'X' })],
-    ['deleteGroupAs', auth => deleteGroupAs(quiet(tenantA, auth), id)],
-    ['addGroupMembersAs', auth => addGroupMembersAs(quiet(tenantA, auth), id, [admin])],
-    ['removeGroupMemberAs', auth => removeGroupMemberAs(quiet(tenantA, auth), id, id)],
-    ['setMemberGroupsAs', auth => setMemberGroupsAs(quiet(tenantA, auth), id, [])],
-  ]
-  for (const [name, call] of calls) {
-    it(`${name}: 403 for an ability that grants nothing, before the id is looked at`, async () => {
-      await expect(call(powerless(adminA))).rejects.toMatchObject({
-        statusCode: 403,
-        code: 'forbidden',
-      })
-    })
-  }
 
-  it('a member reads their own groups, and nothing else', async () => {
-    await expect(listMyGroups({ db, tenantId: tenantA, auth: memberA })).resolves.toBeDefined()
-    for (const [name, call] of calls.slice(1)) {
-      await expect(call(memberA), name).rejects.toMatchObject({ statusCode: 403 })
-    }
+  it('listMyGroups: 403 for an ability that grants nothing', async () => {
+    await expect(
+      listMyGroups({ db, tenantId: tenantA, auth: powerless(adminA) })
+    ).rejects.toMatchObject({ statusCode: 403, code: 'forbidden' })
   })
 
   it('a member granted admin of a unit still may not manage groups (the tenant role decides)', async () => {
@@ -219,7 +181,7 @@ describe('the CASL action, per entry point', () => {
     })
   })
 
-  it('an admin with a malformed id gets the 404, so the 403 above came first', async () => {
+  it('an admin with a malformed id gets the 404', async () => {
     await expect(getGroupAs({ db, tenantId: tenantA, auth: adminA }, id)).rejects.toMatchObject({
       statusCode: 404,
     })
@@ -230,64 +192,6 @@ describe('the CASL action, per entry point', () => {
 })
 
 describe('the tenant predicate, for an admin of two organisations', () => {
-  it('lists only the acting tenant’s types, groups and own groups', async () => {
-    const typeB = await makeType(tenantB)
-    const groupB = await makeGroup(tenantB, typeB, [admin])
-    const groupA = await makeGroup(tenantA, undefined, [admin])
-    const types = await listGroupTypesAs({ db, tenantId: tenantA, auth: adminA })
-    expect(types.items.map(t => t.id)).not.toContain(typeB)
-    expect(types.items.every(t => t.tenantId === tenantA)).toBe(true)
-    expect(types.total).toBe(types.items.length)
-    const list = await listGroupsAs({ db, tenantId: tenantA, auth: adminA })
-    expect(list.items.map(g => g.id)).toContain(groupA.id)
-    expect(list.items.map(g => g.id)).not.toContain(groupB.id)
-    // A type id of the OTHER tenant filters to nothing rather than leaking its groups.
-    expect(
-      (await listGroupsAs({ db, tenantId: tenantA, auth: adminA }, { typeId: typeB })).items
-    ).toEqual([])
-    const mine = await listMyGroups({ db, tenantId: tenantA, auth: adminA })
-    expect(mine.items.map(g => g.id)).toContain(groupA.id)
-    expect(mine.items.map(g => g.id)).not.toContain(groupB.id)
-  })
-
-  it('answers the absent 404 for every by-id read and write on the other tenant’s rows', async () => {
-    const typeB = await makeType(tenantB)
-    const groupB = await makeGroup(tenantB, typeB, [outsiderId])
-    const deps = quiet(tenantA, adminA)
-    const notFound = { statusCode: 404 }
-    await expect(
-      getGroupAs({ db, tenantId: tenantA, auth: adminA }, groupB.id)
-    ).rejects.toMatchObject(notFound)
-    await expect(updateGroupAs(deps, groupB.id, { name: 'Taken' })).rejects.toMatchObject(notFound)
-    await expect(deleteGroupAs(deps, groupB.id, { force: true })).rejects.toMatchObject(notFound)
-    await expect(addGroupMembersAs(deps, groupB.id, [admin])).rejects.toMatchObject(notFound)
-    await expect(removeGroupMemberAs(deps, groupB.id, outsiderId)).rejects.toMatchObject(notFound)
-    await expect(updateGroupTypeAs(deps, typeB, { name: 'Taken' })).rejects.toMatchObject(notFound)
-    await expect(deleteGroupTypeAs(deps, typeB, { force: true })).rejects.toMatchObject(notFound)
-    await expect(
-      createGroupAs(deps, { groupTypeId: typeB, name: 'Smuggled' })
-    ).rejects.toMatchObject({ statusCode: 404, message: 'Group type not found' })
-
-    // Nothing in B moved.
-    expect(await groupExists(groupB.id)).toBe(true)
-    const detail = await getGroupAs({ db, tenantId: tenantB, auth: adminB }, groupB.id)
-    expect(detail.name).not.toBe('Taken')
-    expect(detail.members.map(m => m.userId)).toEqual([outsiderId])
-    const [type] = await db.select().from(groupTypes).where(eq(groupTypes.id, typeB))
-    expect(type?.name).not.toBe('Taken')
-  })
-
-  it('refuses to add a person who belongs only to the other tenant (400 not_a_member)', async () => {
-    const groupA = await makeGroup(tenantA)
-    await expect(
-      addGroupMembersAs(quiet(tenantA, adminA), groupA.id, [outsiderId])
-    ).rejects.toMatchObject({
-      statusCode: 400,
-      code: 'not_a_member',
-      details: { userIds: [outsiderId] },
-    })
-  })
-
   it('counts only the acting tenant’s grants in the in-use refusal', async () => {
     // A document of B restricted to B's group says nothing about deleting A's group.
     const groupA = await makeGroup(tenantA)
@@ -298,24 +202,6 @@ describe('the tenant predicate, for an admin of two organisations', () => {
 })
 
 describe('deleting something that still grants access', () => {
-  it('a group: 409 group_in_use with the counts; forcing deletes it and the document stays narrowed', async () => {
-    const group = await makeGroup(tenantA, undefined, [memberAId])
-    const docId = await restrictDocumentTo(tenantA, group.id)
-    const refused = deleteGroupAs(quiet(tenantA, adminA), group.id)
-    await expect(refused).rejects.toMatchObject({
-      statusCode: 409,
-      code: 'group_in_use',
-      details: { documents: 1 },
-    })
-    await expect(refused).rejects.toThrow(/still controls access to 1 document\(s\)/)
-    expect(await groupExists(group.id)).toBe(true)
-
-    await deleteGroupAs(quiet(tenantA, adminA), group.id, { force: true })
-    expect(await groupExists(group.id)).toBe(false)
-    const [doc] = await db.select().from(documents).where(eq(documents.id, docId))
-    expect(doc?.visibility).toBe('groups')
-  })
-
   it('a type: 409 with the counts summed over its groups; forcing removes the type and its groups', async () => {
     const typeId = await makeType(tenantA)
     const one = await makeGroup(tenantA, typeId)
@@ -330,12 +216,6 @@ describe('deleting something that still grants access', () => {
     await deleteGroupTypeAs(quiet(tenantA, adminA), typeId, { force: true })
     expect(await groupExists(one.id)).toBe(false)
     expect(await groupExists(two.id)).toBe(false)
-  })
-
-  it('an unused group is deleted without forcing', async () => {
-    const group = await makeGroup(tenantA)
-    await deleteGroupAs(quiet(tenantA, adminA), group.id)
-    expect(await groupExists(group.id)).toBe(false)
   })
 })
 
@@ -512,17 +392,6 @@ describe("a member's groups, from the person's side", () => {
         event: expect.objectContaining({ type: 'access.changed' }),
       }),
     ])
-  })
-
-  it('refuses a person or a group of the other organisation', async () => {
-    const groupB = await makeGroup(tenantB)
-    await expect(setMemberGroupsAs(quiet(tenantA, adminA), outsiderId, [])).rejects.toMatchObject({
-      statusCode: 400,
-      code: 'not_a_member',
-    })
-    await expect(
-      setMemberGroupsAs(quiet(tenantA, adminA), memberAId, [groupB.id])
-    ).rejects.toMatchObject({ statusCode: 400, code: 'unknown_group' })
   })
 })
 

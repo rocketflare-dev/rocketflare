@@ -8,7 +8,7 @@ import {
   resetAppVersion,
   testKitUi,
 } from '@rocketflare/kit-testkit/integration'
-import { act, render, screen } from '@testing-library/react'
+import { act, cleanup, render, screen } from '@testing-library/react'
 import { MemoryRouter, useNavigate } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { api } from '../../src/api/api-client'
@@ -57,6 +57,7 @@ beforeEach(() => {
   setLoadedBuild(LOADED)
 })
 afterEach(() => {
+  cleanup()
   setLoadedBuild(null)
   resetAppVersionForTests()
   vi.unstubAllGlobals()

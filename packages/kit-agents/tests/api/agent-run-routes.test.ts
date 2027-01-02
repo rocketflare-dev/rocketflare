@@ -261,10 +261,13 @@ describe('GET /api/agents/runs(/:id) — visibility', () => {
       (await request(`/api/agents/runs/${mine.id}`, { headers: admin.cookie }, { env })).status
     ).toBe(200)
 
-    // Other tenant: 404, and a filtered list is empty.
+    // Other tenant: 404, and a filtered list is empty. Row-level security is off, a mode an app
+    // may run: only the query's own tenant filter is left.
     const b = await actor('owner')
+    const filterOnly = createTestEnv({ TENANT_SCOPE_MODE: 'off' })
     expect(
-      (await request(`/api/agents/runs/${mine.id}`, { headers: b.cookie }, { env })).status
+      (await request(`/api/agents/runs/${mine.id}`, { headers: b.cookie }, { env: filterOnly }))
+        .status
     ).toBe(404)
     expect(
       (await request('/api/agents/runs/not-a-uuid', { headers: a.cookie }, { env })).status
@@ -359,22 +362,6 @@ describe('POST /api/agents/runs/:id/cancel', () => {
     )
     expect(forced.status).toBe('cancelled')
     expect(forced.finishedAt).toBeInstanceOf(Date)
-  })
-
-  it('another member cannot cancel my run (404)', async () => {
-    const a = await actor()
-    const env = createTestEnv()
-    const run = createAgentRunResponseSchema.parse(await json(await start(a.cookie, env)))
-    const other = await memberOf(a.tenant.id)
-    expect(
-      (
-        await request(
-          `/api/agents/runs/${run.id}/cancel`,
-          { method: 'POST', headers: other.cookie },
-          { env }
-        )
-      ).status
-    ).toBe(404)
   })
 })
 

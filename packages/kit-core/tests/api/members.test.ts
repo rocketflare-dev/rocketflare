@@ -5,6 +5,7 @@
 
 import { tenantUsers } from '@kit-app/db/schema'
 import type { MembershipRole } from '@rocketflare/kit-contracts/org/tenants'
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import {
   createTestSession,
   createTestTenant,
@@ -18,6 +19,9 @@ import { and, eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
 
 const db = setupTestDatabase()
+
+/** Row-level security off, a mode an app may run: only the query's own tenant filter is left. */
+const queryFilterOnly = createTestEnv({ TENANT_SCOPE_MODE: 'off' })
 
 type Actor = { role: MembershipRole; userId: string; cookie: Record<string, string> }
 let tenantId: string
@@ -74,18 +78,18 @@ describe('GET /api/members', () => {
     const other = await createTestTenant(db)
     const outsider = await member('owner', other.id)
     const body = await json<{ items: Array<{ userId: string }> }>(
-      await request('/api/members', { headers: outsider.cookie })
+      await request('/api/members', { headers: outsider.cookie }, { env: queryFilterOnly })
     )
     expect(body.items.map(m => m.userId)).not.toContain(actors.owner.userId)
   })
 })
 
 describe('PATCH /api/members/:userId (role)', () => {
-  const change = (actor: Actor, target: string, role: string) =>
+  const change = (actor: Actor, target: string, role: string, env = createTestEnv()) =>
     request(
       `/api/members/${target}`,
       { method: 'PATCH', headers: actor.cookie },
-      { json: { role } }
+      { json: { role }, env }
     )
 
   it.each([
@@ -135,6 +139,14 @@ describe('PATCH /api/members/:userId (role)', () => {
     expect(await json(res)).toMatchObject({ code: 'validation_failed' })
   })
 
+  it('a change is tenant-scoped: an owner elsewhere cannot change our member', async () => {
+    const other = await createTestTenant(db)
+    const outsider = await member('owner', other.id)
+    const target = await member('member')
+    expect((await change(outsider, target.userId, 'admin', queryFilterOnly)).status).toBe(404)
+    expect(await roleOf(target.userId)).toBe('member')
+  })
+
   it('404 for a non-member and for a non-uuid', async () => {
     const stranger = await createTestUser(db)
     expect((await change(actors.owner, stranger.id, 'admin')).status).toBe(404)
@@ -143,8 +155,8 @@ describe('PATCH /api/members/:userId (role)', () => {
 })
 
 describe('DELETE /api/members/:userId', () => {
-  const remove = (actor: Actor, target: string) =>
-    request(`/api/members/${target}`, { method: 'DELETE', headers: actor.cookie })
+  const remove = (actor: Actor, target: string, env = createTestEnv()) =>
+    request(`/api/members/${target}`, { method: 'DELETE', headers: actor.cookie }, { env })
 
   it.each([
     ['owner', 204],
@@ -180,7 +192,7 @@ describe('DELETE /api/members/:userId', () => {
   it('removal is tenant-scoped: an owner elsewhere cannot remove our member', async () => {
     const other = await createTestTenant(db)
     const outsider = await member('owner', other.id)
-    expect((await remove(outsider, actors.member.userId)).status).toBe(404)
+    expect((await remove(outsider, actors.member.userId, queryFilterOnly)).status).toBe(404)
     expect(await roleOf(actors.member.userId)).toBe('member')
   })
 })

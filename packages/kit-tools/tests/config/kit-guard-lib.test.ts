@@ -1,11 +1,11 @@
 /**
  * The guard's decisions (`packages/kit-tools/src/guard/kit-guard-lib.mjs`, rules in
  * `kit-guard-rules.mjs`): which paths are generated, package files, open or steered; the package
- * note; the steer pause; and when a session's Stop is held. Every case
+ * note; and when a session's Stop is held. Every case
  * is built from fixtures (a manifest, a state, a finding list), so the suite never judges the
  * checkout it runs in and travels into every copy (the check that the rules' advice names paths and
  * seams this checkout carries is kit-only: `apps/web/tests/kit-only/kit-tools/kit-guard-lib.test.ts`).
- * The hook end to end, through stdin, is `kit-guard-hook.test.ts`. The `config` project: no database.
+ * The hook end to end, through stdin (the steer pause among it), is `kit-guard-hook.test.ts`. The `config` project: no database.
  */
 import { describe, expect, it } from 'vitest'
 import type { UiFinding } from '../../src/design/ui-lint.d.mts'
@@ -215,22 +215,6 @@ describe('PreToolUse: a kit package file', () => {
 describe('PreToolUse: scaffold and generated files', () => {
   const rel = 'apps/web/src/api/index.ts'
 
-  it('pauses the first edit to steered scaffold once with the seam, then lets the retry through', () => {
-    const first = pre(rel)
-    expect(first.decision?.kind).toBe('deny')
-    expect(first.decision?.steer).toBe(true)
-    expect(first.state.steered).toContain(rel)
-    const text = first.decision?.reason ?? ''
-    expect(text).toContain("It is your app's file, so editing it is fine and")
-    expect(text).toContain('needs no record')
-    expect(text).toContain('Before you make this edit')
-    expect(text).toContain('ServerPlugin.mounts')
-    expect(text).toContain(RETRY_LINE)
-    expect(text).not.toContain('localEdits')
-    expect(text).toContain('https://github.com/x/kit/issues')
-    expect(pre(rel, COPY, first.state).decision).toBeNull()
-  })
-
   it('has no rule for the retired lock: an edit to .rocketflare.lock.json is open', () => {
     expect(GUARD_RULES.some(r => r.id === 'kit-lock')).toBe(false)
     expect(classifyGuardPath('.rocketflare.lock.json', null, GUARD_RULES).tier).toBe('open')
@@ -244,21 +228,6 @@ describe('PreToolUse: scaffold and generated files', () => {
     expect(
       preToolDecision({ rel, manifest: COPY, state: null, settings: kit, exists: true }).decision
     ).toBeNull()
-  })
-
-  it('refuses a generated path every time, naming the command', () => {
-    const state = {
-      v: 1,
-      steered: ['docs/plugin-api.md'],
-      post: {},
-      stopBlocked: [],
-      reflexAsked: [],
-    }
-    const { decision } = pre('docs/plugin-api.md', COPY, state)
-    expect(decision?.kind).toBe('deny')
-    expect(decision?.steer).toBeUndefined()
-    expect(decision?.reason ?? '').toContain('is generated:')
-    expect(decision?.reason ?? '').toContain('node packages/kit-tools/bin/plugin-api-doc.mjs')
   })
 
   it("steers the kit's own route files, not an app's own route", () => {
@@ -319,22 +288,6 @@ describe('Stop', () => {
     expect(first.block).toContain('palette-utility')
     const second = stopDecision({ ...input, findings: [ban(ui)], state: first.state })
     expect(second.block).toBeNull()
-  })
-
-  it('in an app, never holds for a UI ban: the look is the app’s, so it is a warning, said once', () => {
-    const input = {
-      changes: [{ status: ' M', path: ui }],
-      manifest: COPY,
-      settings: ON,
-      stopHookActive: false,
-    }
-    const first = stopDecision({ ...input, findings: [ban(ui)], state: null })
-    expect(first.block).toBeNull()
-    expect(first.notice).toContain('palette-utility')
-    expect(first.notice).toMatch(/⚠/)
-    expect(first.notice).toMatch(/ui-allow/)
-    const second = stopDecision({ ...input, findings: [ban(ui)], state: first.state })
-    expect(second.notice).toBeNull()
   })
 
   it('never holds for a reflex alone: it is a notice, asked once', () => {

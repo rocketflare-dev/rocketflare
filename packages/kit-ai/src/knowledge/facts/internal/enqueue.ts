@@ -15,6 +15,7 @@
 
 import { tenantFeatures } from '@rocketflare/kit-core/features/internal/features'
 import { enqueueJob, type ValidatedJobs } from '@rocketflare/kit-core/jobs/internal/producer'
+import { type Logger, loggerFor } from '@rocketflare/kit-core/observability/logger'
 import type { HostSlice } from '@rocketflare/kit-core/platform/host'
 import type { AiConfig } from '../../../config'
 import type { AiKnowledgeDatabase } from '../../internal/database'
@@ -26,20 +27,20 @@ export async function enqueueKnowledgeExtraction(
   cfg: AiConfig,
   jobs: ValidatedJobs | null | undefined,
   host: HostSlice<'features'>,
-  input: { tenantId: string; documentId: string; contentHash: string | null }
+  input: { tenantId: string; documentId: string; contentHash: string | null },
+  logger?: Pick<Logger, 'warn'>
 ): Promise<boolean> {
+  const warn = (fields: object, msg: string) =>
+    (logger ?? loggerFor(cfg, {})).warn(
+      { ...fields, tenantId: input.tenantId, documentId: input.documentId },
+      msg
+    )
   try {
     if (knowledgeEntityTypes(host.units).length === 0) return false
     const features = await tenantFeatures(db, cfg, host, input.tenantId)
     if (!features.includes('knowledge-facts')) return false
     if (!jobs) {
-      console.warn(
-        JSON.stringify({
-          msg: 'knowledge extraction not enqueued: JOBS_QUEUE is not configured',
-          tenantId: input.tenantId,
-          documentId: input.documentId,
-        })
-      )
+      warn({}, 'knowledge extraction not enqueued: JOBS_QUEUE is not configured')
       return false
     }
     // Before the send, so a job that runs at once finds the claim it lets go of. The text alone
@@ -63,14 +64,7 @@ export async function enqueueKnowledgeExtraction(
     }
     return true
   } catch (err) {
-    console.warn(
-      JSON.stringify({
-        msg: 'knowledge extraction not enqueued',
-        tenantId: input.tenantId,
-        documentId: input.documentId,
-        error: err instanceof Error ? err.message.slice(0, 200) : String(err).slice(0, 200),
-      })
-    )
+    warn({ err }, 'knowledge extraction not enqueued')
     return false
   }
 }

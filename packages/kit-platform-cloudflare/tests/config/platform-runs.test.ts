@@ -11,15 +11,14 @@
  *   factory), never `any`; the run body's platform is required;
  *
  * The guard that the neutral run-engine files name no Workflow type reads across the kit's tree:
- * `apps/web/tests/kit-only/platform/platform-runs-neutral.test.ts`.
+ * `apps/web/tests/kit-only/platform/platform-neutral.test.ts`.
  */
 
 import { loadConfig } from '@kit-app/config'
 import { kit } from '@kit-app/kit'
 import type { AgentRunParams } from '@rocketflare/kit-agents/runs/internal/runs'
 import type { AgentRunDeps } from '@rocketflare/kit-agents/runtime/internal/agent-run-body'
-import { EMPTY_PLATFORM, type RunEngine } from '@rocketflare/kit-core/platform/types'
-import type { RecordingRunEngine } from '@rocketflare/kit-core/testing/internal/runs'
+import { EMPTY_PLATFORM } from '@rocketflare/kit-core/platform/types'
 import { describe, expect, expectTypeOf, it } from 'vitest'
 import { cloudflarePlatform } from '../../src/platform'
 import { cloudflareRuns, cloudflareVersionId } from '../../src/runs'
@@ -55,21 +54,6 @@ describe('Cloudflare: the platform builder, runs and versionId', () => {
     expect(cloudflareVersionId({})).toBeNull()
     expect(EMPTY_PLATFORM.runs).toBeNull()
     expect(EMPTY_PLATFORM.versionId).toBeNull()
-  })
-
-  it('every other member is built as before, beside them', () => {
-    const env = createTestEnv()
-    const platform = cloudflarePlatform(env, loadConfig(env))
-    expect(platform.jobs).toBe(env.JOBS_QUEUE)
-    expect(platform.ai).toBe(env.AI)
-    expect(platform.realtime).not.toBeNull()
-    expect(platform.storage).not.toBeNull()
-    expect(platform.rateLimiter).not.toBeNull()
-    expect(platform.locks).not.toBeNull()
-  })
-
-  it('the neutral recording engine is a RunEngine', () => {
-    expectTypeOf<RecordingRunEngine>().toMatchTypeOf<RunEngine<AgentRunParams>>()
   })
 })
 

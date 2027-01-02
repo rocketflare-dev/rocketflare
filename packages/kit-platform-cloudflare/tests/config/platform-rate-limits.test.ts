@@ -8,22 +8,20 @@
  *   whenever `RATE_LIMIT_KV` is bound — the deployed case — and neither without it (local dev);
  *   what the KV implementation stores, byte for byte (the hit list, the TTLs, the `op_lock:`
  *   keys); and that it is not atomic, which the in-memory fakes reproduce;
- * - the POLICY in `middleware/rate-limit.ts` and `testAiConfigAs` over the neutral in-memory
- *   fakes: the 429 body and `Retry-After`, the 409 while a lock is held, the release when the work
- *   throws, and "nothing bound = nothing limited";
+ * - the POLICY in `middleware/rate-limit.ts` over the neutral in-memory fakes: the 429 body and
+ *   `Retry-After`, and "nothing bound = nothing limited". `operationLock` is kit-core's
+ *   `tests/config/operation-lock.test.ts`;
  *
  * The guard that the neutral files name no KV type reads across the kit's tree:
- * `apps/web/tests/kit-only/platform/platform-rate-limits-neutral.test.ts`.
+ * `apps/web/tests/kit-only/platform/platform-neutral.test.ts`.
  */
 
 import { loadConfig } from '@kit-app/config'
 import { kit } from '@kit-app/kit'
-import { AI_CONFIG_TEST_RATE_LIMIT, testAiConfigAs } from '@rocketflare/kit-ai/models/configs'
 import { errorHandler } from '@rocketflare/kit-core/http/middleware/error-handler'
 import { platformMiddleware } from '@rocketflare/kit-core/http/middleware/platform'
 import {
   enforceRateLimit,
-  operationLock,
   RATE_LIMITS_PER_MINUTE,
   rateLimit,
 } from '@rocketflare/kit-core/http/middleware/rate-limit'
@@ -33,7 +31,7 @@ import {
   RECIPIENT_MAIL_WINDOW_SECONDS,
   recipientMailAllowed,
 } from '@rocketflare/kit-core/identity/sign-in/magic-link-sign-in'
-import { EMPTY_PLATFORM, type Locks, type RateLimiter } from '@rocketflare/kit-core/platform/types'
+import { EMPTY_PLATFORM, type RateLimiter } from '@rocketflare/kit-core/platform/types'
 import { MemoryLocks, MemoryRateLimiter } from '@rocketflare/kit-core/testing/internal/limits'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { kvLocks, kvRateLimiter, rateLimitBindingName } from '../../src/internal/rate-limits'
@@ -336,89 +334,6 @@ describe('the rate-limit middleware over a neutral limiter', () => {
     await expect(
       enforceRateLimit(null, 'k', { max: 0, windowSeconds: 30 })
     ).resolves.toBeUndefined()
-  })
-})
-
-describe('operationLock over a neutral lock store', () => {
-  it('acquires with the TTL, runs the work, then releases', async () => {
-    const locks = new MemoryLocks()
-    expect(await operationLock(locks, 'tenant:delete:t1', async () => 'done')).toBe('done')
-    expect(locks.acquired).toEqual([{ key: 'tenant:delete:t1', ttlSeconds: 600 }])
-    expect(locks.released).toEqual(['tenant:delete:t1'])
-    expect(locks.held.size).toBe(0)
-  })
-
-  it('refuses with 409 operation_in_progress while the lock is held, and never runs the work', async () => {
-    const locks = new MemoryLocks()
-    locks.holdLock('tenant:delete:t1')
-    const work = vi.fn(async () => 'never')
-    await expect(operationLock(locks, 'tenant:delete:t1', work)).rejects.toMatchObject({
-      statusCode: 409,
-      code: 'operation_in_progress',
-    })
-    expect(work).not.toHaveBeenCalled()
-    expect(locks.released).toEqual([])
-    expect(locks.held.has('tenant:delete:t1')).toBe(true)
-  })
-
-  it('releases the lock when the work throws, and rethrows', async () => {
-    const locks = new MemoryLocks()
-    await expect(
-      operationLock(locks, 'k', async () => {
-        throw new Error('boom')
-      })
-    ).rejects.toThrow('boom')
-    expect(locks.released).toEqual(['k'])
-    expect(locks.held.size).toBe(0)
-  })
-
-  it('answers the work’s own result when the release itself fails', async () => {
-    const failing: Locks = {
-      acquire: async () => true,
-      release: async () => {
-        throw new Error('store down')
-      },
-    }
-    expect(await operationLock(failing, 'k', async () => 'kept', 30)).toBe('kept')
-  })
-
-  it('just runs the work when there is no lock store', async () => {
-    expect(await operationLock(null, 'k', async () => 'ran')).toBe('ran')
-  })
-})
-
-describe('the AI connection test’s limit lives in the service', () => {
-  // Nothing past the limit and the CASL assertion is reached here, so no database is needed.
-  const deps = (rateLimiter: RateLimiter | null) => ({
-    db: undefined as never,
-    cfg: undefined as never,
-    platform: { ai: null },
-    tenantId: 't1',
-    auth: { ability: { can: () => false, cannot: () => true } as never, user: { id: 'u1' } },
-    rateLimiter,
-    clientIp: '203.0.113.9',
-  })
-
-  it('counts every call against rl:ai-test:<ip>, 10 a minute, BEFORE the 403', async () => {
-    const limiter = new MemoryRateLimiter()
-    for (let i = 0; i < AI_CONFIG_TEST_RATE_LIMIT.max; i++) {
-      await expect(testAiConfigAs(deps(limiter), { configId: 'x' })).rejects.toMatchObject({
-        statusCode: 403,
-      })
-    }
-    await expect(testAiConfigAs(deps(limiter), { configId: 'x' })).rejects.toMatchObject({
-      statusCode: 429,
-      code: 'rate_limited',
-    })
-    expect(new Set(limiter.checks.map(c => JSON.stringify(c)))).toEqual(
-      new Set([JSON.stringify({ key: 'rl:ai-test:203.0.113.9', max: 10, windowSeconds: 60 })])
-    )
-  })
-
-  it('with no limiter, goes straight to the CASL assertion', async () => {
-    await expect(testAiConfigAs(deps(null), { configId: 'x' })).rejects.toMatchObject({
-      statusCode: 403,
-    })
   })
 })
 

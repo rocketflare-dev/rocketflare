@@ -171,6 +171,7 @@ export const documentsUploadTarget: UploadTarget = {
           jobs: platformOf(c).jobs,
           storage: upload.storage,
           tracer,
+          logger: c.get('logger'),
         }
       )
     } catch (err) {

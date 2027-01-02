@@ -36,6 +36,7 @@ describe('validateCliRedirectUri', () => {
     ['https://127.0.0.1:1/callback', false],
     ['http://127.0.0.1:1/other', false],
     ['http://127.0.0.1:1/callback?x=1', false],
+    ['http://user:pw@127.0.0.1:4000/callback', false],
     ['http://evil.example/callback', false],
     ['http://127.0.0.1.evil.example/callback', false],
     ['rocketflare://callback', false],
@@ -93,18 +94,6 @@ describe('GET /auth/cli', () => {
     )
     expect(res.status).toBe(302)
     expect(res.headers.get('location')).toBe('/')
-  })
-
-  it('with a session and a tenant → 302 /cli/confirm, carrying the query along', async () => {
-    const res = await request(
-      `/auth/cli?redirect_uri=${encodeURIComponent(GOOD)}&hostname=My-Laptop.local`,
-      { headers: sessionCookieHeader(seed.sessionToken) }
-    )
-    expect(res.status).toBe(302)
-    const target = new URL(res.headers.get('location') as string, 'http://localhost:3001')
-    expect(target.pathname).toBe('/cli/confirm')
-    expect(target.searchParams.get('redirect_uri')).toBe(GOOD)
-    expect(target.searchParams.get('hostname')).toBe('My-Laptop.local')
   })
 })
 

@@ -27,12 +27,14 @@ import {
 } from '@rocketflare/kit-testkit/fixtures/auth'
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { request } from '@rocketflare/kit-testkit/fixtures/request'
-import { and, eq } from 'drizzle-orm'
+import { and, desc, eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { recordAudit } from '../../src/governance/audit'
 
 const db = setupTestDatabase()
 const env = createTestEnv()
+/** Row-level security off, a mode an app may run: only the query's own tenant filter is left. */
+const queryFilterOnly = createTestEnv({ TENANT_SCOPE_MODE: 'off' })
 
 const ROLES = ['owner', 'admin', 'support', 'member', 'globalAdmin'] as const
 type Role = (typeof ROLES)[number]
@@ -48,11 +50,11 @@ const put = (path: string, body: unknown): Probe => ({ method: 'PUT', path, body
 const del = (path: string): Probe => ({ method: 'DELETE', path })
 
 /** `<status>` or `<status> <code>` — what a client can tell apart. */
-async function answer(probe: Probe, headers: Record<string, string>): Promise<string> {
+async function answer(probe: Probe, headers: Record<string, string>, as = env): Promise<string> {
   const res = await request(
     probe.path,
     { method: probe.method, headers },
-    { env, ...(probe.body !== undefined && { json: probe.body }) }
+    { env: as, ...(probe.body !== undefined && { json: probe.body }) }
   )
   const type = res.headers.get('content-type') ?? ''
   if (!type.includes('application/json')) return String(res.status)
@@ -148,8 +150,8 @@ beforeAll(async () => {
   })
 })
 
-async function exportLines(h: Record<string, string>, query = '') {
-  const res = await request(`${EXPORT}${query}`, { method: 'GET', headers: h }, { env })
+async function exportLines(h: Record<string, string>, query = '', as = env) {
+  const res = await request(`${EXPORT}${query}`, { method: 'GET', headers: h }, { env: as })
   expect(res.status).toBe(200)
   expect(res.headers.get('content-type')).toContain('application/x-ndjson')
   expect(res.headers.get('cache-control')).toBe('no-store')
@@ -188,7 +190,7 @@ describe('the agent governance routes', () => {
   })
 
   it("export this tenant's record only, with its trailer", async () => {
-    const lines = await exportLines(headers.admin, '?type=autonomy.changed')
+    const lines = await exportLines(headers.admin, '?type=autonomy.changed', queryFilterOnly)
     const trailer = lines.at(-1)
     expect(trailer).toEqual({ end: true, count: lines.length - 1 })
     expect(lines.length).toBeGreaterThan(1)
@@ -208,7 +210,7 @@ describe('the agent governance routes', () => {
         .from(autonomyLimits)
         .where(and(eq(autonomyLimits.tenantId, otherTenantId), eq(autonomyLimits.key, 'core')))
 
-    expect(await answer(del(`${LIMITS}/domain/core`), headers.admin)).toBe(
+    expect(await answer(del(`${LIMITS}/domain/core`), headers.admin, queryFilterOnly)).toBe(
       '404 autonomy_limit_not_found'
     )
     expect(await foreign()).toHaveLength(1)
@@ -216,11 +218,19 @@ describe('the agent governance routes', () => {
     const res = await request(
       `${LIMITS}/domain/core`,
       { method: 'PUT', headers: headers.owner },
-      { env, json: { maxAutonomy: 'approve' } }
+      { env: queryFilterOnly, json: { maxAutonomy: 'approve' } }
     )
     expect(res.status).toBe(200)
     expect(await res.json()).toMatchObject({ scope: 'domain', key: 'core', maxAutonomy: 'approve' })
     expect((await foreign())[0]?.maxAutonomy).toBe('suggest')
+    // The first limit here replaced nothing: theirs is not its `from`.
+    const [audit] = await db
+      .select({ data: auditEvents.data })
+      .from(auditEvents)
+      .where(and(eq(auditEvents.tenantId, tenantId), eq(auditEvents.type, 'autonomy.changed')))
+      .orderBy(desc(auditEvents.at))
+      .limit(1)
+    expect(audit?.data).toMatchObject({ key: 'core', from: null, to: 'approve' })
   })
 
   it('record a change in the audit record and the activity feed', async () => {

@@ -1,8 +1,8 @@
 /**
- * `/api/mcp`: an organisation's MCP settings, for its owners and admins only — dark (404) on a
- * deployment that does not ship the server, refused to members and to a support role, written as
- * a subset, recorded in the activity log, tenant-scoped (a group from another organisation is
- * refused), and the call log listed without arguments.
+ * `/api/mcp`: an organisation's MCP settings, written as a subset, recorded in the activity log,
+ * tenant-scoped (a group from another organisation is refused), and the call log listed without
+ * arguments. Which roles may, and the 404 of a deployment that does not ship the server: the matrix
+ * in kit-ai's `ai-routes-guards.test.ts`.
  */
 
 import { activityEvents, groups, groupTypes, mcpToolCalls } from '@kit-app/db/schema'
@@ -23,6 +23,8 @@ import { runPruneMcp } from '../../src/retention'
 
 const db = setupTestDatabase()
 const env = mcpTestEnv()
+/** Row-level security off, a mode an app may run: only the query's own tenant filter is left. */
+const queryFilterOnly = mcpTestEnv({ TENANT_SCOPE_MODE: 'off' })
 
 async function person(tenantId: string, role: 'owner' | 'admin' | 'member' | 'support') {
   const user = await createTestUser(db)
@@ -34,15 +36,6 @@ const put = (cookie: Record<string, string>, body: unknown, e = env) =>
   request('/api/mcp/settings', { method: 'PUT', headers: cookie }, { env: e, json: body })
 
 describe('/api/mcp/settings', () => {
-  it('is dark on a deployment that does not ship the server', async () => {
-    const tenant = await createTestTenant(db)
-    const { cookie } = await person(tenant.id, 'owner')
-    const dark = createTestEnv({ FEATURES_DISABLED: 'mcp' } as never)
-    const res = await request('/api/mcp/settings', { headers: cookie }, { env: dark })
-    expect(res.status).toBe(404)
-    expect(await res.json()).toMatchObject({ code: 'feature_disabled' })
-  })
-
   it('answers the defaults and both server URLs to an admin', async () => {
     const tenant = await createTestTenant(db)
     const { cookie } = await person(tenant.id, 'admin')
@@ -77,17 +70,6 @@ describe('/api/mcp/settings', () => {
     expect(await read()).toBe(false)
   })
 
-  it('is refused to a member and to a support role', async () => {
-    const tenant = await createTestTenant(db)
-    for (const role of ['member', 'support'] as const) {
-      const { cookie } = await person(tenant.id, role)
-      expect((await request('/api/mcp/settings', { headers: cookie }, { env })).status, role).toBe(
-        403
-      )
-      expect((await put(cookie, { enabled: true })).status, role).toBe(403)
-    }
-  })
-
   it('writes a subset and records each change in the activity log', async () => {
     const tenant = await createTestTenant(db)
     const { cookie } = await person(tenant.id, 'owner')
@@ -113,6 +95,8 @@ describe('/api/mcp/settings', () => {
       connectPolicy: 'groups',
     })
     await put(cookie, { enabled: false })
+    // The same value again changes nothing and records nothing.
+    await put(cookie, { enabled: false })
     const types = (
       await db
         .select({ type: activityEvents.type })
@@ -133,7 +117,9 @@ describe('/api/mcp/settings', () => {
       .insert(groups)
       .values({ tenantId: other.id, groupTypeId: type?.id ?? '', name: 'Theirs' })
       .returning()
-    expect((await put(cookie, { connectGroupIds: [foreign?.id] })).status).toBe(400)
+    expect((await put(cookie, { connectGroupIds: [foreign?.id] }, queryFilterOnly)).status).toBe(
+      400
+    )
     expect((await put(cookie, {})).status).toBe(400)
     expect((await put(cookie, { scopes: ['mcp:write'] })).status).toBe(400)
   })
@@ -156,7 +142,7 @@ describe('/api/mcp/calls and retention', () => {
     )
     expect(mine.items.map(i => i.tool)).toEqual(['list_documents'])
     const theirs = await json<{ items: unknown[] }>(
-      await request('/api/mcp/calls', { headers: otherCookie }, { env })
+      await request('/api/mcp/calls', { headers: otherCookie }, { env: queryFilterOnly })
     )
     expect(theirs.items).toEqual([])
 

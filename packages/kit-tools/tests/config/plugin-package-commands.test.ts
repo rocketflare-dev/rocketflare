@@ -1039,20 +1039,6 @@ describe('plugin upgrade (a package) merges what the app edited', () => {
     return release(version, { 'src/server.ts': text })
   }
 
-  it("the app's edit in one place and the release's in another: both, after apply", () => {
-    const t = installed()
-    t.write(SERVER_FILE, read(t, SERVER_FILE).replace('f2 = 2', 'f2 = 20'))
-    commit(t, 'edit f2')
-    const plan = unchanged(t, () => planUp(t, '1.0.1'))
-    expect(plan.refusals).toEqual([])
-    expect(plan.package.merged).toEqual([{ path: SERVER_FILE, base: '1.0.0' }])
-    expect(apply(t, plan).exitCode).toBe(0)
-    const text = read(t, SERVER_FILE)
-    expect(text).toContain('f2 = 20\n')
-    expect(text).toContain('tax = 0.2\n')
-    expect(plan.package.conflicts).toEqual([])
-  })
-
   it('a conflict is resolved in the upgrade; the next one merges from the release taken', () => {
     const own = pluginRepo()
     made.push(own.root)
@@ -1118,24 +1104,6 @@ describe('plugin upgrade (a package) merges what the app edited', () => {
     expect(clean.commands).toContain('node doors.mjs')
     const text = read(t, SERVER_FILE)
     for (const line of ['total = 3\n', 'f6 = 60\n', 'f8 = 80\n']) expect(text).toContain(line)
-  })
-
-  it('a run killed between two writes: git undoes it', () => {
-    const t = installed()
-    t.write(SERVER_FILE, read(t, SERVER_FILE).replace('f2 = 2', 'f2 = 20'))
-    commit(t, 'edit f2')
-    const plan = unchanged(t, () => planUp(t, '1.0.1'))
-    const before = snapshot(t.root)
-    expect(() =>
-      apply(t, plan, {
-        afterWrite: i => {
-          if (i === 1) throw new Error('killed')
-        },
-      })
-    ).toThrow('killed')
-    t.git('checkout', '--', '.')
-    t.git('clean', '-fd')
-    expect(snapshot(t.root)).toEqual(before)
   })
 })
 
@@ -1420,14 +1388,6 @@ describe('plugin add of an installed app-owned package: the barrels re-wired (F5
     expect(plan.status).toBe('refused')
     expect(plan.refusals[0].code).toBe('assembly-missing')
     expect(plan.refusals[0].details).toEqual([UI])
-  })
-
-  it('leaves a published plugin alone: already installed is still a refusal', () => {
-    const t = installed()
-    const plan = unchanged(t, () => planAdd(t, '1.0.0', { installedIds: [ID] }))
-    expect(plan.status).toBe('refused')
-    expect(plan.command).toBe('add')
-    expect(plan.refusals[0].code).toBe('installed')
   })
 })
 

@@ -5,7 +5,7 @@
  * text yet says so from the 409 rather than showing an empty window; `?q=` marks its matches as
  * `<mark>` nodes; and paging is one query per snapped offset with no accumulating state.
  */
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import DocumentViewPage from '@/ui/pages/documents/DocumentViewPage'
@@ -161,13 +161,13 @@ describe('Document viewer', () => {
       expect(await screen.findByText('Indexing')).toBeInTheDocument()
       expect(await screen.findByText(/still being converted/)).toBeInTheDocument()
       indexed = true
-      await vi.advanceTimersByTimeAsync(2100)
+      await act(() => vi.advanceTimersByTimeAsync(2100))
       expect(await screen.findByText('Reading facts')).toBeInTheDocument()
       expect(screen.queryByText('Indexing')).not.toBeInTheDocument()
       // The text there was none of is read again.
       expect(await screen.findByText(/Everyone joining the warehouse/)).toBeInTheDocument()
       read = true
-      await vi.advanceTimersByTimeAsync(5100)
+      await act(() => vi.advanceTimersByTimeAsync(5100))
       await waitFor(() => expect(screen.queryByText('Reading facts')).not.toBeInTheDocument())
     } finally {
       vi.useRealTimers()
@@ -270,7 +270,7 @@ describe('Document viewer', () => {
   })
 
   it('lists passages on the Details tab, each linking into the document at its offset', async () => {
-    mount(
+    const fetchMock = mount(
       {
         [`/api/ai/documents/${DOC}/passages`]: paged([
           {
@@ -294,6 +294,9 @@ describe('Document viewer', () => {
       `/documents/${DOC}?tab=details`
     )
     const list = await screen.findByRole('list', { name: 'Passages' })
+    expect(fetchMock.mock.calls.map(([url]) => url)).toContain(
+      `/api/ai/documents/${DOC}/passages?page=1`
+    )
     const items = within(list).getAllByRole('listitem')
     expect(items[0]).toHaveTextContent('passage 1 of 2')
     expect(within(items[0] as HTMLElement).getByRole('link')).toHaveAttribute(

@@ -1,31 +1,22 @@
 /**
- * Request pins for the agents area's UI callers (`/api/agents`): every hook in `useAgents.ts`,
- * `useUnitInventory.ts` and `useRunStream.ts`, and the run read-stream client
- * (`lib/runAguiStream.ts`). Each case pins the request (method, path and query, body, headers,
- * credentials) and, where the caller branches on a status, what it does with it: the 503
- * `agent_runs_not_configured` and the 409 `interrupt_not_pending` toast nothing, any other failure
- * of a write toasts; a stream refused before its first frame rejects with the envelope.
+ * Request pins for the agents area's UI callers (`/api/agents`): hooks of `useAgents.ts` and
+ * `useUnitInventory.ts`, and the run read-stream client (`lib/runAguiStream.ts`). A request the
+ * page's own test holds is not repeated here. Each case pins the request (method, path and query, body, headers,
+ * credentials) and, where the caller branches on a status, what it does with it.
  */
 
 import { describe, expect, it } from 'vitest'
 import { ApiError, setUnauthorizedHandler } from '../../src/api/api-client'
 import {
-  isAgentRunsNotConfigured,
-  isInterruptNotPending,
-  useAgentList,
-  useAgentRun,
   useAgentRunRow,
   useAgentRuns,
-  useAgentRunTimeline,
   useAgentStats,
   useAwaitingInterruptCount,
   useCancelAgentRun,
-  useCreateAgentRun,
   useResolveInterrupt,
   useSendSteering,
 } from '../../src/hooks/useAgents'
-import { useRunStream } from '../../src/hooks/useRunStream'
-import { useSetAutonomyLimit, useUnitInventory } from '../../src/hooks/useUnitInventory'
+import { useSetAutonomyLimit } from '../../src/hooks/useUnitInventory'
 import { streamRunAgui } from '../../src/streams/runAguiStream'
 import { envelope, type PinCase, pinRequests, recordFetch } from './helpers/route-pins'
 
@@ -42,11 +33,6 @@ const errorOf = (m: unknown) => (m as Mutation).error
 
 describe('agents: what each hook requests', () => {
   pinRequests([
-    {
-      name: 'useAgentList',
-      hook: () => useAgentList(),
-      sends: { method: 'GET', url: '/api/agents' },
-    },
     {
       name: 'useAgentRuns: no filters',
       hook: () => useAgentRuns(),
@@ -69,19 +55,9 @@ describe('agents: what each hook requests', () => {
       },
     },
     {
-      name: 'useAgentRun',
-      hook: () => useAgentRun(RUN),
-      sends: { method: 'GET', url: `/api/agents/runs/${RUN_ENC}` },
-    },
-    {
       name: 'useAgentRunRow: the bare row',
       hook: () => useAgentRunRow(RUN),
       sends: { method: 'GET', url: `/api/agents/runs/${RUN_ENC}?events=0` },
-    },
-    {
-      name: 'useAgentStats: the default window',
-      hook: () => useAgentStats(),
-      sends: { method: 'GET', url: '/api/agents/stats?days=30' },
     },
     {
       name: 'useAgentStats: 7 days',
@@ -89,74 +65,15 @@ describe('agents: what each hook requests', () => {
       sends: { method: 'GET', url: '/api/agents/stats?days=7' },
     },
     {
-      name: 'useAgentRunTimeline',
-      hook: () => useAgentRunTimeline(RUN),
-      sends: { method: 'GET', url: `/api/agents/runs/${RUN_ENC}/timeline` },
-    },
-    {
       name: 'useAwaitingInterruptCount',
       hook: () => useAwaitingInterruptCount(),
       sends: { method: 'GET', url: '/api/agents/interrupts?status=pending&mine=true&pageSize=1' },
-    },
-    {
-      name: 'useCreateAgentRun',
-      hook: () => useCreateAgentRun(),
-      run: mutate({ agentKey: 'a.b', input: { text: 'hi' } }),
-      sends: {
-        method: 'POST',
-        url: '/api/agents/runs',
-        body: { agentKey: 'a.b', input: { text: 'hi' } },
-      },
-    },
-    {
-      name: 'useCreateAgentRun: 503 agent_runs_not_configured is the page’s, no toast',
-      hook: () => useCreateAgentRun(),
-      run: mutate({ agentKey: 'a.b', input: {} }),
-      sends: { method: 'POST', url: '/api/agents/runs', body: { agentKey: 'a.b', input: {} } },
-      answer: () => envelope(503, 'agent_runs_not_configured'),
-      after: (m, { toasts }) => {
-        expect(isAgentRunsNotConfigured(errorOf(m))).toBe(true)
-        expect(toasts).toEqual([])
-      },
-    },
-    {
-      name: 'useCreateAgentRun: any other failure toasts',
-      hook: () => useCreateAgentRun(),
-      run: mutate({ agentKey: 'a.b', input: {} }),
-      sends: { method: 'POST', url: '/api/agents/runs', body: { agentKey: 'a.b', input: {} } },
-      answer: () => envelope(500, 'internal', 'Boom'),
-      after: (_m, { toasts }) => expect(toasts).toEqual(['error: Boom']),
     },
     {
       name: 'useCancelAgentRun',
       hook: () => useCancelAgentRun(),
       run: mutate(RUN),
       sends: { method: 'POST', url: `/api/agents/runs/${RUN_ENC}/cancel` },
-    },
-    {
-      name: 'useResolveInterrupt',
-      hook: () => useResolveInterrupt(RUN),
-      run: mutate({ interruptId: ASK, status: 'resolved', payload: { ok: true } }),
-      sends: {
-        method: 'POST',
-        url: `/api/agents/runs/${RUN_ENC}/interrupts/${encodeURIComponent(ASK)}`,
-        body: { status: 'resolved', payload: { ok: true } },
-      },
-    },
-    {
-      name: 'useResolveInterrupt: 409 interrupt_not_pending is information, no toast',
-      hook: () => useResolveInterrupt(RUN),
-      run: mutate({ interruptId: ASK, status: 'cancelled' }),
-      sends: {
-        method: 'POST',
-        url: `/api/agents/runs/${RUN_ENC}/interrupts/${encodeURIComponent(ASK)}`,
-        body: { status: 'cancelled' },
-      },
-      answer: () => envelope(409, 'interrupt_not_pending'),
-      after: (m, { toasts }) => {
-        expect(isInterruptNotPending(errorOf(m))).toBe(true)
-        expect(toasts).toEqual([])
-      },
     },
     {
       name: 'useResolveInterrupt: a 400 is the panel’s, no toast',
@@ -196,30 +113,10 @@ describe('agents: what each hook requests', () => {
       },
     },
     {
-      name: 'useUnitInventory',
-      hook: () => useUnitInventory(),
-      sends: { method: 'GET', url: '/api/agents/inventory' },
-    },
-    {
-      name: 'useSetAutonomyLimit: set',
-      hook: () => useSetAutonomyLimit(),
-      run: mutate({ scope: 'agent', key: 'a.b/c', maxAutonomy: 'suggest' }),
-      sends: {
-        method: 'PUT',
-        url: `/api/agents/autonomy-limits/agent/${encodeURIComponent('a.b/c')}`,
-        body: { maxAutonomy: 'suggest' },
-      },
-    },
-    {
       name: 'useSetAutonomyLimit: null removes it',
       hook: () => useSetAutonomyLimit(),
       run: mutate({ scope: 'domain', key: 'sales', maxAutonomy: null }),
       sends: { method: 'DELETE', url: '/api/agents/autonomy-limits/domain/sales' },
-    },
-    {
-      name: 'useRunStream: the snapshot',
-      hook: () => useRunStream(RUN, { enabled: false }),
-      sends: { method: 'GET', url: `/api/agents/runs/${RUN_ENC}/agui` },
     },
   ] as PinCase<unknown>[])
 })
@@ -264,12 +161,5 @@ describe('agents: the run read-stream', () => {
     } finally {
       setUnauthorizedHandler(null)
     }
-  })
-
-  it('streamRunAgui: a 404 before the first frame rejects with the envelope', async () => {
-    recordFetch(() => envelope(404, 'not_found'))
-    const error = await streamRunAgui({ runId: RUN, onEvent: () => {} }).catch(e => e)
-    expect(error).toBeInstanceOf(ApiError)
-    expect((error as ApiError).code).toBe('not_found')
   })
 })

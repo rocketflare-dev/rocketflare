@@ -1,4 +1,5 @@
 // @vitest-fixture-agents
+// @vitest-first
 /**
  * The route conformance suites (`../../src/conformance/routes/<area>.ts`) over the app's routes, a
  * kit check: every route, through every middleware, held to the contracts the CLI calls. The host
