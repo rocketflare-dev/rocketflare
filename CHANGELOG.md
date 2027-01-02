@@ -7,6 +7,11 @@ copy of the kit forward without recreating anything its owner deleted.
 If you are running a copy: `pnpm kit:upgrade` tells you which of these you are missing. The 0.x
 notes are on the [`0.52` branch](https://github.com/rocketflare-dev/rocketflare/tree/0.52/docs/upgrades).
 
+## 1.32.0 — 2027-01-02
+
+An app's README and context files are its own, several plugins are added in one go with `--no-checks`, and a change to documents alone no longer needs the full gate before a push.
+[Porting note](docs/upgrades/1.32.0.md).
+
 ## 1.31.0 — 2027-01-01
 
 `pnpm gate` and `pnpm test` write where their time went and which test failed, as JSON lines any CI can collect, and the evals use a Postgres that is already running before they start Docker.
