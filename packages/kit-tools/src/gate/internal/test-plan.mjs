@@ -229,21 +229,28 @@ const LANE_WEIGHTS = {
 }
 
 /**
- * Lanes run only when their whole workers fill this much of the cores to share: what rounding down
- * leaves idle is lost to every lane. At 8 cores the kit's four lanes got one worker each, 4 of 6,
- * and took 206-213 s against 151-162 s in turn; an app's two get 3 and 2, 5 of 6, and took
- * 114-119 s against 131-132 s.
+ * A lane for each step is used only when their whole workers fill this much of the cores to share:
+ * what rounding down leaves idle is lost to every lane. At 8 cores an app's two lanes get 3 and 2,
+ * 5 of 6, and took 114-119 s against 131-132 s in turn; the kit's four would get one worker each.
  */
 const LANE_FILL = 0.75
 
 /**
- * The vitest workers each lane of `steps` gets, or null when the steps run in turn: a small
- * machine, one lane, a remote target (its small compute), a worker count or an order someone chose
- * (`TEST_MAX_WORKERS`, `TEST_PARALLEL=off`), or too few cores to share out
- * (`LANE_FILL`). Together the lanes leave two cores free.
+ * Where four lanes are too many, two: the steps on a database in turn, and beside them the ones on
+ * none. They share every core: on an 8-core CI machine 3 and 5 workers took 178-215 s, 3 and 4
+ * took 188-209 s, and the steps in turn 228-239 s (6 workers; 8 were no faster).
+ */
+const TWO_LANES = { db: 3, none: 5 }
+const twoLaneOf = step => (laneOf(step).endsWith('db') ? 'db' : 'none')
+
+/**
+ * The vitest workers each lane of `steps` gets, and the lane of a step, or null when the steps run
+ * in turn: a small machine, one lane, a remote target (its small compute), or a worker count or an
+ * order someone chose (`TEST_MAX_WORKERS`, `TEST_PARALLEL=off`). Lanes of their own leave two cores
+ * free; too few cores for that (`LANE_FILL`), and the steps share two lanes (`TWO_LANES`).
  * @param {{ target: string, steps: { projects?: string[] }[] }} plan
  * @param {{ cores: number, kitOnly: boolean, env?: Record<string, string | undefined> }} machine
- * @returns {Record<string, number> | null}
+ * @returns {{ workers: Record<string, number>, laneOf: (step: { projects?: string[] }) => string } | null}
  */
 export function laneWorkers({ target, steps }, { cores, kitOnly, env = {} }) {
   const lanes = [...new Set(steps.map(laneOf))]
@@ -253,8 +260,15 @@ export function laneWorkers({ target, steps }, { cores, kitOnly, env = {} }) {
   const total = lanes.reduce((n, l) => n + weights[l], 0)
   const free = cores - 2
   const workers = lanes.map(l => Math.max(1, Math.floor((free * weights[l]) / total)))
-  if (workers.reduce((n, w) => n + w, 0) < LANE_FILL * free) return null
-  return Object.fromEntries(lanes.map((l, i) => [l, Math.min(10, workers[i])]))
+  if (workers.reduce((n, w) => n + w, 0) >= LANE_FILL * free) {
+    return {
+      workers: Object.fromEntries(lanes.map((l, i) => [l, Math.min(10, workers[i])])),
+      laneOf,
+    }
+  }
+  if (new Set(steps.map(twoLaneOf)).size < 2) return null
+  const db = Math.floor((cores * TWO_LANES.db) / (TWO_LANES.db + TWO_LANES.none))
+  return { workers: { db, none: cores - db }, laneOf: twoLaneOf }
 }
 
 /**

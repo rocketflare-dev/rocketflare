@@ -25,7 +25,6 @@ import {
   DEFAULT_TEST_PORTS,
   envTestDatabasePort,
   failureHint,
-  laneOf,
   laneWorkers,
   PARALLEL_CORES,
   parseTestList,
@@ -364,7 +363,9 @@ describe('pnpm test: the lanes', () => {
     return p
   }
 
-  it('no two lanes share a test database, whatever the plan', () => {
+  it.each([8, 18])('no two lanes share a test database, whatever the plan (%i cores)', cores => {
+    const lanes = laneWorkers(kit(), { cores, kitOnly: true })
+    if (!lanes) throw new Error('the steps run in turn')
     // Which database a project migrates: the app's, or the package tests' own.
     const database = (project: string) => (project.startsWith('pkg-') ? 'kit' : 'app')
     const opens = /^(pkg-|kit-only-)?api(-|$)|^driver$/
@@ -376,32 +377,30 @@ describe('pnpm test: the lanes', () => {
     if ('error' in suites) throw new Error(suites.error)
     for (const step of [...kit().steps, ...suites.steps]) {
       for (const project of (step.projects ?? []).filter(p => opens.test(p))) {
-        const lanes = lanesOf.get(database(project)) ?? new Set()
-        lanesOf.set(database(project), lanes.add(laneOf(step)))
+        const seen = lanesOf.get(database(project)) ?? new Set()
+        lanesOf.set(database(project), seen.add(lanes.laneOf(step)))
       }
     }
-    expect(lanesOf).toEqual(
-      new Map([
-        ['app', new Set(['app-db'])],
-        ['kit', new Set(['kit-db'])],
-      ])
-    )
+    expect([...lanesOf].map(([name, seen]) => [name, seen.size])).toEqual([
+      ['app', 1],
+      ['kit', 1],
+    ])
   })
 
   it('shares the cores out, two left free, no lane without a worker', () => {
     for (const cores of [9, 10, 16, 18, 64]) {
-      const lanes = Object.values(laneWorkers(kit(), { cores, kitOnly: true }) ?? {})
+      const lanes = Object.values(laneWorkers(kit(), { cores, kitOnly: true })?.workers ?? {})
       expect(lanes).toHaveLength(4)
       expect(Math.min(...lanes)).toBeGreaterThanOrEqual(1)
       expect(lanes.reduce((n, w) => n + w, 0)).toBeLessThanOrEqual(cores - 2)
     }
   })
 
-  it('runs in turn where the lanes would leave many of the cores idle', () => {
+  it('shares two lanes where four would leave many of the cores idle', () => {
     const app = planTests({}, { kitOnly: false, fixture: false })
     if ('error' in app) throw new Error(app.error)
-    expect(laneWorkers(kit(), { cores: 8, kitOnly: true })).toBeNull()
-    expect(laneWorkers(app, { cores: 8, kitOnly: false })).toEqual({ 'app-db': 3, app: 2 })
+    expect(laneWorkers(kit(), { cores: 8, kitOnly: true })?.workers).toEqual({ db: 3, none: 5 })
+    expect(laneWorkers(app, { cores: 8, kitOnly: false })?.workers).toEqual({ 'app-db': 3, app: 2 })
   })
 
   it('runs in turn on a small machine, a remote target, or when told to', () => {

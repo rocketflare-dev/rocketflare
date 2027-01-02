@@ -437,11 +437,11 @@ const keepGoing = Boolean(taken.kit)
 // With the container, the steps on no database go there, where the tests that start git are, and
 // the rest run here beside them: the machine has more cores than its Docker VM.
 const inBox = step => Boolean(box) && ['app', 'kit'].includes(laneOf(step))
-const workers = laneWorkers(
+const lanes = laneWorkers(
   { ...plan, steps: plan.steps.filter(s => !inBox(s)) },
   { cores: availableParallelism(), kitOnly, env: process.env }
 )
-const inTurn = process.env.TEST_PARALLEL === 'off' || !(box || workers)
+const inTurn = process.env.TEST_PARALLEL === 'off' || !(box || lanes)
 let interrupted = false
 
 /**
@@ -499,7 +499,8 @@ async function takeStep(step, i) {
       : step.command
   const startedMs = Date.now()
   const boxed = inBox(step)
-  const count = process.env.TEST_MAX_WORKERS || (boxed ? box.workers : workers?.[laneOf(step)])
+  const count =
+    process.env.TEST_MAX_WORKERS || (boxed ? box.workers : lanes?.workers[lanes.laneOf(step)])
   const env = {
     ...(count ? { TEST_MAX_WORKERS: String(count) } : {}),
     ...(silent ? { [RUN_REPORTS_ENV]: reportsDir } : {}),
@@ -585,10 +586,10 @@ process.on('SIGINT', () => {
   interrupted = true
 })
 const laneFor = step =>
-  inTurn ? 'all' : inBox(step) ? 'container' : workers ? laneOf(step) : 'here'
+  inTurn ? 'all' : inBox(step) ? 'container' : lanes ? lanes.laneOf(step) : 'here'
 const numbered = plan.steps.map((step, i) => ({ step, i, lane: laneFor(step) }))
 if (!inTurn) {
-  const counts = Object.entries({ ...workers, ...(box ? { container: box.workers } : {}) })
+  const counts = Object.entries({ ...lanes?.workers, ...(box ? { container: box.workers } : {}) })
   console.log(
     `· steps side by side (workers: ${counts.map(([lane, n]) => `${lane} ${n}`).join(', ')}), ` +
       'each output printed when its step ends; TEST_PARALLEL=off runs them in turn'
