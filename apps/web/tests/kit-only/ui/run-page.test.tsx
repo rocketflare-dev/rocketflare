@@ -39,15 +39,10 @@ import {
   requestBody,
   stubFetch,
 } from '../../ui/helpers/renderWithProviders'
+import { kitUiWithFixtureAgents } from './helpers/fixture-agents'
 
 // The kit's query families as the app's UI assembly merges them: the app's view of the keys.
 const { queryKeys } = kitUi
-
-vi.mock('@rocketflare/shared/plugins', async importOriginal =>
-  (await import('@rocketflare/kit-testkit/fixtures/fixture-agents')).withFixtureShared(
-    await importOriginal()
-  )
-)
 
 const RUN_ID = '99999999-9999-4999-8999-999999999999'
 const ASK_ID = '77777777-7777-4777-8777-777777777777'
@@ -191,7 +186,11 @@ function mount(routes: RouteTable = {}, options: { socket?: boolean; session?: o
   )
   const { queryClient } = renderWithProviders(
     options.socket ? <WebSocketProvider>{ui}</WebSocketProvider> : ui,
-    { session: makeSession(options.session ?? {}), route: `/agents/runs/${RUN_ID}` }
+    {
+      session: makeSession(options.session ?? {}),
+      route: `/agents/runs/${RUN_ID}`,
+      kitUi: kitUiWithFixtureAgents,
+    }
   )
   return { fetchMock, queryClient }
 }

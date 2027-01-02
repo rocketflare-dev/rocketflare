@@ -194,7 +194,10 @@ async function write(text: string) {
 }
 
 beforeEach(() => closeChatPanel(KIND))
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+})
 
 describe('a chat about what the page shows', () => {
   it('opens a thread about it with the first message, sending ids, the hint and their words', async () => {
@@ -504,6 +507,7 @@ describe('what the page holds is let go', () => {
   })
 
   it('not before a call approved before a reload has said how it went', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
     const { s, held } = approvable(undefined, { open: { conversation } })
     held.ask = { ...ask, status: 'resolved', answeredAt: new Date().toISOString() }
     s.messages.push(message('user', 'Publish'), askedMessage())
@@ -512,7 +516,9 @@ describe('what the page holds is let go', () => {
     mount({ ...props, onToolFinished: event => tools.push(event) })
     await waitFor(() => expect(states).toEqual(['waiting', 'running']))
     held.ask = { ...held.ask, failed: false, outcome: 'Published.' }
-    await waitFor(() => expect(states.at(-1)).toBe('idle'), { timeout: 4_000 })
+    // The panel asks again every 2 s.
+    await act(() => vi.advanceTimersByTimeAsync(2_000))
+    await waitFor(() => expect(states.at(-1)).toBe('idle'))
     // The page hears of the change it made.
     expect(tools).toMatchObject([{ name: 'deck_publish', summary: 'Published.', changed: true }])
   })

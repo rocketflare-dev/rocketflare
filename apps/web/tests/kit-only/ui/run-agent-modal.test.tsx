@@ -8,6 +8,18 @@
  * without a hand-written form lands on), and the JSON textarea. Typing must keep the same input mounted: `schemaForm`
  * returns a new `Component` per call, so the modal builds the form once, and a regression here is
  * an input that loses focus after every keystroke.
+ *
+ * Then the two registries a unit's agent reaches through its UI half, in this file because both need
+ * the fixture plugin in the barrel before the app loads, and one mocking file loads the app once:
+ *
+ * - **Every page that opens "Run <agent>" gives it the APP's forms registry**: the agents list, an
+ *   agent's page and Home's runs section. There `formFor` answers a marker form for every agent, so
+ *   a caller that built its own registry, or passed none, shows the fixture agent's schema field
+ *   instead and fails.
+ * - **The outputs registry (`pages/agents/outputs`) as the run page's Output tab reads it**: a unit's
+ *   typed view for its agent (`UiPlugin.agentOutputs`, its component from a lazy module) renders a
+ *   settled output that parses, with a raw JSON view in its menu; one that does not parse falls
+ *   through to the JSON. An example agent's own view is its example's test, in `packages/kit-examples`.
  */
 
 import { FIXTURE_AGENT, FIXTURE_AGENT_B } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
@@ -16,18 +28,28 @@ import type { AgentForm } from '@rocketflare/kit-ui/components/agents/forms/type
 import { RunAgentModal } from '@rocketflare/kit-ui/components/agents/RunAgentModal'
 import { useToastStore } from '@rocketflare/kit-ui/components/shared'
 import { fireEvent, screen, waitFor } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { Route, Routes } from 'react-router'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
+import { kitUi } from '@/ui/kit'
+import AgentPage from '@/ui/pages/agents/AgentPage'
+import AgentsPage from '@/ui/pages/agents/AgentsPage'
 import { formFor } from '@/ui/pages/agents/forms'
+import HomeRuns from '@/ui/pages/agents/HomeRuns'
+import { RunOutputTab } from '@/ui/pages/agents/run/output/RunOutputTab'
 import {
   errorResponse,
   IDS,
   jsonResponse,
   makeSession,
+  paged,
   renderWithProviders,
   requestBody,
   stubFetch,
 } from '../../ui/helpers/renderWithProviders'
+
+// The kit's query families as the app's UI assembly merges them: the app's view of the keys.
+const { queryKeys } = kitUi
 
 vi.mock('@rocketflare/shared/plugins', async importOriginal =>
   (await import('@rocketflare/kit-testkit/fixtures/fixture-agents')).withFixtureShared(
@@ -35,11 +57,20 @@ vi.mock('@rocketflare/shared/plugins', async importOriginal =>
   )
 )
 
-/** A plugin's hand-written form for the second fixture agent: one text box, posted as `{ topic }`. */
+/** The app's forms registry, its `formFor` a spy over the real one. */
+vi.mock('@/ui/pages/agents/forms', async importOriginal => {
+  const actual = await importOriginal<typeof import('@/ui/pages/agents/forms')>()
+  return { ...actual, formFor: vi.fn(actual.formFor) }
+})
+
+/**
+ * A plugin's hand-written form for the second fixture agent (one text box, posted as `{ topic }`),
+ * and its output view for the first: `{ answer }`, shown as a paragraph.
+ */
 vi.mock('@/plugins/ui', async importOriginal => {
   const actual = await importOriginal<typeof import('@/plugins/ui')>()
   const { z } = await import('zod')
-  const { createElement } = await import('react')
+  const { createElement, lazy } = await import('react')
   const pluginForm = {
     initial: '',
     schema: z
@@ -55,11 +86,18 @@ vi.mock('@/plugins/ui', async importOriginal => {
         }),
       ]),
   }
+  const View = lazy(async () => ({
+    default: ({ output }: { output: { answer: string } }) =>
+      createElement('p', null, `Answer: ${output.answer}`),
+  }))
   const plugins = [
     ...actual.uiPlugins,
     {
       shared: { id: 'fixture', label: 'Fixture' },
       agentForms: { 'fixture-agent-b': pluginForm },
+      agentOutputs: {
+        'fixture-agent': { schema: z.object({ answer: z.string().min(1) }), Component: View },
+      },
     },
   ]
   return { ...actual, UI_PLUGINS: plugins, uiPlugins: plugins }
@@ -313,5 +351,125 @@ describe('RunAgentModal with a registry of its own', () => {
     mount({ agent, formFor: createFormFor({ [FIXTURE_AGENT]: handWritten }) })
     expect(await screen.findByText('A hand-written form')).toBeInTheDocument()
     expect(screen.queryByLabelText(/Question/)).toBeNull()
+  })
+})
+
+const AGENTS = {
+  items: [
+    {
+      key: FIXTURE_AGENT,
+      title: 'Fixture agent',
+      description: 'A test fixture agent.',
+      promptKey: FIXTURE_AGENT,
+      exclusive: true,
+      inputJsonSchema: {
+        type: 'object',
+        properties: { text: { type: 'string', title: 'Fixture text' } },
+        required: ['text'],
+      },
+    },
+  ],
+}
+
+const ROUTES = {
+  '/api/agents': AGENTS,
+  '/api/agents/runs': paged([]),
+  '/api/agents/stats': { since: '2025-05-02T00:00:00Z', items: [] },
+  '/api/agents/interrupts': paged([]),
+}
+
+function expectAppForm() {
+  return screen.findByText('The app registry form').then(found => {
+    expect(found).toBeInTheDocument()
+    expect(screen.queryByLabelText(/Fixture text/)).toBeNull()
+    expect(vi.mocked(formFor)).toHaveBeenCalledWith(expect.objectContaining({ key: FIXTURE_AGENT }))
+  })
+}
+
+describe("the run modal's callers pass the app's forms registry", () => {
+  const marker: AgentForm = {
+    initial: '',
+    schema: z.string(),
+    Component: () => <p>The app registry form</p>,
+  }
+  beforeEach(() => {
+    vi.mocked(formFor).mockClear()
+    vi.mocked(formFor).mockImplementation(() => marker)
+  })
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    // Back to the real registry.
+    vi.mocked(formFor).mockReset()
+  })
+
+  it('the agents list', async () => {
+    stubFetch(ROUTES)
+    renderWithProviders(
+      <Routes>
+        <Route path="/agents" element={<AgentsPage />} />
+      </Routes>,
+      { session: makeSession(), route: '/agents' }
+    )
+    fireEvent.click(await screen.findByRole('button', { name: 'Run Fixture agent' }))
+    await expectAppForm()
+  })
+
+  it("an agent's page", async () => {
+    stubFetch(ROUTES)
+    renderWithProviders(
+      <Routes>
+        <Route path="/agents/:agentKey" element={<AgentPage />} />
+      </Routes>,
+      { session: makeSession(), route: `/agents/${FIXTURE_AGENT}` }
+    )
+    fireEvent.click(await screen.findByRole('button', { name: 'Run' }))
+    await expectAppForm()
+  })
+
+  it("Home's runs section", async () => {
+    const days = Array.from({ length: 14 }, (_, i) => ({
+      date: `2025-05-${String(i + 10).padStart(2, '0')}`,
+      succeeded: 0,
+      failed: 0,
+      cancelled: 0,
+      active: 0,
+    }))
+    const summary = {
+      chat: null,
+      agents: { previous: { runs: 0, succeeded: 0 }, byAgent: [], days, recent: [] },
+      knowledge: null,
+      team: null,
+      spend: null,
+      activity: null,
+    }
+    stubFetch({ 'GET /api/home/summary': summary, 'GET /api/agents': AGENTS })
+    const { queryClient } = renderWithProviders(<HomeRuns />, { session: makeSession() })
+    queryClient.setQueryData(queryKeys.home.summary, summary)
+    fireEvent.click(await screen.findByRole('button', { name: 'Fixture agent' }))
+    await expectAppForm()
+  })
+})
+
+const tab = (output: unknown) =>
+  renderWithProviders(
+    <RunOutputTab agentKey={FIXTURE_AGENT} runId={RUN_ID} pending={false} output={output} />,
+    { session: makeSession() }
+  )
+
+describe('the outputs registry', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it("renders a unit's typed view of the output, loaded from its lazy module", async () => {
+    stubFetch({ '/api/feedback': { items: [] } })
+    tab({ answer: 'Volcanoes erupt.' })
+    expect(await screen.findByText('Answer: Volcanoes erupt.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Show raw JSON' })).toBeInTheDocument()
+  })
+
+  it('shows an output its schema refuses as JSON', async () => {
+    stubFetch({ '/api/feedback': { items: [] } })
+    tab({ unexpected: true })
+    expect(await screen.findByText(/"unexpected": true/)).toBeInTheDocument()
+    expect(screen.queryByText(/^Answer:/)).not.toBeInTheDocument()
   })
 })

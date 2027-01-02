@@ -8,7 +8,7 @@ import type { HomeSummary } from '@rocketflare/kit-contracts/home'
 import { FIXTURE_AGENT } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
 import { chartDays, runHeadline, runMeta } from '@rocketflare/kit-ui/components/agents/home-runs'
 import { fireEvent, screen, waitFor } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { kitUi } from '@/ui/kit'
 import HomeRuns from '@/ui/pages/agents/HomeRuns'
 import {
@@ -19,15 +19,10 @@ import {
   renderWithProviders,
   stubFetch,
 } from '../../ui/helpers/renderWithProviders'
+import { kitUiWithFixtureAgents } from './helpers/fixture-agents'
 
 // The kit's query families as the app's UI assembly merges them: the app's view of the keys.
 const { queryKeys } = kitUi
-
-vi.mock('@rocketflare/shared/plugins', async importOriginal =>
-  (await import('@rocketflare/kit-testkit/fixtures/fixture-agents')).withFixtureShared(
-    await importOriginal()
-  )
-)
 
 const RUN_A = '99999999-9999-4999-8999-999999999991'
 const RUN_B = '99999999-9999-4999-8999-999999999992'
@@ -97,7 +92,7 @@ function render(
   session = makeSession()
 ) {
   const fetch = stubFetch({ 'GET /api/home/summary': data, ...routes })
-  const result = renderWithProviders(<HomeRuns />, { session })
+  const result = renderWithProviders(<HomeRuns />, { session, kitUi: kitUiWithFixtureAgents })
   result.queryClient.setQueryData(queryKeys.home.summary, data)
   return { fetch, ...result }
 }

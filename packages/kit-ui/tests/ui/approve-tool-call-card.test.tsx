@@ -10,7 +10,7 @@ import {
   requestBody,
   stubFetch,
 } from '@rocketflare/kit-testkit/integration'
-import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   approvalOutcome,
@@ -57,7 +57,10 @@ const render = (current = true, continueAfterApproval?: (approvalId: string) => 
     />
   )
 
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+})
 
 describe('the chat approval card', () => {
   it('puts the service’s own question after Approve, and answers with the choice pressed', async () => {
@@ -179,6 +182,7 @@ describe('the chat approval card', () => {
   })
 
   it('says an approved call is running until its result comes, or is not coming', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
     const running = { status: 'resolved', failed: null, outcome: null }
     let answer = approval({ ...running, answeredAt: new Date().toISOString() })
     stubFetch({ [`GET ${PATH}`]: () => jsonResponse(answer) })
@@ -186,7 +190,9 @@ describe('the chat approval card', () => {
     await screen.findByText('Approved. Running…')
     expect(screen.queryByRole('button')).toBeNull()
     answer = approval({ ...running, failed: false, outcome: 'Sent' })
-    await screen.findByText('Approved: Sent', undefined, { timeout: 4_000 })
+    // The card asks again every 2 s.
+    await act(() => vi.advanceTimersByTimeAsync(2_000))
+    await screen.findByText('Approved: Sent')
     view.unmount()
 
     answer = approval({ ...running, answeredAt: '2026-12-22T10:01:00.000Z' })
