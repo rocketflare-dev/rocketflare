@@ -44,6 +44,9 @@ name: Kit
 # does not deploy (deploy.yml's guard says so and skips), and a deploy of a copy must not wait on a
 # plugin installed from another repository.
 #
+# A fork's pull request runs on GitHub's own machines, whatever `RF_RUNNER` names: every `runs-on`
+# says so, here and in each workflow a pull request can start (tests/kit-only/ci-workflows.test.ts).
+#
 # Pull requests only. A push to main runs ci.yml's gate alone: every job here already ran on the
 # pull request's merge with its base. The copy jobs need kit-checks (it decides which run), so a red
 # kit-checks skips them: the fix re-runs everything anyway.
@@ -60,7 +63,7 @@ permissions:
 jobs:
   kit-checks:
     name: Kit checks
-    runs-on: ${{ vars.RF_RUNNER || 'ubuntu-latest' }}
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || vars.RF_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 10
     outputs:
       count: ${{ steps.plugins.outputs.count }}
@@ -157,7 +160,7 @@ jobs:
     name: Gate on a renamed copy, then without its examples
     needs: kit-checks
     if: needs.kit-checks.outputs.renamed != 'false'
-    runs-on: ${{ vars.RF_RUNNER || 'ubuntu-latest' }}
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || vars.RF_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -260,7 +263,7 @@ jobs:
     name: Gate on a renamed copy with an edited package
     needs: kit-checks
     if: needs.kit-checks.outputs.exit != 'false'
-    runs-on: ${{ vars.RF_RUNNER || 'ubuntu-latest' }}
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || vars.RF_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -306,7 +309,7 @@ jobs:
     name: Gate with the CI plugins
     needs: kit-checks
     if: needs.kit-checks.outputs.count != '0' && needs.kit-checks.outputs.plugins != 'false'
-    runs-on: ${{ vars.RF_RUNNER || 'ubuntu-latest' }}
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || vars.RF_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -355,7 +358,7 @@ jobs:
         env:
           DATABASE_URL: postgresql://test:test@localhost:5433/rocketflare_test
         run: |
-          docker compose -f apps/web/docker-compose.test.yml up -d --wait
+          pnpm test:db:up
           pnpm db:migrate:ci
       # What the gate does not hold. Its typecheck step compiles every plugin, so not here.
       - name: pnpm plugin check

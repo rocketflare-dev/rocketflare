@@ -93,6 +93,10 @@ import {
 import { openTimings, slowestTests, suiteParts } from '../src/gate/timings.mjs'
 import { pluginContent } from '../src/gate/untested-change.mjs'
 
+// How the gate stops the tests when typecheck fails beside them. Its default ends the process with
+// no exit handler run, which would leave the test container running and the lock file behind.
+process.once('SIGTERM', () => process.exit(143))
+
 const startedAt = Date.now()
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..')
 const timings = openTimings(ROOT)

@@ -17,6 +17,7 @@ import {
   kitAppFailureLines,
   kitAppTypecheckPlan,
   parseGateArgs,
+  stepsSideBySide,
 } from '../../src/gate/gate-lib.mjs'
 import { hostGitDir } from '../../src/gate/host-git.mjs'
 import type { TestPlan } from '../../src/gate/internal/test-plan.d.mts'
@@ -261,6 +262,22 @@ describe('pnpm gate', () => {
     expect(parseGateArgs(['--fast'])).toMatchObject({
       error: expect.stringMatching(/unknown option/),
     })
+  })
+})
+
+describe('pnpm gate: two steps side by side', () => {
+  const whole = { steps: GATE_STEPS.map(s => s.id), whole: true, cores: 8, terminal: false }
+
+  it('runs typecheck beside the tests where there are cores to share', () => {
+    expect(stepsSideBySide(whole)).toEqual(['typecheck', 'test'])
+  })
+
+  it('runs every step in turn on a small machine, at a terminal, over a part, or when told to', () => {
+    expect(stepsSideBySide({ ...whole, cores: PARALLEL_CORES - 1 })).toBeNull()
+    expect(stepsSideBySide({ ...whole, terminal: true })).toBeNull()
+    expect(stepsSideBySide({ ...whole, whole: false })).toBeNull()
+    expect(stepsSideBySide({ ...whole, steps: ['lint', 'test'] })).toBeNull()
+    expect(stepsSideBySide({ ...whole, env: { GATE_PARALLEL: 'off' } })).toBeNull()
   })
 })
 

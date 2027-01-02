@@ -39,7 +39,8 @@ conformance suites: `packages/kit-testkit/README.md`.
 - Run web tests through `pnpm test`, not `vitest` directly: it adds the kit checks and the database
   URL. One heavy run at a time on a machine; a second one waits on a lock
 - With the cores to share, a full run's steps run side by side, each output printed when its step ends.
-  `TEST_PARALLEL=off` runs them in turn
+  `TEST_PARALLEL=off` runs them in turn. With eight cores and no terminal, `pnpm gate` also runs
+  typecheck beside the tests: a type error stops them, and `GATE_PARALLEL=off` runs the two in turn
 - Every checkout shares the server on :5433 and has its own database there, named from its path;
   `pnpm test:db:prune` drops those of removed checkouts
 - **No Docker**: a Postgres 17 with pgvector already running at `.env.test`'s `DATABASE_URL` is used as it

@@ -104,10 +104,11 @@ env:
 jobs:
   resolve:
     name: Resolve the kit ref and the plugins
-    runs-on: ${{ vars.RF_RUNNER || 'ubuntu-latest' }}
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || vars.RF_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 10
     outputs:
       kit_ref: ${{ steps.kit.outputs.kit_ref }}
+      docker: ${{ steps.kit.outputs.docker }}
       plugins_ref: ${{ steps.plugins.outputs.plugins_ref }}
       matrix: ${{ steps.plugins.outputs.matrix }}
     steps:
@@ -142,6 +143,14 @@ jobs:
           if [ -z "$ref" ]; then echo "::error::no kit ref to prove against"; exit 1; fi
           echo "kit ref: $ref"
           echo "kit_ref=$ref" >> "$GITHUB_OUTPUT"
+          # 1.31.0 is the first release that can use a Postgres already running. A branch or a sha is
+          # taken to be newer.
+          docker=false
+          if echo "$ref" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$' &&
+            [ "$(printf '%s\n1.31.0\n' "$ref" | sort -V | head -n 1)" != 1.31.0 ]; then
+            docker=true
+          fi
+          echo "docker=$docker" >> "$GITHUB_OUTPUT"
       - id: plugins
         env:
           PLUGINS: ${{ inputs.plugins }}
@@ -158,7 +167,8 @@ jobs:
   plugin:
     name: matrix ${{ matrix.id }}
     needs: resolve
-    runs-on: ${{ vars.RF_RUNNER || 'ubuntu-latest' }}
+    # An older kit starts its test database with Docker alone, which not every runner has.
+    runs-on: ${{ (github.event.pull_request.head.repo.fork || needs.resolve.outputs.docker == 'true') && 'ubuntu-latest' || vars.RF_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 45
     strategy:
       fail-fast: false # which plugin broke is the whole diagnosis
@@ -219,7 +229,12 @@ jobs:
       - id: db
         name: Start the test database
         working-directory: kit
-        run: docker compose -f apps/web/docker-compose.test.yml up -d --wait
+        run: |
+          if [ -f packages/kit-tools/bin/test-db-up.mjs ]; then
+            pnpm test:db:up
+          else
+            docker compose -f apps/web/docker-compose.test.yml up -d --wait
+          fi
       # As an adopter does it: `plugin add` from the released tag, then the HOST generates the
       # migration (§16), one per plugin and named for it. Requirements come first (`installs` is
       # in install order); `--allow-dirty` after the first, because the previous install left files.
@@ -331,7 +346,7 @@ jobs:
     name: Summary
     needs: [resolve, plugin]
     if: always() && needs.resolve.result == 'success'
-    runs-on: ${{ vars.RF_RUNNER || 'ubuntu-latest' }}
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || vars.RF_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 5
     outputs:
       results: ${{ steps.summary.outputs.results }}

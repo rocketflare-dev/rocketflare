@@ -5,7 +5,7 @@ name: CI
 # check of its own beyond gitleaks, so what passes here is exactly what passes on a laptop. Keep
 # it that way.
 #
-# `pnpm test` (the gate's `test` step) starts the test Postgres from
+# `pnpm test` (the gate's `test` step) uses the Postgres the machine already runs, or starts the one in
 # `apps/web/docker-compose.test.yml` itself. No `services:` block, no restart hack: the compose file is the one
 # definition of the test database.
 #
@@ -32,7 +32,8 @@ concurrency:
 jobs:
   gate:
     name: Gate
-    runs-on: ${{ vars.RF_RUNNER || 'ubuntu-latest' }}
+    # A fork's code runs on GitHub's own machines, whatever `RF_RUNNER` names.
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || vars.RF_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 15
     # Nothing in this job writes. deploy.yml's `ci` job grants the same: a called workflow may not
     # ask for more than its caller grants.
@@ -45,7 +46,8 @@ jobs:
           persist-credentials: false
           fetch-depth: 0 # full history for the gitleaks scan
       # The test Postgres image, pulled in the background while pnpm installs (~15-20 s a run). Whatever
-      # has not arrived by the time `pnpm test` runs `docker compose up`, that pulls itself.
+      # has not arrived by the time `pnpm test` runs `docker compose up`, that pulls itself. On a machine
+      # without Docker it does nothing.
       - name: Pre-pull the test database image
         run: |
           nohup docker compose -f apps/web/docker-compose.test.yml pull --quiet \
