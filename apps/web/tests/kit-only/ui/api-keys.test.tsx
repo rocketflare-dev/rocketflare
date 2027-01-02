@@ -43,7 +43,7 @@ describe('Settings → API keys', () => {
   it('lists keys by prefix with active/revoked status', async ({ skip }) => {
     const session = keeper()
     if (!session) return skip(NO_KEEPER)
-    stubFetch({
+    const fetchMock = stubFetch({
       '/api/keys': paged([
         key('77777777-7777-4777-8777-777777777777', 'Deploy', null),
         key('88888888-8888-4888-8888-888888888888', 'Old', now),
@@ -51,6 +51,7 @@ describe('Settings → API keys', () => {
     })
     renderWithProviders(<ApiKeys />, { session })
     expect(await screen.findByText('rocketflare_deploy…')).toBeInTheDocument()
+    expect(fetchMock.mock.calls.map(([url]) => url)).toContain('/api/keys?page=1')
     expect(screen.getByText('active')).toBeInTheDocument()
     expect(screen.getByText('revoked')).toBeInTheDocument()
     // Only the active key can be revoked

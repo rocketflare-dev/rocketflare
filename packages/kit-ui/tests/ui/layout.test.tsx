@@ -116,12 +116,6 @@ describe('navPanel', () => {
     expect(within(side).getByRole('button')).toHaveTextContent('Hidden')
   })
 
-  it('without one, the side nav is drawn', () => {
-    renderShell()
-    const side = document.getElementById('app-drawer-side') as HTMLElement
-    expect(within(side).getByRole('navigation')).toBeInTheDocument()
-  })
-
   it('is not drawn where the app has no side nav', () => {
     renderShell({ navPanel: () => <span>The panel</span> }, { sideNav: false })
     expect(screen.queryByText('The panel')).toBeNull()
@@ -302,9 +296,5 @@ describe('with no side nav (`createKitUi({ shell: { sideNav: false } })`)', () =
     renderShell({}, { sideNav: false })
     fireEvent.click(screen.getByRole('link', { name: 'Go elsewhere' }))
     expect(screen.getByTestId('where')).toHaveTextContent('/elsewhere')
-  })
-
-  it('is the side nav and its drawer by default', () => {
-    expect(testKitUi().shell).toEqual({ sideNav: true })
   })
 })

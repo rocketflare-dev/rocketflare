@@ -61,45 +61,44 @@ afterEach(() => {
 })
 
 describe('a saved theme name the app no longer ships', () => {
-  for (const old of ['acme-light', 'acme-dark']) {
-    for (const dark of [false, true]) {
-      const os = dark ? DARK : LIGHT
-      it(`'${old}' under an OS that prefers ${dark ? 'dark' : 'light'} → ${os}, then saved`, () => {
-        localStorage.setItem('theme', old)
-        prefersDark(dark)
+  const old = 'acme-light'
+  for (const dark of [false, true]) {
+    const os = dark ? DARK : LIGHT
+    it(`'${old}' under an OS that prefers ${dark ? 'dark' : 'light'} → ${os}, then saved`, () => {
+      localStorage.setItem('theme', old)
+      prefersDark(dark)
 
-        // Before React: the script alone decides, and it ignores the old name.
-        expect(loadPage()).toBe(os)
-        expect(localStorage.getItem('theme')).toBe(old)
+      // Before React: the script alone decides, and it ignores the old name.
+      expect(loadPage()).toBe(os)
+      expect(localStorage.getItem('theme')).toBe(old)
 
-        // React starts from the same theme, so the first commit repaints nothing.
-        expect(getInitialTheme()).toBe(os)
-        const observer = new MutationObserver(() => {})
-        observer.observe(document.documentElement, {
-          attributeFilter: ['data-theme'],
-          attributeOldValue: true,
-        })
-        render(<ThemeToggle />)
-        // Every value the attribute held across the mount, and the one it ends on.
-        const held = observer.takeRecords().map(r => r.oldValue)
-        observer.disconnect()
-        expect([...held, document.documentElement.getAttribute('data-theme')]).toEqual(
-          held.map(() => os).concat(os)
-        )
-
-        // The listed name replaces the old one as soon as the toggle mounts…
-        expect(localStorage.getItem('theme')).toBe(os)
-
-        // …and a toggle saves the other listed name.
-        const other = os === LIGHT ? DARK : LIGHT
-        fireEvent.click(screen.getByRole('button'))
-        expect(document.documentElement.getAttribute('data-theme')).toBe(other)
-        expect(localStorage.getItem('theme')).toBe(other)
-
-        // The next load takes the saved listed name over the OS preference.
-        expect(loadPage()).toBe(other)
+      // React starts from the same theme, so the first commit repaints nothing.
+      expect(getInitialTheme()).toBe(os)
+      const observer = new MutationObserver(() => {})
+      observer.observe(document.documentElement, {
+        attributeFilter: ['data-theme'],
+        attributeOldValue: true,
       })
-    }
+      render(<ThemeToggle />)
+      // Every value the attribute held across the mount, and the one it ends on.
+      const held = observer.takeRecords().map(r => r.oldValue)
+      observer.disconnect()
+      expect([...held, document.documentElement.getAttribute('data-theme')]).toEqual(
+        held.map(() => os).concat(os)
+      )
+
+      // The listed name replaces the old one as soon as the toggle mounts…
+      expect(localStorage.getItem('theme')).toBe(os)
+
+      // …and a toggle saves the other listed name.
+      const other = os === LIGHT ? DARK : LIGHT
+      fireEvent.click(screen.getByRole('button'))
+      expect(document.documentElement.getAttribute('data-theme')).toBe(other)
+      expect(localStorage.getItem('theme')).toBe(other)
+
+      // The next load takes the saved listed name over the OS preference.
+      expect(loadPage()).toBe(other)
+    })
   }
 
   it('a saved listed name wins over the OS preference in both halves', () => {

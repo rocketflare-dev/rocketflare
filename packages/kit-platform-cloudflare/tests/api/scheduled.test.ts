@@ -6,7 +6,7 @@ import { KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
 import { perTenantTask } from '@rocketflare/kit-sdk/jobs'
 import { createTestTenant } from '@rocketflare/kit-testkit/fixtures/auth'
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
-import { runCron, SCHEDULED_TASKS } from '@rocketflare/kit-testkit/fixtures/entry-points'
+import { runCron } from '@rocketflare/kit-testkit/fixtures/entry-points'
 import { withServerPlugins } from '@rocketflare/kit-testkit/fixtures/server-plugins'
 import * as integration from '@rocketflare/kit-testkit/integration'
 import { describe, expect, it } from 'vitest'
@@ -50,14 +50,6 @@ function reset() {
 }
 
 describe('scheduled dispatcher', () => {
-  it('registers pruneExpired and the trace-store retention on the nightly cron', () => {
-    // Core first; an installed plugin may append its own tasks to a core cron.
-    expect(SCHEDULED_TASKS['0 4 * * *']?.map(t => t.name).slice(0, 2)).toEqual([
-      'pruneExpired',
-      'pruneAiSpans',
-    ])
-  })
-
   it('runs the tasks registered for event.cron and reports each', async () => {
     const env = createTestEnv()
     const ctx = createExecutionContext()

@@ -38,7 +38,9 @@ describe('Profile → Connected apps', () => {
     await waitFor(() =>
       expect(
         fetchMock.mock.calls.some(
-          ([input, i]) => i?.method === 'DELETE' && String(input).includes('/api/mcp-connections/')
+          ([input, i]) =>
+            i?.method === 'DELETE' &&
+            input === '/api/mcp-connections/00000000-0000-4000-8000-000000000001'
         )
       ).toBe(true)
     )

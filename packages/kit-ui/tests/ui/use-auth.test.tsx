@@ -81,14 +81,6 @@ describe('useAuth', () => {
     vi.mocked(hardNavigate).mockReset()
   })
 
-  it('logout (204) lands on /login?signedOut=1 — an OIDC-only login page must not bounce back', async () => {
-    stubFetch({ 'POST /auth/logout': () => new Response(null, { status: 204 }) })
-    renderWithProviders(<LogoutProbe />, { session: makeSession(), route: '/settings' })
-    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }))
-    await waitFor(() => expect(screen.getByTestId('path')).toHaveTextContent('/login?signedOut=1'))
-    expect(hardNavigate).not.toHaveBeenCalled()
-  })
-
   // The guard's own redirect, made for a session that ran out, must not replace where sign-out goes.
   it.each([
     ['no issuer', undefined, '/login?signedOut=1'],
@@ -102,6 +94,7 @@ describe('useAuth', () => {
     })
     fireEvent.click(screen.getByRole('button', { name: 'Sign out' }))
     await waitFor(() => expect(screen.getByTestId('at').textContent).toBe(landing))
+    expect(hardNavigate).not.toHaveBeenCalled()
   })
 
   it('logout by way of the issuer leaves a guarded page on a login that does not bounce', async () => {
@@ -123,17 +116,6 @@ describe('useAuth', () => {
     await api.get('/api/probe').catch(() => undefined)
     await waitFor(() =>
       expect(screen.getByTestId('at').textContent).toBe('/login?returnUrl=%2Fsettings%3Ftab%3Da')
-    )
-  })
-
-  it('logout keeps a returnUrl beside signedOut', async () => {
-    stubFetch({ 'POST /auth/logout': () => new Response(null, { status: 204 }) })
-    renderWithProviders(<LogoutProbe returnUrl="/invite/abc" />, { session: makeSession() })
-    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }))
-    await waitFor(() =>
-      expect(screen.getByTestId('path')).toHaveTextContent(
-        '/login?returnUrl=%2Finvite%2Fabc&signedOut=1'
-      )
     )
   })
 

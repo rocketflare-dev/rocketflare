@@ -79,6 +79,10 @@ describe('Admin → Access requests', () => {
     await waitFor(() =>
       expect(screen.getByRole('option', { name: 'Beta (@beta)' })).toBeInTheDocument()
     )
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+      '/api/admin/access-requests?status=pending&page=1',
+      '/api/admin/tenants?pageSize=200&status=active',
+    ])
     fireEvent.change(screen.getByLabelText('Organisation'), { target: { value: IDS.otherTenant } })
     fireEvent.change(screen.getByLabelText('Role'), { target: { value: 'admin' } })
     fireEvent.submit(document.getElementById('approve-form') as HTMLFormElement)

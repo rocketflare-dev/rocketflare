@@ -192,6 +192,7 @@ describe('RequestCtx.startAgentRun', () => {
     const unit = await viaUnit(p, bad)
     expect(kit.status).toBe(400)
     expect(unit.status).toBe(400)
+    expect(await db.select().from(agentRuns).where(eq(agentRuns.tenantId, p.tenantId))).toEqual([])
   })
 
   it('refuses at the active-run cap as the kit route does', async () => {

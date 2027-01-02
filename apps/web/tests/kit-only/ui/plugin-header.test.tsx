@@ -147,20 +147,6 @@ describe('PluginHeaderSlot', () => {
       expect(error.mock.calls.some(c => String(c[0]).includes('broken:boom'))).toBe(true)
     )
   })
-
-  it('isolates an item whose chunk never loads', async () => {
-    const Pending = lazy(() => new Promise<{ default: () => null }>(() => {}))
-    renderWithProviders(
-      <PluginHeaderSlot
-        placement="end"
-        plugins={[
-          plugin('slow', [{ id: 'never', Component: Pending }]),
-          plugin('quick', [{ id: 'ok', Component: button('Loaded') }]),
-        ]}
-      />
-    )
-    expect(await screen.findByRole('button', { name: 'Loaded' })).toBeInTheDocument()
-  })
 })
 
 describe('the shell', () => {

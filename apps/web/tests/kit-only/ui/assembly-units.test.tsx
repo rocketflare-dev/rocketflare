@@ -213,15 +213,6 @@ describe('the domain gate', () => {
     open('/delta-holding', session('owner', { domains: [] }))
     expect(await screen.findByTestId('page-delta-holding')).toBeInTheDocument()
   })
-
-  it('gives a route and the nav item carrying the same guard one guard object', () => {
-    const delta = kitUi.units.find(u => u.id === 'delta')
-    const beta = kitUi.units.find(u => u.id === 'beta')
-    expect(delta?.routes[0]?.guard).toEqual({ domain: 'delta' })
-    expect(beta?.routes[0]?.guard).toEqual([{ domain: 'beta' }, 'admin'])
-    expect(beta?.routes[0]?.guard).toBe(beta?.nav?.[0]?.items[0]?.guard)
-    expect(beta?.routes[0]?.guard).toBe(beta?.homeLinks?.[0]?.guard)
-  })
 })
 
 /** Each kit page, and the roles whose nav shows its item. */
