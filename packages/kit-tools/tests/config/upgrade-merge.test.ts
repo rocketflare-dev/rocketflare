@@ -1,9 +1,9 @@
 // @covers packages/kit-tools/src/** packages/kit-tools/bin/** packages/kit-tools/tests/config/fixtures/**
 /**
- * `pnpm kit:upgrade` merges kit package files the app edited (`package-merge.mjs`): an edit in one
- * place and the release's change in another both land, and nothing records the file; a run killed
- * between two writes leaves a tree git undoes. A conflict: `upgrade-conflicts.test.ts`. Local git
- * only (`fixtures/upgrade-kit.ts`).
+ * `pnpm kit:upgrade` over a kit package file the app edited (`package-merge.mjs`): a run killed
+ * between two writes leaves a tree git undoes. That the app's edit and the release's both land:
+ * `upgrade-apply.test.ts`. A conflict: `upgrade-conflicts.test.ts`. Local git only
+ * (`fixtures/upgrade-kit.ts`).
  */
 import { existsSync, readdirSync } from 'node:fs'
 import path from 'node:path'
@@ -34,22 +34,6 @@ function kitAlpha(kit: Kit, edits: [string, string][]) {
 }
 
 describe('a kit package file the app edited', () => {
-  it("the app's edit in one place and the release's in another: both, after --apply", () => {
-    const { kit, copy } = scene()
-    copy.write(ALPHA, copy.read(ALPHA).replace('alpha3 = 3', 'alpha3 = 30'))
-    copy.commit('edit alpha3')
-    kit.release('1.0.1', { [ALPHA]: kitAlpha(kit, [['alpha15 = 15', 'alpha15 = 150']]) })
-    const r = upgrade(copy, ['--to', '1.0.1', '--apply'])
-    expect(r.exitCode, r.out).toBe(0)
-    const text = copy.read(ALPHA)
-    expect(text).toContain('alpha3 = 30\n')
-    expect(text).toContain('alpha15 = 150\n')
-    expect(r.plan.packages.merged).toEqual([{ id: 'kit-alpha', path: ALPHA, base: '1.0.0' }])
-    expect(r.plan.packages.conflicts).toEqual([])
-    expect(copy.exists('.rocketflare.lock.json')).toBe(false)
-    expect(r.out.split('\n').at(-1)).toMatch(/the gate has not run\.$/)
-  })
-
   it('a run killed between two writes: no half-written file, git undoes it', () => {
     const { kit, copy } = scene()
     copy.write(ALPHA, copy.read(ALPHA).replace('alpha3 = 3', 'alpha3 = 30'))

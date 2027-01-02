@@ -11,7 +11,7 @@
  *   factory), never `any`; the run body's platform is required;
  *
  * The guard that the neutral run-engine files name no Workflow type reads across the kit's tree:
- * `apps/web/tests/kit-only/platform/platform-runs-neutral.test.ts`.
+ * `apps/web/tests/kit-only/platform/platform-neutral.test.ts`.
  */
 
 import { loadConfig } from '@kit-app/config'

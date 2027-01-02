@@ -154,7 +154,7 @@ export const MOVED_TESTS = Object.freeze([
   // The config tests (§1c; S1, S2).
   check(config('dev-server-files.test.ts'), `${CHECKS}/config/dev-server-files.test.ts`),
   kitOnly(config('driver-conformance.test.ts'), [
-    `${KO}/driver-conformance.test.ts`,
+    `${KO}/conformance-suites-ship.test.ts`,
     'packages/kit-testkit/tests/config/conformance-suites-skip-nothing.test.ts',
   ]),
   check(config('driver-results.test.ts'), [

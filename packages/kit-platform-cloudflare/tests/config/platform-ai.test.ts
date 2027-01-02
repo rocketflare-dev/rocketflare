@@ -14,7 +14,7 @@
  *   runtime;
  *
  * The guard that the neutral AI files name no `Ai` type, read no `.AI` and import nothing from
- * `platform/cloudflare/` reads across the kit's tree: `apps/web/tests/kit-only/platform/platform-ai-neutral.test.ts`.
+ * `platform/cloudflare/` reads across the kit's tree: `apps/web/tests/kit-only/platform/platform-neutral.test.ts`.
  */
 
 import { loadConfig } from '@kit-app/config'

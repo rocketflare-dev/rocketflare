@@ -4,7 +4,7 @@
  * that every producer a caller is handed (the app's `kit.platform`, the test kit's
  * `testPlatform(env)` and `RecordingJobsQueue`, a plugin context's) carries the app's contracts;
  * the source guard that the consumer and the producers stay platform-neutral reads across the
- * kit's tree (`apps/web/tests/kit-only/platform/platform-jobs-neutral.test.ts`).
+ * kit's tree (`apps/web/tests/kit-only/kit-boundaries.test.ts`).
  * The capability's rules themselves are the conformance suite's
  * (`platform-jobs-conformance.test.ts`), run on Cloudflare and on the in-memory recorder.
  */

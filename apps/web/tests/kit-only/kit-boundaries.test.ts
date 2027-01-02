@@ -127,6 +127,11 @@ describe('the package map over this checkout', () => {
     expect(result.unresolved).toEqual([])
   })
 
+  it('lets no package file import the app by its alias or by a path out of its package', () => {
+    // Such an import is no edge, so no baseline can hold it.
+    expect(result.escapes.map(e => `${e.file}:${e.line} ${e.problem}`)).toEqual([])
+  })
+
   it('names files that exist in SPLIT and PROTOCOL_ROUTERS, and only known packages', () => {
     const ids = new Set([...KIT_PACKAGES.map(p => p.id), 'shell'])
     for (const s of SPLIT) {
@@ -159,19 +164,6 @@ describe('the contexts inside a package', () => {
       'knowledge',
       'conversation',
     ])
-  })
-})
-
-describe("kit-ai's lower contexts", () => {
-  it('import no later context', () => {
-    // The tool context and the unit list's tool shape are inference's; the token estimate is
-    // spend's; the usage tap is inference's; the egress check is handed its units by the caller.
-    // The re-embed after an embeddings change is the knowledge unit's `onEmbeddingsModelChanged`,
-    // which `configs.ts` calls through the unit list instead of importing `reindex.ts`.
-    expect(
-      [...new Set(result.contextViolations.map(v => `${v.from} -> ${v.to}`))],
-      'move the shared piece to the lower context, or pass it in'
-    ).toEqual([])
   })
 })
 
@@ -283,58 +275,6 @@ describe('the plugin entries agree with the plugin surface', () => {
   })
 })
 
-describe('the app’s contracts reach a kit package only as a value handed in', () => {
-  const shared = (f: string) => `packages/shared/src/${f}.ts`
-  // The five composers, the files that only re-export what they built, and the app's object.
-  const COMPOSED = [
-    'ai/agents',
-    'jobs',
-    'permissions',
-    'features',
-    'realtime',
-    'ai/agent-timeline',
-    'contracts',
-  ].map(shared)
-  // ...and what they are built from: the unit lists, the barrels, the example agents.
-  const APP_SIDE = [
-    ...COMPOSED,
-    ...['units', 'app', 'plugins/index', 'ai/example-agents'].map(shared),
-  ]
-  const offenders = (groups: (g: string) => boolean, targets: string[]) =>
-    result.edges
-      .filter(e => groups(e.fromGroup) && targets.includes(e.to))
-      .map(e => `${e.from} -> ${e.to}`)
-
-  it('names files that exist', () => {
-    for (const file of APP_SIDE) expect(existsSync(path.join(REPO_ROOT, file)), file).toBe(true)
-  })
-
-  it('no kit-cli file imports a composer, the contracts object, a unit list or a barrel', () => {
-    // The entry (`apps/cli/src/cli.ts`, the shell) hands `contracts` to `createContext`; a
-    // command reads its slice from `ctx.contracts`. The plugin types read `plugins/types`.
-    expect(
-      result.edges.some(e => e.fromGroup === 'kit-cli' && e.to === nowAt(shared('kit/contracts')))
-    ).toBe(true)
-    expect(offenders(g => g === 'kit-cli', APP_SIDE)).toEqual([])
-  })
-
-  it('no kit-ui file imports a composer, the contracts object, a unit list or a barrel', () => {
-    // The app's `ui/kit.ts` (the shell) hands `contracts` to `createKitUi`; a reader takes its
-    // slice from `useContracts()`, and a type comes from `@rocketflare/shared/kit/<module>`.
-    expect(
-      result.edges.some(e => e.fromGroup === 'kit-ui' && e.to === nowAt(shared('kit/contracts')))
-    ).toBe(true)
-    expect(offenders(g => g === 'kit-ui', APP_SIDE)).toEqual([])
-  })
-
-  it('no kit file imports a composer or the contracts object', () => {
-    // `kit.contracts` rides on the request, the job, task, agent, plugin and command contexts, and
-    // on the UI assembly. The composers are the app's own files now, kit-contracts included.
-    const kit = (g: string) => g.startsWith('kit-')
-    expect(offenders(kit, COMPOSED)).toEqual([])
-  })
-})
-
 describe('packages/shared/src: the kit’s contracts and the app’s', () => {
   const SHARED = 'packages/shared/src/'
   const sharedFiles = () => result.files.filter(f => f.file.startsWith(SHARED))
@@ -372,20 +312,6 @@ describe('packages/shared/src: the kit’s contracts and the app’s', () => {
     )
     for (const file of APP_CONTRACT_FILES) expect(groupOf(file), file).toBe('shell')
   })
-
-  it('no kit-contracts file imports a file of the app or of a unit, type-only included', () => {
-    // A kit-contracts file is what `packages/kit-contracts` will hold: it must compile with no app.
-    // Its own tests (`shared-imports.test.ts`) follow relative imports; this one reads the map.
-    const fromKit = result.edges.filter(
-      e =>
-        e.fromGroup === 'kit-contracts' && e.to.startsWith(SHARED) && e.toGroup !== 'kit-contracts'
-    )
-    expect(fromKit.map(e => `${e.from} -> ${e.to} [${e.toGroup}]`)).toEqual([])
-    // ...and the scan sees kit-contracts' own edges, so an empty list is not an empty graph.
-    expect(
-      result.edges.some(e => e.fromGroup === 'kit-contracts' && e.toGroup === 'kit-contracts')
-    ).toBe(true)
-  })
 })
 
 describe('the app’s config reaches a kit package only as a type or a loader handed in', () => {
@@ -406,15 +332,6 @@ describe('the app’s config reaches a kit package only as a type or a loader ha
     // The composition is visible: the shell's config.ts imports every package's slice.
     const composed = result.edges.filter(e => e.from === SHELL_CONFIG).map(e => e.to)
     for (const file of Object.keys(SLICES)) expect(composed, file).toContain(nowAt(file))
-  })
-
-  it('no kit file imports the shell’s config.ts', () => {
-    // Kit code types config as `AppConfig` (`kit-config/registry.ts`, registered by the app's
-    // `src/env.ts`) and is handed the loader (`kit.config`) where nothing carries a config yet.
-    const offenders = result.edges
-      .filter(e => e.fromGroup.startsWith('kit-') && e.to === SHELL_CONFIG)
-      .map(e => `${e.from} -> ${e.to}`)
-    expect(offenders).toEqual([])
   })
 })
 

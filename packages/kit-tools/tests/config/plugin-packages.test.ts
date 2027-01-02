@@ -205,6 +205,7 @@ describe('kit:verify over a plugin package', () => {
     record(bare)
     rmSync(path.join(bare.root, PLUGIN_DIR, 'release.json'))
     const r2 = verifyTree(bare.root)
+    expect(r2.status).toBe('differences')
     expect(r2.packages?.find(p => p.id === PLUGIN_PACKAGE)?.differences[0]?.kind).toBe(
       'manifest-missing'
     )

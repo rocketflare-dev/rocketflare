@@ -13,7 +13,7 @@
  *   throws, and "nothing bound = nothing limited";
  *
  * The guard that the neutral files name no KV type reads across the kit's tree:
- * `apps/web/tests/kit-only/platform/platform-rate-limits-neutral.test.ts`.
+ * `apps/web/tests/kit-only/platform/platform-neutral.test.ts`.
  */
 
 import { loadConfig } from '@kit-app/config'

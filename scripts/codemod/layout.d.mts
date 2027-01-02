@@ -37,7 +37,6 @@ export interface PlacedFile extends PlannedFile {
 }
 
 export function folderOf(dest: string): string
-export function areaOf(dest: string): string
 export function placeAll(
   files: readonly PlannedFile[],
   layout?: Readonly<Record<string, PackageLayout>>
@@ -50,10 +49,6 @@ export function unexplainedSizes(
   placed: readonly PlacedFile[],
   layout?: Readonly<Record<string, PackageLayout>>
 ): string[]
-export function areaGraph(
-  placed: readonly PlacedFile[],
-  fileEdges: readonly { from: string; to: string }[]
-): Map<string, Map<string, number>>
 /** The package a placed module was in before the layout: its own, or the one it crossed from. */
 export function packageBeforeLayout(
   p: PlacedFile,
@@ -71,18 +66,11 @@ export function renderTree(
 export const ORIGINS_FILE: string
 /** The origins file's text for the placed modules. */
 export function renderOrigins(placed: readonly PlacedFile[]): string
-/** After the move: the tree's rows as the planner's files, tiers from the map. */
-export function movedFiles(root: string): PlannedFile[]
-/** After the move: where the tree and the folders differ. */
-export function movedProblems(root: string): { file: string; error: string }[]
+/** Every module of the packages with its tier and 0.x path, and what the rules, lists and folders disagree on. */
 export function plannedFiles(
   root: string,
-  options?: { edges?: boolean }
-): Promise<{
-  files: PlannedFile[]
-  fileEdges: { from: string; to: string; how: string }[]
-  problems: { file: string; error: string }[]
-}>
+  options?: { packages?: readonly string[]; layout?: Readonly<Record<string, PackageLayout>> }
+): { files: PlannedFile[]; problems: { file: string; error: string }[] }
 /** What `--write` writes (`[[file, text]]`, relative to `root`), or the problems that refuse it. */
 export function layoutOutputs(
   root: string

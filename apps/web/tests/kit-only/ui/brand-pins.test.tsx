@@ -132,6 +132,7 @@ describe('the sign-in card', () => {
   it('APP_LOGO_URL: the configured logo in place of the bundled mark', async () => {
     renderSignIn({ ...DEFAULTS, logoUrl: 'https://cdn.example.com/mark.svg' })
     await waitFor(() => expect(markOf(cardBrand())).toBe('img https://cdn.example.com/mark.svg'))
+    expect(cardBrand().querySelector('svg')).toBeNull()
   })
 
   it('LOGIN_PANEL_ART: none drops the panel, type sets the name, rocket draws', async () => {

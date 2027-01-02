@@ -6,7 +6,7 @@
  *
  * Choosing what to dial per driver is setup, and lives here: under `neon` the proxy is what the
  * driver dials, so the unreachable database points THAT at the dead port. The suites themselves
- * never branch on the driver (`apps/web/tests/kit-only/driver-conformance.test.ts`).
+ * never branch on the driver (`packages/kit-testkit/tests/config/conformance-suites-skip-nothing.test.ts`).
  */
 
 import { type DatabaseEnv, databaseDriver, openDatabase } from '@rocketflare/kit-core/db/client'
