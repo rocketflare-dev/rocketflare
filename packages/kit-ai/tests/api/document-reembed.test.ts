@@ -11,7 +11,7 @@
  */
 
 import { loadConfig } from '@kit-app/config'
-import { aiConfigs } from '@kit-app/db/schema'
+import { activityEvents, aiConfigs } from '@kit-app/db/schema'
 import { kit } from '@kit-app/kit'
 import {
   documentsHealthSchema,
@@ -204,6 +204,17 @@ describe('GET /api/ai/documents/health', () => {
 // ---- POST /reembed ---------------------------------------------------------------------------
 
 describe('POST /api/ai/documents/reembed', () => {
+  const reembedRequestsIn = (tenantId: string) =>
+    db
+      .select({ userId: activityEvents.userId })
+      .from(activityEvents)
+      .where(
+        and(
+          eq(activityEvents.tenantId, tenantId),
+          eq(activityEvents.type, 'document.reembed_requested')
+        )
+      )
+
   it('202 and one document.reembed job toward today’s model when something is stale', async () => {
     const a = await actor()
     const env = createTestEnv()
@@ -222,6 +233,7 @@ describe('POST /api/ai/documents/reembed', () => {
     expect(reembedJobs(env).map(m => (m.body as { payload: unknown }).payload)).toEqual([
       { tenantId: a.tenant.id, model: TODAY },
     ])
+    expect(await reembedRequestsIn(a.tenant.id)).toEqual([{ userId: a.user.id }])
   })
 
   it('nothing stale: 202 with enqueued false and no job', async () => {
@@ -236,6 +248,7 @@ describe('POST /api/ai/documents/reembed', () => {
     expect(res.status).toBe(202)
     expect(await json(res)).toMatchObject({ staleEmbeddings: 0, enqueued: false })
     expect(reembedJobs(env)).toEqual([])
+    expect(await reembedRequestsIn(a.tenant.id)).toEqual([])
   })
 
   it('503 ai_not_configured without an embedder; 403 for a member', async () => {

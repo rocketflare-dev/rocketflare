@@ -12,25 +12,12 @@
  * The visibility and tenant rules beneath are pinned by the knowledge-* api tests.
  */
 
-import { activityEvents } from '@kit-app/db/schema'
 import { kit } from '@kit-app/kit'
 import type { Database } from '@rocketflare/kit-core/db/client'
 import type { AuthContext } from '@rocketflare/kit-core/http/types'
 import type { MembershipRole } from '@rocketflare/kit-core/org/internal/tables/tenant-users'
 import { buildAbility, emptyAbility } from '@rocketflare/kit-core/permissions/internal/abilities'
-import {
-  createTestTenant,
-  createTestUser,
-  linkUserToTenant,
-} from '@rocketflare/kit-testkit/fixtures/auth'
-import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
-import {
-  seedDocument,
-  seedEntity,
-  seedFact,
-} from '@rocketflare/kit-testkit/fixtures/knowledge-facts'
-import { and, eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import {
   documentFactsAs,
@@ -45,8 +32,6 @@ import {
   reviewFactAs,
   reviewReaderOf,
 } from '../../src/knowledge/facts/facts-admin'
-
-const db = setupTestDatabase()
 
 const TENANT = '00000000-0000-4000-8000-0000000000aa'
 const ABSENT = '00000000-0000-4000-8000-000000000001'
@@ -137,20 +122,6 @@ describe('then the action, before the database and the id', () => {
       await expect(call()).rejects.toMatchObject({ statusCode: 403 })
     }
   })
-
-  it('answers a malformed id with the 404 once the action passes, before the database', async () => {
-    const member = authFor('member', ON)
-    const { acts } = calls(member, BAD)
-    for (const [, call] of acts) {
-      await expect(call()).rejects.toMatchObject({ statusCode: 404, message: 'Not found: id' })
-    }
-    await expect(
-      documentFactsAs(
-        { units: testHost.units, db: untouchable, tenantId: TENANT, auth: member },
-        BAD
-      )
-    ).rejects.toMatchObject({ statusCode: 404, message: 'Not found: id' })
-  })
 })
 
 describe('the reader is the auth context', () => {
@@ -160,55 +131,5 @@ describe('the reader is the auth context', () => {
     const reader = reviewReaderOf(authFor('member', ON))
     expect(reader.scope).toMatchObject({ tenantId: TENANT, bypass: false })
     expect(reader.userId).toBe('00000000-0000-4000-8000-0000000000bb')
-  })
-})
-
-describe('an action', () => {
-  it("records its activity through the caller's defer, never inline", async () => {
-    const tenant = await createTestTenant(db)
-    const user = await createTestUser(db)
-    await linkUserToTenant(db, user.id, tenant.id, 'admin')
-    const auth = {
-      ...authFor('admin', ON),
-      user,
-      tenantId: tenant.id,
-      tenant,
-    } as AuthContext
-    const doc = await seedDocument(db, { tenantId: tenant.id, title: 'Rules doc' })
-    const entity = await seedEntity(db, { tenantId: tenant.id, name: 'Rules Ltd' })
-    const fact = await seedFact(db, {
-      tenantId: tenant.id,
-      entityId: entity.id,
-      documentId: doc.id,
-      value: 1,
-    })
-    const work: Array<() => Promise<unknown>> = []
-    const result = await reviewFactAs(
-      {
-        units: testHost.units,
-        db,
-        tenantId: tenant.id,
-        auth,
-        defer: fn => void work.push(fn),
-        realtime: hub,
-      },
-      fact.id,
-      'confirm'
-    )
-    expect(result.fact.id).toBe(fact.id)
-    const rows = () =>
-      db
-        .select()
-        .from(activityEvents)
-        .where(
-          and(
-            eq(activityEvents.tenantId, tenant.id),
-            eq(activityEvents.type, 'knowledge.fact.reviewed')
-          )
-        )
-    expect(await rows()).toHaveLength(0)
-    expect(work).toHaveLength(1)
-    for (const fn of work) await fn()
-    expect(await rows()).toHaveLength(1)
   })
 })

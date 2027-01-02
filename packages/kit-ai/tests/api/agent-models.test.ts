@@ -8,6 +8,7 @@
  */
 
 import { loadConfig } from '@kit-app/config'
+import { activityEvents } from '@kit-app/db/schema'
 import {
   agentModelAssignmentSchema,
   agentModelsListResponseSchema,
@@ -28,6 +29,7 @@ import {
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
+import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { resolveChat } from '../../src/models/internal/resolve'
 import { CORE_PROMPT_REGISTRY } from '../../src/prompts/internal/registry'
@@ -35,6 +37,8 @@ import { CORE_PROMPT_REGISTRY } from '../../src/prompts/internal/registry'
 const db = setupTestDatabase()
 const env = createTestEnv({ ANTHROPIC_API_KEY: '' })
 const cfg = loadConfig(env)
+/** Row-level security off, a mode an app may run: only the query's own tenant filter is left. */
+const queryFilterOnly = createTestEnv({ ANTHROPIC_API_KEY: '', TENANT_SCOPE_MODE: 'off' })
 
 async function admin() {
   const { user, tenant } = await createTestTenantWithUser(db, 'admin')
@@ -59,9 +63,9 @@ async function chatConfig(cookie: Record<string, string>, label: string, model: 
   )
 }
 
-const list = async (cookie: Record<string, string>) =>
+const list = async (cookie: Record<string, string>, as = env) =>
   agentModelsListResponseSchema.parse(
-    await json(await request('/api/ai/agent-models', { headers: cookie }, { env }))
+    await json(await request('/api/ai/agent-models', { headers: cookie }, { env: as }))
   )
 
 describe('/api/ai/agent-models', () => {
@@ -215,7 +219,7 @@ describe('/api/ai/agent-models', () => {
     const foreign = await request(
       '/api/ai/agent-models/chat',
       { method: 'PUT', headers: a.cookie },
-      { env, json: { aiConfigId: theirs.id } }
+      { env: queryFilterOnly, json: { aiConfigId: theirs.id } }
     )
     expect(foreign.status).toBe(404)
     expect(await json(foreign)).toMatchObject({ statusCode: 404, code: 'ai_config_not_found' })
@@ -260,6 +264,27 @@ describe('/api/ai/agent-models', () => {
       { method: 'PUT', headers: b.cookie },
       { env, json: { model: 'theirs-model' } }
     )
-    expect((await list(a.cookie)).items.every(i => i.assignment === null)).toBe(true)
+    expect((await list(a.cookie, queryFilterOnly)).items.every(i => i.assignment === null)).toBe(
+      true
+    )
+    // Reverting here leaves the assignment there.
+    expect(
+      (
+        await request(
+          '/api/ai/agent-models/chat',
+          { method: 'DELETE', headers: a.cookie },
+          { env: queryFilterOnly }
+        )
+      ).status
+    ).toBe(204)
+    expect((await list(b.cookie)).items.find(i => i.promptKey === 'chat')?.assignment?.model).toBe(
+      'theirs-model'
+    )
+    // There was nothing to revert, so nothing is recorded.
+    const recorded = await db
+      .select({ type: activityEvents.type })
+      .from(activityEvents)
+      .where(eq(activityEvents.tenantId, a.tenant.id))
+    expect(recorded.map(r => r.type)).not.toContain('agent_model.reverted')
   })
 })

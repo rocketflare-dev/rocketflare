@@ -297,7 +297,8 @@ describe('GET /api/files/:id', () => {
   it('is tenant-scoped: another tenant gets 404; a bad id is 404; no session is 401', async () => {
     const a = await tenantWithOwner()
     const b = await tenantWithOwner()
-    const env = createTestEnv()
+    // Row-level security off, a mode an app may run: only the query's own tenant filter is left.
+    const env = createTestEnv({ TENANT_SCOPE_MODE: 'off' })
     const { id } = uploadResponseSchema.parse(await json(await upload(env, a.cookie, png())))
 
     const cross = await request(`/api/files/${id}`, { headers: b.cookie }, { env })
@@ -372,7 +373,8 @@ describe('DELETE /api/files/:id', () => {
   it('cannot delete across tenants (404)', async () => {
     const a = await tenantWithOwner()
     const b = await tenantWithOwner()
-    const env = createTestEnv()
+    // Row-level security off, a mode an app may run: only the query's own tenant filter is left.
+    const env = createTestEnv({ TENANT_SCOPE_MODE: 'off' })
     const { id } = uploadResponseSchema.parse(await json(await upload(env, a.cookie, png())))
     expect(
       (await request(`/api/files/${id}`, { method: 'DELETE', headers: b.cookie }, { env })).status

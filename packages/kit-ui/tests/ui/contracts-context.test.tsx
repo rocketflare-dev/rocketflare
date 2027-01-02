@@ -89,7 +89,9 @@ describe('agents', () => {
   it('and refuses it when the handed contracts are the kit’s own', async () => {
     stubFetch({ '/api/agents': { items: [agent('lab.agent')] } })
     renderWithProviders(<AgentsProbe />, { session: makeSession(), kitUi: testKitUi() })
-    expect(await screen.findByRole('alert')).toHaveTextContent('items.0.key: Unknown agent')
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Response validation failed for /api/agents: items.0.key: Unknown agent'
+    )
   })
 
   it('the runs table offers exactly the handed agents', async () => {
@@ -138,7 +140,9 @@ describe('feature flags', () => {
   it('and refuse it when the handed contracts are the kit’s own', async () => {
     stubFetch({ '/api/admin/feature-flags': { items: [flag('mcp'), flag('lab')] } })
     renderWithProviders(<FlagsProbe />, { session: admin(), kitUi: testKitUi() })
-    expect(await screen.findByRole('alert')).toHaveTextContent('items.1.key')
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Response validation failed for /api/admin/feature-flags: items.1.key'
+    )
   })
 })
 

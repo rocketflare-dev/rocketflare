@@ -3,10 +3,11 @@
  * The route is an example an app may rewrite; these rules are what a rewrite cannot weaken, so
  * they are pinned here without HTTP:
  *
- * - who sees a run (`requireRun`, `listRuns`, `cancelRunAs`, `steerRun`) across tenants, members,
- *   unit admins through a domain grant, and `groups` runs;
- * - who may answer an ask (`canAnswerRun`, `answerInterrupt`) under `approvers: 'requester'` and
- *   `'admin'`, and which asks are in whose inbox (`listInterruptInbox`);
+ * - who sees a run (`requireRun`, `listRuns`): an assignee, unit admins through a domain grant, and
+ *   `groups` runs. Another member's and another tenant's: `agent-run-routes.test.ts`,
+ *   `agent-interrupt-routes.test.ts` and `run-access-pins.test.ts`;
+ * - which agents' asks a unit admin may answer (`canAnswerRun`, `answerInterrupt`), and which asks
+ *   are in whose inbox (`listInterruptInbox`);
  * - who may start an agent (`assertMayStart`, `agentsOpenTo`);
  * - what an answer must look like (`validateAnswer`) and the stream cursor (`resolveStreamCursor`);
  * - every entry point a route calls asserts its OWN CASL action from the ability it is handed, and
@@ -272,28 +273,6 @@ describe('the pure rules', () => {
 })
 
 describe('reading runs', () => {
-  it('another tenant’s run and another member’s run are the same 404 as none', async () => {
-    const a = await org()
-    const b = await org()
-    const run = await runOf(a.tenantId, OPEN, a.alice.user.id)
-
-    await expect(requireRun({ db, tenantId: a.tenantId, auth: a.alice }, run.id)).resolves.toEqual(
-      expect.objectContaining({ id: run.id })
-    )
-    await expect(
-      requireRun({ db, tenantId: a.tenantId, auth: a.owner }, run.id)
-    ).resolves.toBeDefined()
-    for (const [tenantId, auth] of [
-      [a.tenantId, a.bob],
-      [b.tenantId, b.owner],
-    ] as const) {
-      await expect(requireRun({ db, tenantId, auth }, run.id)).rejects.toMatchObject({
-        statusCode: 404,
-        message: 'Agent run not found',
-      })
-    }
-  })
-
   it('an assignee of one of its asks may read a run that is not theirs', async () => {
     const a = await org()
     const run = await runOf(a.tenantId, OPEN, a.alice.user.id)
@@ -328,30 +307,6 @@ describe('reading runs', () => {
     expect(await ids(a.hrAdmin)).toEqual([hrRun.id])
     expect(await ids(a.owner)).toEqual([own.id, bobs.id, hrRun.id].sort())
   })
-
-  it('cancel and steer need a run the person can see', async () => {
-    const a = await org()
-    const run = await runOf(a.tenantId, OPEN, a.alice.user.id)
-    const deps = (auth: RunActor) => ({
-      db,
-      units: testHost.units,
-      contracts: testHost.contracts,
-      runs: null,
-      tenantId: a.tenantId,
-      auth,
-      realtime,
-    })
-
-    await expect(cancelRunAs({ ...deps(a.bob), defer: noDefer }, run.id)).rejects.toMatchObject({
-      statusCode: 404,
-    })
-    await expect(steerRun(deps(a.bob), run.id, { text: 'hi' })).rejects.toMatchObject({
-      statusCode: 404,
-    })
-    await expect(steerRun(deps(a.alice), run.id, { text: 'hi' })).resolves.toMatchObject({
-      type: 'steering',
-    })
-  })
 })
 
 describe('answering and the inbox', () => {
@@ -366,38 +321,6 @@ describe('answering and the inbox', () => {
     const ask = await requestInterrupt(db, { tenantId, runId: run.id, key: 'ask', spec: approval })
     return { run, ask }
   }
-
-  it('an admin agent’s ask is the run admins’ to answer, not the requester’s', async () => {
-    const a = await org()
-    const { run, ask } = await askOn(a.tenantId, GUARDED, a.alice.user.id)
-    await expect(answer(a.tenantId, a.alice, run.id, ask.id)).rejects.toMatchObject({
-      statusCode: 403,
-      message: 'Only an administrator may answer this agent',
-    })
-    await expect(answer(a.tenantId, a.owner, run.id, ask.id)).resolves.toMatchObject({
-      status: 'resolved',
-    })
-    // The compare-and-set: the second answer finds nothing pending.
-    await expect(answer(a.tenantId, a.owner, run.id, ask.id)).rejects.toMatchObject({
-      statusCode: 409,
-      code: ERROR_CODES.interruptNotPending,
-    })
-  })
-
-  it('a requester answers their own run; another member and another tenant get a 404', async () => {
-    const a = await org()
-    const b = await org()
-    const { run, ask } = await askOn(a.tenantId, OPEN, a.alice.user.id)
-    await expect(answer(a.tenantId, a.bob, run.id, ask.id)).rejects.toMatchObject({
-      statusCode: 404,
-    })
-    await expect(answer(b.tenantId, b.owner, run.id, ask.id)).rejects.toMatchObject({
-      statusCode: 404,
-    })
-    await expect(answer(a.tenantId, a.alice, run.id, ask.id)).resolves.toMatchObject({
-      status: 'resolved',
-    })
-  })
 
   it('a unit admin answers their unit’s admin agents and no other unit’s', async () => {
     const a = await org()

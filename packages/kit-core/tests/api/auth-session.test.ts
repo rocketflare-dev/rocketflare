@@ -211,6 +211,8 @@ describe('POST /auth/select-tenant', () => {
     const other = await createTestTenant(db)
     await linkUserToTenant(db, user.id, a.id, 'owner')
     await linkUserToTenant(db, user.id, b.id, 'member')
+    // Somebody belongs to the third one, only not this person.
+    await linkUserToTenant(db, (await createTestUser(db)).id, other.id, 'owner')
     const token = await createTestSession(db, user.id, a.id)
     const ok = await request(
       '/auth/select-tenant',
@@ -225,6 +227,8 @@ describe('POST /auth/select-tenant', () => {
       { json: { tenantId: other.id } }
     )
     expect(denied.status).toBe(403)
+    const still = await request('/auth/session', { headers: sessionCookieHeader(token) })
+    expect((await json<SessionResponse>(still)).tenant?.id).toBe(b.id)
   })
 
   it('400 validation envelope for a non-uuid', async () => {

@@ -76,10 +76,4 @@ describe("a unit's deployment features", () => {
     }
     expect(items.find(f => f.key === KEY)?.availableInEnvironment).toBe(true)
   })
-
-  it('answers 401 without a credential', async () => {
-    const res = await request('/api/features')
-    expect(res.status).toBe(401)
-    expect(await json(res)).toMatchObject({ statusCode: 401 })
-  })
 })

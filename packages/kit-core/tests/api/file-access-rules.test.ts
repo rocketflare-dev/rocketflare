@@ -4,18 +4,18 @@
  *
  * - `openFile` and `deleteFile` assert `read File` from the ability they are handed, before any
  *   lookup and before a malformed id's 404;
- * - the tenant predicate, for a person who belongs to TWO tenants;
- * - a `documents`-scope object inherits its document's visibility, an orphaned one is hidden, and
- *   only the owning document's own tenant counts;
- * - who may delete a file (409 for a knowledge-base original, uploader or `delete File`), the
- *   avatar it clears, and its activity row through a COLLECTING `defer`;
- * - which content types render inline or may be framed, and 503 only after the lookups.
+ * - a knowledge-base original is no file at all to a reader its document is hidden from, and an
+ *   orphaned one is hidden: only a document of the file's own tenant counts;
+ * - the header a file name is sent in, a copy without the knowledge unit, and 503 only after the
+ *   lookups.
+ *
+ * Who may read and delete which file, and how it is served: `files.test.ts` and the knowledge
+ * unit's `access-visibility.test.ts`.
  */
 
-import { activityEvents, files, groupMembers, groups, groupTypes, users } from '@kit-app/db/schema'
+import { files, groupMembers, groups, groupTypes } from '@kit-app/db/schema'
 import { kit } from '@kit-app/kit'
 import { documentGroups, documents } from '@rocketflare/kit-ai/schema'
-import { filePath } from '@rocketflare/kit-contracts/files'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import {
   createTestTenant,
@@ -25,7 +25,6 @@ import {
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
 import { testStorage } from '@rocketflare/kit-testkit/fixtures/platform'
-import { and, eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { deleteFile, openFile } from '../../src/files/files'
 import type { StorageService } from '../../src/files/internal/storage'
@@ -44,20 +43,6 @@ beforeAll(() => {
 const ABSENT = '00000000-0000-4000-8000-000000000000'
 const noDefer = () => {}
 const quietLogger = { warn: () => {} }
-
-/** A `defer` that collects the deferred work, and a way to run it, as `waitUntil` would. */
-function collectingDefer() {
-  const work: Array<() => Promise<unknown>> = []
-  return {
-    defer: (fn: () => Promise<unknown>) => {
-      work.push(fn)
-    },
-    pending: () => work.length,
-    flush: async () => {
-      for (const fn of work.splice(0)) await fn()
-    },
-  }
-}
 
 type Tenant = { id: string; name: string; slug: string }
 type Person = Awaited<ReturnType<typeof createTestUser>>
@@ -134,19 +119,6 @@ async function insertFile(values: {
   return row
 }
 
-async function activityOf(tenantId: string, type: string, subjectId?: string) {
-  return db
-    .select()
-    .from(activityEvents)
-    .where(
-      and(
-        eq(activityEvents.tenantId, tenantId),
-        eq(activityEvents.type, type),
-        subjectId ? eq(activityEvents.subjectId, subjectId) : undefined
-      )
-    )
-}
-
 let tenantA: Tenant
 let tenantB: Tenant
 let ownerUser: Person
@@ -162,11 +134,9 @@ let inGroup: AuthContext
 let outsider: AuthContext
 let admin: AuthContext
 let dualInA: AuthContext
-let dualInB: AuthContext
 
 let restrictedDoc: { id: string }
 let restrictedFile: { id: string }
-let bFile: { id: string }
 
 beforeAll(async () => {
   tenantA = await createTestTenant(db)
@@ -202,7 +172,6 @@ beforeAll(async () => {
   outsider = authFor(outsiderUser, tenantA, 'member')
   admin = authFor(adminUser, tenantA, 'admin')
   dualInA = authFor(dualUser, tenantA, 'member')
-  dualInB = authFor(dualUser, tenantB, 'member')
 
   const file = await insertFile({
     tenantId: tenantA.id,
@@ -223,15 +192,6 @@ beforeAll(async () => {
   await db
     .insert(documentGroups)
     .values({ tenantId: tenantA.id, documentId: restrictedDoc.id, groupId: group.id })
-
-  // Tenant B: an upload of the dual member's own.
-  bFile = await insertFile({
-    tenantId: tenantB.id,
-    ownerUserId: dualUser.id,
-    scope: 'uploads',
-    filename: 'b.txt',
-    contentType: 'text/plain',
-  })
 })
 
 const scopeOf = (auth: AuthContext) => ({
@@ -259,47 +219,7 @@ describe('every entry point asserts its own CASL action first', () => {
   }
 })
 
-describe('the tenant predicate holds for a person in two tenants', () => {
-  it('a file of B is the absent 404 in A, to read and to delete', async () => {
-    const notFound = { statusCode: 404, message: 'File not found' }
-    await expect(
-      openFile({ ...scopeOf(dualInA), storage, logger: quietLogger }, bFile.id)
-    ).rejects.toMatchObject(notFound)
-    await expect(
-      deleteFile({ ...scopeOf(dualInA), storage, defer: noDefer }, bFile.id)
-    ).rejects.toMatchObject(notFound)
-    const opened = await openFile({ ...scopeOf(dualInB), storage, logger: quietLogger }, bFile.id)
-    await opened.body.cancel()
-  })
-})
-
-describe('a documents-scope file', () => {
-  it("a documents-scope file inherits its document's visibility", async () => {
-    await expect(
-      openFile({ ...scopeOf(outsider), storage, logger: quietLogger }, restrictedFile.id)
-    ).rejects.toMatchObject({ statusCode: 404, message: 'File not found' })
-    const file = await openFile(
-      { ...scopeOf(inGroup), storage, logger: quietLogger },
-      restrictedFile.id
-    )
-    await file.body.cancel()
-    // A PDF renders inline and is the one type allowed to be framed.
-    expect(file.embeddable).toBe(true)
-    expect(file.headers['Content-Disposition']).toBe('inline')
-    expect(file.cacheHeaders).toEqual({
-      'Cache-Control': 'private, no-cache',
-      ETag: file.etag,
-    })
-  })
-})
-
-describe('who may delete a file', () => {
-  it('a knowledge-base original is 409 owned_by_document, even for an admin', async () => {
-    await expect(
-      deleteFile({ ...scopeOf(admin), storage, defer: noDefer }, restrictedFile.id)
-    ).rejects.toMatchObject({ statusCode: 409, code: 'owned_by_document' })
-  })
-
+describe('what a file row alone decides', () => {
   it('a knowledge-base original is 404 to a reader its document is hidden from, as on GET (F63)', async () => {
     // A 409 would confirm the file exists to someone who may not see its document.
     await expect(
@@ -309,82 +229,6 @@ describe('who may delete a file', () => {
     await expect(
       deleteFile({ ...scopeOf(inGroup), storage, defer: noDefer }, restrictedFile.id)
     ).rejects.toMatchObject({ statusCode: 409, code: 'owned_by_document' })
-  })
-
-  it('an upload: another member is 403, an admin may, and it is recorded', async () => {
-    const file = await insertFile({
-      tenantId: tenantA.id,
-      ownerUserId: ownerUser.id,
-      scope: 'uploads',
-      filename: 'notes.html',
-      contentType: 'text/html',
-    })
-    await expect(
-      deleteFile({ ...scopeOf(outsider), storage, defer: noDefer }, file.id)
-    ).rejects.toMatchObject({ statusCode: 403, message: 'You can only delete your own files' })
-    const { defer, flush } = collectingDefer()
-    await deleteFile({ ...scopeOf(admin), storage, defer }, file.id)
-    expect(await db.select().from(files).where(eq(files.id, file.id))).toEqual([])
-    expect(await activityOf(tenantA.id, 'file.deleted', file.id)).toHaveLength(0)
-    await flush()
-    expect(await activityOf(tenantA.id, 'file.deleted', file.id)).toMatchObject([
-      { userId: adminUser.id, metadata: { scope: 'uploads', ownerUserId: ownerUser.id } },
-    ])
-  })
-
-  it('the uploader may delete their own avatar, which clears their avatarUrl', async () => {
-    const user = await createTestUser(db)
-    await linkUserToTenant(db, user.id, tenantA.id, 'member')
-    const file = await insertFile({
-      tenantId: tenantA.id,
-      ownerUserId: user.id,
-      scope: 'avatars',
-      filename: 'me.png',
-      contentType: 'image/png',
-    })
-    await db
-      .update(users)
-      .set({ avatarUrl: filePath(file.id) })
-      .where(eq(users.id, user.id))
-    const [withAvatar] = await db.select().from(users).where(eq(users.id, user.id))
-    if (!withAvatar) throw new Error('no user')
-    await deleteFile(
-      { ...scopeOf(authFor(withAvatar, tenantA, 'member')), storage, defer: noDefer },
-      file.id
-    )
-    const [after] = await db.select().from(users).where(eq(users.id, user.id))
-    expect(after?.avatarUrl).toBeNull()
-  })
-
-  it('a stored HTML file downloads as an attachment and may not be framed', async () => {
-    const file = await insertFile({
-      tenantId: tenantA.id,
-      ownerUserId: ownerUser.id,
-      scope: 'uploads',
-      filename: 'page"x.html',
-      contentType: 'text/html',
-    })
-    const opened = await openFile({ ...scopeOf(owner), storage, logger: quietLogger }, file.id)
-    await opened.body.cancel()
-    expect(opened.embeddable).toBe(false)
-    expect(opened.headers['Content-Disposition']).toBe('attachment; filename="pagex.html"')
-  })
-
-  it('the browser asks again for every file but an avatar', async () => {
-    const cacheControlOf = async (scope: 'uploads' | 'avatars') => {
-      const file = await insertFile({
-        tenantId: tenantA.id,
-        ownerUserId: ownerUser.id,
-        scope,
-        filename: 'me.png',
-        contentType: 'image/png',
-      })
-      const opened = await openFile({ ...scopeOf(owner), storage, logger: quietLogger }, file.id)
-      await opened.body.cancel()
-      return opened.cacheHeaders['Cache-Control']
-    }
-    expect(await cacheControlOf('uploads')).toBe('private, no-cache')
-    expect(await cacheControlOf('avatars')).toBe('private, max-age=3600')
   })
 
   it.each([

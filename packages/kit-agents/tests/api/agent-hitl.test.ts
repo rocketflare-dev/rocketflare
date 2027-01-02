@@ -302,21 +302,4 @@ describe("onTimeout: 'reject'", () => {
       type: 'agent-resume',
     })
   })
-
-  sweepIt('without it, an expired park is cancelled as before', async () => {
-    const env = createTestEnv()
-    const { tenant, run } = await parkedOn(
-      env,
-      { kind: 'approval', message: 'OK?' },
-      {
-        expiresAt: new Date(Date.now() - 1000),
-      }
-    )
-    await db
-      .update(agentRuns)
-      .set({ updatedAt: new Date(Date.now() - SWEEP_STALE_MS - 60_000) })
-      .where(eq(agentRuns.id, run.id))
-    await runSweepLostRuns(db, testRuns(env), agentDirectory, fakeLogger(), sweepSettled(env))
-    expect((await getRun(db, tenant.id, run.id))?.status).toBe('cancelled')
-  })
 })

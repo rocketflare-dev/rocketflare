@@ -5,6 +5,7 @@
  * the API-key connect (the OAuth round trip is `integrations-oauth-http.test.ts`).
  */
 import {
+  activityEvents,
   integrationConnections,
   integrationCredentials,
   integrationInstallations,
@@ -20,7 +21,7 @@ import {
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { request } from '@rocketflare/kit-testkit/fixtures/request'
 import { withServerPlugins } from '@rocketflare/kit-testkit/fixtures/server-plugins'
-import { eq } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { acme, KEY, plain, xero } from './integrations-fixture'
 
@@ -29,6 +30,12 @@ withServerPlugins([
   { shared: { id: 'integrations-routes-fixture' }, integrations: [acme, xero, plain] },
 ])
 const env = createTestEnv({ FEATURES_ENABLED: 'integrations', OAUTH_ENCRYPTION_KEY: KEY })
+/** Row-level security off, a mode an app may run: only the query's own tenant filter is left. */
+const queryFilterOnly = createTestEnv({
+  FEATURES_ENABLED: 'integrations',
+  OAUTH_ENCRYPTION_KEY: KEY,
+  TENANT_SCOPE_MODE: 'off',
+})
 const SECRET = 'sk-live-routes-secret'
 const OWN_APP_SECRET = 'own-app-secret-value'
 
@@ -107,8 +114,11 @@ describe('the overview and the installation', () => {
   it('shows a member status only and refuses their change to an installation (403)', async () => {
     const overview = await call(a.member, 'GET', '')
     expect(overview.status).toBe(200)
-    const body = (await overview.json()) as { items: { integration: { id: string } }[] }
+    const body = (await overview.json()) as {
+      items: { integration: { id: string; available: boolean } }[]
+    }
     expect(body.items.map(i => i.integration.id).sort()).toEqual(['acme', 'plain', 'xero'])
+    expect(body.items.find(i => i.integration.id === 'xero')?.integration.available).toBe(false)
     const res = await call(a.member, 'PUT', '/acme/installation', { enabled: true })
     expect(res.status).toBe(403)
     expect(
@@ -135,6 +145,17 @@ describe('the overview and the installation', () => {
     })
     expect(text).not.toContain(OWN_APP_SECRET)
     expect(text).not.toContain('v1.')
+    expect(
+      await db
+        .select({ userId: activityEvents.userId })
+        .from(activityEvents)
+        .where(
+          and(
+            eq(activityEvents.tenantId, a.tenant.id),
+            eq(activityEvents.type, 'integration.installed')
+          )
+        )
+    ).toEqual([{ userId: a.admin.id }])
     expect((await call(a.admin, 'PUT', '/nope/installation', { enabled: true })).status).toBe(404)
     expect((await call(a.admin, 'PUT', '/acme/installation', {})).status).toBe(400)
     for (const id of ['xero', 'plain']) {
@@ -249,6 +270,23 @@ describe('connections', () => {
     expect(asOther.items.some(c => c.ownerUserId === a.member.id)).toBe(false)
     const asAdmin = await list(a.admin, '?owner=org')
     expect(asAdmin.items.length).toBeGreaterThan(0)
+    // The overview: the member's own account in full, of the organisation's only its state.
+    const card = async (who: Person) => {
+      const { items } = (await (await call(who, 'GET', '')).json()) as {
+        items: {
+          integration: { id: string }
+          organisationConnections: object[]
+          myConnections: { ownerUserId: string | null }[]
+        }[]
+      }
+      return items.find(i => i.integration.id === 'acme')
+    }
+    const own = await card(a.member)
+    expect(own?.myConnections.map(c => c.ownerUserId)).toEqual([a.member.id])
+    expect(own?.organisationConnections).toEqual([
+      expect.objectContaining({ state: 'healthy', label: '', scopes: [], createdByUserId: null }),
+    ])
+    expect((await card(a.member2))?.myConnections).toEqual([])
     expect((await call(a.admin, 'GET', '/connections?pageSize=0')).status).toBe(400)
   })
 })
@@ -266,13 +304,15 @@ describe('R1 a member and another organisation', () => {
         ['POST', `/connections/${id}/disconnect`],
         ['DELETE', `/connections/${id}`],
       ] as const) {
-        const res = await call(who, method, path)
+        const res = await call(who, method, path, undefined, queryFilterOnly)
         expect(res.status, `${method} ${path}`).toBe(404)
       }
     }
     expect(
       await db.select().from(integrationConnections).where(eq(integrationConnections.id, id))
     ).toHaveLength(1)
+    // Their organisation's admin may.
+    expect((await call(a.admin, 'POST', `/connections/${id}/disconnect`)).status).toBe(200)
   })
 
   it('R1 a second organisation gets 404 on every route that names a row, and sees none of the first’s', async () => {
@@ -285,10 +325,13 @@ describe('R1 a member and another organisation', () => {
       ['POST', `/connections/${id}/disconnect`],
       ['DELETE', `/connections/${id}`],
     ] as const) {
-      expect((await call(b.admin, method, path)).status, `${method} ${path}`).toBe(404)
+      const res = await call(b.admin, method, path, undefined, queryFilterOnly)
+      expect(res.status, `${method} ${path}`).toBe(404)
     }
     // The second organisation's own overview, installations and list hold nothing of the first's.
-    const overview = (await (await call(b.admin, 'GET', '')).json()) as {
+    const overview = (await (
+      await call(b.admin, 'GET', '', undefined, queryFilterOnly)
+    ).json()) as {
       items: {
         installation: unknown
         organisationConnections: unknown[]
@@ -300,10 +343,12 @@ describe('R1 a member and another organisation', () => {
       expect(item.organisationConnections).toEqual([])
       expect(item.myConnections).toEqual([])
     }
-    const list = (await (await call(b.admin, 'GET', '/connections')).json()) as { items: unknown[] }
+    const list = (await (
+      await call(b.admin, 'GET', '/connections', undefined, queryFilterOnly)
+    ).json()) as { items: unknown[] }
     expect(list.items).toEqual([])
     // Its installation write is its own: turning acme on there leaves the first's alone.
-    await call(b.admin, 'PUT', '/acme/installation', { enabled: false })
+    await call(b.admin, 'PUT', '/acme/installation', { enabled: false }, queryFilterOnly)
     const [first] = await db
       .select()
       .from(integrationInstallations)
@@ -336,6 +381,14 @@ describe('R2 they are manageable: test, disconnect and remove', () => {
       r => r.json() as Promise<{ connection: { id: string } }>
     )
     const id = made.connection.id as string
+    const listed = async () => {
+      const overview = (await (await call(a.admin, 'GET', '')).json()) as {
+        items: { integration: { id: string }; organisationConnections: { id: string }[] }[]
+      }
+      const card = overview.items.find(i => i.integration.id === 'acme')
+      return card?.organisationConnections.some(c => c.id === id)
+    }
+    expect(await listed()).toBe(true)
     const tested = await call(a.admin, 'POST', `/connections/${id}/test`)
     expect(tested.status).toBe(200)
     // No probe is declared for acme: the stored state answers, with the time it was asked.
@@ -358,11 +411,29 @@ describe('R2 they are manageable: test, disconnect and remove', () => {
     const again = await call(a.admin, 'POST', `/connections/${id}/test`)
     expect(await again.json()).toMatchObject({ state: 'disconnected' })
 
+    // Turned off, the integration takes no new connection.
+    await call(a.admin, 'PUT', '/acme/installation', { enabled: false })
+    const off = await connectKey(a.admin, 'org')
+    expect(off.status).toBe(409)
+    expect(await off.json()).toMatchObject({ code: 'integration_unavailable' })
+    await call(a.admin, 'PUT', '/acme/installation', { enabled: true })
+
     const removed = await call(a.admin, 'DELETE', `/connections/${id}`)
     expect(removed.status).toBe(204)
     expect(
       await db.select().from(integrationConnections).where(eq(integrationConnections.id, id))
     ).toHaveLength(0)
+    expect(await listed()).toBe(false)
+    const recorded = await db
+      .select({ type: activityEvents.type, userId: activityEvents.userId })
+      .from(activityEvents)
+      .where(eq(activityEvents.subjectId, id))
+    expect(recorded.map(r => r.type).sort()).toEqual([
+      'integration.connected',
+      'integration.disconnected',
+      'integration.removed',
+    ])
+    expect(recorded.every(r => r.userId === a.admin.id)).toBe(true)
     expect((await call(a.admin, 'DELETE', `/connections/${id}`)).status).toBe(404)
     expect((await call(a.admin, 'POST', '/connections/not-a-uuid/disconnect')).status).toBe(404)
   })

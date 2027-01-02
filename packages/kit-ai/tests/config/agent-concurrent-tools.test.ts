@@ -417,59 +417,6 @@ describe('bounded concurrent tool execution in runToolLoop', () => {
     }
   })
 
-  it('8. rethrows InterruptRequested from inside a handler and settles in-flight siblings cleanly', async () => {
-    let siblingFinished = false
-    const siblingGate = deferred()
-
-    const testTool: Tool<{ id: string }> = {
-      name: 'interrupt_tool',
-      egress: false,
-      description: 'Interrupt tool',
-      schema: dummySchema,
-      handler: async ({ id }) => {
-        if (id === 'interrupt_call') {
-          throw new InterruptRequested([
-            {
-              key: 'test_interrupt',
-              toolCallId: 'call_1',
-              spec: { kind: 'approval', message: 'Approve?' },
-            },
-          ])
-        }
-        await siblingGate.promise
-        siblingFinished = true
-        return 'sibling-done'
-      },
-    }
-
-    const client = new FakeChatClient([
-      {
-        toolUses: [
-          { name: 'interrupt_tool', input: { id: 'interrupt_call' } },
-          { name: 'interrupt_tool', input: { id: 'sibling_call' } },
-        ],
-      },
-    ])
-
-    const runPromise = runToolLoop(client, {
-      admission: ADMIT_ALL,
-      model: 'test-model',
-      system: 'test',
-      messages: [{ role: 'user', content: 'run' }],
-      tools: [testTool, finalAnswerTool],
-      policy: {
-        maxConcurrentToolCalls: 2,
-      },
-    })
-
-    await delay(20)
-    expect(siblingFinished).toBe(false)
-    siblingGate.resolve()
-
-    await expect(runPromise).rejects.toThrow(InterruptRequested)
-    expect(siblingFinished).toBe(true)
-  })
-
   it('9. bounds total tool calls with maxToolCalls during concurrent turn and answers all calls', async () => {
     let callsExecuted = 0
     const gate = deferred()

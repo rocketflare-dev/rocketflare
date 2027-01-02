@@ -663,6 +663,15 @@ describe('/api/domain-grants settings', () => {
 
     expect((await patch(A, { enabled: false })).status).toBe(200)
     expect((await get('/a/ping', otherMember.cookie)).status).toBe(200)
+    // By the query's own tenant filter too: row-level security off is a mode an app may run.
+    const theirs = await json<{ settings: { domain: string; enabled: boolean }[] }>(
+      await request(
+        '/api/domain-grants',
+        { headers: (await other.person('admin')).cookie },
+        { env: createTestEnv({ TENANT_SCOPE_MODE: 'off' }) }
+      )
+    )
+    expect(theirs.settings.find(s => s.domain === A)).toMatchObject({ enabled: true })
   })
 })
 

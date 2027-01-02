@@ -434,38 +434,6 @@ describe.each([
       expect((await call('/api/me', { headers: o.partner.cookie })).status).toBe(200)
     })
 
-    it('makes nobody external by a role change, at the route or in the service', async () => {
-      const o = await org()
-      const res = await call(
-        `/api/members/${o.member.id}`,
-        { method: 'PATCH', headers: o.owner.cookie },
-        { json: { role: PARTNER } }
-      )
-      expect(res.status).toBe(400)
-      const matrix = checkMatrix(withAppRoles(kitRoles, APP_ROLES))
-      const ability = buildAbility({ role: 'owner', isGlobalAdmin: false, features: [] }, [
-        createKitCoreUnit(matrix),
-      ])
-      await expect(
-        changeMemberRole(db, {
-          tenantId: o.tenant.id,
-          targetUserId: o.member.id,
-          role: PARTNER,
-          actor: { user: { id: o.owner.id }, tenantUser: { role: 'owner' }, ability } as never,
-        } as never)
-      ).rejects.toMatchObject({ statusCode: 403, code: 'external_role_locked' })
-      const invited = await call(
-        '/api/invitations',
-        { method: 'POST', headers: o.owner.cookie },
-        { json: { email: `${uniqueId()}@example.com`, role: PARTNER } }
-      )
-      expect(invited.status).toBe(400)
-      const row = await db.query.tenantUsers.findFirst({
-        where: and(eq(tenantUsers.tenantId, o.tenant.id), eq(tenantUsers.userId, o.member.id)),
-      })
-      expect(row?.role).toBe('member')
-    })
-
     it('puts none in a group, from the group or from the person', async () => {
       const o = await org(role)
       const headers = o.owner.cookie
@@ -531,37 +499,38 @@ describe.each([
         expect(isExternalRole(ctx, staff), String(staff)).toBe(false)
       }
     })
+  })
 
-    // A context, or the app's contracts where a service has no context to pass.
-    it.each([
-      ['a context', { units: UNITS }],
-      ['the app’s contracts', kit.contracts],
-    ])('leaves them out of an app’s own query, by staffOnly over %s', async (_, ctx) => {
-      const o = await org()
-      const retired = await person(o.tenant.id, RETIRED)
-      expect([PARTNER, RETIRED, 'member', null].map(role => isExternalRole(ctx, role))).toEqual([
-        true,
-        true,
-        false,
-        false,
-      ])
-      const inOrg = eq(tenantUsers.tenantId, o.tenant.id)
-      const plain = await db
-        .select()
-        .from(tenantUsers)
-        .where(and(inOrg, staffOnly(ctx)))
-      const m = alias(tenantUsers, 'm')
-      const aliased = await db
-        .select()
-        .from(m)
-        .where(and(eq(m.tenantId, o.tenant.id), staffOnly(ctx, m.role)))
-      for (const rows of [plain, aliased]) {
-        const ids = rows.map(r => r.userId)
-        expect(ids).toContain(o.member.id)
-        expect(ids).not.toContain(o.partner.id)
-        expect(ids).not.toContain(retired.id)
-      }
+  it('makes nobody external by a role change, at the route or in the service', async () => {
+    const o = await org()
+    const res = await call(
+      `/api/members/${o.member.id}`,
+      { method: 'PATCH', headers: o.owner.cookie },
+      { json: { role: PARTNER } }
+    )
+    expect(res.status).toBe(400)
+    const matrix = checkMatrix(withAppRoles(kitRoles, APP_ROLES))
+    const ability = buildAbility({ role: 'owner', isGlobalAdmin: false, features: [] }, [
+      createKitCoreUnit(matrix),
+    ])
+    await expect(
+      changeMemberRole(db, {
+        tenantId: o.tenant.id,
+        targetUserId: o.member.id,
+        role: PARTNER,
+        actor: { user: { id: o.owner.id }, tenantUser: { role: 'owner' }, ability } as never,
+      } as never)
+    ).rejects.toMatchObject({ statusCode: 403, code: 'external_role_locked' })
+    const invited = await call(
+      '/api/invitations',
+      { method: 'POST', headers: o.owner.cookie },
+      { json: { email: `${uniqueId()}@example.com`, role: PARTNER } }
+    )
+    expect(invited.status).toBe(400)
+    const row = await db.query.tenantUsers.findFirst({
+      where: and(eq(tenantUsers.tenantId, o.tenant.id), eq(tenantUsers.userId, o.member.id)),
     })
+    expect(row?.role).toBe('member')
   })
 
   it('records a role nobody declares once, where its holder is refused', async () => {
@@ -827,4 +796,41 @@ describe.each([
       expect(await held(tenant.id, them.id)).toEqual({ role: 'member', source: 'idp' })
     })
   })
+})
+
+// A context, or the app's contracts where a service has no context to pass.
+it.each([
+  ['a context', { units: UNITS }],
+  ['the app’s contracts', kit.contracts],
+])('leaves them out of an app’s own query, by staffOnly over %s', async (_, ctx) => {
+  const tenant = await createTestTenant(db)
+  const [member, partner, retired] = await Promise.all(
+    ['member', PARTNER, RETIRED].map(async role => {
+      const user = await createTestUser(db)
+      await linkUserToTenant(db, user.id, tenant.id, role as never)
+      return user.id
+    })
+  )
+  expect([PARTNER, RETIRED, 'member', null].map(role => isExternalRole(ctx, role))).toEqual([
+    true,
+    true,
+    false,
+    false,
+  ])
+  const inOrg = eq(tenantUsers.tenantId, tenant.id)
+  const plain = await db
+    .select()
+    .from(tenantUsers)
+    .where(and(inOrg, staffOnly(ctx)))
+  const m = alias(tenantUsers, 'm')
+  const aliased = await db
+    .select()
+    .from(m)
+    .where(and(eq(m.tenantId, tenant.id), staffOnly(ctx, m.role)))
+  for (const rows of [plain, aliased]) {
+    const ids = rows.map(r => r.userId)
+    expect(ids).toContain(member)
+    expect(ids).not.toContain(partner)
+    expect(ids).not.toContain(retired)
+  }
 })

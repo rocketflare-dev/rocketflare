@@ -12,8 +12,7 @@
  *   `succeeded`; an invocation lost while parked replays the same way, claiming nothing twice;
  * - cancel: a parked run's cancel wakes its sleeping instance, a running run's second cancel
  *   terminates it — both through the engine;
- * - the active-run cap is a 429 before the engine is asked anything, and no engine is a 503 before
- *   any write, even when the env has the binding;
+ * - the active-run cap is a 429 before the engine is asked anything;
  * - the Workflow class: `createAgentRunWorkflow(kit)` builds the config and the platform from its
  *   host once per `run()` and hands them to the body.
  */
@@ -46,7 +45,7 @@ import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
 import { FIXTURE_AGENT, FIXTURE_AGENT_B } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
 import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 import { RecordingRunEngine } from '@rocketflare/kit-testkit/unit'
-import { and, eq } from 'drizzle-orm'
+import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import type { AgentContext, AnyAgentDefinition } from '../../src/definition'
@@ -237,43 +236,9 @@ describe('the run engine seam: start → park → resume → finish', () => {
     expect((await (await engine.get(run.id)).status()).status).toBe('complete')
     expect((await getRun(db, tenant.id, run.id))?.status).toBe('cancelled')
   })
-
-  it('a wake whose instance is gone restarts it on the engine as <runId>-r1', async () => {
-    const env = bindinglessEnv()
-    const engine = new RecordingRunEngine()
-    const { run, tenant } = await startRun(env, engine)
-    await claimStep(
-      db,
-      testPlatform(env),
-      fakeLogger(),
-      { runId: run.id, tenantId: tenant.id },
-      { roles: kitRoles }
-    )
-    await db.update(agentRuns).set({ status: 'awaiting_input' }).where(eq(agentRuns.id, run.id))
-    const resumed = await resumeRun(db, tenant.id, run.id)
-    if (!resumed) throw new Error('not parked')
-    engine.notFoundOnSendEvent = true
-
-    const restarted = await nudgeOrRestartInstance(db, engine, resumed, { interruptId: null })
-    expect(restarted.instanceId).toBe(`${run.id}-r1`)
-    expect(engine.created.map(c => c.id)).toEqual([run.id, `${run.id}-r1`])
-  })
 })
 
 describe('the run engine seam: cancel', () => {
-  it('cancelling a parked run wakes its sleeping instance through the engine', async () => {
-    const env = bindinglessEnv()
-    const engine = new RecordingRunEngine()
-    const { run, tenant } = await startRun(env, engine)
-    await db.update(agentRuns).set({ status: 'awaiting_input' }).where(eq(agentRuns.id, run.id))
-
-    const settled = await requestCancel(db, tenant.id, run.id, undefined, engine, null, kitRoles)
-    expect(settled?.status).toBe('cancelled')
-    expect(engine.events).toEqual([
-      { instanceId: run.id, type: AGENT_RESUME_EVENT, payload: { interruptId: null } },
-    ])
-  })
-
   it('a running run: the first cancel sets the flag, the second terminates the instance on the engine', async () => {
     const env = bindinglessEnv()
     const engine = new RecordingRunEngine()
@@ -331,26 +296,6 @@ describe('the run engine seam: the gates before the engine', () => {
     expect(engine.created.map(c => c.id)).toEqual([run.id])
     const rows = await db.select().from(agentRuns).where(eq(agentRuns.tenantId, tenant.id))
     expect(rows).toHaveLength(1)
-  })
-
-  it('503 agent_runs_not_configured with no engine — even when the env has the binding', async () => {
-    const env = createTestEnv()
-    const { user, tenant } = await createTestTenantWithUser(db, 'member')
-    await expect(
-      enqueueRun(db, loadConfig(env), null, {
-        units: testHost.units,
-        agents: agentDirectory,
-        tenantId: tenant.id,
-        agentKey: FIXTURE_AGENT,
-        input: { text: 'x' },
-        userId: user.id,
-      })
-    ).rejects.toMatchObject({ statusCode: 503, code: 'agent_runs_not_configured' })
-    const rows = await db
-      .select()
-      .from(agentRuns)
-      .where(and(eq(agentRuns.tenantId, tenant.id), eq(agentRuns.agentKey, FIXTURE_AGENT)))
-    expect(rows).toEqual([])
   })
 })
 

@@ -74,6 +74,13 @@ describe('single-tenant mode', () => {
     expect((await request('/api/members', { headers: cookie }, { env })).status).toBe(200)
     expect((await request('/api/tenant/settings', { headers: cookie }, { env })).status).toBe(200)
     expect((await request('/api/tenants', { headers: cookie }, { env })).status).toBe(200)
+    expect((await request('/api/tenant', { headers: cookie }, { env })).status).toBe(200)
+    const renamed = await request(
+      '/api/tenant',
+      { method: 'PATCH', headers: cookie },
+      { json: { name: 'Workspace' }, env }
+    )
+    expect(renamed.status).toBe(200)
     const session = await json<{ tenancyMode: string; tenant: { id: string } }>(
       await request('/auth/session', { headers: cookie }, { env })
     )

@@ -6,7 +6,10 @@
 import { loadConfig } from '@kit-app/config'
 import { notifications, teamInvitations, tenantUsers } from '@kit-app/db/schema'
 import type { SessionResponse } from '@rocketflare/kit-contracts/identity/auth'
-import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import {
+  createTestEnv,
+  stubs,
+} from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import {
   createTestSession,
   createTestTenant,
@@ -28,6 +31,8 @@ const db = setupTestDatabase()
 const cfg = loadConfig(createTestEnv())
 const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() }
 const jobs = new RecordingJobsQueue()
+/** Row-level security off, a mode an app may run: only the query's own tenant filter is left. */
+const queryFilterOnly = createTestEnv({ TENANT_SCOPE_MODE: 'off' })
 
 async function tenantWithOwner() {
   const { user, tenant } = await createTestTenantWithUser(db, 'owner')
@@ -127,7 +132,7 @@ describe('POST /api/invitations', () => {
       await request('/api/invitations', { headers: a.cookie })
     )
     const listB = await json<{ items: Array<{ email: string }> }>(
-      await request('/api/invitations', { headers: b.cookie })
+      await request('/api/invitations', { headers: b.cookie }, { env: queryFilterOnly })
     )
     expect(listA.items.map(i => i.email)).toContain(email)
     expect(listB.items.map(i => i.email)).not.toContain(email)
@@ -175,17 +180,50 @@ describe('bulk / resend / revoke', () => {
       .update(teamInvitations)
       .set({ lastSentAt: new Date(Date.now() - 3_600_000) })
       .where(eq(teamInvitations.id, invitation.id))
+    // Neither a member here nor the owner of another organisation may touch it.
+    const member = await createTestUser(db)
+    await linkUserToTenant(db, member.id, tenant.id, 'member')
+    const memberCookie = sessionCookieHeader(await createTestSession(db, member.id, tenant.id))
+    const other = await tenantWithOwner()
+    for (const [headers, status] of [
+      [memberCookie, 403],
+      [other.cookie, 404],
+    ] as const) {
+      const options = { env: queryFilterOnly }
+      const byId = `/api/invitations/${invitation.id}`
+      const resend = await request(`${byId}/resend`, { method: 'POST', headers }, options)
+      expect(resend.status).toBe(status)
+      expect((await request(byId, { method: 'DELETE', headers }, options)).status).toBe(status)
+    }
+    expect((await request(`/api/invite/${token}`)).status).toBe(200)
+
+    const bulk = await request(
+      '/api/invitations/bulk',
+      { method: 'POST', headers: memberCookie },
+      { json: { emails: [newEmail()], role: 'member' } }
+    )
+    expect(bulk.status).toBe(403)
+
     const resent = await request(`/api/invitations/${invitation.id}/resend`, {
       method: 'POST',
       headers: cookie,
     })
     expect(resent.status).toBe(200)
     expect((await request(`/api/invite/${token}`)).status).toBe(404)
-    const revoked = await request(`/api/invitations/${invitation.id}`, {
-      method: 'DELETE',
-      headers: cookie,
-    })
+    const env = createTestEnv()
+    const revoked = await request(
+      `/api/invitations/${invitation.id}`,
+      { method: 'DELETE', headers: cookie },
+      { env }
+    )
     expect(revoked.status).toBe(204)
+    expect(stubs(env).hub.broadcasts.map(b => b.args.at(-1))).toEqual([
+      expect.objectContaining({
+        type: 'invitation.changed',
+        tenantId: tenant.id,
+        payload: { id: invitation.id },
+      }),
+    ])
     const list = await json<{ items: Array<{ id: string }> }>(
       await request('/api/invitations', { headers: cookie })
     )
@@ -198,16 +236,6 @@ describe('bulk / resend / revoke', () => {
         })
       ).status
     ).toBe(409)
-    // a different tenant's owner cannot revoke it
-    const other = await tenantWithOwner()
-    expect(
-      (
-        await request(`/api/invitations/${invitation.id}`, {
-          method: 'DELETE',
-          headers: other.cookie,
-        })
-      ).status
-    ).toBe(404)
   })
 })
 

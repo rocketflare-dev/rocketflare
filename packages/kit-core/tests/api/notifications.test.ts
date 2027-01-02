@@ -38,6 +38,11 @@ describe('/api/notifications', () => {
     const other = await createTestUser(db)
     await linkUserToTenant(db, other.id, tenant.id, 'member')
     await notify(db, { tenantId: tenant.id, userId: other.id, type: 'system', title: 'not mine' })
+    const theirs = await db.query.notifications.findFirst({
+      where: eq(notifications.userId, other.id),
+    })
+    const readAt = async (id: string | undefined) =>
+      (await db.query.notifications.findFirst({ where: eq(notifications.id, id ?? '') }))?.readAt
 
     const list = await json<{
       items: Array<{ id: string; title: string }>
@@ -53,12 +58,21 @@ describe('/api/notifications', () => {
       ).count
     ).toBe(3)
 
-    const one = await request(
-      '/api/notifications/read',
-      { method: 'POST', headers: cookie },
-      { json: { ids: [list.items[0]?.id] } }
-    )
-    expect(await json(one)).toEqual({ updated: 1 })
+    // A colleague's id beside one of mine marks only mine, and a second time changes nothing.
+    const mine = list.items[0]?.id
+    const markOne = async () =>
+      json(
+        await request(
+          '/api/notifications/read',
+          { method: 'POST', headers: cookie },
+          { json: { ids: [mine, theirs?.id] } }
+        )
+      )
+    expect(await markOne()).toEqual({ updated: 1 })
+    const first = await readAt(mine)
+    expect(first).toBeInstanceOf(Date)
+    expect(await markOne()).toEqual({ updated: 0 })
+    expect(await readAt(mine)).toEqual(first)
     expect(
       (
         await json<{ count: number }>(
@@ -66,16 +80,18 @@ describe('/api/notifications', () => {
         )
       ).count
     ).toBe(2)
-    const unread = await json<{ items: unknown[] }>(
+    const unread = await json<{ items: unknown[]; pagination: { total: number } }>(
       await request('/api/notifications?unreadOnly=true', { headers: cookie })
     )
     expect(unread.items).toHaveLength(2)
+    expect(unread.pagination.total).toBe(2)
     const all = await request(
       '/api/notifications/read',
       { method: 'POST', headers: cookie },
       { json: { all: true } }
     )
     expect(await json(all)).toEqual({ updated: 2 })
+    expect(await readAt(theirs?.id)).toBeNull()
     expect(
       (
         await json<{ count: number }>(
@@ -90,14 +106,16 @@ describe('/api/notifications', () => {
     const { tenant: other } = await createTestTenantWithUser(db, 'owner')
     await linkUserToTenant(db, user.id, other.id, 'member')
     await notify(db, { tenantId: tenant.id, userId: user.id, type: 'system', title: 'A' })
-    const inOther = sessionCookieHeader(await createTestSession(db, user.id, other.id))
-    expect(
-      (
-        await json<{ count: number }>(
-          await request('/api/notifications/unread-count', { headers: inOther })
-        )
-      ).count
-    ).toBe(0)
+    const headers = sessionCookieHeader(await createTestSession(db, user.id, other.id))
+    // Row-level security off, a mode an app may run: only the query's own tenant filter is left.
+    const env = createTestEnv({ TENANT_SCOPE_MODE: 'off' })
+    const ask = async (path: string, init: RequestInit = {}, body?: unknown) =>
+      json(await request(path, { ...init, headers }, { env, ...(body ? { json: body } : {}) }))
+    expect(await ask('/api/notifications/unread-count')).toEqual({ count: 0 })
+    expect(await ask('/api/notifications')).toMatchObject({ items: [], pagination: { total: 0 } })
+    expect(await ask('/api/notifications/read', { method: 'POST' }, { all: true })).toEqual({
+      updated: 0,
+    })
   })
 
   it('marking read tells that person’s other windows, and nobody when nothing changed', async () => {
@@ -144,11 +162,11 @@ describe('rewordNotificationsByData', () => {
     const { user, tenant } = await createTestTenantWithUser(db, 'member')
     const { user: elsewhere, tenant: other } = await createTestTenantWithUser(db, 'member')
     const type = `reword_${tenant.id.slice(0, 8)}`
-    const ask = (tenantId: string, userId: string, thingId: string) =>
+    const ask = (tenantId: string, userId: string, thingId: string, as = type) =>
       notify(db, {
         tenantId,
         userId,
-        type,
+        type: as,
         title: 'Approve',
         body: 'Approve all of it',
         data: { thingId },
@@ -157,6 +175,7 @@ describe('rewordNotificationsByData', () => {
     await ask(tenant.id, user.id, 'a')
     await ask(tenant.id, user.id, 'b')
     await ask(other.id, elsewhere.id, 'a')
+    await ask(tenant.id, user.id, 'a', `${type}_other`)
     // One of the two about `a` here is already read: it keeps its words.
     const [read] = await db
       .select({ id: notifications.id })

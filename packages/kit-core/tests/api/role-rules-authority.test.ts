@@ -4,7 +4,8 @@
  * own row), who may invite at which role, whether an invitation still holds when its issuer's role
  * changed, what a demotion revokes, that accepting never demotes, and who is told a person joined.
  * Each case builds its own organisation, so no case sees another's writes. Recorded on the base
- * before any rule moved; every case is its own test.
+ * before any rule moved; every case is its own test. An owner stepping down revokes what the new role
+ * could not issue in `security/invitation-authority.test.ts`.
  */
 
 import path from 'node:path'
@@ -77,16 +78,31 @@ type Target = 'coOwner' | 'soleOwner' | 'admin' | 'member' | 'support' | 'self'
 const TARGETS: Target[] = ['coOwner', 'soleOwner', 'admin', 'member', 'support', 'self']
 const OPS = ['→owner', '→admin', '→member', 'remove'] as const
 
+/**
+ * One row for each way the rules decide, not one for each pair: a member stops at the ability
+ * whoever they name, a support row is locked whoever asks, and an admin is refused an owner, or
+ * making one, before the owners are counted. `members.test.ts` and `role-rules-backstops.test.ts`
+ * hold the same refusals.
+ */
+function decidesItsOwnWay(actor: ActorKind, target: Target, op: (typeof OPS)[number]) {
+  // The acting owner is an owner too, so nobody else is the sole one.
+  if (actor === 'owner' && target === 'soleOwner') return false
+  if (actor === 'member') return target === 'self' && (op === '→admin' || op === 'remove')
+  if (target === 'support') return op === 'remove' && (actor === 'admin' || actor === 'gaMember')
+  if (actor === 'support' && target === 'self') return op === '→admin' || op === 'remove'
+  if (actor === 'admin' && target === 'coOwner') return false
+  if (actor === 'admin' && target === 'soleOwner') return op === '→member'
+  if (actor === 'admin' && op === '→owner') return target === 'self'
+  return true
+}
+
 describe('role change and removal', () => {
   for (const actor of ACTORS) {
     for (const target of TARGETS) {
       for (const op of OPS) {
+        if (!decidesItsOwnWay(actor, target, op)) continue
         const name = `${actor} ${op} ${target}`
         it(name, async () => {
-          if (target === 'soleOwner' && actor === 'owner') {
-            pins.check(name, 'n/a: the acting owner is an owner too')
-            return
-          }
           const tenantId = (await createTestTenant(db)).id
           if (target !== 'soleOwner') await person(tenantId, 'owner')
           const me = await actorIn(tenantId, actor)
@@ -218,8 +234,6 @@ describe('accept never demotes', () => {
 
 describe('a role change revokes the invitations the new role could not issue', () => {
   for (const [from, to] of [
-    ['owner', 'admin'],
-    ['owner', 'member'],
     ['admin', 'member'],
     ['admin', 'owner'],
     ['member', 'admin'],

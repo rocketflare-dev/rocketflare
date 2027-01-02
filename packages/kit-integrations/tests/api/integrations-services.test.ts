@@ -4,13 +4,14 @@
  *
  * - tenant isolation: a second organisation cannot read, change or remove another's installations,
  *   connections or credentials, and the rotation touches only the organisation it is run for;
- * - a member cannot touch another member's user connection, and cannot make an organisation's;
  * - the installation's policy narrows the matrix and never grants a power;
- * - R1, R2: the declaration is the whole job of a provider, and an admin can see and run what
- *   exists (the rule's words are in the test names).
+ * - R1, R2: the declaration is the whole job of a provider, and an installation's settings are its
+ *   own (the rule's words are in the test names).
+ *
+ * Who may see, test, disconnect and remove a connection: `integrations-routes.test.ts`. What ends
+ * with a membership: `integrations-member-ending-paths.test.ts`.
  */
 import {
-  activityEvents,
   integrationConnections,
   integrationCredentials,
   integrationInstallations,
@@ -35,7 +36,6 @@ import {
   putCredential,
   readCredentials,
 } from '../../src/internal/credentials'
-import { endConnectionsOf } from '../../src/lifecycle'
 import { composeIntegrations } from '../../src/registry'
 import { rotateSecrets } from '../../src/rotation'
 import {
@@ -176,63 +176,7 @@ describe('R1 a provider declares one thing and gets the rest: sealed credentials
   })
 })
 
-describe('R2 an admin can see, turn off, disconnect and remove what is connected', () => {
-  it('R2 the overview shows every integration with its state; turning one off and disconnecting keep the row, removing deletes it', async () => {
-    await turnOn('a', 'acme')
-    const pending: Promise<unknown>[] = []
-    const admin = as('a', 'admin', pending)
-    const made = await connect(admin, 'org', 'acme', 'sk-r2')
-
-    let overview = await integrationOverviewAs(admin)
-    const card = overview.items.find(i => i.integration.id === 'acme')
-    expect(card?.installation?.enabled).toBe(true)
-    expect(card?.organisationConnections.map(c => c.id)).toContain(made.id)
-    // The cards the admin has not touched are there too, to be turned on.
-    expect(overview.items.map(i => i.integration.id).sort()).toEqual(['acme', 'plain', 'xero'])
-    expect(overview.items.find(i => i.integration.id === 'xero')?.integration.available).toBe(false)
-    expect(overview.items.find(i => i.integration.id === 'xero')?.installation).toBeNull()
-
-    // Disconnect: the credential goes, the row and its state stay.
-    const disconnected = await disconnectConnectionAs(admin, made.id)
-    expect(disconnected.state).toBe('disconnected')
-    expect(
-      await credentialNames(db, { tenantId: orgs.a.tenant.id, connectionId: made.id })
-    ).toEqual([])
-    const listed = await listConnectionsAs(admin, {
-      owner: 'all',
-      page: 1,
-      pageSize: 25,
-      integrationId: 'acme',
-    })
-    expect(listed.items.map(c => c.id)).toContain(made.id)
-
-    // Turn it off: the installation stays, off, and a new connection is refused.
-    await updateInstallationAs(admin, 'acme', { enabled: false })
-    await expect(connect(admin, 'org')).rejects.toMatchObject({ code: 'integration_unavailable' })
-
-    // Remove: the row is gone, and its activity is on the record.
-    await removeConnectionAs(admin, made.id)
-    overview = await integrationOverviewAs(admin)
-    expect(
-      overview.items.find(i => i.integration.id === 'acme')?.organisationConnections.map(c => c.id)
-    ).not.toContain(made.id)
-    await Promise.all(pending)
-    const types = (
-      await db
-        .select({ type: activityEvents.type })
-        .from(activityEvents)
-        .where(eq(activityEvents.tenantId, orgs.a.tenant.id))
-    ).map(r => r.type)
-    expect(types).toEqual(
-      expect.arrayContaining([
-        'integration.installed',
-        'integration.connected',
-        'integration.disconnected',
-        'integration.removed',
-      ])
-    )
-  })
-
+describe('R2 an installation’s settings', () => {
   it('R2 an installation’s settings are validated by the integration’s own schema, and its own app needs both halves', async () => {
     const admin = as('a', 'admin')
     await expect(
@@ -386,66 +330,6 @@ describe('tenant isolation', () => {
 })
 
 describe('a member’s own connections', () => {
-  it('a member cannot read, test, disconnect or remove another member’s connection, and sees only their own', async () => {
-    await turnOn('a', 'acme')
-    const mine = await connect(as('a', 'member'), 'user', 'acme', 'm1')
-    const theirs = await connect(as('a', 'member2'), 'user', 'acme', 'm2')
-
-    for (const act of [
-      () => disconnectConnectionAs(as('a', 'member'), theirs.id),
-      () => removeConnectionAs(as('a', 'member'), theirs.id),
-    ]) {
-      // Hidden, so the same 404 as a row that is not there.
-      await expect(act()).rejects.toMatchObject({ statusCode: 404 })
-    }
-    const list = await listConnectionsAs(as('a', 'member'), {
-      owner: 'all',
-      page: 1,
-      pageSize: 100,
-    })
-    const ids = list.items.map(c => c.id)
-    expect(ids).toContain(mine.id)
-    expect(ids).not.toContain(theirs.id)
-    expect(list.items.every(c => c.ownerUserId === orgs.a.people.member.id)).toBe(true)
-
-    // The overview shows the member their own, and an organisation connection's state only.
-    const org = await connect(as('a', 'admin'), 'org', 'acme', 'o1')
-    const card = (await integrationOverviewAs(as('a', 'member'))).items.find(
-      i => i.integration.id === 'acme'
-    )
-    expect(card?.myConnections.map(c => c.id)).toContain(mine.id)
-    expect(card?.myConnections.map(c => c.id)).not.toContain(theirs.id)
-    const seen = card?.organisationConnections.find(c => c.id === org.id)
-    expect(seen).toMatchObject({ state: 'healthy', label: '', scopes: [], createdByUserId: null })
-    // An admin may act on a member's connection; the member may act on their own.
-    await expect(disconnectConnectionAs(as('a', 'admin'), theirs.id)).resolves.toMatchObject({
-      state: 'disconnected',
-    })
-    await expect(disconnectConnectionAs(as('a', 'member'), mine.id)).resolves.toMatchObject({
-      state: 'disconnected',
-    })
-  })
-
-  it('a member cannot make an organisation’s connection or change an installation; support reads and changes nothing', async () => {
-    await turnOn('a', 'acme')
-    await expect(connect(as('a', 'member'), 'org')).rejects.toMatchObject({ statusCode: 403 })
-    await expect(
-      updateInstallationAs(as('a', 'member'), 'acme', { enabled: false })
-    ).rejects.toMatchObject({ statusCode: 403 })
-    const org = await connect(as('a', 'admin'), 'org', 'acme', 'o2')
-    const support = as('a', 'support')
-    expect(
-      (await listConnectionsAs(support, { owner: 'all', page: 1, pageSize: 100 })).items.map(
-        c => c.id
-      )
-    ).toContain(org.id)
-    await expect(disconnectConnectionAs(support, org.id)).rejects.toMatchObject({ statusCode: 403 })
-    await expect(removeConnectionAs(support, org.id)).rejects.toMatchObject({ statusCode: 403 })
-    await expect(updateInstallationAs(support, 'acme', { enabled: false })).rejects.toMatchObject({
-      statusCode: 403,
-    })
-  })
-
   it('the installation’s policy narrows the matrix and never grants: personal accounts off means 403 for a member, and an integration that is organisation-only refuses a person', async () => {
     await updateInstallationAs(as('a', 'admin'), 'acme', {
       enabled: true,
@@ -482,34 +366,6 @@ describe('a member’s own connections', () => {
     await turnOn('a', 'acme')
     await connect(as('a', 'admin'), 'org', 'acme', 'm1')
     await expect(connect(as('a', 'admin'), 'org', 'acme', 'm2')).resolves.toBeTruthy()
-  })
-})
-
-describe('what happens when a person leaves', () => {
-  it('a removed membership deletes their connections in the database, and a block ends them everywhere', async () => {
-    await turnOn('a', 'acme')
-    const leaver = orgs.a.people.member2
-    const gone = await connect(as('a', 'member2'), 'user', 'acme', 'leaver')
-    const orgOne = await createConnectionAs(scopeFor(db, authFor(leaver, orgs.a.tenant, 'admin')), {
-      integrationId: 'acme',
-      owner: 'org',
-      label: 'made by the leaver',
-    }).catch(() => null)
-
-    // Blocked (no tenant on the event): their connections go, organisation ones need a reconnect.
-    const result = await endConnectionsOf(db as never, { userId: leaver.id, reason: 'blocked' })
-    expect(result.deleted).toBeGreaterThanOrEqual(1)
-    expect(
-      await db.select().from(integrationConnections).where(eq(integrationConnections.id, gone.id))
-    ).toEqual([])
-    if (orgOne) {
-      const [flagged] = await db
-        .select()
-        .from(integrationConnections)
-        .where(eq(integrationConnections.id, orgOne.id))
-      expect(flagged).toMatchObject({ state: 'needs_reconnect' })
-      expect(flagged?.lastProblem?.code).toBe('connected_by_left_member')
-    }
   })
 })
 

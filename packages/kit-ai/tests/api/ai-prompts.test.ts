@@ -8,6 +8,7 @@ import {
   promptListResponseSchema,
   promptWithResolvedSchema,
 } from '@rocketflare/kit-contracts/ai/prompts'
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import {
   createTestSession,
   createTestTenantWithUser,
@@ -27,6 +28,9 @@ import {
 } from '../../src/prompts/internal/registry'
 
 const db = setupTestDatabase()
+
+/** Row-level security off, a mode an app may run: only the query's own tenant filter is left. */
+const queryFilterOnly = createTestEnv({ TENANT_SCOPE_MODE: 'off' })
 
 async function actor(role: 'owner' | 'admin' | 'member' = 'admin') {
   const { user, tenant } = await createTestTenantWithUser(db, role)
@@ -91,10 +95,21 @@ describe('/api/ai/prompts', () => {
         userName: 'Bob',
       })
     ).toContain('built into Kit, helping Bob at B')
+    const env = queryFilterOnly
     list = promptListResponseSchema.parse(
-      await json(await request('/api/ai/prompts', { headers: b.cookie }))
+      await json(await request('/api/ai/prompts', { headers: b.cookie }, { env }))
     )
     expect(list.items[0]?.isOverridden).toBe(false)
+    // Reverting there leaves the override here.
+    expect(
+      (await request('/api/ai/prompts/chat', { method: 'DELETE', headers: b.cookie }, { env }))
+        .status
+    ).toBe(200)
+    expect(
+      promptWithResolvedSchema.parse(
+        await json(await request('/api/ai/prompts/chat', { headers: a.cookie }))
+      ).isOverridden
+    ).toBe(true)
 
     // Idempotent re-PUT updates in place; GET /:key shows it; DELETE reverts.
     await request(

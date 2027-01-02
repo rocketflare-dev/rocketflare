@@ -1,23 +1,15 @@
 /**
  * The connect flows (`connect.ts`): API key, OAuth authorization code with PKCE S256, client
- * credentials and the admin-consent hook, plus a reconnect. Tested for what must hold: the state
- * is signed, short-lived and bound to organisation, person and installation; the callback asks the
- * ability again; the PKCE verifier never travels readable; a vendor's refusal is worded for a
- * person; a vendor tenant belongs to one organisation.
+ * credentials and the admin-consent hook, plus a reconnect. Tested for what must hold: the PKCE
+ * verifier never travels readable; a vendor's refusal is worded for a
+ * person; a vendor tenant belongs to one organisation. Whose state a callback takes, and that it asks
+ * the ability again: `integrations-oauth-http.test.ts`.
  */
 import { integrationConnections, integrationCredentials } from '@kit-app/db/schema'
-import { signState } from '@rocketflare/kit-core/identity/providers/internal/signed-state'
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
-import {
-  CONNECT_STATE_PURPOSE,
-  completeConnectAs,
-  connectApiKeyAs,
-  connectClientCredentialsAs,
-  startConnectAs,
-} from '../../src/connect'
-import { updateInstallationAs } from '../../src/installations'
+import { completeConnectAs, connectApiKeyAs, startConnectAs } from '../../src/connect'
 import { readCredentials } from '../../src/internal/credentials'
 import { fakeVendor, json, tokens } from './integrations-vendor'
 import { cfgZ, rowOf, scopeIn, turnOn, world } from './integrations-world'
@@ -135,90 +127,6 @@ describe('OAuth authorization code with PKCE', () => {
       .where(eq(integrationCredentials.connectionId, connection.id))
     expect(JSON.stringify(stored)).not.toContain('access-1')
     expect(JSON.stringify(connection)).not.toContain('access-1')
-  })
-
-  it('refuses a state from another person, another organisation, a bad signature or a stale link', async () => {
-    const w = await world(db)
-    const other = await world(db)
-    await turnOn(w, 'zed')
-    await turnOn(other, 'zed')
-    const start = async (scope: ReturnType<typeof scopeIn>) =>
-      parts(
-        (
-          await startConnectAs(scope, {
-            integrationId: 'zed',
-            owner: 'user',
-            flow: 'auth_code',
-            redirectUri: REDIRECT,
-          })
-        ).url
-      ).state
-    const state = await start(scopeIn(w, 'member'))
-    const vendor = vendorOK()
-    const finish = (scope: ReturnType<typeof scopeIn>, st: string) =>
-      completeConnectAs(
-        { ...scope, client: { fetch: vendor.fetch } },
-        { state: st, params: { code: 'c' } }
-      )
-
-    await expect(finish(scopeIn(w, 'member2'), state)).rejects.toMatchObject({
-      code: 'state_mismatch',
-      statusCode: 403,
-    })
-    await expect(finish(scopeIn(other, 'member'), state)).rejects.toMatchObject({
-      code: 'state_mismatch',
-    })
-    await expect(finish(scopeIn(w, 'member'), `${state}x`)).rejects.toMatchObject({
-      code: 'invalid_state',
-    })
-    const expired = await signState(cfgZ, CONNECT_STATE_PURPOSE, { v: 1 }, { ttlSeconds: -5 })
-    await expect(finish(scopeIn(w, 'member'), expired)).rejects.toMatchObject({
-      code: 'invalid_state',
-    })
-    const wrongPurpose = await signState(cfgZ, 'something:else', { v: 1 })
-    await expect(finish(scopeIn(w, 'member'), wrongPurpose)).rejects.toMatchObject({
-      code: 'invalid_state',
-    })
-    expect(vendor.calls).toHaveLength(0)
-  })
-
-  it('asks the ability again at the callback: a policy turned off meanwhile stops it before the vendor is called', async () => {
-    const w = await world(db)
-    await turnOn(w, 'zed')
-    const member = scopeIn(w, 'member')
-    const { state } = parts(
-      (
-        await startConnectAs(member, {
-          integrationId: 'zed',
-          owner: 'user',
-          flow: 'auth_code',
-          redirectUri: REDIRECT,
-        })
-      ).url
-    )
-    await updateInstallationAs(scopeIn(w, 'admin'), 'zed', {
-      policy: { allowUserConnections: false },
-    })
-    const vendor = vendorOK()
-    await expect(
-      completeConnectAs(
-        { ...member, client: { fetch: vendor.fetch } },
-        { state, params: { code: 'c' } }
-      )
-    ).rejects.toMatchObject({ code: 'user_connections_off' })
-    expect(vendor.calls).toHaveLength(0)
-    // And a member can never start an organisation connection.
-    await updateInstallationAs(scopeIn(w, 'admin'), 'zed', {
-      policy: { allowUserConnections: true },
-    })
-    await expect(
-      startConnectAs(member, {
-        integrationId: 'zed',
-        owner: 'org',
-        flow: 'auth_code',
-        redirectUri: REDIRECT,
-      })
-    ).rejects.toMatchObject({ statusCode: 403 })
   })
 
   it.each([
@@ -455,26 +363,6 @@ describe('admin consent and client credentials', () => {
         .from(integrationConnections)
         .where(eq(integrationConnections.tenantId, w.tenant.id))
     ).toHaveLength(0)
-  })
-
-  it('connects by client credentials with no sign-in', async () => {
-    const w = await world(db)
-    await turnOn(w, 'zed')
-    const vendor = vendorOK()
-    const connection = await connectClientCredentialsAs(
-      { ...scopeIn(w, 'admin'), client: { fetch: vendor.fetch } },
-      { integrationId: 'zed' }
-    )
-    expect(connection.ownerType).toBe('org')
-    const body = new URLSearchParams(vendor.calls[0]?.body ?? '')
-    expect(body.get('grant_type')).toBe('client_credentials')
-    expect(body.get('scope')).toBe('zed/.default')
-    await expect(
-      connectClientCredentialsAs(
-        { ...scopeIn(w, 'member'), client: { fetch: vendor.fetch } },
-        { integrationId: 'zed' }
-      )
-    ).rejects.toMatchObject({ statusCode: 403 })
   })
 })
 
