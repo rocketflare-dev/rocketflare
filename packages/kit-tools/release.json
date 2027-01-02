@@ -1297,7 +1297,7 @@
     "kit-integrations": {
       "name": "@rocketflare/kit-integrations",
       "version": "1.32.0",
-      "digest": "70e2915dad5d7afb51eaa598f489f6d4357671cd9926106cf509fb6a681e6ee3",
+      "digest": "404e30e69ec1516ce27c93d9dd28c7fadbcc8a0ee2fe27377857d57cfc7aca62",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "hono": "4.13.16",
@@ -1338,7 +1338,7 @@
         "src/client/oauth.ts": "a04877ac887b709527cb0cef14c412a63aa184585d37f0a09a9940edb5722d07",
         "src/client/running.ts": "6052bce605c695d8fc2afd7f9340d6f6784a58391911182f633c936a788d227d",
         "src/client/still-placed.ts": "25a4085b48b4c3bd2f8b86ef0de7f2f312df16f5adff40febc58b56429f000de",
-        "src/client/tokens.ts": "9af20fdb61a9d80aff69db20631450a0be01d0d86361b73af8502ca317ff6f1e",
+        "src/client/tokens.ts": "81ca105d0e4d09acae0efe7ba5288c678417f4dea86f4e7e2fe218a6f1b3c662",
         "src/client/tool-lists.ts": "ae7e08f70593b79506e6d21bc174856a6b063545ef6f79fd6af34ec4bf26f3e2",
         "src/client/tools.ts": "b08ed19334a21ff1c4c4e669195807a7d4ea6dd24d6c654faaf5ed8454256128",
         "src/client/url-guard.ts": "7775c7803fb3250cfdb2218ec33df4885a087d177696a6e871644e32416a3a8e",
@@ -1355,7 +1355,7 @@
         "src/home.ts": "b2db42501cfa7a4d8259aeaad04b4c60db8173a29d96069178b9ead9d7193624",
         "src/inbox-job.ts": "31cb56df178684aa06672d3c77827b1986ee630a793e4cea02b8a9a44ea9bf7c",
         "src/installations.ts": "2f135cf74033a79e77f3e6612bd0bdb214d6d419fa6013c54278bdca5c431816",
-        "src/internal/credentials.ts": "7193c5aab5d4f2a162d39477ee7335d345dde9746a51cfba0acc091631a026a5",
+        "src/internal/credentials.ts": "dfdd585ba80f8138aebb3a8a8d2569b293cc4f8f3b6311147f72e8064ea28100",
         "src/internal/database.ts": "cfb82cec701a8a40eae94265afb0fff8e70524ad2e389872d92192ed2f2472d9",
         "src/lifecycle.ts": "50cec974c95bb73551f913c5e7125b95a8caf1eefd6394b659c11fc21c66e083",
         "src/list-tools-job.ts": "8829ead39e78c7e365260c93d22dfa1f3aafbc26dd73eac9f72dc9b89181af6b",
@@ -1428,6 +1428,7 @@
         "tests/api/integrations-outbound.test.ts": "4ca7960c804512cd25c98c2469f78511a6c5d98b2f9909c4b5deb287142958d9",
         "tests/api/integrations-own-app.test.ts": "62bb044b4eb34a4fef357a261332d8657fb2d8ac0d8b9769ba9ae0240c570cb8",
         "tests/api/integrations-probe.test.ts": "e0e20b2cac67dd691412f68cf526a3340175dfba29ffe059559e48f98d2b8e4d",
+        "tests/api/integrations-refresh-writes.test.ts": "3350f0d945fd9381a4e2aad8742c324bf4bae341da99212a6d5d3159fd11d34e",
         "tests/api/integrations-revoke.test.ts": "24941f0eaac43448db57e07093cf4d877c0b0fd40f92879fd9231c4080590eba",
         "tests/api/integrations-roles.test.ts": "4103b02b57eaccacb03bbae890f561760f798bcc4276b6b76a230a9cd1a5e76c",
         "tests/api/integrations-routes-roles.test.ts": "4f596358cb5e34b0328c661bc0afb0bf526cddaabfea41df94144b3f21caac3b",
@@ -2061,7 +2062,7 @@
     "kit-tools": {
       "name": "@rocketflare/kit-tools",
       "version": "1.32.0",
-      "digest": "da582d33d18b267234d8741e9ea13ba26520f36425c3cfadfd55349513435778",
+      "digest": "7f52db05d2808133804000321048debf003be9bf9c17a6fd4cd42ae85f175661",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "oxc-parser": "0.160.0",
@@ -2136,7 +2137,7 @@
         "ledger/kit-core.json": "826da000458e98e76baf7c4c17bd4669bcb8eb65373d2f504ecbc3334b32ad8a",
         "ledger/kit-evals.json": "8951620e08a70e0eb212e3d5f3e89924c9faf02c4802a107a71947c90a18a607",
         "ledger/kit-examples.json": "6514d82f633601566571a93c777256520c3cd98723288e559e34dc2fe3d4c2aa",
-        "ledger/kit-integrations.json": "18679661e14fc4949986b97b0e6c7b62c8d45e3c9fd431a83d726a0a2d1eed94",
+        "ledger/kit-integrations.json": "32945d45c6de38aa8895f0ba577273f9b264e4c07356cb3e9f256478d7f296a1",
         "ledger/kit-mcp.json": "1241dc5bd21109b614fca44e46f222e16c626b05a72c017329f0b1f814d7e7d3",
         "ledger/kit-platform-cloudflare.json": "27927c926c94e1358c1f772c228d9692e60c1800b1d0b4142280d3cee149fe1e",
         "ledger/kit-sdk.json": "9a44368b68721d4e48bf7dafe38f5b30081a81e757537c02f6af9932e71152af",

@@ -62,6 +62,8 @@ export interface Stored {
   refresh: string | null
   grant: string | null
   values: Readonly<Record<string, string>>
+  /** The row each value is stored in, so a refresh writes it without looking it up. */
+  ids: Readonly<Record<string, string>>
   /** The integration as the connection these belong to sees it (`./still-placed.ts`). */
   definition: IntegrationDefinition
 }
@@ -72,7 +74,7 @@ export async function readStored(
   registered: RegisteredIntegration,
   row: ConnectionRow
 ): Promise<Stored> {
-  const { values, expiresAt } = await readCredentials(env.db, env.cfg, {
+  const { values, expiresAt, ids } = await readCredentials(env.db, env.cfg, {
     tenantId: row.tenantId,
     connectionId: row.id,
   })
@@ -82,6 +84,7 @@ export async function readStored(
     refresh: values.refresh ?? null,
     grant: values.grant ?? null,
     values,
+    ids,
     // At every read: the connection may be made again, elsewhere, between two of them.
     definition: await stillPlaced(env, registered.definition, row),
   }
@@ -242,13 +245,11 @@ async function refresh(
     await whileInPlace(env, registered.definition, row, async db => {
       // The refresh token first: losing an access token costs a refresh, losing this costs a reconnect.
       if (grant.refreshToken) {
-        await putCredential(db, env.cfg, scope, { name: 'refresh', value: grant.refreshToken })
+        const refreshed = { name: 'refresh', value: grant.refreshToken }
+        await putCredential(db, env.cfg, scope, refreshed, stored.ids.refresh)
       }
-      await putCredential(db, env.cfg, scope, {
-        name: 'access',
-        value: grant.accessToken,
-        expiresAt: grant.expiresAt,
-      })
+      const access = { name: 'access', value: grant.accessToken, expiresAt: grant.expiresAt }
+      await putCredential(db, env.cfg, scope, access, stored.ids.access)
     })
     return { token: grant.accessToken, expiresAt: grant.expiresAt }
   } catch (error) {
