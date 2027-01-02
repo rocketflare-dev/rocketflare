@@ -814,7 +814,7 @@ async function main() {
   const tsv = capture('node', ['scripts/default-plugins.mjs', '--ci', '--tsv'])
   if (tsv === null) die('`node scripts/default-plugins.mjs --ci --tsv` failed')
   const ciPluginCount = tsv.split('\n').filter(Boolean).length
-  // Each copy job's path rule, as kit-checks applies it in CI: the snapshot against the base.
+  // Each copy job's path rule, as the copy-jobs job applies it in CI: the snapshot against the base.
   const verdicts = jobVerdicts(changedFiles(base, sha, { cwd: ROOT }), {
     kitOnly: kitOnlyGlobs(ROOT),
   })

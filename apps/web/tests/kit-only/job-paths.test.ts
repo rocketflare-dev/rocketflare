@@ -1,6 +1,6 @@
 /**
  * When kit.yml's copy jobs run (scripts/lib/job-paths.mjs): one path rule per job, applied by
- * kit-checks in CI and by `pnpm ci:local` here. Pinned: every copy job in kit.yml has a rule and an
+ * copy-jobs in CI and by `pnpm ci:local` here. Pinned: every copy job in kit.yml has a rule and an
  * `if:` that reads it, every path a rule names exists, representative changes select the jobs they
  * can reach and no others, `exit` (which drops lint, typecheck and build) never runs without
  * `renamed` for a file a copy has, and no base means every job runs. Kit-only: the rules, kit.yml and kitOnly go with
@@ -53,12 +53,14 @@ describe('every copy job in kit.yml has a path rule, and its if: reads it', () =
     )
   })
 
-  it("each needs kit-checks and reads kit-checks' output for it, which the paths step writes", () => {
-    const outputs = jobs['kit-checks']?.outputs ?? {}
+  it('each needs copy-jobs alone, reads its output for it, and runs when that job broke', () => {
+    const outputs = jobs['copy-jobs']?.outputs ?? {}
     for (const job of JOBS) {
       expect(outputs[job], job).toBe(`\${{ steps.paths.outputs.${job} }}`)
-      expect([jobs[job]?.needs].flat(), job).toContain('kit-checks')
-      expect(jobs[job]?.if, job).toContain(`needs.kit-checks.outputs.${job} != 'false'`)
+      expect([jobs[job]?.needs].flat(), job).toEqual(['copy-jobs'])
+      // A skipped job passes branch protection, so a broken decision must not skip one.
+      expect(jobs[job]?.if, job).toMatch(/^\$\{\{ !cancelled\(\) && /)
+      expect(jobs[job]?.if, job).toContain(`needs.copy-jobs.outputs.${job} != 'false'`)
     }
     const checks = readFileSync(path.join(REPO_ROOT, '.github/workflows/kit.yml'), 'utf8')
     expect(checks).toContain('node scripts/job-paths.mjs --base "$BASE" --github-output')

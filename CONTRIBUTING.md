@@ -141,6 +141,7 @@ DATABASE_URL=… node scripts/load-test/load.mjs clean
 | Job | Tree |
 |---|---|
 | `kit-checks` | this one: porting note, generated files, boundaries, the plugin check |
+| `copy-jobs` | this one: which of the jobs below the change reaches |
 | `renamed` | renamed to `my-app`; then every example removed |
 | `exit` | renamed, a kit-core file edited; every kit package's tests run. Only for a change to the test kit, the test runner or the rename, and on every release |
 | `plugins` | this one with the CI plugins installed |

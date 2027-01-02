@@ -27,6 +27,8 @@ export const SKIPPED_JOBS = {
   'evals.yml#evals':
     'real-model evals: CI runs them only on a pull request labelled for it, with model keys, at a ' +
     'cost per run. Locally: `pnpm eval` (.claude/skills/rf-evals/reference.md).',
+  'kit.yml#copy-jobs':
+    'this runner applies the same path rules itself, and the job only passes them on (scripts/lib/job-paths.mjs).',
 }
 
 /** The actions a job's setup uses, each with what stands in for it locally. Any other action is refused. */
@@ -72,7 +74,7 @@ function copyJobPaths(ctx, job) {
   return ctx.jobPaths?.[job]
 }
 
-/** The `if:` of a copy job gated on its path rule alone (`needs.kit-checks.outputs.<job>`). */
+/** The `if:` of a copy job gated on its path rule alone (`needs.copy-jobs.outputs.<job>`). */
 function copyJobCondition(job) {
   return {
     why: `whether the change versus the base reaches the ${job} job's paths (scripts/lib/job-paths.mjs)`,
@@ -91,18 +93,19 @@ export const EXPRESSIONS = {
     why: 'the merge base with the branch a pull request targets (`--base`, default origin/main)',
     value: ctx => ctx.base,
   },
-  "needs.kit-checks.outputs.renamed != 'false'": copyJobCondition('renamed'),
-  "needs.kit-checks.outputs.exit != 'false'": copyJobCondition('exit'),
-  "needs.kit-checks.outputs.count != '0' && needs.kit-checks.outputs.plugins != 'false'": {
-    why:
-      'the CI plugin count, read up front with `default-plugins.mjs --ci --tsv`, and whether the ' +
-      'change versus the base reaches a plugin path (scripts/lib/job-paths.mjs; `--plugins` forces it)',
-    value: ctx => ctx.ciPluginCount !== 0 && copyJobPaths(ctx, 'plugins')?.run !== false,
-    reason: ctx =>
-      ctx.ciPluginCount === 0
-        ? 'there are no CI plugins to install'
-        : `${copyJobPaths(ctx, 'plugins')?.reason ?? 'no plugin path changed'}; \`--plugins\` runs it anyway`,
-  },
+  "!cancelled() && needs.copy-jobs.outputs.renamed != 'false'": copyJobCondition('renamed'),
+  "!cancelled() && needs.copy-jobs.outputs.exit != 'false'": copyJobCondition('exit'),
+  "!cancelled() && needs.copy-jobs.outputs.count != '0' && needs.copy-jobs.outputs.plugins != 'false'":
+    {
+      why:
+        'the CI plugin count, read up front with `default-plugins.mjs --ci --tsv`, and whether the ' +
+        'change versus the base reaches a plugin path (scripts/lib/job-paths.mjs; `--plugins` forces it)',
+      value: ctx => ctx.ciPluginCount !== 0 && copyJobPaths(ctx, 'plugins')?.run !== false,
+      reason: ctx =>
+        ctx.ciPluginCount === 0
+          ? 'there are no CI plugins to install'
+          : `${copyJobPaths(ctx, 'plugins')?.reason ?? 'no plugin path changed'}; \`--plugins\` runs it anyway`,
+    },
   "github.event.pull_request.head.repo.fork && 'ubuntu-latest' || vars.RF_RUNNER || 'ubuntu-latest'":
     { why: 'runs-on: this machine', value: () => 'local' },
 }
@@ -211,7 +214,9 @@ export function planWorkflows(workflows) {
       for (const k of Object.keys(job)) {
         if (!JOB_KEYS.has(k)) problems.push(`${where}: job key \`${k}\` is not mapped`)
       }
-      const exprs = [job['runs-on'], job.if ? `\${{ ${job.if} }}` : null].flatMap(expressionsIn)
+      const exprs = [job['runs-on'], job.if ? `\${{ ${bareCondition(job.if)} }}` : null].flatMap(
+        expressionsIn
+      )
       const steps = []
       for (const [index, step] of (job.steps ?? []).entries()) {
         const label =
@@ -325,8 +330,11 @@ export function rewrite(text, ctx) {
   return { text: out, applied }
 }
 
+/** An `if:` without the `${{ }}` a condition that starts with `!` has to be written in. */
+const bareCondition = text => text.replace(/^\$\{\{\s*|\s*\}\}$/g, '')
+
 function conditionEntry(job) {
-  const entry = EXPRESSIONS[job.if.replace(/^\$\{\{\s*|\s*\}\}$/g, '')]
+  const entry = EXPRESSIONS[bareCondition(job.if)]
   if (!entry) throw new Error(`${job.key}: \`if: ${job.if}\` is not mapped`)
   return entry
 }

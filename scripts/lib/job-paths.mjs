@@ -8,7 +8,7 @@
  * passed (a job skipped by its `if:` passes branch protection; a workflow `paths:` filter would
  * leave the required check pending). ci.yml's gate, the one full suite, runs on every change.
  *
- * ONE declaration, read by both places that decide: kit.yml's `kit-checks` job (through
+ * ONE declaration, read by both places that decide: kit.yml's `copy-jobs` job (through
  * `scripts/job-paths.mjs --github-output`, one output per job, which each job's `if:` reads) and
  * `pnpm ci:local` (scripts/lib/ci-local.mjs maps those `if:`s to the same verdicts).
  *

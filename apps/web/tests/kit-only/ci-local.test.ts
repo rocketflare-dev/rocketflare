@@ -98,15 +98,15 @@ describe('the committed workflows', () => {
   })
 })
 
-describe('the copy jobs run when kit-checks says their paths changed, as CI runs them', () => {
+describe('the copy jobs run when copy-jobs says their paths changed, as CI runs them', () => {
   const { runnable } = planWorkflows(WORKFLOWS)
 
   it('each copy job but plugins reads its own path verdict, and runs when it has none', () => {
     for (const id of ['renamed', 'exit']) {
       const job = runnable.find(j => j.id === id)
-      expect(job?.if, id).toBe(`needs.kit-checks.outputs.${id} != 'false'`)
+      expect(job?.if, id).toBe(`$\{{ !cancelled() && needs.copy-jobs.outputs.${id} != 'false' }}`)
       if (!job) continue
-      expect(job.needs).toEqual(['kit-checks'])
+      expect(job.needs).toEqual(['copy-jobs'])
       // No verdict (a runner that computed none, or no base): it runs, failing open.
       expect(jobCondition(job, ctx())).toBe(true)
       const skipped = ctx({ jobPaths: { [id]: { run: false, reason: 'only kitOnly files' } } })
@@ -118,7 +118,7 @@ describe('the copy jobs run when kit-checks says their paths changed, as CI runs
     }
   })
 
-  it('the base the porting note and the path rules diff against is the pull request base', () => {
+  it('the base the porting note diffs against is the pull request base', () => {
     const checks = runnable.find(j => j.id === 'kit-checks')
     const env = checks?.steps.flatMap(s => Object.values(s.env ?? {})) ?? []
     expect(env).toContain(`$\{{ github.event.pull_request.base.sha }}`)
@@ -126,7 +126,7 @@ describe('the copy jobs run when kit-checks says their paths changed, as CI runs
       .filter(s => s.kind === 'run')
       .map(s => materializeStep(s, ctx({ base: 'merge-base-sha' })).env.BASE)
       .filter(Boolean)
-    expect(out).toEqual(['merge-base-sha', 'merge-base-sha'])
+    expect(out).toEqual(['merge-base-sha'])
   })
 })
 

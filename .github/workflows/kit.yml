@@ -6,8 +6,8 @@ name: Kit
 #
 #   kit-checks  the published plugin API is current, the package boundaries hold (`pnpm
 #               kit:boundaries`), the vendored plugin audits clean, a behaviour
-#               change carries its porting note, the plugin lists are well formed, and which copy
-#               jobs the change reaches — no database;
+#               change carries its porting note, and the plugin lists are well formed — no database;
+#   copy-jobs   which of the copy jobs below the change reaches, in seconds;
 #   renamed     the checkout renamed to a HYPHENATED slug, as every copy is born: lint, typecheck
 #               and the examples' own tests with the examples still in it, then `pnpm examples
 #               remove --all --apply`, the migration it names and the whole gate, green with no
@@ -23,7 +23,7 @@ name: Kit
 #
 # ci.yml's gate is the one full suite. A copy job runs only what can come out differently on its
 # tree, and only when the change can reach that tree:
-# - WHEN: one path rule per copy job (scripts/lib/job-paths.mjs, with why), which kit-checks
+# - WHEN: one path rule per copy job (scripts/lib/job-paths.mjs, with why), which copy-jobs
 #   applies and each job's `if:` reads. renamed skips a change confined to kitOnly files, which the
 #   rename deletes before the copy's gate; exit and plugins run only for the paths that reach them.
 #   No base → every job runs.
@@ -48,8 +48,8 @@ name: Kit
 # says so, here and in each workflow a pull request can start (tests/kit-only/ci-workflows.test.ts).
 #
 # Pull requests only. A push to main runs ci.yml's gate alone: every job here already ran on the
-# pull request's merge with its base. The copy jobs need kit-checks (it decides which run), so a red
-# kit-checks skips them: the fix re-runs everything anyway.
+# pull request's merge with its base. The copy jobs wait for copy-jobs alone, never for kit-checks: a red
+# kit-checks costs the copies' minutes, and a green one no longer holds the pull request up.
 on:
   pull_request:
 
@@ -65,11 +65,6 @@ jobs:
     name: Kit checks
     runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || vars.RF_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 10
-    outputs:
-      count: ${{ steps.plugins.outputs.count }}
-      renamed: ${{ steps.paths.outputs.renamed }}
-      exit: ${{ steps.paths.outputs.exit }}
-      plugins: ${{ steps.paths.outputs.plugins }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -126,19 +121,40 @@ jobs:
       - name: pnpm plugin check
         run: node packages/kit-tools/bin/plugin.mjs check --no-typecheck
 
-      # What does CI install? `defaultPlugins` (what a fresh clone gets — empty) plus the canaries
-      # in .github/ci-plugins.json, each `{ id, repo, ref?, subdir? }`, read and validated by ONE
-      # reader, which refuses a malformed entry with the reason and always says what it found.
-      - id: plugins
-        name: CI plugins
-        run: node scripts/default-plugins.mjs --ci --github-output
+      # A malformed entry fails here, in a check a merge requires. `copy-jobs` below only counts them.
+      - name: CI plugins
+        run: node scripts/default-plugins.mjs --ci
 
-      # Which copy jobs does the change reach? Each copy job below proves a property of a tree
-      # made from this one, and runs only when a changed file can reach that tree: one path rule
-      # per job, in scripts/lib/job-paths.mjs (which `pnpm ci:local` reads too). A job skipped by
-      # its `if:` counts as passed for branch protection, where a workflow-level `paths:` filter
-      # would leave the required check pending. No base → every job runs: it fails open.
-      # `pnpm kit:release` runs the exit and plugins jobs before every tag, whatever changed.
+  # Which copy jobs does the change reach? A job of its own, with no install, so the copy jobs start
+  # within seconds and not after kit-checks. Each of them proves a property of a tree made from this
+  # one, and runs only when a changed file can reach that tree: one path rule per job, in
+  # scripts/lib/job-paths.mjs (which `pnpm ci:local` reads too). A job skipped by its `if:` counts
+  # as passed for branch protection, where a workflow-level `paths:` filter would leave the required
+  # check pending. So it fails open: no base, or this job broken (no output, and `!cancelled()` in
+  # each `if:`), and every copy job runs. `pnpm kit:release` runs the exit and plugins jobs before
+  # every tag, whatever changed.
+  copy-jobs:
+    name: Which copy jobs run
+    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || vars.RF_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 5
+    outputs:
+      count: ${{ steps.plugins.outputs.count }}
+      renamed: ${{ steps.paths.outputs.renamed }}
+      exit: ${{ steps.paths.outputs.exit }}
+      plugins: ${{ steps.paths.outputs.plugins }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # the change is the diff against the base
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false # nothing is installed
+      # `defaultPlugins` (what a fresh clone gets: empty) plus the canaries in .github/ci-plugins.json.
+      - id: plugins
+        name: How many plugins CI installs
+        run: node scripts/default-plugins.mjs --ci --github-output
       - id: paths
         name: Which copy jobs the change reaches
         env:
@@ -158,8 +174,8 @@ jobs:
   # removal, and what the removal deletes (the examples' code and their tests) is checked before it.
   renamed:
     name: Gate on a renamed copy, then without its examples
-    needs: kit-checks
-    if: needs.kit-checks.outputs.renamed != 'false'
+    needs: copy-jobs
+    if: ${{ !cancelled() && needs.copy-jobs.outputs.renamed != 'false' }}
     runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || vars.RF_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 15
     steps:
@@ -261,8 +277,8 @@ jobs:
     # its own temporary trees (apps/web/tests/kit-only/package-tests-scope.test.ts), so a copy's
     # facts (its ports, its folders, its records) cannot reach one.
     name: Gate on a renamed copy with an edited package
-    needs: kit-checks
-    if: needs.kit-checks.outputs.exit != 'false'
+    needs: copy-jobs
+    if: ${{ !cancelled() && needs.copy-jobs.outputs.exit != 'false' }}
     runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || vars.RF_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 15
     steps:
@@ -307,8 +323,8 @@ jobs:
 
   plugins:
     name: Gate with the CI plugins
-    needs: kit-checks
-    if: needs.kit-checks.outputs.count != '0' && needs.kit-checks.outputs.plugins != 'false'
+    needs: copy-jobs
+    if: ${{ !cancelled() && needs.copy-jobs.outputs.count != '0' && needs.copy-jobs.outputs.plugins != 'false' }}
     runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || vars.RF_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 20
     steps:
