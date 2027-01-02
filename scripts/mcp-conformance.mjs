@@ -44,9 +44,6 @@ export async function runConformance(revision) {
         revision,
         '--expected-failures',
         baseline,
-        // A scenario takes seconds. `sse-retry`, a known failure, waits its whole limit out (30 s unset).
-        '--timeout',
-        '10000',
       ],
       { cwd, timeout: 180_000, env: { ...process.env, NO_COLOR: '1' } }
     )

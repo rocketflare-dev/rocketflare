@@ -189,6 +189,15 @@ async function main(): Promise<void> {
   }
 }
 
+/**
+ * A scenario takes seconds. A known failure can wait for an answer that never comes, and the suite's own
+ * limit (30 s) stops the shell around this process, not always this process.
+ */
+setTimeout(() => {
+  console.error('gave up after 8 s')
+  process.exit(1)
+}, 8_000)
+
 main().then(
   () => process.exit(0),
   error => {
