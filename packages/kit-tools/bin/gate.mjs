@@ -5,7 +5,8 @@
  * `lib/gate-lib.mjs`.
  *
  * `--changed` runs each step over what the branch changed (`lib/gate-changed.mjs` decides) — the
- * fast loop for local commits. A push still gets the full gate; CI never runs `--changed`.
+ * fast loop for local commits. A push gets the full gate, unless it ends with "you can push"; CI
+ * never runs `--changed`.
  * `--pull-request` is CI's: a pull request of nothing but documents or a release's version runs only
  * the tests that read them (`../src/gate/untested-change.mjs`), and its step sets no `tests=all`
  * output, without which ci.yml keeps no record for main to skip its gate by.
@@ -45,7 +46,7 @@ import {
 } from '../src/gate/test-tiers.mjs'
 import { openTimings, packageWatcher } from '../src/gate/timings.mjs'
 import { readTypecheckScope, typecheckCommand } from '../src/gate/typecheck-scope.mjs'
-import { localChange, pullRequestChange } from '../src/gate/untested-change.mjs'
+import { isDocument, localChange, pullRequestChange } from '../src/gate/untested-change.mjs'
 import { isKitRepository } from '../src/repository/kit-repository.mjs'
 
 const startedAt = Date.now()
@@ -164,6 +165,8 @@ if (args.changed !== null) {
     steps.test = readersStep(base.base)
   } else if ('full' in plan) console.log(`· ${plan.full} — running the full gate`)
   else {
+    if (changed.every(isDocument))
+      console.log(`· the full gate is needed before a push: ${local.why}`)
     Object.assign(steps, changedSteps(plan, base.base))
     partial = true
   }

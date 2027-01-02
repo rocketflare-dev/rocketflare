@@ -15,8 +15,9 @@ documents alone no longer needs the full gate before a push.
 - `pnpm map` does not finish the integrate phase of a build while `README.md` still opens with the kit's own line.
 - `pnpm kit:upgrade` leaves the root `README.md` to the app, as it does `CHANGELOG.md`.
 - `pnpm gate --changed` ends with "you can push" when only documents, generated references or versions changed, by the
-  rule CI uses for a pull request. It then runs lint and the tests that read those files.
-
+  rule CI uses for a pull request. It then runs lint and the tests that read those files. Otherwise it says which file
+  ships the document. That rule no longer counts a comment in a `.toml`, what a `package.json` says of its own package, a
+  package's `release.json` or a `*.cases.ts` file, so more pull requests of documents skip the full run.
 - `.claude/rules/kit/code-quality.md` says where an app's facts go: a short README for people, a short root `CLAUDE.md`,
   and a `CLAUDE.md` in each domain's folder. `pnpm map` asks each build to write them so, and
   `/rf-context` reviews an app against it, the README included, and moves what is in the wrong place.

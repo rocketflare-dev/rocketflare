@@ -88,9 +88,26 @@ export function isVersionBump(file, before, after) {
   }
 }
 
+/** A TOML line up to its comment: a `#` outside a string on that line. */
+const TOML_COMMENT = /^((?:[^#"'\n]|"(?:[^"\\\n]|\\.)*"|'[^'\n]*')*)#.*$/gm
+
+/** What a `package.json` says of its own package and its page on the web: nothing the app ships. */
+const ABOUT_PACKAGE = ['files', 'homepage', 'repository', 'bugs', 'description']
+
+function withoutAbout(text) {
+  try {
+    const json = JSON.parse(text)
+    for (const key of ABOUT_PACKAGE) delete json[key]
+    return JSON.stringify(json)
+  } catch {
+    return text
+  }
+}
+
 /** The code without its comments, which name documents all the time; whole when it does not parse. */
 function withoutComments(file, text) {
-  if (file.endsWith('.toml')) return text.replace(/^\s*#.*$/gm, '')
+  if (file.endsWith('.toml')) return text.replace(TOML_COMMENT, '$1')
+  if (path.posix.basename(file) === 'package.json') return withoutAbout(text)
   if (!/\.[cm]?[jt]sx?$/.test(file)) return text
   const { comments, errors } = require('oxc-parser').parseSync(file, text)
   if (errors.length) return text
@@ -142,7 +159,7 @@ const namesPlace = glob => /(^|\/)[\w.-]+\/|\*\.\w/.test(glob)
  */
 const SHIPPED = /^(apps|packages|scripts)\/.*\.([cm]?[jt]sx?|json|html|css|toml)$/
 const NOT_SHIPPED =
-  /^packages\/kit-(tools|testkit|evals)\/|^apps\/web\/src\/kit-checks\.ts$|(^|\/)(tests|migrations|ledger)\/|\.test\.tsx?$|\.d\.[cm]?ts$/
+  /^packages\/kit-(tools|testkit|evals)\/|^apps\/web\/src\/kit-checks\.ts$|^packages\/[^/]+\/release\.json$|(^|\/)(tests|migrations|ledger)\/|\.(test|cases)\.tsx?$|\.d\.[cm]?ts$/
 
 /**
  * Why a change needs the whole test suite, or null when its documents and versions need only the

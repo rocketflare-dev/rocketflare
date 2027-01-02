@@ -85,6 +85,25 @@ describe('code that names a document', () => {
     // biome-ignore lint/suspicious/noTemplateCurlyInString: the source under test
     ['const area = `${w * h}`', 'a multiplication'],
   ])('not: %s', code => expect(namesDocument(at, code, doc)).toBe(false))
+
+  it('a toml names one in a value, not in a comment, whatever the line holds before it', () => {
+    const names = (line: string) => namesDocument('apps/web/wrangler.toml', line, doc)
+    expect(names('# see docs/guide/start.md')).toBe(false)
+    expect(names('A = "x"   # one | two (docs/guide/start.md)')).toBe(false)
+    expect(names(`A = "a # b" # docs/guide/start.md`)).toBe(false)
+    expect(names('A = "docs/guide/start.md" # the help')).toBe(true)
+    expect(names('A = "#" \nB = "docs/guide/start.md"')).toBe(true)
+    expect(names(`A = 'it"s' \nB = "docs/guide/start.md"`)).toBe(true)
+  })
+
+  it('a package.json names one in what it runs or exports, not in what it says of its package', () => {
+    const names = (json: object) =>
+      namesDocument('packages/sdk/package.json', JSON.stringify(json), 'README.md')
+    expect(names({ files: ['README.md'], homepage: 'https://x.test/packages/sdk/README.md' })).toBe(
+      false
+    )
+    expect(names({ scripts: { build: 'cp ../../README.md dist' } })).toBe(true)
+  })
 })
 
 it('reads a raw diff whole or not at all', () => {
