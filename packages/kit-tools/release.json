@@ -1696,7 +1696,7 @@
     "kit-testkit": {
       "name": "@rocketflare/kit-testkit",
       "version": "1.32.0",
-      "digest": "c2b5e62cbb8ac73104279b2bf3b286af6e25a3a3f71a67f7adca052d2f21569e",
+      "digest": "61dd89125e1a907b6b1166061ad068bec864c94d815f47b2ef0fd73ddf352d1b",
       "dependencies": {
         "@iarna/toml": "2.2.5",
         "@modelcontextprotocol/client": "2.4.0",
@@ -2024,7 +2024,7 @@
         "src/setup/network-guard.ts": "ebea6da122ce9af13ba8f750c2d9272712348b9c7ea0420fdee246ca8af8fbf3",
         "src/setup/pkg-vitest.config.ts": "78bd7c58c06f80ab6f3caa3ef859061dfb154ff6f3b5422efebaca8c8b195497",
         "src/setup/setup.ts": "184502dc38ad35114a74fcf1e0b0e7ee3e584a8aaa574fefc958148927578cf4",
-        "src/setup/slowest-first.ts": "76dfd51b9c93453f333f492373642eb471fd46178404b191bbbe38b847f939d4",
+        "src/setup/slowest-first.ts": "bb7480b23a26e4738b53be424296e6cfc01d31cb3aedf03ed6e0c499f9b795ce",
         "src/startup-error.ts": "5192c58f0a1b33c6f02387d0a6b61cbe4f8f64d3a6e5712a95228b13de847ef2",
         "src/unit.ts": "4b224c70b7f483f2dd9aa79f5ef0eafcea45f4dad7953794ef63a1f3621e3c49",
         "tests/api/chat-tool.test.ts": "d749eb8cbb5cf1b9a2d0134074bd619b88e8c39945b2200db98a8801ca263398",

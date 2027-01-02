@@ -7,6 +7,9 @@ import { BaseSequencer, type TestSpecification } from 'vitest/node'
  * first three lines starts before all others:
  *
  *     // @vitest-first
+ *
+ * For a file that works in its own process. One that starts many at once takes the processors from what
+ * runs beside the tests, such as the type check.
  */
 export const FIRST_MARKER = '// @vitest-first'
 
