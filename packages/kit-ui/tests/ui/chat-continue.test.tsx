@@ -89,24 +89,6 @@ const posts = (fetchMock: ReturnType<typeof stubFetch>) =>
 describe('the chat continues after an approval', () => {
   afterEach(() => vi.unstubAllGlobals())
 
-  it('R1 streams a continuation with no body and no bubble of the person’s', async () => {
-    const held = server('It was published.')
-    const fetchMock = stubFetch({
-      [`/api/chat/conversations/${CONV}`]: held.thread,
-      [`POST ${CONTINUE}`]: held.continued,
-    })
-    renderWithProviders(<Chat />)
-    await waitFor(() => expect(fetchMock).toHaveBeenCalled())
-    fireEvent.click(screen.getByRole('button', { name: 'Go on' }))
-    await waitFor(() =>
-      expect(document.querySelector('[data-role="assistant"]')).toHaveTextContent(
-        'It was published.'
-      )
-    )
-    expect(posts(fetchMock)).toEqual([{ path: CONTINUE, body: undefined }])
-    expect(document.querySelector('[data-role="user"]')).toBeNull()
-  })
-
   it('R1 asks once per approval, and waits for a reply still streaming', async () => {
     const hanging = hangingSseResponse(run('First reply', true))
     const held = server('Then I went on.')

@@ -15,6 +15,7 @@ import {
   makeTenant,
   type RouteTable,
   renderWithProviders,
+  requestBody,
   stubFetch,
 } from '../../ui/helpers/renderWithProviders'
 
@@ -77,12 +78,7 @@ describe('Settings → Groups', () => {
     })
     fireEvent.click(screen.getAllByRole('button', { name: 'Add' })[0] as HTMLElement)
     await waitFor(() =>
-      expect(
-        fetchMock.mock.calls.some(
-          ([url, init]) =>
-            String(url).includes('/api/groups/types') && (init as RequestInit)?.method === 'POST'
-        )
-      ).toBe(true)
+      expect(requestBody(fetchMock, 'POST /api/groups/types')).toEqual({ name: 'Region' })
     )
   })
 

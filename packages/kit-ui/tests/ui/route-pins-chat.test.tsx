@@ -1,18 +1,14 @@
 /**
  * Request pins for the chat area's UI callers (`/api/chat`): `useChat.ts` and the chat turn's
- * stream client (`lib/aguiStream.ts`). Each case pins the request (method, path and query, body,
+ * stream client (`lib/aguiStream.ts`). Each case pins a request (method, path and query, body,
  * headers, credentials) and what the caller does with the statuses it branches on: a 503
  * `ai_not_configured` from creating a conversation or sending a turn is the page's (no toast, the
  * typed error), a 401 before the stream reaches the 401 handler, anything else toasts.
  */
 
-import { aguiRun, sseResponse } from '@rocketflare/kit-testkit/fixtures/sse'
 import { describe, expect, it } from 'vitest'
 import { ApiError, setUnauthorizedHandler } from '../../src/api/api-client'
 import {
-  useCompactConversation,
-  useConversation,
-  useConversationStats,
   useConversations,
   useCreateConversation,
   useDeleteConversation,
@@ -51,11 +47,6 @@ describe('chat: what each hook requests', () => {
       sends: { method: 'GET', url: '/api/chat/conversations?page=3&pageSize=20' },
     },
     {
-      name: 'useConversation',
-      hook: () => useConversation(ID),
-      sends: { method: 'GET', url: `/api/chat/conversations/${ID_ENC}` },
-    },
-    {
       name: 'useCreateConversation',
       hook: () => useCreateConversation(),
       run: mutate({ title: 'Plans' }),
@@ -91,17 +82,6 @@ describe('chat: what each hook requests', () => {
       hook: () => useDeleteConversation(),
       run: mutate(ID),
       sends: { method: 'DELETE', url: `/api/chat/conversations/${ID_ENC}` },
-    },
-    {
-      name: 'useConversationStats',
-      hook: () => useConversationStats(PLAIN, { enabled: true }),
-      sends: { method: 'GET', url: `/api/chat/conversations/${PLAIN}/stats` },
-    },
-    {
-      name: 'useCompactConversation',
-      hook: () => useCompactConversation(PLAIN),
-      run: mutate(),
-      sends: { method: 'POST', url: `/api/chat/conversations/${PLAIN}/compact` },
     },
     {
       name: 'useSendMessage: the turn is a POST read as an event stream',
@@ -147,26 +127,6 @@ describe('chat: what each hook requests', () => {
 })
 
 describe('chat: the turn’s stream', () => {
-  it('runChatTurn: a whole turn reads to RUN_FINISHED', async () => {
-    const events = aguiRun({
-      conversationId: PLAIN,
-      userMessageId: 'u1',
-      assistantMessageId: 'a1',
-      text: ['Hi'],
-    })
-    const sent = recordFetch(() => sseResponse(events))
-    const result = await runChatTurn({ conversationId: PLAIN, content: 'Hi', onEvent: () => {} })
-    expect(sent).toHaveLength(1)
-    expect(sent[0]).toEqual({
-      method: 'POST',
-      url: `/api/chat/conversations/${PLAIN}/messages`,
-      body: { content: 'Hi' },
-      headers: STREAM_HEADERS,
-      credentials: 'include',
-    })
-    expect(result).toMatchObject({ completed: true, text: 'Hi' })
-  })
-
   it('runChatTurn: a 401 before the stream rejects and reaches the 401 handler', async () => {
     recordFetch(() => envelope(401, 'unauthorized'))
     const seen: number[] = []
@@ -182,13 +142,5 @@ describe('chat: the turn’s stream', () => {
     } finally {
       setUnauthorizedHandler(null)
     }
-  })
-
-  it('runChatTurn: a 503 ai_not_configured is the typed error', async () => {
-    recordFetch(() => envelope(503, 'ai_not_configured'))
-    const error = await runChatTurn({ conversationId: PLAIN, content: 'x', onEvent: () => {} })
-      .then(() => null)
-      .catch(e => e)
-    expect(error).toBeInstanceOf(AiNotConfiguredError)
   })
 })

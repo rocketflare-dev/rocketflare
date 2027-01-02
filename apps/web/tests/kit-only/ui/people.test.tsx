@@ -89,6 +89,7 @@ describe('Settings → People', () => {
   it('admin: can change member roles but not owners, never offers the owner role, cannot remove owners', async () => {
     const fetchMock = renderAs('admin', ADMIN_ID)
     await screen.findByText('Adam')
+    expect(fetchMock.mock.calls.map(([url]) => url)).toContain('/api/members?page=1')
     // Owner row is locked to a badge; own row is locked too
     expect(within(row('Olive')).queryByRole('combobox')).not.toBeInTheDocument()
     expect(within(row('Adam')).queryByRole('combobox')).not.toBeInTheDocument()

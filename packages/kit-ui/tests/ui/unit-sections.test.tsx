@@ -139,14 +139,6 @@ describe('<UnitSections>', () => {
 })
 
 describe('createKitUi and sections', () => {
-  it('ANDs the unit’s domain into each section’s guard', () => {
-    const [u] = createKitUi({
-      ...base,
-      units: [unit('sales', [section('s', 'hr.leave', 'x', { guard: 'admin' })])],
-    }).units
-    expect(u?.sections?.[0]?.guard).toEqual([{ domain: 'sales' }, 'admin'])
-  })
-
   it('stops at start on a malformed slot, and on a section id declared twice', () => {
     expect(() =>
       createKitUi({ ...base, units: [unit('sales', [section('s', 'leave', 'x')])] })

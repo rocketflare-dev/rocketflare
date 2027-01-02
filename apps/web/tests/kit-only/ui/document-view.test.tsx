@@ -270,7 +270,7 @@ describe('Document viewer', () => {
   })
 
   it('lists passages on the Details tab, each linking into the document at its offset', async () => {
-    mount(
+    const fetchMock = mount(
       {
         [`/api/ai/documents/${DOC}/passages`]: paged([
           {
@@ -294,6 +294,9 @@ describe('Document viewer', () => {
       `/documents/${DOC}?tab=details`
     )
     const list = await screen.findByRole('list', { name: 'Passages' })
+    expect(fetchMock.mock.calls.map(([url]) => url)).toContain(
+      `/api/ai/documents/${DOC}/passages?page=1`
+    )
     const items = within(list).getAllByRole('listitem')
     expect(items[0]).toHaveTextContent('passage 1 of 2')
     expect(within(items[0] as HTMLElement).getByRole('link')).toHaveAttribute(

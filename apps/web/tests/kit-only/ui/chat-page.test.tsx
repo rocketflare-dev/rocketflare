@@ -150,6 +150,12 @@ describe('Chat page', () => {
     expect(requestBody(fetchMock, `POST /api/chat/conversations/${CONV}/messages`)).toEqual({
       content: 'Hi there',
     })
+    // The person's own votes on the answers, asked for once the answer has its id.
+    await waitFor(() =>
+      expect(fetchMock.mock.calls.map(([url]) => url)).toContain(
+        `/api/feedback/mine?target=message&targetIds=${ASSISTANT_ID}`
+      )
+    )
     // Composer cleared and ready again
     expect(screen.getByLabelText('Message')).toHaveValue('')
     await waitFor(() => expect(screen.getByRole('button', { name: /Send/ })).toBeDisabled())

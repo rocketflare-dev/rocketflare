@@ -141,7 +141,8 @@ describe('ChatStatsPanel', () => {
       expect(
         fetchMock.mock.calls.some(
           call =>
-            String(call[0]).endsWith('/compact') && (call[1] as RequestInit)?.method === 'POST'
+            call[0] === `/api/chat/conversations/${CONVERSATION_ID}/compact` &&
+            (call[1] as RequestInit)?.method === 'POST'
         )
       ).toBe(true)
     )
