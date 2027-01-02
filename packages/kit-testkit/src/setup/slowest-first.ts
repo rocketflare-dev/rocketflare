@@ -11,9 +11,7 @@ import { BaseSequencer, type TestSpecification } from 'vitest/node'
 export const FIRST_MARKER = '// @vitest-first'
 
 export function isMarkedFirst(source: string): boolean {
-  return source
-    .split('\n', 3)
-    .some(line => line.trim() === FIRST_MARKER)
+  return source.split('\n', 3).some(line => line.trim() === FIRST_MARKER)
 }
 
 export class SlowestFirst extends BaseSequencer {

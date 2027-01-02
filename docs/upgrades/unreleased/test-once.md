@@ -12,6 +12,7 @@ manual: false
 The kit's tests no longer hold one behaviour at several layers: the API test stays, with the assertions only a lower test had.
 
 - `.claude/rules/kit/testing.md` says so for an app's own tests: once, at the highest layer that shows it
+- `// @vitest-first` in the first three lines of a test file starts it before the others. Vitest starts the largest files first, so a small, slow one would otherwise end the run alone
 
 ## How to apply
 
