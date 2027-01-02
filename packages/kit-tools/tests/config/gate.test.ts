@@ -455,6 +455,21 @@ describe('pnpm test <suite…>: the inner loop', () => {
     expect(p.steps[0]?.command.at(-1)).toBe('/w/tests/api/a.test.ts')
   })
 
+  it('fails when a package file someone named is no test, and sends a kit check to the web projects', () => {
+    const fixture = ['kit-core', 'kit-testkit']
+    const named = (file: string) =>
+      suites({ suites: ['config'], files: [file], kitOnly: false, fixture }).steps
+    const [own] = named('/w/packages/kit-core/tests/config/a.test.ts')
+    expect(own?.projects).toContain('pkg-config')
+    expect(own?.command).toContain('--passWithNoTests=false')
+    expect(named('/w/packages/kit-testkit/checks/config/a.test.ts').map(s => s.projects)).toEqual([
+      ['config', 'config-isolated'],
+    ])
+    // A whole run may find a package without a test of that kind.
+    const whole = suites({ suites: ['config'], files: [], kitOnly: false, fixture })
+    expect(whole.steps.flatMap(s => s.command)).not.toContain('--passWithNoTests=false')
+  })
+
   it('refuses kit-only in a copy, and a suite it does not know', () => {
     expect(planSuites({}, { suites: ['kit-only'], files: [], kitOnly: false })).toHaveProperty(
       'error'
