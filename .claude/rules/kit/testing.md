@@ -143,7 +143,8 @@ conformance suites: `packages/kit-testkit/README.md`.
 
 - Anything after the marker on line 1 and it does not match: the fake then leaks into whatever file
   runs next, and yours still passes
-- `ui` needs no marker: a file that mocks is isolated by itself. A new module-level store gets a
+- `ui` needs no marker: a file that mocks is isolated by itself, and loads the whole app again. For
+  fixture units, hand the render contracts built with them (`renderWithProviders(ui, { kitUi })`). A new module-level store gets a
   reset line in `apps/web/tests/ui/setup.ts`
 - Spies, stubbed globals and stubbed envs are undone after each file. Module-level state you mutate
   (a registry entry, a fake factory) is not: restore it in `afterAll`, or mark the file

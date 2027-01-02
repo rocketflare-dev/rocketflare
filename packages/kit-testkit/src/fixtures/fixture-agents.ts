@@ -9,12 +9,12 @@
  * An api test does not install them itself: it starts with `// @vitest-fixture-agents` and runs
  * in the `api-fixtures` project, whose setup (`tests/api-fixtures-setup.ts`) pushes
  * `fixtureShared` and `fixtureServer` into the real barrels once per worker, before the app is
- * imported. A ui test mocks the shared barrel, which is all the UI reads (it validates `agentKey`
- * with the same enum), and so runs in `ui-isolated`:
- *
- *     vi.mock('@rocketflare/shared/plugins', async importOriginal =>
- *       (await import('../helpers/fixture-agents')).withFixtureShared(await importOriginal())
- *     )
+ * imported. The UI reads only the contracts its assembly hands it (it validates `agentKey` with the
+ * same enum), so a ui test mocks nothing: it renders with a `kitUi` whose `contracts` are built with
+ * `fixtureShared` among the units (`apps/web/tests/kit-only/ui/helpers/fixture-agents.ts`), and
+ * shares its worker's module registry. One that also needs a unit's UI half in the barrel, which
+ * the forms and outputs registries read when they load, mocks both barrels ({@link
+ * withFixtureShared}) and is isolated.
  *
  * A test that needs a different body or meta still swaps `AGENTS[FIXTURE_AGENT]` for the test, as
  * before. A test that only stores a key as an opaque string (a row, a trace name) uses the

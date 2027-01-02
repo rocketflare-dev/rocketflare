@@ -24,12 +24,7 @@ import {
   renderWithProviders,
   stubFetch,
 } from '../../ui/helpers/renderWithProviders'
-
-vi.mock('@rocketflare/shared/plugins', async importOriginal =>
-  (await import('@rocketflare/kit-testkit/fixtures/fixture-agents')).withFixtureShared(
-    await importOriginal()
-  )
-)
+import { kitUiWithFixtureAgents } from './helpers/fixture-agents'
 
 const now = '2025-06-01T00:00:00Z'
 const RUN_ID = '99999999-9999-4999-8999-999999999999'
@@ -104,7 +99,7 @@ function mount(routes: RouteTable = {}, route = '/agents') {
       <Route path="/agents/:agentKey" element={<AgentPage />} />
       <Route path="/agents/runs/:runId" element={<RunPage />} />
     </Routes>,
-    { session: makeSession(), route }
+    { session: makeSession(), route, kitUi: kitUiWithFixtureAgents }
   )
   return fetchMock
 }
