@@ -7,13 +7,17 @@
  * and asserts it where the output is the behaviour. Server code writes through its logger, which
  * `LOG_LEVEL=silent` holds.
  *
+ * A plugin's own tests, run in this checkout with the plugin added, are its repository's to hold.
+ *
  * It sees `console.*` in the test's own process: not a child process, nor pino under Node, which
  * writes to the file descriptor.
  */
 import { format } from 'node:util'
-import { afterAll, afterEach, beforeEach } from 'vitest'
+import { afterAll, afterEach, beforeEach, expect } from 'vitest'
 
 const METHODS = ['debug', 'error', 'info', 'log', 'trace', 'warn'] as const
+/** An added plugin's folder: every one but the kit's own example. */
+const PLUGIN_TEST = /\/(?:packages\/plugin-|src\/plugins\/)(?!example-feature\/)[^/]+\//
 const GUARDED = Symbol.for('rocketflare.kit-only.console-guard')
 
 type Guarded = Console & { [GUARDED]?: string[] }
@@ -38,7 +42,7 @@ const writes = writesOf(console)
 
 function refuseWrites(): void {
   const found = writes.splice(0)
-  if (found.length === 0) return
+  if (found.length === 0 || PLUGIN_TEST.test(expect.getState().testPath ?? '')) return
   throw new Error(
     `Nothing may write to the console during a test. Fix what it says, or catch it where the test means it (tests/kit-only/console-guard.ts):\n${found.join('\n')}`
   )

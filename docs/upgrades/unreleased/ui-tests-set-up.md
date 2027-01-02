@@ -8,6 +8,22 @@ manual: false
 exports:
   - row: kit-sdk/./knowledge#searchKnowledge
     change: compatible
+  - row: kit-ai/./knowledge/documents/documents#ingestDocumentText
+    change: compatible
+  - row: kit-ai/./knowledge/documents/documents#searchDocuments
+    change: compatible
+  - row: kit-ai/./knowledge/documents/ingest#afterTextIndexed
+    change: compatible
+  - row: kit-ai/./knowledge/documents/ingest#convertAndIndexDocument
+    change: compatible
+  - row: kit-ai/./knowledge/documents/ingest#indexDocument
+    change: compatible
+  - row: kit-ai/./knowledge/documents/ingest#ingestFile
+    change: compatible
+  - row: kit-ai/./knowledge/documents/ingest#ingestText
+    change: compatible
+  - row: kit-ai/./spend/usage#recordKnowledgeUsage
+    change: compatible
 ---
 
 ## What changed
