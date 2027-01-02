@@ -46,13 +46,15 @@ export interface CredentialInput {
 
 /**
  * Store (or replace) one named value of a connection. The connection must be this tenant's: the
- * caller has already loaded it by tenant and id.
+ * caller has already loaded it by tenant and id. `knownId`: the row that held this name when the
+ * caller read the connection, which saves looking it up; a row gone since is looked up after all.
  */
 export async function putCredential(
   db: IntegrationsDatabase,
   config: SecretsKeys,
   scope: { tenantId: string; connectionId: string },
-  input: CredentialInput
+  input: CredentialInput,
+  knownId?: string
 ): Promise<void> {
   const existing = async () =>
     (
@@ -68,17 +70,28 @@ export async function putCredential(
         )
     )[0]
   const expiresAt = input.expiresAt ?? null
-  const update = async (id: string) => {
+  const update = async (id: string): Promise<boolean> => {
     const valueEnc = await sealSecret(config, input.value, { aad: credentialAad(id) })
-    await db
+    const updated = await db
       .update(integrationCredentials)
       .set({ valueEnc, kid: sealedKeyId(valueEnc), expiresAt })
       .where(
-        and(eq(integrationCredentials.id, id), eq(integrationCredentials.tenantId, scope.tenantId))
+        and(
+          eq(integrationCredentials.id, id),
+          eq(integrationCredentials.tenantId, scope.tenantId),
+          eq(integrationCredentials.connectionId, scope.connectionId),
+          eq(integrationCredentials.name, input.name)
+        )
       )
+      .returning({ id: integrationCredentials.id })
+    return updated.length > 0
   }
+  if (knownId && (await update(knownId))) return
   const found = await existing()
-  if (found) return update(found.id)
+  if (found) {
+    await update(found.id)
+    return
+  }
   const id = crypto.randomUUID()
   const valueEnc = await sealSecret(config, input.value, { aad: credentialAad(id) })
   const inserted = await db
@@ -104,6 +117,8 @@ export async function putCredential(
 export interface OpenedCredentials {
   readonly values: Readonly<Record<string, string>>
   readonly expiresAt: Readonly<Record<string, Date | null>>
+  /** The row each name is stored in: `putCredential`'s `knownId`. */
+  readonly ids: Readonly<Record<string, string>>
 }
 
 /** Open every value of a connection. Only the client calls this, just before a call. */
@@ -123,17 +138,19 @@ export async function readCredentials(
     )
   const values: Record<string, string> = {}
   const expiresAt: Record<string, Date | null> = {}
+  const ids: Record<string, string> = {}
   for (const row of rows) {
     const aad = credentialAad(row.id)
     values[row.name] = await openSecret(config, row.valueEnc, { aad })
     expiresAt[row.name] = row.expiresAt
+    ids[row.name] = row.id
     // A value sealed before the keyring (version 0) has no binding to its row: it opens, and is
     // sealed again bound to this row now. A v1 value never takes this path, so its binding is
     // never weakened: a v1 value copied from another row fails `openSecret` above.
     if (sealedKeyId(row.valueEnc) === null)
       await bindLegacy(db, config, row, values[row.name] as string)
   }
-  return { values, expiresAt }
+  return { values, expiresAt, ids }
 }
 
 /** Seal a legacy value again, bound to its row; written only if the row still holds what was read. */
